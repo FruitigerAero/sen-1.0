@@ -40,6 +40,14 @@ jobs:
             echo "is_release=false" >> "$GITHUB_OUTPUT"
             echo "ℹ️ Not a release: packaging is skipped"
           fi
+      - uses: actions/checkout@v7
+      - name: Rust tests
+        run: |
+          if [ -f chatplus-rust/Cargo.toml ]; then
+            cargo test --manifest-path chatplus-rust/Cargo.toml
+          else
+            cargo test --manifest-path ../chatplus-rust/Cargo.toml
+          fi
 
   package:
     name: ${{ matrix.target }}

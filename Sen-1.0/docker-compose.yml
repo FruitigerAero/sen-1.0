@@ -21,6 +21,7 @@ services:
       dockerfile: Dockerfile
     volumes:
       - .:/workspace:z
+      - ../chatplus-rust:/chatplus-rust:z
     working_dir: /workspace/build
     environment:
       - QT_QPA_PLATFORM=offscreen
@@ -30,6 +31,7 @@ services:
           cmake -B /workspace/build -S /workspace -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON &&
           cmake --build /workspace/build --parallel $$(nproc)
         fi &&
+        cargo test --manifest-path /chatplus-rust/Cargo.toml &&
         ctest --output-on-failure
       "
 
