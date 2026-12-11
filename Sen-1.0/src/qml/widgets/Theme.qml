@@ -1,0 +1,168 @@
+pragma Singleton
+import QtQuick
+import Sen
+
+// Material 3 Expressive design tokens.
+//
+// Colours come from ThemeManager's generated M3 role scheme (dynamic colour
+// seeded from the system accent, i.e. Material You). Shape, type, elevation
+// and motion follow the Material 3 Expressive spec so every component can
+// share one visual language.
+QtObject {
+    id: root
+
+    // ---------------------------------------------------------------- colour
+    readonly property bool dark: ThemeManager.isDarkMode
+    readonly property bool materialIcons: ThemeManager.materialIcons
+    readonly property bool materialShapes: ThemeManager.materialShapes
+
+    readonly property color primary: ThemeManager.m3Primary
+    readonly property color primaryText: ThemeManager.m3OnPrimary
+    readonly property color primaryContainer: ThemeManager.m3PrimaryContainer
+    readonly property color primaryContainerText: ThemeManager.m3OnPrimaryContainer
+    readonly property color secondary: ThemeManager.m3Secondary
+    readonly property color secondaryText: ThemeManager.m3OnSecondary
+    readonly property color secondaryContainer: ThemeManager.m3SecondaryContainer
+    readonly property color secondaryContainerText: ThemeManager.m3OnSecondaryContainer
+    readonly property color tertiary: ThemeManager.m3Tertiary
+    readonly property color tertiaryText: ThemeManager.m3OnTertiary
+    readonly property color tertiaryContainer: ThemeManager.m3TertiaryContainer
+    readonly property color tertiaryContainerText: ThemeManager.m3OnTertiaryContainer
+    readonly property color error: ThemeManager.m3Error
+    readonly property color errorText: ThemeManager.m3OnError
+    readonly property color errorContainer: ThemeManager.m3ErrorContainer
+    readonly property color errorContainerText: ThemeManager.m3OnErrorContainer
+
+    readonly property color surface: ThemeManager.m3Surface
+    readonly property color surfaceText: ThemeManager.m3OnSurface
+    readonly property color surfaceVariant: ThemeManager.m3SurfaceVariant
+    readonly property color surfaceVariantText: ThemeManager.m3OnSurfaceVariant
+    readonly property color outline: ThemeManager.m3Outline
+    readonly property color outlineVariant: ThemeManager.m3OutlineVariant
+    readonly property color surfaceDim: ThemeManager.m3SurfaceDim
+    readonly property color surfaceBright: ThemeManager.m3SurfaceBright
+    readonly property color surfaceLowest: ThemeManager.m3SurfaceContainerLowest
+    readonly property color surfaceLow: ThemeManager.m3SurfaceContainerLow
+    readonly property color surfaceContainer: ThemeManager.m3SurfaceContainer
+    readonly property color surfaceHigh: ThemeManager.m3SurfaceContainerHigh
+    readonly property color surfaceHighest: ThemeManager.m3SurfaceContainerHighest
+    readonly property color inverseSurface: ThemeManager.m3InverseSurface
+    readonly property color inverseSurfaceText: ThemeManager.m3InverseOnSurface
+    readonly property color inversePrimary: ThemeManager.m3InversePrimary
+    readonly property color scrim: ThemeManager.m3Scrim
+
+    // State layer opacities (M3).
+    readonly property real stateHover: 0.08
+    readonly property real stateFocus: 0.10
+    readonly property real statePressed: 0.12
+    readonly property real stateDragged: 0.16
+
+    // ------------------------------------------------------- legacy aliases
+    // Kept so the existing components keep working while they are migrated.
+    readonly property color zaloBlue: primary
+    readonly property color zaloBlueHover: ThemeManager.accentHoverColor
+    readonly property color zaloBlueLight: primaryContainer
+    readonly property color zaloBlueTonalText: primaryContainerText
+    readonly property color onlineGreen: ThemeManager.successColor
+    readonly property color badgeRed: error
+    readonly property color goldStar: "#F5A623"
+
+    readonly property color accent: primary
+    readonly property color activeness: primary
+    readonly property color inactiveSubtle: ThemeManager.inactiveSubtleColor
+    readonly property color inactiveDisabled: ThemeManager.inactiveDisabledColor
+    readonly property color activeDisabled: ThemeManager.activeDisabledColor
+    readonly property color textOnColor: primaryText
+    readonly property color linkColor: primary
+    readonly property color mediaPlaceholder: surfaceHigh
+    readonly property color mediaHover: Qt.rgba(0, 0, 0, 0.2)
+    readonly property color timestampPill: dark ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0, 0, 0, 0.2)
+    readonly property color reactionBackground: surfaceHigh
+    readonly property color dropOverlay: ThemeManager.dropOverlayColor
+    readonly property color downloadedGreen: "#2B974F"
+
+    // ------------------------------------------------------------ typography
+    readonly property string fontFamily: ThemeManager.uiFontFamily
+    readonly property string displayFamily: fontFamily
+
+    readonly property int typeDisplayLarge: 57
+    readonly property int typeDisplayMedium: 45
+    readonly property int typeDisplaySmall: 36
+    readonly property int typeHeadlineLarge: 32
+    readonly property int typeHeadlineMedium: 28
+    readonly property int typeHeadlineSmall: 24
+    readonly property int typeTitleLarge: 22
+    readonly property int typeTitleMedium: 16
+    readonly property int typeTitleSmall: 14
+    readonly property int typeBodyLarge: 16
+    readonly property int typeBodyMedium: 14
+    readonly property int typeBodySmall: 12
+    readonly property int typeLabelLarge: 14
+    readonly property int typeLabelMedium: 12
+    readonly property int typeLabelSmall: 11
+
+    // ---------------------------------------------------------------- shape
+    readonly property int shapeNone: 0
+    readonly property int shapeExtraSmall: 4
+    readonly property int shapeSmall: 8
+    readonly property int shapeMedium: 12
+    readonly property int shapeLarge: 16
+    readonly property int shapeExtraLarge: 28
+    readonly property int shapeFull: 999
+
+    // Legacy shape names.
+    readonly property int radiusSmall: shapeSmall
+    readonly property int radiusMedium: shapeMedium
+    readonly property int radiusLarge: shapeLarge
+    readonly property int radiusRound: shapeFull
+
+    // ------------------------------------------------------------ elevation
+    // Tonal elevation: surfaces instead of drop shadows (M3).
+    readonly property int elevation0: 0
+    readonly property int elevation1: 1
+    readonly property int elevation2: 3
+    readonly property int elevation3: 6
+    readonly property int elevation4: 8
+    readonly property int elevation5: 12
+
+    // --------------------------------------------------------------- layout
+    readonly property int railWidth: 80
+    readonly property int sidebarWidth: 380
+    readonly property int titleBarHeight: 40
+
+    readonly property int spacingTiny: 4
+    readonly property int spacingSmall: 8
+    readonly property int spacingMedium: 12
+    readonly property int spacingLarge: 16
+    readonly property int spacingExtraLarge: 24
+    readonly property int spacingHuge: 32
+
+    // --------------------------------------------------------------- motion
+    // M3 Expressive uses springy, slightly overshooting motion.
+    readonly property int motionShort1: 50
+    readonly property int motionShort2: 100
+    readonly property int motionShort3: 150
+    readonly property int motionShort4: 200
+    readonly property int motionMedium1: 250
+    readonly property int motionMedium2: 300
+    readonly property int motionLong1: 450
+    readonly property int motionLong2: 500
+
+    readonly property int easingEmphasized: Easing.Bezier
+    readonly property var emphasizedCurve: [0.2, 0.0, 0.0, 1.0]
+    readonly property int easingExpressive: Easing.OutBack
+
+    function stateLayer(color, opacity) {
+        return Qt.rgba(color.r, color.g, color.b, opacity);
+    }
+
+    function elevatedSurface(level) {
+        switch (level) {
+        case 1: return surfaceLow;
+        case 2: return surfaceContainer;
+        case 3: return surfaceHigh;
+        case 4: return surfaceHighest;
+        default: return surface;
+        }
+    }
+}

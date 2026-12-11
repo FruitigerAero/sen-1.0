@@ -1,0 +1,71 @@
+{
+ "note": "Synthetic vectors: all keys are generated fresh per run by scripts/gen-sync-v2-vectors.mjs (Node 22 crypto, independent of the C++ implementation). Not derived from any account or device.",
+ "cases": [
+  {
+   "sessionId": "d6567112528e9d4312f831bbccea851a003c1fa787318867a42b7b3bfd2720a4",
+   "recordId": "374468564958044828",
+   "recordKey": "860067b732a2027c7ac13d8218fcbad2207078e5598b9aa157a25ed9a46ae852",
+   "recordIdLe": "9ce2df012d613205",
+   "messages": [
+    {
+     "plaintext": "68656c6c6f",
+     "ciphertext": "98212f123fa918499ee6b264d1e1ab6c221aeb59eb338ab92b639bb38cb1d3e0e04df4daea80b8f77c37d2406e1f320f3687f485f36be81e3f1ddeeb0ab06dc998"
+    },
+    {
+     "plaintext": "",
+     "ciphertext": "91bb0d09553df31a4f86d16754ef1b5d885b0af24a046e1b77f9cd3e626e5395bffecdba4cca181c4d6406ff5c7e12b628b5c95275af6c1aebcda6fc"
+    },
+    {
+     "plaintext": "78696e206368c3a06f",
+     "ciphertext": "d923733d7cb885468b053a8cd9b1eca134d967b38d74abbd711591ef682f3ca246c5ac7b9839f01b26014c12bd49d255164c1e120763c468394f7373092251b40ba7e5cb6c"
+    }
+   ]
+  },
+  {
+   "sessionId": "b11da322dcecf25ba042b64bde23c5d64a309f9c1e677826143b9c182a56b80b",
+   "recordId": "2463903047183333100",
+   "recordKey": "1693319a363634fe9faef60f58cf2887892f9dbd4b0d2d3d8aed7152f799de5f",
+   "recordIdLe": "ec765d60c48a3122",
+   "messages": [
+    {
+     "plaintext": "68656c6c6f",
+     "ciphertext": "124a2e4e5ac53ea3cc13e4c465145c0c9c697a6fa93c2b42a9700b9818b27b631b745d34280842035c209deb0f668aedc88cc002c82e17ec55db4546bdecccee1d"
+    },
+    {
+     "plaintext": "",
+     "ciphertext": "3b916adcdad6cb4f3afb9c37223a7fc7cf45d6f6a7c91ce27ad9008bb19cdd0d54f5a7707129352a8c04756e4d7da60363279aef656f6791b04971b4"
+    },
+    {
+     "plaintext": "78696e206368c3a06f",
+     "ciphertext": "c78493e5bb841a16577b84dcbdf0ff4a3a685f77955e12699e16a553a44f1a6900d0bcd4a1c9a15ec551f99e79449728b7ea458b22ac82b729165a0eeadbe4962949654906"
+    }
+   ]
+  },
+  {
+   "sessionId": "fadd537f5d984b1892bf8896e6986fbb57496dbf31b3b8015ce4789ac1b2213f",
+   "recordId": "3349094174199956303",
+   "recordKey": "97999dbb4ccb24e9ec7ac7acd74f2b6481d71e8dc67cf3fd183d5f0263cc9dc1",
+   "recordIdLe": "4fc3843c685f7a2e",
+   "messages": [
+    {
+     "plaintext": "68656c6c6f",
+     "ciphertext": "17c3cef53c166010cdabb4905d01c91b01896ef5ba6ba1cb5f4cc3e956861f73c1a9552551f13dbd40581af336d3e1043541f859a8be1dcf0b074a9396a8de7ff9"
+    },
+    {
+     "plaintext": "",
+     "ciphertext": "b8a9d5702d950c0969cfa476398b04cb94108408489871c86da99bdffa74d4f6587725a2d889c9d12c75fe0195edb56b33f693c672e1a3045aecae52"
+    },
+    {
+     "plaintext": "78696e206368c3a06f",
+     "ciphertext": "8d17659993c3a96936bc768da1ab035371563f5c6cd759ebecbc21267824363b5c8d4e1c8b0400d4e2d88d9a0c4cf3cb4d685a33935fcaf07cf42105df2f9f6fe72370da0f"
+    }
+   ]
+  }
+ ],
+ "negative": {
+  "sessionId": "d6567112528e9d4312f831bbccea851a003c1fa787318867a42b7b3bfd2720a4",
+  "recordKey": "860067b732a2027c7ac13d8218fcbad2207078e5598b9aa157a25ed9a46ae852",
+  "recordIdLe": "9ce2df012d613205",
+  "ciphertext": "98212f123fa918499ee6b264d1e1ab6c221aeb59eb338ab92b639bb38cb1d3e0e04df4daea80b8f77c37d2406e1f320fc987f485f36be81e3f1ddeeb0ab06dc998"
+ }
+}

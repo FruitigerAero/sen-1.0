@@ -1,0 +1,40 @@
+build/
+build-appimage/
+build-ubuntu/
+build-deb/
+dist/
+dist-*/
+_site/
+*.AppImage
+*.rpm
+*.flatpak
+.cache/
+CMakeLists.txt.user
+*.autosave
+.ninja_*
+.local/
+__pycache__/
+*.pyc
+
+# Local session exports and screenshots (may contain credentials or personal data)
+zsess.json
+*.session.json
+/*.png
+.config/
+
+# Local editor, tooling and personal notes — not part of the project
+.agents/
+AGENTS.md
+CLAUDE.md
+.claude/
+GEMINI.md
+.gemini/
+.cursor/
+.cursorrules
+.windsurf/
+.windsurfrules
+.idea/
+.github/copilot-instructions.md
+
+# Call engine (C++) scratch build trees
+build-call*/

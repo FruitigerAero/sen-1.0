@@ -1,0 +1,39 @@
+#pragma once
+
+#include <QString>
+#include <QStringList>
+#include <QByteArray>
+
+namespace Sen::Core::Media {
+
+class MediaUtils {
+public:
+    static bool generateThumbnailFs(const QString& inputPath, const QString& outputPath, int width, int height, int quality = 85);
+
+    static QByteArray generateThumbnailBuffer(const QByteArray& inputBuffer, int width, int height, int quality = 85);
+
+    static bool extractVideoThumbnail(const QString& videoPath, const QString& outputPath, qint64 timeOffsetMs = 1000);
+
+    // Reads width/height/duration (ms) with ffprobe.  Returns false when the
+    // probe fails, leaving the outputs untouched so callers can fall back.
+    static bool videoInfo(const QString& videoPath, int* width, int* height, qint64* durationMs);
+
+    // Re-encode/copy a video with playback settings baked in.  tempo changes
+    // both streams; pitchRatio (2^(semitones/12)) shifts audio using rubberband.
+    // targetHeight <= 0 keeps the source resolution; copyVideo skips video
+    // re-encoding (used for live pitch changes, which are audio-only).
+    static QStringList transformArguments(const QString& inputPath, const QString& outputPath,
+                                          int targetHeight, double tempo, double pitchRatio,
+                                          bool copyVideo);
+    static bool transformVideo(const QString& inputPath, const QString& outputPath,
+                               int targetHeight, double tempo, double pitchRatio,
+                               bool copyVideo, QString* error = nullptr);
+
+    static bool isJxlSupported();
+
+    static bool isIrCamera(const QString& deviceLabel);
+
+    static QString recognizeTextFromImage(const QString& imagePath);
+};
+
+}

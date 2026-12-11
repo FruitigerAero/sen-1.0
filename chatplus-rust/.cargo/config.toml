@@ -1,0 +1,5 @@
+[target.aarch64-linux-android]
+rustflags = ["-C", "link-arg=-Wl,-soname,libsen_core.so"]
+
+[target.x86_64-linux-android]
+rustflags = ["-C", "link-arg=-Wl,-soname,libsen_core.so"]

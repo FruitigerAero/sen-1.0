@@ -1,0 +1,14 @@
+[Desktop Entry]
+Name=Sen
+Comment=Lightweight native Qt6 (C++/QML) client for Zalo on Linux
+Comment[vi]=Ứng dụng Zalo Desktop native hiệu năng cao, siêu nhẹ (C++/Qt6) cho Linux
+Exec=sen %u
+Icon=sen
+Terminal=false
+Type=Application
+Categories=Network;InstantMessaging;Chat;
+Keywords=zalo;chat;messaging;e2ee;linux;
+StartupWMClass=sen
+MimeType=x-scheme-handler/zalo;
+X-GNOME-UsesNotifications=true
+

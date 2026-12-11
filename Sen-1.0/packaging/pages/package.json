@@ -1,0 +1,9 @@
+{
+  "name": "sen-pages-build",
+  "private": true,
+  "version": "1.3.1",
+  "description": "Minifier for the Sen GitHub Pages site (docs/ -> _site/)",
+  "devDependencies": {
+    "html-minifier-terser": "7.2.0"
+  }
+}

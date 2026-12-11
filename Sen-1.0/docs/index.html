@@ -1,0 +1,2070 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const savedScheme = localStorage.getItem("color-scheme");
+      if (savedScheme === "light" || savedScheme === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = savedScheme;
+      }
+    } catch (_) { }
+  </script>
+  <title data-en="Chat+ — Lightweight Native Qt6 Client for Zalo on Linux">Chat+ — Ứng dụng Zalo Desktop cho Linux (Qt6 Native, siêu nhẹ)</title>
+  <meta name="description"
+    data-en="Chat+ — a high-performance native C++17 &amp; Qt 6.8 QML AOT messaging client for Zalo on Linux (~25–27 MB self-contained packages, ~40–65 MB RAM). Instant startup, 60 FPS graphics, fast Vietnamese search, encrypted phone history sync, 1-1 voice/video calls and group calls (beta), location map previews, screenshot tool, My Documents storage, and a Material 3 Expressive interface. Free &amp; open-source (AppImage, .deb, RPM, Snap, Flatpak, Nix)."
+    content="Chat+ — ứng dụng nhắn tin native viết bằng C++17 &amp; Qt 6.8 QML AOT cho Zalo trên Linux (~25–27 MB đóng gói kèm sẵn Qt 6.8.3 LTS, chỉ ~40–65 MB RAM). Khởi động tức thì, đồ họa 60 FPS mượt mà, tìm kiếm tiếng Việt siêu tốc, đồng bộ lịch sử mã hóa từ điện thoại, gọi thoại/video 1-1 và gọi nhóm (thử nghiệm), xem trước bản đồ vị trí, chụp màn hình, kho My Documents và giao diện Material 3 Expressive. Mã nguồn mở hoàn toàn (AppImage, .deb, RPM, Snap, Flatpak, Nix).">
+  <link rel="canonical" href="https://zalos.pages.dev/">
+  <link rel="icon" type="image/svg+xml"
+    href="https://raw.githubusercontent.com/cpfriend1721994/zalos/main/assets/icons/zalos.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet">
+  <style>
+    @layer reset, tokens, base, layout, components, utilities;
+
+    @layer reset {
+
+      body,
+      h1,
+      h2,
+      h3,
+      h4,
+      p,
+      ul,
+      ol,
+      dl,
+      dd,
+      figure,
+      pre,
+      blockquote {
+        margin: 0;
+      }
+
+      ul[role="list"],
+      ol[role="list"] {
+        list-style: none;
+        padding: 0;
+      }
+
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+
+      table {
+        border-collapse: collapse;
+        inline-size: 100%;
+      }
+    }
+
+    @layer tokens {
+      :root {
+        --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+        --bg-canvas-light: #FAFAFA;
+        --bg-canvas-dark: #090A0F;
+        --bg-surface-light: #FFFFFF;
+        --bg-surface-dark: #10121A;
+        --bg-subtle-light: #F3F4F6;
+        --bg-subtle-dark: #161923;
+        --bg-elevated-light: #FFFFFF;
+        --bg-elevated-dark: #181B26;
+
+        --text-primary-light: #0F172A;
+        --text-primary-dark: #F1F5F9;
+        --text-secondary-light: #475569;
+        --text-secondary-dark: #94A3B8;
+        --text-muted-light: #64748B;
+        --text-muted-dark: #64748B;
+
+        --border-hairline-light: #E2E8F0;
+        --border-hairline-dark: #1E2330;
+        --border-strong-light: #CBD5E1;
+        --border-strong-dark: #2A3142;
+
+        --brand-light: #0068FF;
+        --brand-dark: #2B82FF;
+        --brand-hover-light: #0052CC;
+        --brand-hover-dark: #4793FF;
+        --brand-tint-light: #EBF3FF;
+        --brand-tint-dark: rgba(43, 130, 255, 0.14);
+
+        --ok-light: #059669;
+        --ok-dark: #34D399;
+        --warn-light: #D97706;
+        --warn-dark: #FBBF24;
+
+        --bg-canvas: var(--bg-canvas-light);
+        --bg-surface: var(--bg-surface-light);
+        --bg-subtle: var(--bg-subtle-light);
+        --bg-elevated: var(--bg-elevated-light);
+        --text-primary: var(--text-primary-light);
+        --text-secondary: var(--text-secondary-light);
+        --text-muted: var(--text-muted-light);
+        --border-hairline: var(--border-hairline-light);
+        --border-strong: var(--border-strong-light);
+        --brand: var(--brand-light);
+        --brand-hover: var(--brand-hover-light);
+        --brand-tint: var(--brand-tint-light);
+        --status-ok: var(--ok-light);
+        --status-warn: var(--warn-light);
+
+        @media (prefers-color-scheme: dark) {
+          --bg-canvas: var(--bg-canvas-dark);
+          --bg-surface: var(--bg-surface-dark);
+          --bg-subtle: var(--bg-subtle-dark);
+          --bg-elevated: var(--bg-elevated-dark);
+          --text-primary: var(--text-primary-dark);
+          --text-secondary: var(--text-secondary-dark);
+          --text-muted: var(--text-muted-dark);
+          --border-hairline: var(--border-hairline-dark);
+          --border-strong: var(--border-strong-dark);
+          --brand: var(--brand-dark);
+          --brand-hover: var(--brand-hover-dark);
+          --brand-tint: var(--brand-tint-dark);
+          --status-ok: var(--ok-dark);
+          --status-warn: var(--warn-dark);
+        }
+
+        @supports (color: light-dark(white, black)) {
+          --bg-canvas: light-dark(var(--bg-canvas-light), var(--bg-canvas-dark));
+          --bg-surface: light-dark(var(--bg-surface-light), var(--bg-surface-dark));
+          --bg-subtle: light-dark(var(--bg-subtle-light), var(--bg-subtle-dark));
+          --bg-elevated: light-dark(var(--bg-elevated-light), var(--bg-elevated-dark));
+          --text-primary: light-dark(var(--text-primary-light), var(--text-primary-dark));
+          --text-secondary: light-dark(var(--text-secondary-light), var(--text-secondary-dark));
+          --text-muted: light-dark(var(--text-muted-light), var(--text-muted-dark));
+          --border-hairline: light-dark(var(--border-hairline-light), var(--border-hairline-dark));
+          --border-strong: light-dark(var(--border-strong-light), var(--border-strong-dark));
+          --brand: light-dark(var(--brand-light), var(--brand-dark));
+          --brand-hover: light-dark(var(--brand-hover-light), var(--brand-hover-dark));
+          --brand-tint: light-dark(var(--brand-tint-light), var(--brand-tint-dark));
+          --status-ok: light-dark(var(--ok-light), var(--ok-dark));
+          --status-warn: light-dark(var(--warn-light), var(--warn-dark));
+        }
+
+        color-scheme: light dark;
+        accent-color: var(--brand);
+
+        &:has(> head > meta[name="color-scheme"][content="dark"]) {
+          color-scheme: dark;
+          --bg-canvas: var(--bg-canvas-dark);
+          --bg-surface: var(--bg-surface-dark);
+          --bg-subtle: var(--bg-subtle-dark);
+          --bg-elevated: var(--bg-elevated-dark);
+          --text-primary: var(--text-primary-dark);
+          --text-secondary: var(--text-secondary-dark);
+          --text-muted: var(--text-muted-dark);
+          --border-hairline: var(--border-hairline-dark);
+          --border-strong: var(--border-strong-dark);
+          --brand: var(--brand-dark);
+          --brand-hover: var(--brand-hover-dark);
+          --brand-tint: var(--brand-tint-dark);
+          --status-ok: var(--ok-dark);
+          --status-warn: var(--warn-dark);
+        }
+
+        &:has(> head > meta[name="color-scheme"][content="light"]) {
+          color-scheme: light;
+          --bg-canvas: var(--bg-canvas-light);
+          --bg-surface: var(--bg-surface-light);
+          --bg-subtle: var(--bg-subtle-light);
+          --bg-elevated: var(--bg-elevated-light);
+          --text-primary: var(--text-primary-light);
+          --text-secondary: var(--text-secondary-light);
+          --text-muted: var(--text-muted-light);
+          --border-hairline: var(--border-hairline-light);
+          --border-strong: var(--border-strong-light);
+          --brand: var(--brand-light);
+          --brand-hover: var(--brand-hover-light);
+          --brand-tint: var(--brand-tint-light);
+          --status-ok: var(--ok-light);
+          --status-warn: var(--warn-light);
+        }
+      }
+    }
+
+    @layer base {
+      html {
+        font-family: var(--font-sans);
+        background-color: var(--bg-canvas);
+        color: var(--text-primary);
+        line-height: 1.6;
+        scroll-behavior: smooth;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      code,
+      pre,
+      kbd,
+      samp {
+        font-family: var(--font-mono);
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      :where(a:any-link, button, summary, [tabindex="0"]):focus-visible {
+        outline: 2px solid var(--brand);
+        outline-offset: 2px;
+      }
+
+      .visually-hidden:where(:not(:focus-within, :active)) {
+        position: absolute !important;
+        clip-path: inset(50%) !important;
+        overflow: hidden !important;
+        inline-size: 1px !important;
+        block-size: 1px !important;
+        margin: -1px !important;
+        padding: 0 !important;
+        border: 0 !important;
+        white-space: nowrap !important;
+      }
+
+      .skip-link:focus-visible {
+        position: fixed;
+        inset-block-start: 0.75rem;
+        inset-inline-start: 0.75rem;
+        z-index: 100;
+        padding: 0.5rem 1rem;
+        background: var(--bg-surface);
+        border: 1px solid var(--brand);
+        border-radius: 6px;
+        font-weight: 600;
+        font-size: 0.875rem;
+      }
+    }
+
+    @layer layout {
+      .container {
+        max-inline-size: 1160px;
+        margin-inline: auto;
+        padding-inline: 1.5rem;
+      }
+
+      .section {
+        padding-block: 4.5rem;
+        border-block-start: 1px solid var(--border-hairline);
+      }
+
+      .section-header {
+        margin-block-end: 2.5rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+
+      .section-eyebrow {
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--brand);
+      }
+
+      .section-title {
+        font-size: clamp(1.5rem, 2.5vw, 2rem);
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        line-height: 1.25;
+      }
+
+      .section-desc {
+        color: var(--text-secondary);
+        max-inline-size: 68ch;
+        font-size: 1rem;
+      }
+    }
+
+    @layer components {
+
+      .site-header {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 40;
+        background-color: color-mix(in srgb, var(--bg-canvas) 88%, transparent);
+        backdrop-filter: blur(10px);
+        border-block-end: 1px solid var(--border-hairline);
+      }
+
+      .header-inner {
+        block-size: 3.75rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+      }
+
+      .brand-lockup {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.625rem;
+        font-weight: 700;
+        font-size: 1.0625rem;
+        letter-spacing: -0.02em;
+      }
+
+      .brand-logo {
+        inline-size: 1.75rem;
+        block-size: 1.75rem;
+        border-radius: 50%;
+        flex-shrink: 0;
+      }
+
+      .version-pill {
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        font-weight: 500;
+        padding: 0.125rem 0.5rem;
+        border-radius: 4px;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border-hairline);
+        color: var(--text-secondary);
+      }
+
+      .nav-links {
+        display: none;
+        align-items: center;
+        gap: 1.5rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: var(--text-secondary);
+      }
+
+      @media (min-width: 820px) {
+        .nav-links {
+          display: flex;
+        }
+      }
+
+      .nav-links a:hover {
+        color: var(--text-primary);
+      }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      .icon-btn {
+        box-sizing: border-box;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-inline-size: 2.25rem;
+        min-block-size: 2.25rem;
+        padding: 0.375rem 0.625rem;
+        border-radius: 6px;
+        border: 1px solid var(--border-hairline);
+        background: var(--bg-surface);
+        color: var(--text-secondary);
+        cursor: pointer;
+        font-size: 0.8125rem;
+        font-weight: 500;
+        gap: 0.375rem;
+        transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+      }
+
+      .icon-btn:hover {
+        border-color: var(--border-strong);
+        color: var(--text-primary);
+        background: var(--bg-subtle);
+      }
+
+      .icon-btn svg {
+        inline-size: 1rem;
+        block-size: 1rem;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.75;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .lang-switch {
+        display: inline-flex;
+        align-items: center;
+        border: 1px solid var(--border-hairline);
+        border-radius: 6px;
+        background: var(--bg-surface);
+        overflow: hidden;
+      }
+
+      .lang-btn {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: var(--text-secondary);
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        padding: 0.4rem 0.55rem;
+        cursor: pointer;
+        transition: background-color 0.15s ease, color 0.15s ease;
+      }
+
+      .lang-btn:hover {
+        color: var(--text-primary);
+      }
+
+      .lang-btn[aria-pressed="true"] {
+        background: var(--brand-tint);
+        color: var(--brand);
+      }
+
+      .theme-toggle-btn .i-sun {
+        display: none;
+      }
+
+      .theme-toggle-btn .i-moon {
+        display: inline-flex;
+      }
+
+      .theme-toggle-btn[data-mode="dark"] .i-sun {
+        display: inline-flex;
+      }
+
+      .theme-toggle-btn[data-mode="dark"] .i-moon {
+        display: none;
+      }
+
+      @media (max-width: 420px) {
+        .header-inner {
+          gap: 0.5rem;
+        }
+
+        .brand-lockup .version-pill {
+          display: none;
+        }
+      }
+
+      .hero {
+        padding-block: 4rem 3.5rem;
+      }
+
+      .hero-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 2.75rem;
+        align-items: center;
+      }
+
+      @media (min-width: 980px) {
+        .hero-grid {
+          grid-template-columns: 1.05fr 0.95fr;
+          gap: 3rem;
+        }
+      }
+
+      .hero-meta {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        color: var(--text-secondary);
+        padding: 0.25rem 0.625rem;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-hairline);
+        border-radius: 4px;
+        margin-block-end: 1.25rem;
+      }
+
+      .status-dot {
+        inline-size: 0.5rem;
+        block-size: 0.5rem;
+        border-radius: 50%;
+        background-color: var(--status-ok);
+      }
+
+      .hero-title {
+        font-size: clamp(2.125rem, 4vw, 3.125rem);
+        font-weight: 700;
+        letter-spacing: -0.035em;
+        line-height: 1.12;
+        margin-block-end: 1.25rem;
+      }
+
+      .hero-lead {
+        font-size: 1.0625rem;
+        color: var(--text-secondary);
+        margin-block-end: 1.75rem;
+        max-inline-size: 58ch;
+      }
+
+      .hero-lead strong {
+        color: var(--text-primary);
+        font-weight: 600;
+      }
+
+      .hero-cta-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem;
+        margin-block-end: 1.75rem;
+      }
+
+      .btn-primary {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.6875rem 1.25rem;
+        border-radius: 6px;
+        background-color: var(--brand);
+        color: #FFFFFF;
+        font-weight: 600;
+        font-size: 0.9375rem;
+        border: 1px solid transparent;
+        transition: background-color 0.15s ease;
+      }
+
+      .btn-primary:hover {
+        background-color: var(--brand-hover);
+      }
+
+      .btn-secondary {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.6875rem 1.125rem;
+        border-radius: 6px;
+        background-color: var(--bg-surface);
+        color: var(--text-primary);
+        font-weight: 500;
+        font-size: 0.9375rem;
+        border: 1px solid var(--border-strong);
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+      }
+
+      .btn-secondary:hover {
+        background-color: var(--bg-subtle);
+      }
+
+      .btn-primary svg,
+      .btn-secondary svg {
+        inline-size: 1.0625rem;
+        block-size: 1.0625rem;
+        stroke: currentColor;
+        stroke-width: 2;
+        fill: none;
+      }
+
+      .hero-specs {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem 1.5rem;
+        padding-block-start: 1.25rem;
+        border-block-start: 1px solid var(--border-hairline);
+      }
+
+      .spec-item {
+        flex: 0 0 auto;
+      }
+
+      .spec-item dt {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+        white-space: nowrap;
+      }
+
+      .spec-item dd {
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--text-primary);
+        margin-block-start: 0.125rem;
+        white-space: nowrap;
+      }
+
+      .app-preview {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-strong);
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.18);
+        font-size: 0.8125rem;
+        user-select: none;
+      }
+
+      .app-shot {
+        display: block;
+        inline-size: 100%;
+        block-size: auto;
+        background: #FFFFFF;
+      }
+
+      .app-shot-stack {
+        position: relative;
+      }
+
+      .app-shot-dark {
+        position: absolute;
+        inset: 0;
+        inline-size: 100%;
+        block-size: 100%;
+        opacity: 0;
+        transition: opacity 0.6s ease;
+        background: #17181C;
+      }
+
+      .app-preview[data-shot="dark"] .app-shot-dark {
+        opacity: 1;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .app-shot-dark {
+          transition: none;
+        }
+      }
+
+      .app-titlebar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.5rem 0.875rem;
+        background: var(--bg-subtle);
+        border-block-end: 1px solid var(--border-hairline);
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        color: var(--text-secondary);
+      }
+
+      .titlebar-tags {
+        display: flex;
+        align-items: center;
+        gap: 0.375rem;
+      }
+
+      .titlebar-tag {
+        padding: 0.0625rem 0.375rem;
+        border-radius: 3px;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-hairline);
+        font-size: 0.6875rem;
+      }
+
+      .window-controls {
+        display: flex;
+        gap: 0.375rem;
+      }
+
+      .win-dot {
+        inline-size: 0.625rem;
+        block-size: 0.625rem;
+        border-radius: 50%;
+        border: 1px solid var(--border-strong);
+      }
+
+      .app-body {
+        display: grid;
+        grid-template-columns: 44px 190px 1fr;
+        min-block-size: 340px;
+      }
+
+      @media (max-width: 540px) {
+        .app-body {
+          grid-template-columns: 40px 1fr;
+        }
+
+        .app-convlist {
+          display: none;
+        }
+      }
+
+      .app-rail {
+        background: #005AE0;
+        color: #FFFFFF;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding-block: 0.75rem;
+        gap: 0.625rem;
+      }
+
+      .rail-avatar {
+        inline-size: 1.75rem;
+        block-size: 1.75rem;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.22);
+        border: 1.5px solid rgba(255, 255, 255, 0.7);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 0.75rem;
+        margin-block-end: 0.25rem;
+      }
+
+      .rail-item {
+        inline-size: 2rem;
+        block-size: 2rem;
+        border-radius: 6px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.625rem;
+        opacity: 0.78;
+        gap: 2px;
+      }
+
+      .rail-item.active {
+        background: rgba(255, 255, 255, 0.18);
+        opacity: 1;
+        font-weight: 600;
+      }
+
+      .rail-folder-tag {
+        inline-size: 0.375rem;
+        block-size: 0.375rem;
+        border-radius: 50%;
+      }
+
+      .app-convlist {
+        border-inline-end: 1px solid var(--border-hairline);
+        display: flex;
+        flex-direction: column;
+      }
+
+      .conv-search {
+        margin: 0.625rem;
+        padding: 0.375rem 0.5rem;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border-hairline);
+        border-radius: 4px;
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .conv-item {
+        padding: 0.5rem 0.625rem;
+        border-block-end: 1px solid var(--border-hairline);
+        display: flex;
+        flex-direction: column;
+        gap: 0.125rem;
+      }
+
+      .conv-item.active {
+        background: var(--brand-tint);
+      }
+
+      .conv-row-top {
+        display: flex;
+        justify-content: space-between;
+        font-weight: 600;
+        font-size: 0.75rem;
+      }
+
+      .conv-preview {
+        font-size: 0.6875rem;
+        color: var(--text-secondary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .app-chat {
+        display: flex;
+        flex-direction: column;
+        background: var(--bg-canvas);
+      }
+
+      .chat-header {
+        padding: 0.5rem 0.875rem;
+        background: var(--bg-surface);
+        border-block-end: 1px solid var(--border-hairline);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .chat-header-title {
+        font-weight: 600;
+        font-size: 0.8125rem;
+      }
+
+      .chat-header-sub {
+        font-size: 0.6875rem;
+        color: var(--text-muted);
+      }
+
+      .peeking-banner {
+        padding: 0.25rem 0.875rem;
+        background: var(--brand-tint);
+        border-block-end: 1px solid var(--border-hairline);
+        color: var(--brand);
+        font-size: 0.6875rem;
+        font-weight: 500;
+        display: flex;
+        justify-content: space-between;
+      }
+
+      .chat-messages {
+        padding: 0.75rem 0.875rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        flex: 1;
+      }
+
+      .msg-bubble {
+        max-inline-size: 84%;
+        padding: 0.5rem 0.6875rem;
+        border-radius: 6px;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-hairline);
+        font-size: 0.75rem;
+        line-height: 1.45;
+      }
+
+      .msg-bubble.self {
+        align-self: flex-end;
+        background: var(--brand-tint);
+        border-color: color-mix(in srgb, var(--brand) 28%, var(--border-hairline));
+      }
+
+      .msg-quote {
+        border-inline-start: 2px solid var(--brand);
+        padding-inline-start: 0.5rem;
+        margin-block-end: 0.25rem;
+        font-size: 0.6875rem;
+        color: var(--text-secondary);
+      }
+
+      .msg-meta {
+        margin-block-start: 0.25rem;
+        font-family: var(--font-mono);
+        font-size: 0.625rem;
+        color: var(--text-muted);
+        display: flex;
+        justify-content: space-between;
+        gap: 0.5rem;
+      }
+
+      .chat-composer {
+        padding: 0.5rem 0.875rem;
+        background: var(--bg-surface);
+        border-block-start: 1px solid var(--border-hairline);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.75rem;
+        color: var(--text-muted);
+      }
+
+      .pillars-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1px;
+        background: var(--border-hairline);
+        border: 1px solid var(--border-hairline);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+
+      @media (min-width: 768px) {
+        .pillars-grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+
+      @media (min-width: 1040px) {
+        .pillars-grid {
+          grid-template-columns: repeat(3, 1fr);
+        }
+      }
+
+      .pillar-card {
+        background: var(--bg-surface);
+        padding: 1.75rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+      }
+
+      .pillar-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+
+      .pillar-tag {
+        font-family: var(--font-mono);
+        font-size: 0.6875rem;
+        font-weight: 600;
+        padding: 0.125rem 0.5rem;
+        border-radius: 4px;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border-hairline);
+        color: var(--text-secondary);
+      }
+
+      .pillar-title {
+        font-size: 1.125rem;
+        font-weight: 700;
+        letter-spacing: -0.015em;
+      }
+
+      .pillar-desc {
+        font-size: 0.875rem;
+        color: var(--text-secondary);
+      }
+
+      .pillar-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 0.625rem;
+        font-size: 0.84375rem;
+        color: var(--text-secondary);
+        border-block-start: 1px solid var(--border-hairline);
+        padding-block-start: 1rem;
+      }
+
+      .pillar-list li {
+        position: relative;
+        padding-inline-start: 1.25rem;
+        line-height: 1.55;
+      }
+
+      .pillar-list li::before {
+        content: "—";
+        position: absolute;
+        inset-inline-start: 0;
+        font-family: var(--font-mono);
+        color: var(--brand);
+        font-weight: 600;
+      }
+
+      .pillar-list strong {
+        color: var(--text-primary);
+        font-weight: 600;
+      }
+
+      .table-wrap {
+        overflow-x: auto;
+        border: 1px solid var(--border-hairline);
+        border-radius: 8px;
+        background: var(--bg-surface);
+      }
+
+      .bench-table th,
+      .bench-table td {
+        padding: 0.875rem 1.125rem;
+        text-align: start;
+        border-block-end: 1px solid var(--border-hairline);
+        font-size: 0.875rem;
+      }
+
+      .bench-table thead th {
+        background: var(--bg-subtle);
+        font-weight: 600;
+        color: var(--text-primary);
+        font-size: 0.8125rem;
+      }
+
+      .bench-table tbody tr:last-child th,
+      .bench-table tbody tr:last-child td {
+        border-block-end: none;
+      }
+
+      .bench-table tbody th {
+        font-weight: 600;
+        color: var(--text-primary);
+        inline-size: 28%;
+      }
+
+      .col-highlight {
+        background: color-mix(in srgb, var(--brand-tint) 45%, transparent);
+        font-weight: 500;
+      }
+
+      .mono-val {
+        font-family: var(--font-mono);
+        font-size: 0.8125rem;
+      }
+
+      .install-layout {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 2rem;
+      }
+
+      .terminal-box {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-strong);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+
+      .tab-bar {
+        display: flex;
+        flex-wrap: wrap;
+        border-block-end: 1px solid var(--border-hairline);
+        background: var(--bg-subtle);
+      }
+
+      .tab-btn {
+        padding: 0.75rem 1.125rem;
+        border: none;
+        border-block-end: 2px solid transparent;
+        background: transparent;
+        font-size: 0.84375rem;
+        font-weight: 600;
+        color: var(--text-secondary);
+        cursor: pointer;
+        transition: color 0.15s ease, background-color 0.15s ease;
+      }
+
+      .tab-btn:hover {
+        color: var(--text-primary);
+      }
+
+      .tab-btn[aria-selected="true"] {
+        color: var(--brand);
+        border-block-end-color: var(--brand);
+        background: var(--bg-surface);
+      }
+
+      .tab-panel {
+        padding: 1.5rem;
+      }
+
+      .tab-panel[hidden] {
+        display: none;
+      }
+
+      .code-block-wrap {
+        position: relative;
+        margin-block-start: 0.75rem;
+      }
+
+      .code-pre {
+        color-scheme: dark;
+        background: #0B0D13;
+        color: #E2E8F0;
+        padding: 1rem 1.125rem;
+        padding-inline-end: 4.5rem;
+        border-radius: 6px;
+        border: 1px solid #1E2433;
+        overflow-x: auto;
+        font-size: 0.8125rem;
+        line-height: 1.65;
+      }
+
+      .copy-btn {
+        position: absolute;
+        inset-block-start: 0.625rem;
+        inset-inline-end: 0.625rem;
+        padding: 0.25rem 0.5rem;
+        font-family: var(--font-mono);
+        font-size: 0.6875rem;
+        border-radius: 4px;
+        border: 1px solid #2E3648;
+        background: #161A24;
+        color: #CBD5E1;
+        cursor: pointer;
+      }
+
+      .copy-btn:hover {
+        background: #222836;
+        color: #FFFFFF;
+      }
+
+      .aside-card {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-hairline);
+        border-radius: 8px;
+        padding: 1.5rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        font-size: 0.875rem;
+      }
+
+      .aside-card h3 {
+        font-size: 0.9375rem;
+        font-weight: 700;
+      }
+
+      .inline-code {
+        font-family: var(--font-mono);
+        font-size: 0.78125rem;
+        padding: 0.125rem 0.375rem;
+        border-radius: 4px;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border-hairline);
+      }
+
+      .scope-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1rem;
+      }
+
+      @media (min-width: 768px) {
+        .scope-grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+
+      .scope-box {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-hairline);
+        border-radius: 8px;
+        padding: 1.25rem 1.5rem;
+      }
+
+      .scope-box h3 {
+        font-size: 0.9375rem;
+        font-weight: 700;
+        margin-block-end: 0.75rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      .scope-box ul {
+        margin: 0;
+        padding-inline-start: 1.125rem;
+        color: var(--text-secondary);
+        font-size: 0.84375rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.375rem;
+      }
+
+      .site-footer {
+        padding-block: 3rem;
+        border-block-start: 1px solid var(--border-hairline);
+        font-size: 0.8125rem;
+        color: var(--text-secondary);
+      }
+
+      .footer-inner {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        justify-content: space-between;
+      }
+
+      @media (min-width: 768px) {
+        .footer-inner {
+          flex-direction: row;
+          align-items: center;
+        }
+      }
+
+      .footer-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.25rem;
+      }
+
+      .footer-links a:hover {
+        color: var(--text-primary);
+        text-decoration: underline;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <a href="#main-content" class="skip-link visually-hidden" data-en="Skip to main content">Chuyển tới nội dung chính</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#" class="brand-lockup">
+        <img src="https://raw.githubusercontent.com/cpfriend1721994/zalos/main/assets/icons/zalos.svg"
+          alt="Biểu tượng Chat+" data-en-alt="Chat+ logo" class="brand-logo" width="28" height="28">
+        <span>Chat+</span>
+        <span class="version-pill">v1.3.1</span>
+      </a>
+
+      <nav aria-label="Điều hướng chính" data-en-aria="Main navigation">
+        <ul class="nav-links" role="list">
+          <li><a href="#features" data-en="Features">Tính năng</a></li>
+          <li><a href="#architecture" data-en="Performance">Hiệu năng</a></li>
+          <li><a href="#install" data-en="Install">Cài đặt</a></li>
+          <li><a href="#scope" data-en="Support">Hỗ trợ</a></li>
+        </ul>
+      </nav>
+
+      <div class="header-actions">
+        <div class="lang-switch" role="group" aria-label="Ngôn ngữ hiển thị" data-en-aria="Display language">
+          <button type="button" class="lang-btn" data-lang="vi" aria-pressed="true">VI</button>
+          <button type="button" class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
+        </div>
+
+        <button type="button" id="themeToggle" class="icon-btn theme-toggle-btn" aria-label="Chọn giao diện sáng/tối"
+          data-en-aria="Toggle light/dark theme">
+          <svg class="i-moon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+          <svg class="i-sun" aria-hidden="true" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path
+              d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41">
+            </path>
+          </svg>
+        </button>
+
+        <a href="https://github.com/cpfriend1721994/zalos" target="_blank" rel="noopener" class="icon-btn"
+          aria-label="Mã nguồn trên GitHub" data-en-aria="Source code on GitHub">
+          <svg aria-hidden="true" viewBox="0 0 24 24" style="fill: currentColor; stroke: none;">
+            <path
+              d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
+          </svg>
+          <span>GitHub</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="hero-meta">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span data-en="High-Performance · Bundled Qt 6.8 LTS · QML AOT">Hiệu năng cao · Qt 6.8 LTS tích hợp · QML AOT</span>
+          </div>
+          <h1 class="hero-title" tabindex="-1" data-en="A lightweight native Qt6 client for Zalo on Linux.">
+            Ứng dụng Zalo Desktop cho Linux — Qt6 Native, siêu nhẹ.
+          </h1>
+          <p class="hero-lead"
+            data-en="<strong>Chat+</strong> is an open-source desktop client built in <strong>C++17 and Qt 6 QML</strong>, with smooth 60 FPS graphics, instant launch, and a tiny 40–65 MB RAM footprint.">
+            <strong>Chat+</strong> là ứng dụng mã nguồn mở xây dựng bằng <strong>C++17 và Qt 6 QML</strong>, với giao diện 60 FPS mượt mà, khởi động tức thì và mức tiêu thụ RAM tối giản chỉ 40–65 MB.
+          </p>
+
+          <div class="hero-cta-row">
+            <a href="https://github.com/cpfriend1721994/zalos/releases/latest" class="btn-primary">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
+              </svg>
+              <span data-en="Download release v1.3.1">Tải bản phát hành v1.3.1</span>
+            </a>
+            <a href="#install" class="btn-secondary">
+              <span data-en="Installation guide">Hướng dẫn cài đặt</span>
+            </a>
+          </div>
+
+        </div>
+
+        <figure class="app-preview" data-shot="light"
+          aria-label="Giao diện ứng dụng Chat+ trên Linux — chế độ sáng và tối"
+          data-en-aria="Chat+ app interface on Linux — light and dark themes">
+          <div class="app-titlebar">
+            <div class="titlebar-tags">
+              <span>Chat+</span>
+            </div>
+            <div class="window-controls" aria-hidden="true">
+              <span class="win-dot"></span>
+              <span class="win-dot"></span>
+              <span class="win-dot"></span>
+            </div>
+          </div>
+          <div class="app-shot-stack">
+            <img class="app-shot" src="assets/app-ui-light.png" width="1280" height="800" loading="eager"
+              data-en-alt="Chat+ in light theme: blue navigation rail on the left with messages, My Documents, contacts, screenshot and settings; conversation list; and active chat with group/1-1 call controls, PDF attachment, contact card, photo and full composer bar."
+              alt="Chat+ ở chế độ sáng: thanh điều hướng xanh bên trái với tin nhắn, My Documents, danh bạ, chụp màn hình và cài đặt; danh sách hội thoại; cùng khung chat với nút gọi thoại/video 1-1 và nhóm, tệp PDF, danh thiếp, ảnh chụp và thanh soạn thảo đầy đủ.">
+            <img class="app-shot app-shot-dark" src="assets/app-ui-dark.png" width="1280" height="800" loading="eager"
+              data-en-alt="The same Chat+ interface in dark theme: near-black surfaces with light text, navigation rail with all core utilities, group/1-1 call buttons, conversation list and composer bar."
+              alt="Chat+ ở chế độ tối: cùng màn hình ứng dụng với giao diện tối, chữ sáng, thanh điều hướng đầy đủ tiện ích cốt lõi, nút gọi nhóm/1-1, danh sách hội thoại và thanh soạn thảo.">
+          </div>
+        </figure>
+
+        <dl class="hero-specs">
+          <div class="spec-item">
+            <dt data-en="RAM usage">Bộ nhớ RAM</dt>
+            <dd>~40–65 MB</dd>
+          </div>
+          <div class="spec-item">
+            <dt data-en="Package size">Dung lượng gói</dt>
+            <dd>~25–27 MB (Qt 6.8)</dd>
+          </div>
+          <div class="spec-item">
+            <dt data-en="Cold launch &amp; FPS">Khởi động &amp; FPS</dt>
+            <dd>&lt; 0.5s · 60 FPS</dd>
+          </div>
+          <div class="spec-item">
+            <dt data-en="Packaging">Đóng gói</dt>
+            <dd>deb · RPM · Snap · Flatpak · AppImage · Nix</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-eyebrow" data-en="Core features">Tính năng cốt lõi</span>
+          <h2 class="section-title" data-en="Curated, practical value for Linux users">Chọn lọc những giá trị thực tế
+            cho người dùng Linux</h2>
+          <p class="section-desc"
+            data-en="Beyond a full Zalo desktop experience, Chat+ fixes the pain points Linux users know well: heavy resource use, Vietnamese input, privacy and conversation organization.">
+            Không chỉ tái hiện đầy đủ giao thức Zalo trên máy tính, Chat+ còn giải quyết triệt để các điểm yếu về tài
+            nguyên, bộ gõ tiếng Việt, quyền riêng tư và tổ chức hội thoại.
+          </p>
+        </div>
+
+        <div class="pillars-grid">
+          <article class="pillar-card">
+            <div class="pillar-head">
+              <h3 class="pillar-title" data-en="Performance &amp; lightweight">Hiệu năng &amp; Siêu nhẹ</h3>
+              <span class="pillar-tag">Engine</span>
+            </div>
+            <p class="pillar-desc"
+              data-en="Drops the bulky 200+ MB Electron engine in favour of AOT-compiled native C++ &amp; QML on bundled Qt 6.8.3 LTS (~25 MB .deb, ~27 MB RPM, ~27 MB AppImage) with zero system Qt version mismatch and smooth 60 FPS graphics.">
+              Thoát khỏi bộ máy Electron cồng kềnh hàng trăm MB, Chat+ biên dịch sẵn C++/QML AOT trên nền Qt 6.8.3 LTS tích hợp (~25 MB .deb, ~27 MB RPM, ~27 MB AppImage) — chạy đồng nhất mọi distro, không phụ thuộc phiên bản Qt hệ thống và mượt 60 FPS.
+            </p>
+            <ul class="pillar-list" role="list">
+              <li
+                data-en="<strong>Ultra-lightweight footprint:</strong> consumes only ~40–65 MB RAM (saving &gt;90%), releasing idle threads, GPU scene-graph textures and heap memory when hidden to tray.">
+                <strong>Dung lượng &amp; RAM siêu tối giản:</strong> chỉ tiêu thụ ~40–65 MB RAM (tiết kiệm hơn 90%), tự giải phóng hội thoại nhàn rỗi, scene-graph GPU và bộ nhớ đệm khi ẩn xuống khay.
+              </li>
+              <li
+                data-en="<strong>Blazing 60 FPS &amp; smart idle pause:</strong> native Qt Quick scenegraph renders at smooth 60 FPS while automatically pausing hidden stickers, animations and background polling.">
+                <strong>Đồ họa 60 FPS &amp; Tạm dừng thông minh:</strong> Qt Quick Scenegraph kết xuất 60 FPS sắc nét và tự động tạm dừng sticker động, vòng lặp khi cửa sổ ẩn.
+              </li>
+              <li
+                data-en="<strong>Sub-second launch &amp; reconnect:</strong> starts in under 0.5s and recovers real-time WebSocket connections instantly after waking from sleep or switching Wi-Fi.">
+                <strong>Khởi động &amp; Tái kết nối tức thì:</strong> mở ứng dụng trong chưa đầy 0,5 giây, tự khôi phục kết nối WebSocket ngay khi mở nắp máy hoặc đổi Wi-Fi.
+              </li>
+            </ul>
+          </article>
+
+          <article class="pillar-card">
+            <div class="pillar-head">
+              <h3 class="pillar-title" data-en="Offline &amp; history sync">Ngoại tuyến &amp; Đồng bộ lịch sử</h3>
+              <span class="pillar-tag">Storage</span>
+            </div>
+            <p class="pillar-desc"
+              data-en="Open the app and see every conversation instantly without waiting for the network, and pull your full history from your phone onto your computer.">
+              Mở ứng dụng là thấy ngay toàn bộ hội thoại mà không cần chờ mạng kết nối, đồng thời hỗ trợ kéo toàn bộ
+              lịch sử từ điện thoại sang máy tính.
+            </p>
+            <ul class="pillar-list" role="list">
+              <li
+                data-en="<strong>Durable offline storage:</strong> keeps every received message on your machine, so the app opens instantly even with no network.">
+                <strong>Lưu trữ ngoại tuyến bền vững:</strong> giữ toàn bộ tin nhắn ngay trên máy, mở app là thấy không
+                cần chờ mạng.
+              </li>
+              <li
+                data-en="<strong>Instant search:</strong> look up messages and contacts in real time, matching Vietnamese with or without diacritics.">
+                <strong>Tìm kiếm siêu tốc:</strong> tra cứu tin nhắn và danh bạ theo thời gian thực, hỗ trợ tiếng Việt
+                có dấu lẫn không dấu.
+              </li>
+              <li
+                data-en="<strong>Phone history sync (beta):</strong> streams and decrypts your encrypted mobile backup on background threads without blocking the UI or spiking memory; supports sync v1 and automatic fallback to v2 when v1 is unavailable.">
+                <strong>Đồng bộ lịch sử từ điện thoại (thử nghiệm):</strong> tải và giải mã theo luồng (streaming) bản sao lưu mã hóa ngay trên luồng nền, không gây khựng giao diện hay tốn nhiều RAM; đồng bộ v1 và tự động chuyển sang v2 khi v1 không dùng được.
+              </li>
+            </ul>
+          </article>
+
+          <article class="pillar-card">
+            <div class="pillar-head">
+              <h3 class="pillar-title" data-en="Security &amp; privacy">Bảo mật &amp; Quyền riêng tư</h3>
+              <span class="pillar-tag">Privacy</span>
+            </div>
+            <p class="pillar-desc"
+              data-en="A toolkit to guard your screen and control your presence when working in an office or a public space.">
+              Bộ công cụ bảo vệ màn hình và kiểm soát trạng thái hoạt động khi làm việc ở văn phòng hoặc không gian công
+              cộng.
+            </p>
+            <ul class="pillar-list" role="list">
+              <li
+                data-en="<strong>Anti-peek (<code>Ctrl+Shift+H</code>):</strong> blurs message content until you hover, and hides sender names in system notifications.">
+                <strong>Chống nhìn lén (<code>Ctrl+Shift+H</code>):</strong> làm mờ nội dung tin nhắn cho đến khi rê
+                chuột vào và tự ẩn tên người gửi trong thông báo hệ thống.
+              </li>
+              <li
+                data-en="<strong>App lock with PIN:</strong> locks automatically when idle and hides notification content while locked.">
+                <strong>Khóa ứng dụng bằng mã PIN:</strong> tự khóa khi không sử dụng, che nội dung thông báo đẩy khi
+                đang khóa.
+              </li>
+              <li
+                data-en="<strong>PIN-protected hidden chats:</strong> Zalo-standard (unlock via PIN in the search box; no unread counts or notifications leak).">
+                <strong>Ẩn trò chuyện bằng PIN:</strong> chuẩn Zalo (mở bằng mã PIN tại ô tìm kiếm, không lộ số tin chưa
+                đọc hay thông báo hệ thống).
+              </li>
+              <li
+                data-en="<strong>Presence control:</strong> optionally block Sent receipts and Typing status, and sync privacy settings with the server.">
+                <strong>Kiểm soát trạng thái:</strong> tùy chọn chặn gửi tín hiệu "Đã xem", chặn trạng thái "Đang
+                nhập..." và đồng bộ cài đặt quyền riêng tư với máy chủ.
+              </li>
+            </ul>
+          </article>
+
+          <article class="pillar-card">
+            <div class="pillar-head">
+              <h3 class="pillar-title" data-en="Messaging &amp; media">Nhắn tin &amp; Đa phương tiện</h3>
+              <span class="pillar-tag">Messaging</span>
+            </div>
+            <p class="pillar-desc"
+              data-en="A complete modern messaging experience for daily work, from richly formatted text to large file transfers.">
+              Đầy đủ trải nghiệm nhắn tin hiện đại cho công việc hằng ngày, từ văn bản định dạng phong phú đến truyền
+              tải tệp dung lượng lớn.
+            </p>
+            <ul class="pillar-list" role="list">
+              <li
+                data-en="<strong>Text &amp; interactions:</strong> rich formatting (bold, italic, underline, colour, lists, indent), quoted replies, multi-thread forwarding, custom GIF uploads, <code>@All</code> mentions, poll options/sharing, bank cards, Zalo-style location map previews, full-width wide photos and a reaction detail panel.">
+                <strong>Văn bản &amp; tương tác:</strong> định dạng chữ (đậm, nghiêng, gạch chân, màu sắc, danh sách, thụt lề),
+                trả lời trích dẫn, chuyển tiếp nhiều hội thoại, gửi tệp GIF động, nhắc tên <code>@All</code>, thêm lựa chọn/chia sẻ bình chọn, thẻ chuyển khoản ngân hàng, thẻ xem trước bản đồ vị trí chuẩn Zalo, hiển thị trọn chiều ngang ảnh rộng và bảng chi tiết cảm xúc.
+              </li>
+              <li
+                data-en="<strong>My Documents &amp; Screenshot:</strong> instant screenshot tool (<code>Ctrl+Alt+S</code>) via native desktop tools &amp; the system portal and a built-in My Documents browser for saved photos, videos, files and links.">
+                <strong>My Documents &amp; Chụp màn hình:</strong> công cụ chụp màn hình tiện lợi (<code>Ctrl+Alt+S</code>) qua công cụ gốc của desktop &amp; cổng hệ thống và kho My Documents để xem ảnh, video, tệp và liên kết đã lưu.
+              </li>
+              <li
+                data-en="<strong>Media, voice &amp; image viewer:</strong> record and play AAC voice notes, animated WebP stickers, reliable large-file transfers and a fast image viewer with 0.25x–8x zoom and annotations.">
+                <strong>Media, Thoại &amp; Trình xem ảnh:</strong> ghi âm và phát tin nhắn thoại AAC, sticker WebP động, tải
+                tệp dung lượng lớn và trình xem ảnh phóng to 0.25x–8x kèm vẽ chú thích.
+              </li>
+            </ul>
+          </article>
+
+          <article class="pillar-card">
+            <div class="pillar-head">
+              <h3 class="pillar-title" data-en="Organization &amp; group admin">Tổ chức &amp; Quản trị nhóm</h3>
+              <span class="pillar-tag">Workflow</span>
+            </div>
+            <p class="pillar-desc"
+              data-en="Tidy up hundreds of threads with label folders, assistant tools and a full set of group-management capabilities.">
+              Sắp xếp hàng trăm luồng công việc gọn gàng với thư mục nhãn, tiện ích trợ lý và bộ công cụ quản trị nhóm đầy đủ.
+            </p>
+            <ul class="pillar-list" role="list">
+              <li
+                data-en="<strong>Instant label folders &amp; type filter:</strong> labels load from offline SQLite cache at startup as a vertical folder column above the nav rail, plus conversation filters (All / Groups / Direct / Friends / Strangers) and smart mobile history sync.">
+                <strong>Thư mục nhãn &amp; Lọc hội thoại:</strong> nhãn hội thoại nạp tức thì từ bộ nhớ đệm SQLite thành cột thư mục dọc, bộ lọc phân loại hội thoại (Tất cả / Nhóm / Cá nhân / Bạn bè / Người lạ) và gợi ý đồng bộ lịch sử từ điện thoại thông minh.
+              </li>
+              <li
+                data-en="<strong>Deep group admin:</strong> polls, reminders, pinned announcements, member approvals, co-admin roles and silent group exit.">
+                <strong>Quản trị nhóm:</strong> tạo bình chọn (Poll), nhắc hẹn (Reminder), bảng tin ghim, duyệt thành viên, phân quyền phó nhóm và rời nhóm im lặng.
+              </li>
+              <li
+                data-en="<strong>Contacts &amp; safety:</strong> 1-click voice/video/chat actions, group invite box, friend recommendations, mutual groups, safe link scan, and E2EE linked devices.">
+                <strong>Danh bạ &amp; An toàn:</strong> gọi thoại/video/nhắn tin 1 cú nhấp, quản lý lời mời nhóm, gợi ý kết bạn, nhóm chung, quét link an toàn và thiết bị liên kết E2EE.
+              </li>
+            </ul>
+          </article>
+
+          <article class="pillar-card">
+            <div class="pillar-head">
+              <h3 class="pillar-title" data-en="Linux integration &amp; calls">Hòa nhập Linux &amp; Gọi thoại/video</h3>
+              <span class="pillar-tag">Desktop</span>
+            </div>
+            <p class="pillar-desc"
+              data-en="Built on Freedesktop standards (portals, notifications, tray), running on Wayland and X11.">
+              Dựa trên các tiêu chuẩn Freedesktop (portal, thông báo, khay hệ thống), chạy trên Wayland và X11.
+            </p>
+            <ul class="pillar-list" role="list">
+              <li
+                data-en="<strong>Flexible sign-in:</strong> scan a QR code, or one-click auto-detect an active Zalo session from a Chromium-based browser profile (Chrome, Chromium, Brave, Edge, Vivaldi, Thorium) on the same machine.">
+                <strong>Đăng nhập linh hoạt:</strong> quét mã QR nhanh chóng, hoặc bấm một nút để tự
+                động nhận diện phiên Zalo đang hoạt động từ hồ sơ trình duyệt Chromium trên cùng máy (Chrome, Chromium,
+                Brave, Edge, Vivaldi, Thorium).
+              </li>
+              <li
+                data-en="<strong>System integration &amp; updates:</strong> <code>Fcitx5</code> / <code>IBus</code> Vietnamese input, bilingual VI/EN switch, optional GPU acceleration with automatic software fallback, and built-in GitHub update check (AppImage SHA-256 self-update + <code>zsync</code>, <code>.deb</code>/<code>.rpm</code> installer).">
+                <strong>Tích hợp hệ thống &amp; Cập nhật:</strong> bộ gõ <code>Fcitx5</code> / <code>IBus</code> mượt mà, chuyển ngôn ngữ Việt/Anh tức thì, tùy chọn tăng tốc phần cứng (GPU) tự quay về phần mềm khi lỗi và kiểm tra/cài đặt cập nhật trực tiếp (AppImage + <code>zsync</code>, <code>.deb</code>/<code>.rpm</code>).
+              </li>
+              <li
+                data-en="<strong>1-1 &amp; Group calls + screen share:</strong> built-in native engine for 1-1 calls with in-call screen sharing, floating PiP minimize mode, tray/device controls, Auto/Manual microphone gain toggle, ring-ping keepalive and automatic P2P/relay network handover, plus multi-participant group calls (beta), OpenH264 video encoding and infrared (IR) camera filtering.">
+                <strong>Gọi thoại, Video 1-1 &amp; Chia sẻ màn hình:</strong> engine gọi thoại tích hợp cho cuộc gọi cá nhân 1-1 kèm chia sẻ màn hình, thu nhỏ nổi PiP để vừa gọi vừa chat, điều khiển qua khay hệ thống, chọn thiết bị &amp; chuyển độ lợi Micro Tự động/Thủ công, giữ kết nối khi đổ chuông lâu và tự chuyển mạng P2P/relay, cùng gọi nhóm (thử nghiệm), mã hóa video OpenH264 và lọc camera hồng ngoại (IR).
+              </li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-eyebrow" data-en="Performance">Hiệu năng</span>
+          <h2 class="section-title" data-en="High performance &amp; lightweight footprint compared">So sánh hiệu năng &amp; độ nhẹ thực tế</h2>
+          <p class="section-desc"
+            data-en="Instead of shipping a whole browser engine (&gt; 200 MB) with dozens of heavy helper processes like the Electron-based Zalo PC, Chat+ bundles a lean Qt 6.8.3 LTS QML AOT runtime (~25 MB .deb, ~27 MB RPM, ~27 MB AppImage), sipping only 40–65 MB RAM.">
+            Thay vì đóng gói nguyên một trình duyệt cồng kềnh (&gt; 200 MB) kèm hàng loạt tiến trình phụ như bản Zalo PC, Chat+ đóng gói gọn nhẹ Qt 6.8.3 LTS biên dịch QML AOT (~25 MB .deb, ~27 MB RPM, ~27 MB AppImage) và chiếm dụng chỉ 40–65 MB RAM.
+          </p>
+        </div>
+
+        <div class="table-wrap">
+          <table class="bench-table">
+            <caption class="visually-hidden"
+              data-en="Comparison of technical specs between Chat+ Native Qt6 and Electron-based Zalo PC">Bảng so sánh
+              thông số kỹ thuật giữa Chat+ Native Qt6 và Zalo PC Electron</caption>
+            <thead>
+              <tr>
+                <th scope="col" data-en="Metric">Tiêu chí kỹ thuật</th>
+                <th scope="col" class="col-highlight">Chat+ (C++17 / Qt 6 QML)</th>
+                <th scope="col" data-en="Zalo PC / Web Wrapper (Electron)">Zalo PC / Web Wrapper (Electron)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row" data-en="RAM in use">Bộ nhớ RAM khi hoạt động</th>
+                <td class="col-highlight mono-val" data-en="~40 – 65 MB (self-managed, &gt;90% lighter)">~40 – 65 MB (tự quản lý, nhẹ hơn 90%)</td>
+                <td class="mono-val" data-en="450 – 1,800+ MB (many Chromium processes)">450 – 1.800+ MB (nhiều tiến trình Chromium)</td>
+              </tr>
+              <tr>
+                <th scope="row" data-en="Main app size">Kích thước ứng dụng chính</th>
+                <td class="col-highlight mono-val" data-en="~25 MB (.deb) · ~27 MB (.rpm) · ~27 MB (AppImage, incl. Qt 6.8.3)">~25 MB (.deb) · ~27 MB (.rpm) · ~27 MB (AppImage, gồm sẵn Qt 6.8.3)</td>
+                <td class="mono-val" data-en="&gt; 150 – 250 MB (bundled browser)">&gt; 150 – 250 MB (kèm trình duyệt)</td>
+              </tr>
+              <tr>
+                <th scope="row" data-en="Cold startup time">Tốc độ khởi động nguội</th>
+                <td class="col-highlight mono-val" data-en="&lt; 0.5s (instantaneous launch)">&lt; 0,5 giây (mở tức thì)</td>
+                <td class="mono-val" data-en="3 – 8s (Chromium V8 runtime boot)">3 – 8 giây (tải Chromium V8)</td>
+              </tr>
+              <tr>
+                <th scope="row" data-en="Multitasking &amp; graphics">Xử lý đa luồng &amp; đồ họa</th>
+                <td class="col-highlight" data-en="Accelerated C++ multitasking &amp; 60 FPS graphics">Đa luồng C++ &amp; Đồ họa 60 FPS</td>
+                <td data-en="Many intermediate JavaScript processes">Nhiều tiến trình JavaScript trung gian</td>
+              </tr>
+              <tr>
+                <th scope="row" data-en="Local storage &amp; search">Lưu trữ &amp; Tìm kiếm cục bộ</th>
+                <td class="col-highlight" data-en="Local database + instant search">Cơ sở dữ liệu cục bộ + tìm kiếm tức
+                  thì</td>
+                <td data-en="Browser-based storage">Lưu trữ của trình duyệt</td>
+              </tr>
+              <tr>
+                <th scope="row" data-en="Wayland display &amp; fonts">Hiển thị Wayland &amp; Phông chữ</th>
+                <td class="col-highlight" data-en="Native Wayland/X11, crisp system fonts">Wayland/X11 gốc, phông chữ
+                  sắc nét</td>
+                <td data-en="Runs in compatibility mode or needs manual flags">Chạy ở chế độ tương thích hoặc phải cấu
+                  hình tay</td>
+              </tr>
+              <tr>
+                <th scope="row" data-en="Extra privacy features">Tính năng quyền riêng tư bổ sung</th>
+                <td class="col-highlight" data-en="PIN app lock, anti-peek, block Sent/Typing, silent group exit">Khóa
+                  App PIN, Chống nhìn lén, Chặn Đã xem/Đang gõ, Rời nhóm im lặng</td>
+                <td data-en="Not supported">Không hỗ trợ</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="install" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-eyebrow" data-en="Package distribution">Phân phối gói</span>
+          <h2 class="section-title" data-en="Download &amp; install">Tải về &amp; Cài đặt</h2>
+          <p class="section-desc"
+            data-en="Every release ships ready-to-install packages for <code>x86_64</code> and <code>aarch64</code> (ARM64), plus <code>armhf</code> and <code>riscv64</code> on Snap, with clean-install checks run locally in containers before each release.">
+            Mỗi bản phát hành cung cấp sẵn gói cài đặt cho cả hai kiến trúc <code>x86_64</code> và <code>aarch64</code>
+            (ARM64), cùng <code>armhf</code> và <code>riscv64</code> trên Snap, được kiểm tra cài đặt sạch cục bộ trong container trước mỗi bản phát hành.
+          </p>
+        </div>
+
+        <div class="install-layout">
+          <div class="terminal-box">
+            <div class="tab-bar" role="tablist" aria-label="Chọn định dạng gói cài đặt Linux"
+              data-en-aria="Choose a Linux package format">
+              <button type="button" role="tab" id="tab-apt" aria-controls="panel-apt" aria-selected="true"
+                class="tab-btn">APT Repo</button>
+              <button type="button" role="tab" id="tab-dnf" aria-controls="panel-dnf" aria-selected="false"
+                class="tab-btn">DNF Repo</button>
+              <button type="button" role="tab" id="tab-deb" aria-controls="panel-deb" aria-selected="false"
+                class="tab-btn">.deb</button>
+              <button type="button" role="tab" id="tab-rpm" aria-controls="panel-rpm" aria-selected="false"
+                class="tab-btn">.rpm</button>
+              <button type="button" role="tab" id="tab-snap" aria-controls="panel-snap" aria-selected="false"
+                class="tab-btn">Snap</button>
+              <button type="button" role="tab" id="tab-flatpak" aria-controls="panel-flatpak" aria-selected="false"
+                class="tab-btn">Flatpak</button>
+              <button type="button" role="tab" id="tab-appimage" aria-controls="panel-appimage" aria-selected="false"
+                class="tab-btn">AppImage</button>
+              <button type="button" role="tab" id="tab-nix" aria-controls="panel-nix" aria-selected="false"
+                class="tab-btn">Nix / NixOS</button>
+              <button type="button" role="tab" id="tab-source" aria-controls="panel-source" aria-selected="false"
+                class="tab-btn" data-en="Build from source">Build từ nguồn</button>
+            </div>
+
+            <div id="panel-apt" role="tabpanel" aria-labelledby="tab-apt" class="tab-panel">
+              <p
+                data-en="For <strong>Ubuntu 24.04 LTS+</strong>, Linux Mint, Pop!_OS and Zorin OS — automatically detects architecture and receives updates via <code class=&quot;inline-code&quot;>apt upgrade</code>:">
+                Dành cho <strong>Ubuntu 24.04 LTS+</strong>, Linux Mint, Pop!_OS, Zorin OS — tự động nhận kiến trúc và cập nhật qua <code class="inline-code">apt upgrade</code>:</p>
+              <div class="code-block-wrap">
+                <button type="button" class="copy-btn" data-copy-target="code-apt">Sao chép</button>
+                <pre id="code-apt" class="code-pre" tabindex="0"><code>curl -fsSL https://cpfriend1721994.github.io/zalos/zalos.gpg | sudo gpg --dearmor -o /usr/share/keyrings/zalos.gpg
+echo "deb [signed-by=/usr/share/keyrings/zalos.gpg] https://cpfriend1721994.github.io/zalos/apt stable main" | sudo tee /etc/apt/sources.list.d/zalos.list
+sudo apt update &amp;&amp; sudo apt install -y zalos</code></pre>
+              </div>
+              <ul style="color: var(--text-secondary); margin: 0.75rem 0 0; padding-left: 1.25rem;">
+                <li data-en="<strong>Voice calls:</strong> Ready to use right after installing (audio libraries are installed automatically).">
+                  <strong>Gọi thoại:</strong> Dùng được luôn sau khi cài, không cần cài thêm thư viện âm thanh.
+                </li>
+                <li data-en="<strong>Video calls (camera):</strong> OpenH264 is a recommended package, so <code class=&quot;inline-code&quot;>apt</code> installs it by default; if it is missing: <code class=&quot;inline-code&quot;>sudo apt install libopenh264-7</code>.">
+                  <strong>Gọi video (bật camera):</strong> OpenH264 là gói đề xuất nên <code class="inline-code">apt</code> mặc định cài kèm; nếu thiếu: <code class="inline-code">sudo apt install libopenh264-7</code>.
+                </li>
+              </ul>
+            </div>
+
+            <div id="panel-dnf" role="tabpanel" aria-labelledby="tab-dnf" class="tab-panel" hidden>
+              <p data-en="For <strong>Fedora 43+</strong> — automatically selects architecture and receives updates via <code class=&quot;inline-code&quot;>dnf upgrade</code>:">
+                Dành cho <strong>Fedora 43+</strong> — tự động chọn kiến trúc và cập nhật qua <code class="inline-code">dnf upgrade</code>:
+              </p>
+              <div class="code-block-wrap">
+                <button type="button" class="copy-btn" data-copy-target="code-dnf">Sao chép</button>
+                <pre id="code-dnf" class="code-pre" tabindex="0"><code>sudo curl -fsSL https://cpfriend1721994.github.io/zalos/zalos.repo -o /etc/yum.repos.d/zalos.repo
+sudo dnf install -y zalos</code></pre>
+              </div>
+              <ul style="color: var(--text-secondary); margin: 0.75rem 0 0; padding-left: 1.25rem;">
+                <li data-en="<strong>Voice calls:</strong> Ready to use right after installing, no extra audio setup needed.">
+                  <strong>Gọi thoại:</strong> Dùng được luôn sau khi cài, không cần cài thêm thư viện âm thanh.
+                </li>
+                <li data-en="<strong>Video calls (camera):</strong> OpenH264 is a recommended package, so <code class=&quot;inline-code&quot;>dnf</code> installs it by default when the Cisco OpenH264 repository is enabled; if it is missing: <code class=&quot;inline-code&quot;>sudo dnf install openh264</code>.">
+                  <strong>Gọi video (bật camera):</strong> OpenH264 là gói đề xuất nên <code class="inline-code">dnf</code> mặc định cài kèm khi kho Cisco OpenH264 được bật; nếu thiếu: <code class="inline-code">sudo dnf install openh264</code>.
+                </li>
+              </ul>
+            </div>
+
+            <div id="panel-deb" role="tabpanel" aria-labelledby="tab-deb" class="tab-panel" hidden>
+              <p
+                data-en="Install a standalone <code class=&quot;inline-code&quot;>.deb</code> file on <strong>Ubuntu 24.04 LTS+</strong>, Linux Mint, Pop!_OS and Zorin OS (auto-detects architecture):">
+                Cài đặt từ file <code class="inline-code">.deb</code> lẻ trên <strong>Ubuntu 24.04 LTS+</strong>, Linux Mint, Pop!_OS, Zorin OS (tự nhận kiến trúc máy):</p>
+              <div class="code-block-wrap">
+                <button type="button" class="copy-btn" data-copy-target="code-deb">Sao chép</button>
+                <pre id="code-deb" class="code-pre" tabindex="0"><code>ARCH=$(dpkg --print-architecture)
+wget "https://github.com/cpfriend1721994/zalos/releases/latest/download/zalos_1.3.1-1~ubuntu24.04_${ARCH}.deb"
+sudo apt install "./zalos_1.3.1-1~ubuntu24.04_${ARCH}.deb"</code></pre>
+              </div>
+              <ul style="color: var(--text-secondary); margin: 0.75rem 0 0; padding-left: 1.25rem;">
+                <li data-en="<strong>Voice calls:</strong> Ready to use right after installing (audio libraries are installed automatically).">
+                  <strong>Gọi thoại:</strong> Dùng được luôn sau khi cài, không cần cài thêm thư viện âm thanh.
+                </li>
+                <li data-en="<strong>Video calls (camera):</strong> OpenH264 is a recommended package, so <code class=&quot;inline-code&quot;>apt</code> installs it by default; if it is missing: <code class=&quot;inline-code&quot;>sudo apt install libopenh264-7</code>.">
+                  <strong>Gọi video (bật camera):</strong> OpenH264 là gói đề xuất nên <code class="inline-code">apt</code> mặc định cài kèm; nếu thiếu: <code class="inline-code">sudo apt install libopenh264-7</code>.
+                </li>
+              </ul>
+            </div>
+
+            <div id="panel-rpm" role="tabpanel" aria-labelledby="tab-rpm" class="tab-panel" hidden>
+              <p data-en="Install a standalone <code class=&quot;inline-code&quot;>.rpm</code> file on <strong>Fedora 43+</strong> (auto-detects architecture):">
+                Cài đặt từ file <code class="inline-code">.rpm</code> lẻ trên <strong>Fedora 43+</strong> (tự nhận kiến trúc máy):
+              </p>
+              <div class="code-block-wrap">
+                <button type="button" class="copy-btn" data-copy-target="code-rpm">Sao chép</button>
+                <pre id="code-rpm" class="code-pre"
+                  tabindex="0"><code>sudo dnf install "https://github.com/cpfriend1721994/zalos/releases/latest/download/zalos-1.3.1-1.fc43.$(uname -m).rpm"</code></pre>
+              </div>
+              <ul style="color: var(--text-secondary); margin: 0.75rem 0 0; padding-left: 1.25rem;">
+                <li data-en="<strong>Voice calls:</strong> Ready to use right after installing, no extra audio setup needed.">
+                  <strong>Gọi thoại:</strong> Dùng được luôn sau khi cài, không cần cài thêm thư viện âm thanh.
+                </li>
+                <li data-en="<strong>Video calls (camera):</strong> OpenH264 is a recommended package, so <code class=&quot;inline-code&quot;>dnf</code> installs it by default when the Cisco OpenH264 repository is enabled; if it is missing: <code class=&quot;inline-code&quot;>sudo dnf install openh264</code>.">
+                  <strong>Gọi video (bật camera):</strong> OpenH264 là gói đề xuất nên <code class="inline-code">dnf</code> mặc định cài kèm khi kho Cisco OpenH264 được bật; nếu thiếu: <code class="inline-code">sudo dnf install openh264</code>.
+                </li>
+              </ul>
+            </div>
+
+            <div id="panel-snap" role="tabpanel" aria-labelledby="tab-snap" class="tab-panel" hidden>
+              <p data-en="Install from the <strong><a href=&quot;https://snapcraft.io/zalos&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;>Snap Store</a></strong> on Ubuntu and any distro with <code>snapd</code> — supports <code>amd64</code>, <code>arm64</code>, <code>armhf</code>, and <code>riscv64</code> (automatically detects architecture and updates in the background):">
+                Cài đặt từ <strong><a href="https://snapcraft.io/zalos" target="_blank" rel="noopener">Snap Store</a></strong> trên Ubuntu và các bản phân phối có <code>snapd</code> — hỗ trợ <code>amd64</code>, <code>arm64</code>, <code>armhf</code> và <code>riscv64</code> (tự động nhận kiến trúc và cập nhật nền):
+              </p>
+              <div class="code-block-wrap">
+                <button type="button" class="copy-btn" data-copy-target="code-snap">Sao chép</button>
+                <pre id="code-snap" class="code-pre" tabindex="0"><code>sudo snap install zalos</code></pre>
+              </div>
+              <ul style="color: var(--text-secondary); margin: 0.75rem 0 0; padding-left: 1.25rem;">
+                <li data-en="<strong>Voice calls:</strong> Ready to use right after installing (audio libraries are bundled inside the Snap).">
+                  <strong>Gọi thoại:</strong> Dùng được luôn sau khi cài (đã đóng gói sẵn thư viện âm thanh).
+                </li>
+                <li data-en="<strong>Mic &amp; camera permissions:</strong> Allow access in Ubuntu Settings or run <code class=&quot;inline-code&quot;>sudo snap connect zalos:camera &amp;&amp; sudo snap connect zalos:audio-record</code> (check with <code class=&quot;inline-code&quot;>snap connections zalos</code>).">
+                  <strong>Quyền micro &amp; camera:</strong> Bấm cho phép trong Cài đặt Ubuntu hoặc chạy <code class="inline-code">sudo snap connect zalos:camera &amp;&amp; sudo snap connect zalos:audio-record</code> (kiểm tra bằng <code class="inline-code">snap connections zalos</code>).
+                </li>
+              </ul>
+            </div>
+
+            <div id="panel-flatpak" role="tabpanel" aria-labelledby="tab-flatpak" class="tab-panel" hidden>
+              <p data-en="Install the <strong>Flathub (Testing)</strong> build for <code>x86_64</code> and <code>aarch64</code> (<a href=&quot;https://builds.flathub.org/appstream/afeb93f6-0f7e-42bb-a97f-191a935cacd4&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;>preview app listing</a>; once published, <code class=&quot;inline-code&quot;>flatpak install flathub io.github.cpfriend1721994.zalos</code>):">
+                Cài đặt bản <strong>Flathub (Testing)</strong> cho cả <code>x86_64</code> và <code>aarch64</code> (<a href="https://builds.flathub.org/appstream/afeb93f6-0f7e-42bb-a97f-191a935cacd4" target="_blank" rel="noopener">xem trước trên Flathub</a>; sau khi duyệt xong có thể cài trực tiếp bằng <code class="inline-code">flatpak install flathub io.github.cpfriend1721994.zalos</code>):
+              </p>
+              <div class="code-block-wrap">
+                <button type="button" class="copy-btn" data-copy-target="code-flatpak">Sao chép</button>
+                <pre id="code-flatpak" class="code-pre" tabindex="0"><code>flatpak install --user https://dl.flathub.org/build-repo/342380/io.github.cpfriend1721994.zalos.flatpakref
+flatpak run io.github.cpfriend1721994.zalos</code></pre>
+              </div>
+              <ul style="color: var(--text-secondary); margin: 0.75rem 0 0; padding-left: 1.25rem;">
+                <li data-en="<strong>Voice &amp; video calls:</strong> Ready to use right after installing, no extra setup needed (<code>OpenH264</code>, audio, and camera access are bundled).">
+                  <strong>Gọi thoại &amp; video:</strong> Dùng được luôn sau khi cài, không cần cài thêm gì (đã tích hợp sẵn <code>OpenH264</code>, âm thanh và quyền camera).
+                </li>
+              </ul>
+            </div>
+
+            <div id="panel-appimage" role="tabpanel" aria-labelledby="tab-appimage" class="tab-panel" hidden>
+              <p
+                data-en="A self-contained (~27 MB) portable package for <strong>glibc ≥ 2.35</strong> distros (Ubuntu 22.04+, Debian 12+, Fedora, openSUSE, Arch) — bundles its own Qt 6.8.3 LTS runtime with QML AOT compilation and slim FFmpeg 7.1.5 LGPL playback (zero system Qt packages required):">
+                Gói di động tự chứa (~27 MB) cho các bản phân phối <strong>glibc ≥ 2.35</strong> (Ubuntu 22.04+, Debian 12+, Fedora, openSUSE, Arch) — tích hợp sẵn Qt 6.8.3 LTS biên dịch QML AOT và FFmpeg 7.1.5 LGPL tối giản (không cần Qt trên máy):</p>
+              <div class="code-block-wrap">
+                <button type="button" class="copy-btn" data-copy-target="code-appimage">Sao chép</button>
+                <pre id="code-appimage" class="code-pre" tabindex="0"><code>ARCH=$(uname -m)
+wget "https://github.com/cpfriend1721994/zalos/releases/latest/download/Zalos-1.3.1-${ARCH}.AppImage"
+chmod +x "Zalos-1.3.1-${ARCH}.AppImage"
+"./Zalos-1.3.1-${ARCH}.AppImage"</code></pre>
+              </div>
+              <ul style="color: var(--text-secondary); margin: 0.75rem 0 0; padding-left: 1.25rem;">
+                <li data-en="<strong>Voice calls:</strong> Ready to use on standard Linux desktops (Ubuntu, Fedora, Mint...). Only stripped-down setups without PulseAudio/PipeWire (e.g. Server/Netinstall builds) need <code class=&quot;inline-code&quot;>libpulse0</code> (Ubuntu/Debian) or <code class=&quot;inline-code&quot;>pulseaudio-libs</code> (Fedora).">
+                  <strong>Gọi thoại:</strong> Dùng được luôn trên các bản Linux có giao diện desktop thông thường (Ubuntu, Fedora, Mint...). Chỉ những máy tự cài từ bản tối giản / Server chưa có sẵn hệ thống âm thanh PulseAudio hoặc PipeWire mới cần cài thêm <code class="inline-code">libpulse0</code> (Ubuntu/Debian) hoặc <code class="inline-code">pulseaudio-libs</code> (Fedora).
+                </li>
+                <li data-en="<strong>Video calls (camera):</strong> Install OpenH264: <code class=&quot;inline-code&quot;>sudo apt install libopenh264-7</code> (Ubuntu/Debian) or <code class=&quot;inline-code&quot;>sudo dnf install openh264</code> (Fedora).">
+                  <strong>Gọi video (bật camera):</strong> Cần cài thêm <code class="inline-code">sudo apt install libopenh264-7</code> (Ubuntu/Debian) hoặc <code class="inline-code">sudo dnf install openh264</code> (Fedora).
+                </li>
+                <li data-en="<strong>Voice messages &amp; videos:</strong> played via Qt 6.8.3's bundled FFmpeg backend out of the box (no separate GStreamer codecs needed). Run <code class=&quot;inline-code&quot;>./Zalos-*.AppImage --check-deps</code> to see what is found.">
+                  <strong>Tin nhắn thoại &amp; video:</strong> phát trực tiếp qua backend FFmpeg tích hợp sẵn trong Qt 6.8.3 (không cần cài thêm codec rời). Chạy <code class="inline-code">./Zalos-*.AppImage --check-deps</code> để xem Chat+ tìm thấy gì.
+                </li>
+              </ul>
+            </div>
+
+            <div id="panel-nix" role="tabpanel" aria-labelledby="tab-nix" class="tab-panel" hidden>
+              <p data-en="Try it instantly, or install it permanently into your user profile via a Nix Flake:">Chạy thử
+                ngay hoặc cài đặt lâu dài vào hồ sơ người dùng thông qua Nix Flake:</p>
+              <div class="code-block-wrap">
+                <button type="button" class="copy-btn" data-copy-target="code-nix">Sao chép</button>
+                <pre id="code-nix" class="code-pre" tabindex="0"><code># Run directly, no install
+nix run github:cpfriend1721994/zalos
+
+# Install into user profile
+nix profile install github:cpfriend1721994/zalos</code></pre>
+              </div>
+              <ul style="color: var(--text-secondary); margin: 0.75rem 0 0; padding-left: 1.25rem;">
+                <li data-en="<strong>Voice &amp; video calls:</strong> Ready to use right after installing, no extra setup needed.">
+                  <strong>Gọi thoại &amp; video:</strong> Dùng được luôn sau khi cài, không cần cài thêm gì.
+                </li>
+              </ul>
+            </div>
+
+            <div id="panel-source" role="tabpanel" aria-labelledby="tab-source" class="tab-panel" hidden>
+              <p
+                data-en="The entire build and test process is packaged in Docker/Podman to guarantee full reproducibility:">
+                Toàn bộ quy trình biên dịch và kiểm thử được đóng gói trong Docker/Podman để đảm bảo tính nhất quán
+                tuyệt đối:</p>
+              <div class="code-block-wrap">
+                <button type="button" class="copy-btn" data-copy-target="code-source">Sao chép</button>
+                <pre id="code-source" class="code-pre" tabindex="0"><code>git clone https://github.com/cpfriend1721994/zalos.git
+cd zalos
+
+docker compose run --rm build            # Compile binary
+docker compose run --rm test             # Run the CTest suite
+docker compose run --rm package-appimage # Package AppImage into dist/</code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="scope" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-eyebrow" data-en="Feature transparency">Minh bạch tính năng</span>
+          <h2 class="section-title" data-en="Currently supported scope">Phạm vi hỗ trợ hiện tại</h2>
+          <p class="section-desc"
+            data-en="Chat+ follows a principle of technical transparency: every feature is reported honestly according to what the current protocol can actually do, never simulating success.">
+            Chat+ tuân thủ nguyên tắc minh bạch kỹ thuật: mọi tính năng đều được ghi nhận trung thực theo đúng khả năng
+            của giao thức hiện hành, không giả lập trạng thái thành công.
+          </p>
+        </div>
+
+        <div class="scope-grid">
+          <div class="scope-box">
+            <h3>
+              <span style="color: var(--status-ok);" aria-hidden="true">●</span>
+              <span data-en="Implemented">Đã triển khai</span>
+            </h3>
+            <ul>
+              <li data-en="<strong>Sign-in:</strong> QR and one-click session import from Chromium-based browsers (Chrome, Brave, Edge, Vivaldi, Thorium).">
+                <strong>Đăng nhập:</strong> QR và tự nhận diện phiên từ trình duyệt Chromium (Chrome, Brave, Edge, Vivaldi, Thorium).
+              </li>
+              <li data-en="<strong>Messaging:</strong> one-to-one, group and My Documents — RTF formatting (with indent), replies, multi-thread forwarding, 54 reactions, recall, animated GIFs, polls (add options, share, lock), bank cards, reminders and auto-deleting messages (TTL).">
+                <strong>Nhắn tin:</strong> 1-1, nhóm và My Documents — định dạng RTF (kèm thụt lề), trả lời, chuyển tiếp nhiều luồng, 54 cảm xúc, thu hồi, GIF động, bình chọn (thêm lựa chọn, chia sẻ, khóa), thẻ ngân hàng, nhắc hẹn và tin nhắn tự xóa (TTL).
+              </li>
+              <li data-en="<strong>Storage &amp; sync:</strong> instant offline cache (SQLite + FTS5), server-side shared media/files/links store, label folders on the nav rail, unread filter, block-list sync at startup, and PIN-hidden conversations.">
+                <strong>Lưu trữ &amp; đồng bộ:</strong> bộ nhớ đệm ngoại tuyến tức thì (SQLite + FTS5), kho ảnh/tệp/liên kết chung trên máy chủ, thư mục nhãn trên thanh điều hướng, lọc chưa đọc, đồng bộ danh sách chặn khi mở ứng dụng và ẩn hội thoại bằng mã PIN.
+              </li>
+              <li data-en="<strong>Groups &amp; safety:</strong> group admin (member approvals, invite box, Community upgrade), safe link scanning, E2EE linked-device viewer and abuse reporting.">
+                <strong>Nhóm &amp; an toàn:</strong> quản trị nhóm (duyệt thành viên, hộp thư mời, nâng cấp Cộng đồng), quét liên kết an toàn, xem thiết bị E2EE và báo cáo vi phạm.
+              </li>
+              <li data-en="<strong>Calls &amp; media:</strong> one-to-one voice/video calls with screen sharing, AAC voice notes, screenshot capture (Ctrl+Alt+S), image annotation and Fcitx5 / IBus Vietnamese input.">
+                <strong>Gọi &amp; đa phương tiện:</strong> gọi thoại và video 1-1 kèm chia sẻ màn hình, ghi âm/phát thoại AAC, chụp màn hình (Ctrl+Alt+S), vẽ chú thích ảnh và gõ tiếng Việt Fcitx5 / IBus.
+              </li>
+              <li data-en="<strong>Quick actions:</strong> one-click voice call, video call or chat from the contacts list; built-in release update check.">
+                <strong>Thao tác nhanh:</strong> gọi thoại, gọi video hoặc nhắn tin chỉ với một cú nhấp trong danh bạ; kiểm tra cập nhật phiên bản mới ngay trong ứng dụng.
+              </li>
+              <li data-en="<strong>Native file dialogs:</strong> photos, files, avatars, backgrounds and save locations use your desktop's file chooser via the XDG portal (zenity / kdialog as fallback).">
+                <strong>Hộp thoại gốc của desktop:</strong> ảnh, tệp, ảnh đại diện, ảnh nền và nơi lưu mở bằng hộp thoại của desktop qua XDG portal (dự phòng zenity / kdialog).
+              </li>
+            </ul>
+          </div>
+
+          <div class="scope-box">
+            <h3>
+              <span style="color: var(--status-warn);" aria-hidden="true">●</span>
+              <span data-en="Works locally on your machine">Hoạt động cục bộ trên máy</span>
+            </h3>
+            <ul>
+              <li data-en="<strong>Scheduled send:</strong> stored per account on your machine and sent automatically while Chat+ is open (or running in the tray).">
+                <strong>Hẹn giờ gửi tin:</strong> lưu theo tài khoản trên máy và tự gửi khi Chat+ đang mở (hoặc chạy dưới khay hệ thống).
+              </li>
+              <li data-en="<strong>Accent-insensitive offline search:</strong> instant Vietnamese search across conversations and messages cached locally (SQLite).">
+                <strong>Tìm kiếm không dấu ngoại tuyến:</strong> tìm tiếng Việt tức thì trong hội thoại và tin nhắn đã lưu trên máy (SQLite).
+              </li>
+              <li data-en="<strong>App lock &amp; anti-peek:</strong> protects the desktop UI and Freedesktop notifications.">
+                <strong>Khóa ứng dụng &amp; chống nhìn lén:</strong> bảo vệ giao diện desktop và thông báo Freedesktop.
+              </li>
+              <li data-en="<strong>Block &quot;Seen&quot; / &quot;Typing&quot;:</strong> stops the app sending read or typing status to the server.">
+                <strong>Chặn &quot;Đã xem&quot; / &quot;Đang nhập&quot;:</strong> ngăn ứng dụng gửi trạng thái đã đọc hoặc đang gõ lên máy chủ.
+              </li>
+              <li data-en="<strong>Theme &amp; rendering:</strong> light/dark follows your desktop; software rendering by default, optional GPU acceleration that falls back to software if the driver fails.">
+                <strong>Giao diện &amp; kết xuất:</strong> sáng/tối theo desktop; mặc định kết xuất bằng phần mềm, có thể bật tăng tốc GPU và tự quay về phần mềm khi driver lỗi.
+              </li>
+            </ul>
+          </div>
+
+          <div class="scope-box">
+            <h3>
+              <span style="color: var(--status-warn);" aria-hidden="true">●</span>
+              <span data-en="Beta">Thử nghiệm (Beta)</span>
+            </h3>
+            <ul>
+              <li data-en="<strong>Phone history sync:</strong> beta (sync v1, with automatic fallback to v2 when v1 is unavailable); needs more real-device testing.">
+                <strong>Đồng bộ lịch sử từ điện thoại:</strong> thử nghiệm (v1, tự động chuyển sang v2 khi v1 không dùng được), cần kiểm chứng thêm trên nhiều thiết bị thật.
+              </li>
+              <li data-en="<strong>Group calls:</strong> group voice/video calls are still beta and need real-call testing (1-1 calls are complete).">
+                <strong>Gọi nhóm:</strong> gọi thoại và video nhóm còn thử nghiệm, cần kiểm chứng trên cuộc gọi thực tế (gọi 1-1 đã hoàn chỉnh).
+              </li>
+              <li data-en="<strong>Reaction notifications &amp; &quot;seen&quot; sync:</strong> implemented but not yet verified on a live account; server sync is best-effort.">
+                <strong>Thông báo cảm xúc &amp; đồng bộ &quot;đã xem&quot;:</strong> đã triển khai nhưng chưa kiểm chứng trên tài khoản thật; đồng bộ lên máy chủ mang tính best-effort.
+              </li>
+            </ul>
+          </div>
+
+          <div class="scope-box">
+            <h3>
+              <span style="color: var(--text-muted);" aria-hidden="true">●</span>
+              <span data-en="Not supported / Out of scope">Chưa hỗ trợ / Ngoài phạm vi</span>
+            </h3>
+            <ul>
+              <li data-en="<strong>No business upsells:</strong> Chat+ removes the zBusiness and Kiki promotional surfaces for a clean personal chat experience.">
+                <strong>Không quảng cáo doanh nghiệp:</strong> Chat+ loại bỏ các bề mặt quảng bá zBusiness và Kiki để có trải nghiệm trò chuyện cá nhân gọn gàng.
+              </li>
+              <li data-en="<strong>Paid zCloud &amp; Personal To-Do:</strong> the paid zCloud vault and PC-only Personal To-Do APIs are not supported (use My Documents and in-chat reminders instead).">
+                <strong>zCloud trả phí &amp; To-Do cá nhân:</strong> kho zCloud trả phí và API To-Do cá nhân chỉ có trên bản PC không được hỗ trợ (dùng My Documents và nhắc hẹn trong hội thoại thay thế).
+              </li>
+              <li data-en="<strong>Sign-in with phone number &amp; password:</strong> not supported, because the Zalo Web protocol does not offer it (QR and browser session only).">
+                <strong>Đăng nhập bằng số điện thoại &amp; mật khẩu:</strong> không hỗ trợ, vì giao thức Zalo Web không cung cấp (chỉ QR và phiên trình duyệt).
+              </li>
+              <li data-en="<strong>Parallel multi-account:</strong> the app is optimized for one signed-in account at a time.">
+                <strong>Đa tài khoản song song:</strong> ứng dụng tối ưu cho một tài khoản đăng nhập tại một thời điểm.
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <p style="font-weight: 600; color: var(--text-primary); margin-block-end: 0.25rem;"
+          data-en="Chat+ — Open source under the MIT License">
+          Chat+ — Mã nguồn mở theo giấy phép MIT License
+        </p>
+        <p style="max-inline-size: 72ch;"
+          data-en="Disclaimer: Chat+ is a community open-source project, not affiliated with, sponsored by or endorsed by VNG Corporation or Zalo. All trademarks belong to their respective owners.">
+          Miễn trừ trách nhiệm: Chat+ là dự án cộng đồng mã nguồn mở, không trực thuộc, không được tài trợ
+          hay chứng thực bởi VNG Corporation hoặc Zalo. Mọi nhãn hiệu thuộc quyền sở hữu của chủ sở hữu tương ứng.
+        </p>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/cpfriend1721994/zalos" data-en="GitHub source">Mã nguồn GitHub</a>
+        <a href="https://github.com/cpfriend1721994/zalos/releases" data-en="Releases">Bản phát hành</a>
+        <a href="https://github.com/cpfriend1721994/zalos/issues" data-en="Issues &amp; feedback">Báo lỗi &amp; Góp
+          ý</a>
+        <a href="https://github.com/cpfriend1721994/zalos/blob/main/CHANGELOG.md" data-en="Changelog">Changelog</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const meta = document.querySelector('meta[name="color-scheme"]');
+      const btn = document.getElementById('themeToggle');
+      const mql = window.matchMedia('(prefers-color-scheme: dark)');
+      const preview = document.querySelector('.app-preview[data-shot]');
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      let introLock = false;
+
+      function renderedScheme() {
+        const c = meta.content;
+        if (c === 'dark' || c === 'light') return c;
+        return mql.matches ? 'dark' : 'light';
+      }
+
+      function syncIcon() {
+        btn.dataset.mode = renderedScheme();
+        if (preview && !introLock) preview.dataset.shot = renderedScheme();
+      }
+
+      btn.addEventListener('click', () => {
+        introLock = false;
+        const target = renderedScheme() === 'dark' ? 'light' : 'dark';
+        meta.content = target;
+        try { localStorage.setItem('color-scheme', target); } catch (_) { }
+        syncIcon();
+      });
+
+      mql.addEventListener('change', syncIcon);
+      window.addEventListener('storage', (e) => {
+        if (e.key !== 'color-scheme') return;
+        meta.content = e.newValue === 'light' || e.newValue === 'dark' ? e.newValue : 'light dark';
+        syncIcon();
+      });
+
+      if (preview && !reducedMotion.matches) {
+        introLock = true;
+        const active = renderedScheme();
+        preview.dataset.shot = active === 'dark' ? 'light' : 'dark';
+        window.setTimeout(() => {
+          introLock = false;
+          syncIcon();
+        }, 1600);
+      }
+
+      syncIcon();
+    })();
+
+    (function () {
+      const LANG_KEY = 'lang';
+      const html = document.documentElement;
+      const langBtns = Array.from(document.querySelectorAll('.lang-btn'));
+      const copyBtns = Array.from(document.querySelectorAll('.copy-btn'));
+      const COPY_LABEL = { vi: 'Sao chép', en: 'Copy' };
+      const COPIED_LABEL = { vi: 'Đã chép ✓', en: 'Copied ✓' };
+
+      const nodes = [];
+      document.querySelectorAll('[data-en]').forEach((el) => {
+        if (el.tagName === 'TITLE') nodes.push({ el, kind: 'title', vi: el.textContent, en: el.getAttribute('data-en') });
+        else if (el.tagName === 'META') nodes.push({ el, kind: 'meta', vi: el.getAttribute('content'), en: el.getAttribute('data-en') });
+        else nodes.push({ el, kind: 'html', vi: el.innerHTML, en: el.getAttribute('data-en') });
+      });
+      document.querySelectorAll('[data-en-aria]').forEach((el) =>
+        nodes.push({ el, kind: 'aria', vi: el.getAttribute('aria-label'), en: el.getAttribute('data-en-aria') }));
+      document.querySelectorAll('[data-en-alt]').forEach((el) =>
+        nodes.push({ el, kind: 'alt', vi: el.getAttribute('alt'), en: el.getAttribute('data-en-alt') }));
+
+      let current = 'vi';
+
+      function render(lang) {
+        nodes.forEach((n) => {
+          const val = lang === 'en' ? n.en : n.vi;
+          if (val == null) return;
+          if (n.kind === 'title') n.el.textContent = val;
+          else if (n.kind === 'meta') n.el.setAttribute('content', val);
+          else if (n.kind === 'aria') n.el.setAttribute('aria-label', val);
+          else if (n.kind === 'alt') n.el.setAttribute('alt', val);
+          else n.el.innerHTML = val;
+        });
+      }
+
+      function syncCopyButtons() {
+        copyBtns.forEach((b) => { if (!b.dataset.copying) b.textContent = COPY_LABEL[current]; });
+      }
+
+      function setLang(lang, persist) {
+        current = lang === 'en' ? 'en' : 'vi';
+        html.lang = current;
+        render(current);
+        langBtns.forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === current ? 'true' : 'false'));
+        syncCopyButtons();
+        if (persist) { try { localStorage.setItem(LANG_KEY, current); } catch (_) { } }
+      }
+
+      langBtns.forEach((b) => b.addEventListener('click', () => setLang(b.dataset.lang, true)));
+
+      copyBtns.forEach((btn) => btn.addEventListener('click', async () => {
+        const codeEl = document.getElementById(btn.getAttribute('data-copy-target'));
+        if (!codeEl) return;
+        try {
+          await navigator.clipboard.writeText(codeEl.innerText.trim());
+          btn.dataset.copying = '1';
+          btn.textContent = COPIED_LABEL[current];
+          clearTimeout(btn._t);
+          btn._t = setTimeout(() => { delete btn.dataset.copying; btn.textContent = COPY_LABEL[current]; }, 1800);
+        } catch (_) { }
+      }));
+
+      window.addEventListener('storage', (e) => { if (e.key === LANG_KEY) setLang(e.newValue, false); });
+
+      let initial = 'vi';
+      try { if (localStorage.getItem(LANG_KEY) === 'en') initial = 'en'; } catch (_) { }
+      setLang(initial, false);
+    })();
+
+    (function () {
+      const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+      const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+
+      function activateTab(selectedTab, moveFocus) {
+        tabs.forEach((tab) => {
+          const isSelected = tab === selectedTab;
+          tab.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+          tab.tabIndex = isSelected ? 0 : -1;
+        });
+        panels.forEach((panel) => {
+          panel.hidden = panel.id !== selectedTab.getAttribute('aria-controls');
+        });
+        if (moveFocus) selectedTab.focus();
+      }
+
+      tabs.forEach((tab, idx) => {
+        tab.tabIndex = idx === 0 ? 0 : -1;
+        tab.addEventListener('click', () => activateTab(tab, false));
+        tab.addEventListener('keydown', (e) => {
+          let targetIdx = null;
+          if (e.key === 'ArrowRight') targetIdx = (idx + 1) % tabs.length;
+          else if (e.key === 'ArrowLeft') targetIdx = (idx - 1 + tabs.length) % tabs.length;
+          else if (e.key === 'Home') targetIdx = 0;
+          else if (e.key === 'End') targetIdx = tabs.length - 1;
+
+          if (targetIdx !== null) {
+            e.preventDefault();
+            activateTab(tabs[targetIdx], true);
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+
+</html>

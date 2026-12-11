@@ -1,0 +1,1232 @@
+#include "theme_manager.h"
+
+#include <QJSEngine>
+#include <QGuiApplication>
+#include <QFont>
+#include <QFontDatabase>
+#include <QFontInfo>
+#include <QRawFont>
+#include <QProcessEnvironment>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCall>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
+#include <QDBusVariant>
+#include <QDBusArgument>
+#include <QPointer>
+#include <QPalette>
+#include <QSettings>
+#include <QFile>
+#include <QDir>
+#include <QFileSystemWatcher>
+#include <QFileInfo>
+#include <QCoreApplication>
+#include <QStandardPaths>
+#include <QDebug>
+#include <cmath>
+
+namespace Sen::Core::Platform {
+
+ThemeManager::ThemeManager(QObject* parent)
+    : QObject(parent) {
+    s_instance = this;
+    QObject::connect(this, &QObject::destroyed, [](QObject* gone) {
+        if (static_cast<QObject*>(s_instance) == gone) s_instance = nullptr;
+    });
+    QSettings settings("Sen", "SenApp");
+    m_themeMode = settings.value("appearance/themeMode", 2).toInt();
+    m_materialIcons = settings.value("appearance/materialIcons", true).toBool();
+    m_materialShapes = settings.value("appearance/materialShapes", true).toBool();
+    m_systemIsDark = settings.value("appearance/cachedSystemDark", false).toBool();
+    m_systemPalette = QGuiApplication::palette();
+    if (paletteIsDark(m_systemPalette)) {
+        m_systemIsDark = true;
+    }
+    const QString cachedAccent = settings.value("appearance/cachedAccentColor").toString();
+    if (!cachedAccent.isEmpty()) {
+        const QColor c(cachedAccent);
+        if (c.isValid()) m_systemAccentColor = c;
+    }
+    settings.remove("appearance/cachedSystemFont");
+    const QString cachedFont = installedFamilyName(settings.value("appearance/cachedDesktopFont").toString());
+    if (isUsableUiFamily(cachedFont)) {
+        setSystemFontFamily(cachedFont);
+    }
+
+    initSystemThemeDetection();
+    detectSystemFont();
+
+    if (m_themeMode == 0) {
+        setDarkMode(false);
+    } else if (m_themeMode == 1) {
+        setDarkMode(true);
+    } else {
+        setDarkMode(m_systemIsDark);
+    }
+    syncApplicationPalette();
+}
+
+void ThemeManager::setThemeMode(int mode) {
+    m_themeMode = mode;
+    m_m3CacheValid = false;
+    QSettings settings("Sen", "SenApp");
+    settings.setValue("appearance/themeMode", m_themeMode);
+    emit themeModeChanged(m_themeMode);
+
+    if (m_themeMode == 0) {
+        setDarkMode(false);
+    } else if (m_themeMode == 1) {
+        setDarkMode(true);
+    } else {
+        detectGnomeOrPortalTheme();
+        detectKdeTheme();
+        if (m_themeMode == MaterialYou) detectSystemAccentColor();
+        setDarkMode(m_systemIsDark);
+    }
+    syncApplicationPalette();
+    emit themeColorsChanged();
+}
+
+void ThemeManager::setDarkMode(bool dark) {
+    if (m_isDarkMode != dark) {
+        m_isDarkMode = dark;
+        m_m3CacheValid = false;
+        syncApplicationPalette();
+        emit darkModeChanged(m_isDarkMode);
+        emit themeColorsChanged();
+    }
+}
+
+void ThemeManager::setMaterialIcons(bool on) {
+    if (m_materialIcons == on) return;
+    m_materialIcons = on;
+    QSettings("Sen", "SenApp").setValue("appearance/materialIcons", on);
+    emit materialStyleChanged();
+}
+
+void ThemeManager::setMaterialShapes(bool on) {
+    if (m_materialShapes == on) return;
+    m_materialShapes = on;
+    QSettings("Sen", "SenApp").setValue("appearance/materialShapes", on);
+    emit materialStyleChanged();
+}
+
+void ThemeManager::setSystemFontFamily(const QString& family) {
+    if (m_systemFontFamily != family && !family.isEmpty()) {
+        m_systemFontFamily = family;
+        applyEmojiFallbackToFamily(m_systemFontFamily);
+        QFont font = QGuiApplication::font();
+        const QString fallback = fallbackUiFamily();
+        QStringList families{m_systemFontFamily};
+        if (!fallback.isEmpty() && fallback.compare(m_systemFontFamily, Qt::CaseInsensitive) != 0) families << fallback;
+        font.setFamilies(families);
+        QGuiApplication::setFont(font);
+        emit systemFontFamilyChanged(m_systemFontFamily);
+    }
+}
+
+QStringList ThemeManager::availableFontFamilies() const {
+    QStringList families;
+    const QStringList all = QFontDatabase::families();
+    const QString preferred = QStringLiteral("Google Sans");
+    QString google;
+    for (const QString& entry : all) {
+        QString name = entry;
+        const int bracket = name.indexOf(QLatin1String(" ["));
+        if (bracket > 0) name.truncate(bracket);
+        if (name.compare(preferred, Qt::CaseInsensitive) == 0) google = name;
+        if (!name.isEmpty() && !families.contains(name, Qt::CaseInsensitive) && !isEmojiOrSymbolFamily(name))
+            families << name;
+    }
+    families.sort(Qt::CaseInsensitive);
+    if (!google.isEmpty()) families.removeAll(google);
+    families.prepend(google.isEmpty() ? preferred : google);
+    return families;
+}
+
+void ThemeManager::setUserFontFamily(const QString& family) {
+    const QString name = installedFamilyName(family);
+    if (name.isEmpty()) return;
+    QSettings("Sen", "SenApp").setValue("appearance/fontFamily", name);
+    applyDetectedFont(name);
+    resetUiFontFamilyCache();
+    emit uiFontFamilyChanged();
+}
+
+namespace {
+
+QString& cachedEmojiFallbackFamily() {
+    static QString family;
+    return family;
+}
+
+QString findBundledFontPath(const QString& fileName) {
+    const QString appDir = QCoreApplication::applicationDirPath();
+    QStringList candidates{
+        appDir + QStringLiteral("/../share/sen/fonts/") + fileName,
+        appDir + QStringLiteral("/assets/fonts/") + fileName,
+        appDir + QStringLiteral("/../assets/fonts/") + fileName,
+    };
+    const QString located = QStandardPaths::locate(QStandardPaths::GenericDataLocation,
+                                                   QStringLiteral("sen/fonts/") + fileName);
+    if (!located.isEmpty()) candidates << located;
+#ifdef SEN_SOURCE_DIR
+    candidates << QStringLiteral(SEN_SOURCE_DIR "/assets/fonts/") + fileName;
+#endif
+    for (const QString& path : candidates) {
+        if (!path.isEmpty() && QFileInfo::exists(path)) return path;
+    }
+    return {};
+}
+
+QString findBundledEmojiFontPath() {
+    return findBundledFontPath(QStringLiteral("SenEmoji-CBDT.ttf"));
+}
+
+}
+
+QString ThemeManager::registerEmojiFallbackFont() {
+    QString& family = cachedEmojiFallbackFamily();
+    if (family.isEmpty()) {
+        const QString path = findBundledEmojiFontPath();
+        if (!path.isEmpty()) {
+            const int id = QFontDatabase::addApplicationFont(path);
+            if (id >= 0) {
+                const QStringList families = QFontDatabase::applicationFontFamilies(id);
+                if (!families.isEmpty()) family = families.first();
+            }
+        }
+    }
+    if (!family.isEmpty()) {
+        const QStringList bases{
+            QGuiApplication::font().family(),
+            QStringLiteral("Sans Serif"),
+            QStringLiteral("sans-serif"),
+            QStringLiteral("Inter"),
+            QStringLiteral("Noto Sans"),
+            QStringLiteral("Cantarell"),
+            QStringLiteral("Ubuntu"),
+            QStringLiteral("Liberation Sans"),
+            QStringLiteral("DejaVu Sans"),
+        };
+        for (const QString& base : bases) {
+            applyEmojiFallbackToFamily(base);
+        }
+    }
+    return family;
+}
+
+QString ThemeManager::installedFamilyName(const QString& family) {
+    const QString wanted = family.trimmed();
+    if (wanted.isEmpty()) return {};
+    for (const QString& entry : QFontDatabase::families()) {
+        QString name = entry;
+        const int bracket = name.indexOf(QLatin1String(" ["));
+        if (bracket > 0) name.truncate(bracket);
+        if (name.compare(wanted, Qt::CaseInsensitive) == 0) return name;
+    }
+    return {};
+}
+
+bool ThemeManager::isEmojiOrSymbolFamily(const QString& family) {
+    const QString f = family.trimmed();
+    if (f.isEmpty()) return false;
+    if (f.contains(QLatin1String("emoji"), Qt::CaseInsensitive)) return true;
+    const QString& bundledEmoji = cachedEmojiFallbackFamily();
+    if (!bundledEmoji.isEmpty() && f.compare(bundledEmoji, Qt::CaseInsensitive) == 0) return true;
+    static const QStringList kSymbolFamilies{
+        QStringLiteral("Symbol"), QStringLiteral("Standard Symbols PS"), QStringLiteral("Standard Symbols L"),
+        QStringLiteral("OpenSymbol"), QStringLiteral("Webdings"), QStringLiteral("Wingdings"),
+        QStringLiteral("Noto Sans Symbols"), QStringLiteral("Noto Sans Symbols 2"), QStringLiteral("Noto Sans Math"),
+        QStringLiteral("Noto Music")};
+    for (const QString& s : kSymbolFamilies) {
+        if (f.compare(s, Qt::CaseInsensitive) == 0) return true;
+    }
+    const QList<QFontDatabase::WritingSystem> systems = QFontDatabase::writingSystems(f);
+    return systems.size() == 1 && systems.first() == QFontDatabase::Symbol;
+}
+
+bool ThemeManager::isUsableUiFamily(const QString& family) {
+    const QString name = installedFamilyName(family);
+    if (name.isEmpty() || isEmojiOrSymbolFamily(name)) return false;
+    QFont probe(name);
+    probe.setStyleStrategy(QFont::NoFontMerging);
+    const QRawFont raw = QRawFont::fromFont(probe);
+    if (!raw.isValid()) return false;
+    // Monospaced faces make a poor Material UI; only accept proportional faces.
+    if (QFontInfo(probe).fixedPitch()) return false;
+    for (const char16_t c : {u'a', u'\u1EA1', u'\u01B0', u'\u01A1', u'\u0111', u'\u1EC5'}) {
+        if (!raw.supportsCharacter(QChar(c))) return false;
+    }
+    return true;
+}
+
+QString ThemeManager::chooseUiFont(const QStringList& specs, const std::function<bool(const QString&)>& usable,
+                                   const QString& fallback) {
+    for (const QString& spec : specs) {
+        const QString family = familyFromFontSpec(spec);
+        if (!family.isEmpty() && usable && usable(family)) return family;
+    }
+    return fallback;
+}
+
+namespace {
+QString s_cachedUiFontFamily;
+}
+
+void ThemeManager::resetUiFontFamilyCache() {
+    s_cachedUiFontFamily.clear();
+}
+
+QString ThemeManager::uiFontFamily() {
+    QString& family = s_cachedUiFontFamily;
+    if (!family.isEmpty()) return family;
+    // A user-chosen system font wins; Google Sans is the default.
+    const QString chosen = installedFamilyName(
+        QSettings("Sen", "SenApp").value("appearance/fontFamily").toString());
+    if (!chosen.isEmpty() && isUsableUiFamily(chosen)) {
+        family = chosen;
+        return family;
+    }
+    // Material You's typography: Google Sans when available, Roboto fallback.
+    for (const QString& preferred : {QStringLiteral("Google Sans"), QStringLiteral("Roboto")}) {
+        const QString installed = installedFamilyName(preferred);
+        if (!installed.isEmpty()) {
+            family = installed;
+            return family;
+        }
+    }
+    for (const char* file : {"GoogleSans-VF.ttf", "Roboto-VF.ttf", "Roboto-Italic-VF.ttf"}) {
+        const QString path = findBundledFontPath(QString::fromLatin1(file));
+        if (path.isEmpty()) continue;
+        const int id = QFontDatabase::addApplicationFont(path);
+        const QStringList families = id >= 0 ? QFontDatabase::applicationFontFamilies(id) : QStringList();
+        if (!families.isEmpty()) {
+            family = families.first();
+            return family;
+        }
+    }
+    family = fallbackUiFamily();
+    return family;
+}
+
+QString ThemeManager::fallbackUiFamily() {
+    static QString family;
+    if (!family.isEmpty()) return family;
+    const QString noto = QStringLiteral("Noto Sans");
+    const QString installed = installedFamilyName(noto);
+    if (!installed.isEmpty()) {
+        family = installed;
+        return family;
+    }
+    const QString path = findBundledFontPath(QStringLiteral("NotoSans-VF.ttf"));
+    if (!path.isEmpty()) {
+        const int id = QFontDatabase::addApplicationFont(path);
+        const QStringList families = id >= 0 ? QFontDatabase::applicationFontFamilies(id) : QStringList();
+        if (!families.isEmpty()) {
+            family = families.first();
+            return family;
+        }
+    }
+    return QGuiApplication::font().family();
+}
+
+void ThemeManager::applyEmojiFallbackToFamily(const QString& family) {
+    const QString& emojiFamily = cachedEmojiFallbackFamily();
+    if (emojiFamily.isEmpty() || family.isEmpty() || family == emojiFamily) return;
+    QStringList subs = QFont::substitutes(family);
+    if (!subs.contains(emojiFamily)) {
+        QFont::insertSubstitution(family, emojiFamily);
+    }
+}
+
+void ThemeManager::syncApplicationPalette() {
+    QPalette pal;
+    const QColor bg = backgroundColor();
+    const QColor txt = textColor();
+    const QColor base = inputFillColor();
+    const QColor card = cardBackgroundColor();
+    const QColor accent = accentColor();
+    const QColor placeholder = placeholderColor();
+
+    pal.setColor(QPalette::Window, bg);
+    pal.setColor(QPalette::WindowText, txt);
+    pal.setColor(QPalette::Base, base);
+    pal.setColor(QPalette::AlternateBase, card);
+    pal.setColor(QPalette::Text, txt);
+    pal.setColor(QPalette::Button, card);
+    pal.setColor(QPalette::ButtonText, txt);
+    pal.setColor(QPalette::PlaceholderText, placeholder);
+    pal.setColor(QPalette::Highlight, accent);
+    pal.setColor(QPalette::HighlightedText, Qt::white);
+    pal.setColor(QPalette::ToolTipBase, m_isDarkMode ? QColor("#2B2E33") : QColor("#FFFFFF"));
+    pal.setColor(QPalette::ToolTipText, txt);
+    pal.setColor(QPalette::Mid, borderColor());
+
+    const QColor disabledTxt = m_isDarkMode ? QColor("#666D77") : QColor("#9AA4B2");
+    pal.setColor(QPalette::Disabled, QPalette::WindowText, disabledTxt);
+    pal.setColor(QPalette::Disabled, QPalette::Text, disabledTxt);
+    pal.setColor(QPalette::Disabled, QPalette::ButtonText, disabledTxt);
+    pal.setColor(QPalette::Disabled, QPalette::Highlight, m_isDarkMode ? QColor("#2A3E59") : QColor("#BDD7FF"));
+
+    QGuiApplication::setPalette(pal);
+}
+
+void ThemeManager::toggleTheme() {
+    setThemeMode(m_isDarkMode ? 0 : 1);
+}
+
+bool ThemeManager::isWayland() const {
+    const QString platformName = QGuiApplication::platformName();
+    if (platformName.contains("wayland", Qt::CaseInsensitive)) {
+        return true;
+    }
+    const auto env = QProcessEnvironment::systemEnvironment();
+    return env.value("XDG_SESSION_TYPE").compare("wayland", Qt::CaseInsensitive) == 0;
+}
+
+bool ThemeManager::isGtkEnvironment() const {
+    const auto env = QProcessEnvironment::systemEnvironment();
+    const QString desktop = env.value("XDG_CURRENT_DESKTOP").toLower();
+    return desktop.contains("gnome") || desktop.contains("ubuntu") || desktop.contains("unity") || desktop.contains("cinnamon") || desktop.contains("xfce");
+}
+
+bool ThemeManager::paletteIsDark(const QPalette& pal) {
+    const QColor win = pal.color(QPalette::Window);
+    if (!win.isValid()) return false;
+    return 0.299 * win.red() + 0.587 * win.green() + 0.114 * win.blue() < 128.0;
+}
+
+QColor ThemeManager::systemPaletteColor(QPalette::ColorRole role) const {
+    const QColor win = m_systemPalette.color(QPalette::Window);
+    if (!win.isValid() || paletteIsDark(m_systemPalette) != m_isDarkMode) return QColor();
+    return m_systemPalette.color(role);
+}
+
+QColor ThemeManager::resolveColor(const QString& lightZalo, const QString& darkZalo, const QColor& systemColor) const {
+    if (m_themeMode == 0) {
+        return QColor(lightZalo);
+    }
+    if (m_themeMode == 1) {
+        return QColor(darkZalo);
+    }
+    if (systemColor.isValid()) {
+        return systemColor;
+    }
+    return m_isDarkMode ? QColor(darkZalo) : QColor(lightZalo);
+}
+
+QColor ThemeManager::seedColor() const {
+    if (m_themeMode == 3 && m_systemAccentColor.isValid()) {
+        return m_systemAccentColor;
+    }
+    return QColor("#0068FF");
+}
+
+namespace {
+
+// Zalo's own palette expressed through Material 3 roles. Used for the
+// "Zalo Light", "Zalo Dark" and "System" modes so they keep the familiar
+// Zalo blue instead of a Material You tonal scheme.
+Material::Scheme zaloScheme(bool dark) {
+    Material::Scheme s;
+    if (!dark) {
+        s.primary = QColor("#0068FF");
+        s.onPrimary = QColor("#FFFFFF");
+        s.primaryContainer = QColor("#DCEBFF");
+        s.onPrimaryContainer = QColor("#003A8C");
+        s.secondary = QColor("#4F6B8F");
+        s.onSecondary = QColor("#FFFFFF");
+        s.secondaryContainer = QColor("#D6E3FF");
+        s.onSecondaryContainer = QColor("#0A2E5C");
+        s.tertiary = QColor("#7A5AF8");
+        s.onTertiary = QColor("#FFFFFF");
+        s.tertiaryContainer = QColor("#E9DDFF");
+        s.onTertiaryContainer = QColor("#24005E");
+        s.error = QColor("#D93025");
+        s.onError = QColor("#FFFFFF");
+        s.errorContainer = QColor("#FFDAD6");
+        s.onErrorContainer = QColor("#410002");
+        s.background = QColor("#FFFFFF");
+        s.onBackground = QColor("#081B33");
+        s.surface = QColor("#FFFFFF");
+        s.onSurface = QColor("#081B33");
+        s.surfaceVariant = QColor("#EEF1F5");
+        s.onSurfaceVariant = QColor("#5A6B85");
+        s.outline = QColor("#8A97A8");
+        s.outlineVariant = QColor("#DCE2EA");
+        s.surfaceDim = QColor("#DDE2E8");
+        s.surfaceBright = QColor("#FFFFFF");
+        s.surfaceContainerLowest = QColor("#FFFFFF");
+        s.surfaceContainerLow = QColor("#F7F9FC");
+        s.surfaceContainer = QColor("#F1F4F8");
+        s.surfaceContainerHigh = QColor("#EBEFF5");
+        s.surfaceContainerHighest = QColor("#E4EAF2");
+        s.inverseSurface = QColor("#2B3440");
+        s.inverseOnSurface = QColor("#F1F4F8");
+        s.inversePrimary = QColor("#9FC3FF");
+    } else {
+        s.primary = QColor("#6FA8FF");
+        s.onPrimary = QColor("#00214D");
+        s.primaryContainer = QColor("#003A8C");
+        s.onPrimaryContainer = QColor("#DCEBFF");
+        s.secondary = QColor("#A9C4E8");
+        s.onSecondary = QColor("#10233B");
+        s.secondaryContainer = QColor("#24384F");
+        s.onSecondaryContainer = QColor("#D6E3FF");
+        s.tertiary = QColor("#CBBEFF");
+        s.onTertiary = QColor("#2C1166");
+        s.tertiaryContainer = QColor("#442A8C");
+        s.onTertiaryContainer = QColor("#E9DDFF");
+        s.error = QColor("#FFB4AB");
+        s.onError = QColor("#690005");
+        s.errorContainer = QColor("#93000A");
+        s.onErrorContainer = QColor("#FFDAD6");
+        s.background = QColor("#121417");
+        s.onBackground = QColor("#E6EAF0");
+        s.surface = QColor("#121417");
+        s.onSurface = QColor("#E6EAF0");
+        s.surfaceVariant = QColor("#232830");
+        s.onSurfaceVariant = QColor("#A9B4C4");
+        s.outline = QColor("#74808F");
+        s.outlineVariant = QColor("#2C333D");
+        s.surfaceDim = QColor("#0D0F12");
+        s.surfaceBright = QColor("#333A44");
+        s.surfaceContainerLowest = QColor("#0B0D10");
+        s.surfaceContainerLow = QColor("#171A1F");
+        s.surfaceContainer = QColor("#1C2027");
+        s.surfaceContainerHigh = QColor("#232830");
+        s.surfaceContainerHighest = QColor("#2B323C");
+        s.inverseSurface = QColor("#E6EAF0");
+        s.inverseOnSurface = QColor("#1A1D22");
+        s.inversePrimary = QColor("#0068FF");
+    }
+    s.scrim = QColor("#000000");
+    s.shadow = QColor("#000000");
+    return s;
+}
+
+}
+
+const Material::Scheme& ThemeManager::m3() const {
+    if (!m_m3CacheValid) {
+        m_m3Cache = m_themeMode == MaterialYou
+                        ? Material::buildScheme(seedColor(), m_isDarkMode)
+                        : zaloScheme(m_isDarkMode);
+        m_m3CacheValid = true;
+    }
+    return m_m3Cache;
+}
+
+#define ZM3_ROLE(NAME, FIELD)                       \
+    QColor ThemeManager::NAME() const {             \
+        return m3().FIELD;                          \
+    }
+
+ZM3_ROLE(m3Primary, primary)
+ZM3_ROLE(m3OnPrimary, onPrimary)
+ZM3_ROLE(m3PrimaryContainer, primaryContainer)
+ZM3_ROLE(m3OnPrimaryContainer, onPrimaryContainer)
+ZM3_ROLE(m3Secondary, secondary)
+ZM3_ROLE(m3OnSecondary, onSecondary)
+ZM3_ROLE(m3SecondaryContainer, secondaryContainer)
+ZM3_ROLE(m3OnSecondaryContainer, onSecondaryContainer)
+ZM3_ROLE(m3Tertiary, tertiary)
+ZM3_ROLE(m3OnTertiary, onTertiary)
+ZM3_ROLE(m3TertiaryContainer, tertiaryContainer)
+ZM3_ROLE(m3OnTertiaryContainer, onTertiaryContainer)
+ZM3_ROLE(m3Error, error)
+ZM3_ROLE(m3OnError, onError)
+ZM3_ROLE(m3ErrorContainer, errorContainer)
+ZM3_ROLE(m3OnErrorContainer, onErrorContainer)
+ZM3_ROLE(m3Surface, surface)
+ZM3_ROLE(m3OnSurface, onSurface)
+ZM3_ROLE(m3SurfaceVariant, surfaceVariant)
+ZM3_ROLE(m3OnSurfaceVariant, onSurfaceVariant)
+ZM3_ROLE(m3Outline, outline)
+ZM3_ROLE(m3OutlineVariant, outlineVariant)
+ZM3_ROLE(m3SurfaceDim, surfaceDim)
+ZM3_ROLE(m3SurfaceBright, surfaceBright)
+ZM3_ROLE(m3SurfaceContainerLowest, surfaceContainerLowest)
+ZM3_ROLE(m3SurfaceContainerLow, surfaceContainerLow)
+ZM3_ROLE(m3SurfaceContainer, surfaceContainer)
+ZM3_ROLE(m3SurfaceContainerHigh, surfaceContainerHigh)
+ZM3_ROLE(m3SurfaceContainerHighest, surfaceContainerHighest)
+ZM3_ROLE(m3InverseSurface, inverseSurface)
+ZM3_ROLE(m3InverseOnSurface, inverseOnSurface)
+ZM3_ROLE(m3InversePrimary, inversePrimary)
+ZM3_ROLE(m3Scrim, scrim)
+
+#undef ZM3_ROLE
+
+QColor ThemeManager::primaryColor() const {
+    return m3().primary;
+}
+
+QColor ThemeManager::accentColor() const {
+    return m3().primary;
+}
+
+QColor ThemeManager::accentHoverColor() const {
+    return Material::blend(m3().primary, m3().onPrimary, m_isDarkMode ? 0.16 : 0.10);
+}
+
+QColor ThemeManager::accentTonalColor() const {
+    return m3().primaryContainer;
+}
+
+QColor ThemeManager::accentTonalTextColor() const {
+    return m3().onPrimaryContainer;
+}
+
+QColor ThemeManager::railBackgroundColor() const {
+    return m3().surfaceContainer;
+}
+
+QColor ThemeManager::chatBackgroundColor() const {
+    return m3().surface;
+}
+
+QColor ThemeManager::backgroundColor() const {
+    return m3().surface;
+}
+
+QColor ThemeManager::surfaceColor() const {
+    return m3().surface;
+}
+
+QColor ThemeManager::cardBackgroundColor() const {
+    return m3().surfaceContainerLow;
+}
+
+QColor ThemeManager::textColor() const {
+    return m3().onSurface;
+}
+
+QColor ThemeManager::secondaryTextColor() const {
+    return m3().onSurfaceVariant;
+}
+
+QColor ThemeManager::borderColor() const {
+    return m3().outlineVariant;
+}
+
+QColor ThemeManager::chatBubbleMine() const {
+    return m3().primaryContainer;
+}
+
+QColor ThemeManager::chatBubbleTheir() const {
+    return m3().surfaceContainerHigh;
+}
+
+QColor ThemeManager::hoverColor() const {
+    return Material::withAlpha(m3().onSurface, m_isDarkMode ? 0.08 : 0.06);
+}
+
+QColor ThemeManager::selectedColor() const {
+    return m3().secondaryContainer;
+}
+
+QColor ThemeManager::pinnedColor() const {
+    return Material::withAlpha(m3().onSurface, 0.04);
+}
+
+QColor ThemeManager::inputFillColor() const {
+    return m3().surfaceContainerHigh;
+}
+
+QColor ThemeManager::inputFillHoverColor() const {
+    return m3().surfaceContainerHighest;
+}
+
+QColor ThemeManager::dividerColor() const {
+    return Material::withAlpha(m3().outlineVariant, 0.6);
+}
+
+QColor ThemeManager::placeholderColor() const {
+    return Material::withAlpha(m3().onSurfaceVariant, 0.70);
+}
+
+QColor ThemeManager::iconColor() const {
+    return m3().onSurfaceVariant;
+}
+
+QColor ThemeManager::linkColor() const {
+    return m3().primary;
+}
+
+QColor ThemeManager::badgeColor() const {
+    return m3().error;
+}
+
+QColor ThemeManager::successColor() const {
+    return m_isDarkMode ? QColor("#7ADB9B") : QColor("#1E7B43");
+}
+
+QColor ThemeManager::errorBackgroundColor() const {
+    return m3().errorContainer;
+}
+
+QColor ThemeManager::warningBackgroundColor() const {
+    return m_isDarkMode ? QColor("#3A2F0A") : QColor("#FFF7E0");
+}
+
+QColor ThemeManager::infoBackgroundColor() const {
+    return m3().secondaryContainer;
+}
+
+QColor ThemeManager::railHoverColor() const {
+    return Material::withAlpha(m3().onSurface, 0.10);
+}
+
+QColor ThemeManager::railSelectedColor() const {
+    return Material::withAlpha(m3().primary, 0.20);
+}
+
+QColor ThemeManager::timestampColor() const {
+    return Material::withAlpha(m3().onSurfaceVariant, 0.75);
+}
+
+QColor ThemeManager::reactionBackgroundColor() const {
+    return m3().surfaceContainerHigh;
+}
+
+QColor ThemeManager::uiAccentColor() const {
+    return m3().primary;
+}
+
+QColor ThemeManager::activenessColor() const {
+    return m3().primary;
+}
+
+QColor ThemeManager::uiLinkColor() const {
+    return m3().primary;
+}
+
+QColor ThemeManager::reactionSurfaceColor() const {
+    return m3().surfaceContainerHigh;
+}
+
+QColor ThemeManager::inactiveSubtleColor() const {
+    return Material::withAlpha(m3().onSurface, 0.38);
+}
+
+QColor ThemeManager::inactiveDisabledColor() const {
+    return Material::withAlpha(m3().onSurface, 0.20);
+}
+
+QColor ThemeManager::activeDisabledColor() const {
+    return Material::withAlpha(m3().primary, 0.55);
+}
+
+QColor ThemeManager::dropOverlayColor() const {
+    return Material::withAlpha(m3().primaryContainer, 0.85);
+}
+
+void ThemeManager::initSystemThemeDetection() {
+    detectGnomeOrPortalTheme();
+    detectKdeTheme();
+    detectSystemAccentColor();
+
+    QDBusConnection::sessionBus().connect(
+        "org.freedesktop.portal.Desktop",
+        "/org/freedesktop/portal/desktop",
+        "org.freedesktop.portal.Settings",
+        "SettingChanged",
+        this,
+        SLOT(onPortalSettingChanged(QString, QString, QDBusVariant))
+    );
+
+    watchKdeGlobals();
+}
+
+namespace {
+
+QString kdeGlobalsPath() {
+    return QDir::homePath() + QStringLiteral("/.config/kdeglobals");
+}
+
+QString kdeValue(const QByteArray& content, const QString& group, const QString& key) {
+    QString current;
+    const QStringList lines = QString::fromUtf8(content).split(QLatin1Char('\n'));
+    for (QString line : lines) {
+        line = line.trimmed();
+        if (line.isEmpty() || line.startsWith(QLatin1Char('#'))) continue;
+        if (line.startsWith(QLatin1Char('[')) && line.endsWith(QLatin1Char(']'))) {
+            current = line.mid(1, line.size() - 2);
+            continue;
+        }
+        if (current != group) continue;
+        const int eq = line.indexOf(QLatin1Char('='));
+        if (eq <= 0) continue;
+        if (line.left(eq).trimmed() == key) return line.mid(eq + 1).trimmed();
+    }
+    return QString();
+}
+
+QColor kdeRgb(const QString& value) {
+    const QStringList parts = value.split(QLatin1Char(','));
+    if (parts.size() < 3) return QColor();
+    bool okR = false, okG = false, okB = false;
+    const int r = parts[0].trimmed().toInt(&okR);
+    const int g = parts[1].trimmed().toInt(&okG);
+    const int b = parts[2].trimmed().toInt(&okB);
+    if (!okR || !okG || !okB) return QColor();
+    return QColor(r, g, b);
+}
+
+}
+
+bool ThemeManager::kdeDarkFromGlobals(const QByteArray& content, bool* known) {
+    if (known) *known = false;
+    const QColor bg = kdeRgb(kdeValue(content, QStringLiteral("Colors:Window"), QStringLiteral("BackgroundNormal")));
+    if (bg.isValid()) {
+        if (known) *known = true;
+        return 0.299 * bg.red() + 0.587 * bg.green() + 0.114 * bg.blue() < 128.0;
+    }
+    QString scheme = kdeValue(content, QStringLiteral("General"), QStringLiteral("ColorScheme"));
+    if (scheme.isEmpty()) scheme = kdeValue(content, QStringLiteral("KDE"), QStringLiteral("LookAndFeelPackage"));
+    if (scheme.isEmpty()) return false;
+    if (known) *known = true;
+    return scheme.contains(QLatin1String("dark"), Qt::CaseInsensitive);
+}
+
+QColor ThemeManager::kdeAccentFromGlobals(const QByteArray& content) {
+    return kdeRgb(kdeValue(content, QStringLiteral("General"), QStringLiteral("AccentColor")));
+}
+
+void ThemeManager::watchKdeGlobals() {
+    const QString path = kdeGlobalsPath();
+    const QString dir = QFileInfo(path).absolutePath();
+    if (!QFile::exists(path) && !QDir(dir).exists()) return;
+    if (!m_kdeWatcher) {
+        m_kdeWatcher = new QFileSystemWatcher(this);
+        m_kdeDebounce.setSingleShot(true);
+        m_kdeDebounce.setInterval(150);
+        connect(&m_kdeDebounce, &QTimer::timeout, this, [this]() {
+            const QString file = kdeGlobalsPath();
+            if (QFile::exists(file) && !m_kdeWatcher->files().contains(file)) m_kdeWatcher->addPath(file);
+            detectKdeTheme();
+            detectSystemAccentColor();
+            detectSystemFont();
+        });
+        connect(m_kdeWatcher, &QFileSystemWatcher::fileChanged, &m_kdeDebounce, qOverload<>(&QTimer::start));
+        connect(m_kdeWatcher, &QFileSystemWatcher::directoryChanged, this, [this](const QString&) {
+            const QString file = kdeGlobalsPath();
+            if (QFile::exists(file) && !m_kdeWatcher->files().contains(file)) m_kdeDebounce.start();
+        });
+    }
+    if (QFile::exists(path)) m_kdeWatcher->addPath(path);
+    if (QDir(dir).exists()) m_kdeWatcher->addPath(dir);
+}
+
+void ThemeManager::applySystemAccentColor(const QColor& detectedAccent) {
+    QColor next = detectedAccent;
+    if (!next.isValid()) {
+        QFile kdeGlobals(kdeGlobalsPath());
+        if (kdeGlobals.open(QIODevice::ReadOnly)) next = kdeAccentFromGlobals(kdeGlobals.readAll());
+    }
+    if (!next.isValid()) {
+        QColor highlight = m_systemPalette.color(QPalette::Highlight);
+        if (highlight.isValid() && highlight != Qt::black && highlight != Qt::white) {
+            next = highlight;
+        }
+    }
+    if (next.isValid() && next != m_systemAccentColor) {
+        m_systemAccentColor = next;
+        m_m3CacheValid = false;
+        emit systemAccentColorChanged(m_systemAccentColor);
+        if (m_themeMode >= 2) {
+            emit themeColorsChanged();
+        }
+    }
+}
+
+namespace {
+
+QVariant unwrapDbusVariant(QVariant v) {
+    for (int i = 0; i < 4 && v.canConvert<QDBusVariant>(); ++i) {
+        v = v.value<QDBusVariant>().variant();
+    }
+    return v;
+}
+
+}
+
+bool ThemeManager::gtkDarkFromSettingsIni(const QByteArray& content, bool* known) {
+    if (known) *known = false;
+    bool hasSetting = false;
+    bool preferDark = false;
+    bool hasPreferDark = false;
+    bool themeDark = false;
+    const QStringList lines = QString::fromUtf8(content).split(QLatin1Char('\n'));
+    for (QString line : lines) {
+        line = line.trimmed();
+        if (line.isEmpty() || line.startsWith(QLatin1Char('#')) || line.startsWith(QLatin1Char(';'))
+            || line.startsWith(QLatin1Char('['))) {
+            continue;
+        }
+        const int eq = line.indexOf(QLatin1Char('='));
+        if (eq <= 0) continue;
+        const QString key = line.left(eq).trimmed();
+        const QString val = line.mid(eq + 1).trimmed().toLower();
+        if (key == QLatin1String("gtk-application-prefer-dark-theme")) {
+            hasSetting = true;
+            hasPreferDark = true;
+            preferDark = (val == QLatin1String("1") || val == QLatin1String("true") || val == QLatin1String("yes"));
+        } else if (key == QLatin1String("gtk-theme-name")) {
+            hasSetting = true;
+            themeDark = val.contains(QLatin1String("dark"));
+        }
+    }
+    if (!hasSetting) return false;
+    if (known) *known = true;
+    return (hasPreferDark && preferDark) || themeDark;
+}
+
+bool ThemeManager::portalColorSchemeFromVariant(const QVariant& raw, bool* known) {
+    if (known) *known = false;
+    const QVariant v = unwrapDbusVariant(raw);
+    if (v.typeId() == QMetaType::QString) {
+        const QString s = v.toString().trimmed();
+        if (s.isEmpty()) return false;
+        if (s.contains(QLatin1String("dark"), Qt::CaseInsensitive)) {
+            if (known) *known = true;
+            return true;
+        }
+        if (s.compare(QLatin1String("default"), Qt::CaseInsensitive) == 0
+            || s.contains(QLatin1String("light"), Qt::CaseInsensitive)) {
+            if (known) *known = true;
+            return false;
+        }
+        return false;
+    }
+    bool ok = false;
+    const uint value = v.toUInt(&ok);
+    if (!ok) return false;
+    if (value == 1) {
+        if (known) *known = true;
+        return true;
+    }
+    if (value == 2) {
+        if (known) *known = true;
+        return false;
+    }
+    return false;
+}
+
+QColor ThemeManager::portalAccentFromVariant(const QVariant& raw) {
+    auto colorFromRgb = [](double r, double g, double b) -> QColor {
+        if (!std::isfinite(r) || !std::isfinite(g) || !std::isfinite(b)) return QColor();
+        if (r < 0.0 || r > 1.0 || g < 0.0 || g > 1.0 || b < 0.0 || b > 1.0) return QColor();
+        return QColor::fromRgbF(r, g, b);
+    };
+    const QVariant v = unwrapDbusVariant(raw);
+    if (v.canConvert<QDBusArgument>()) {
+        const QDBusArgument arg = v.value<QDBusArgument>();
+        if (arg.currentType() != QDBusArgument::StructureType) return QColor();
+        double r = -1.0, g = -1.0, b = -1.0;
+        arg.beginStructure();
+        arg >> r >> g >> b;
+        arg.endStructure();
+        return colorFromRgb(r, g, b);
+    }
+    if (v.typeId() == QMetaType::QVariantList) {
+        const QVariantList list = v.toList();
+        if (list.size() < 3) return QColor();
+        bool okR = false, okG = false, okB = false;
+        const double r = list.at(0).toDouble(&okR);
+        const double g = list.at(1).toDouble(&okG);
+        const double b = list.at(2).toDouble(&okB);
+        if (!okR || !okG || !okB) return QColor();
+        return colorFromRgb(r, g, b);
+    }
+    return QColor();
+}
+
+void ThemeManager::detectSystemAccentColor() {
+    if (!m_systemAccentColor.isValid()) {
+        applySystemAccentColor(QColor());
+    }
+
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        "org.freedesktop.portal.Desktop",
+        "/org/freedesktop/portal/desktop",
+        "org.freedesktop.portal.Settings",
+        "Read"
+    );
+    msg << "org.freedesktop.appearance" << "accent-color";
+
+    QDBusPendingCall pending = QDBusConnection::sessionBus().asyncCall(msg, 3000);
+    auto* watcher = new QDBusPendingCallWatcher(pending, this);
+    QPointer<ThemeManager> self(this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [self, watcher]() {
+        watcher->deleteLater();
+        if (!self) return;
+        QColor detectedAccent;
+        QDBusPendingReply<QDBusVariant> reply = *watcher;
+        if (reply.isValid()) {
+            detectedAccent = portalAccentFromVariant(reply.value().variant());
+        }
+        if (detectedAccent.isValid()) {
+            QSettings("Sen", "SenApp").setValue("appearance/cachedAccentColor", detectedAccent.name());
+            self->applySystemAccentColor(detectedAccent);
+        } else {
+            self->applySystemAccentColor(QColor());
+        }
+    });
+}
+
+void ThemeManager::detectKdeTheme() {
+    QFile file(kdeGlobalsPath());
+    if (!file.open(QIODevice::ReadOnly)) return;
+    const QByteArray raw = file.readAll();
+    bool known = false;
+    const bool dark = kdeDarkFromGlobals(raw, &known);
+    const QColor winBg = kdeRgb(kdeValue(raw, QStringLiteral("Colors:Window"), QStringLiteral("BackgroundNormal")));
+    const QColor winFg = kdeRgb(kdeValue(raw, QStringLiteral("Colors:Window"), QStringLiteral("ForegroundNormal")));
+    const QColor viewBg = kdeRgb(kdeValue(raw, QStringLiteral("Colors:View"), QStringLiteral("BackgroundNormal")));
+    const QColor viewAlt = kdeRgb(kdeValue(raw, QStringLiteral("Colors:View"), QStringLiteral("BackgroundAlternate")));
+    const QColor viewMuted = kdeRgb(kdeValue(raw, QStringLiteral("Colors:View"), QStringLiteral("ForegroundInactive")));
+    if (winBg.isValid()) m_systemPalette.setColor(QPalette::Window, winBg);
+    if (winFg.isValid()) m_systemPalette.setColor(QPalette::WindowText, winFg);
+    if (viewBg.isValid()) m_systemPalette.setColor(QPalette::Base, viewBg);
+    if (viewAlt.isValid()) m_systemPalette.setColor(QPalette::AlternateBase, viewAlt);
+    if (viewMuted.isValid()) m_systemPalette.setColor(QPalette::PlaceholderText, viewMuted);
+    if (known) {
+        m_systemIsDark = dark;
+        QSettings("Sen", "SenApp").setValue("appearance/cachedSystemDark", m_systemIsDark);
+        if (m_themeMode >= 2) setDarkMode(m_systemIsDark);
+    }
+    if (m_themeMode >= 2) {
+        syncApplicationPalette();
+        emit themeColorsChanged();
+    }
+}
+
+void ThemeManager::applyPortalDarkMode(bool dark) {
+    m_systemIsDark = dark;
+    QSettings("Sen", "SenApp").setValue("appearance/cachedSystemDark", m_systemIsDark);
+    if (m_themeMode >= 2) setDarkMode(m_systemIsDark);
+}
+
+bool ThemeManager::fallbackLocalDarkMode() {
+    const QString gtkTheme = qEnvironmentVariable("GTK_THEME");
+    if (!gtkTheme.isEmpty()) {
+        applyPortalDarkMode(gtkTheme.contains("dark", Qt::CaseInsensitive));
+        return true;
+    }
+    const QStringList gtkFiles{
+        QDir::homePath() + QStringLiteral("/.config/gtk-4.0/settings.ini"),
+        QDir::homePath() + QStringLiteral("/.config/gtk-3.0/settings.ini")
+    };
+    for (const QString& path : gtkFiles) {
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly)) continue;
+        bool known = false;
+        const bool dark = gtkDarkFromSettingsIni(file.readAll(), &known);
+        if (known) {
+            applyPortalDarkMode(dark);
+            return true;
+        }
+    }
+    QFile kdeFile(kdeGlobalsPath());
+    if (kdeFile.open(QIODevice::ReadOnly)) {
+        bool known = false;
+        const bool dark = kdeDarkFromGlobals(kdeFile.readAll(), &known);
+        if (known) {
+            applyPortalDarkMode(dark);
+            return true;
+        }
+    }
+    return false;
+}
+
+void ThemeManager::detectGnomeOrPortalTheme() {
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        "org.freedesktop.portal.Desktop",
+        "/org/freedesktop/portal/desktop",
+        "org.freedesktop.portal.Settings",
+        "Read"
+    );
+    msg << "org.freedesktop.appearance" << "color-scheme";
+
+    QDBusPendingCall pending = QDBusConnection::sessionBus().asyncCall(msg, 3000);
+    auto* watcher = new QDBusPendingCallWatcher(pending, this);
+    QPointer<ThemeManager> self(this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [self, watcher]() {
+        watcher->deleteLater();
+        if (!self) return;
+        QDBusPendingReply<QDBusVariant> reply = *watcher;
+        const bool portalReplied = reply.isValid();
+        if (portalReplied) {
+            bool known = false;
+            const bool dark = portalColorSchemeFromVariant(reply.value().variant(), &known);
+            if (known) {
+                self->applyPortalDarkMode(dark);
+                return;
+            }
+        }
+
+        QDBusMessage gnomePortalMsg = QDBusMessage::createMethodCall(
+            "org.freedesktop.portal.Desktop",
+            "/org/freedesktop/portal/desktop",
+            "org.freedesktop.portal.Settings",
+            "Read"
+        );
+        gnomePortalMsg << "org.gnome.desktop.interface" << "color-scheme";
+
+        QDBusPendingCall gnomePending = QDBusConnection::sessionBus().asyncCall(gnomePortalMsg, 3000);
+        auto* gnomeWatcher = new QDBusPendingCallWatcher(gnomePending, self);
+        connect(gnomeWatcher, &QDBusPendingCallWatcher::finished, self, [self, gnomeWatcher, portalReplied]() {
+            gnomeWatcher->deleteLater();
+            if (!self) return;
+            QDBusPendingReply<QDBusVariant> gnomeReply = *gnomeWatcher;
+            if (gnomeReply.isValid()) {
+                bool known = false;
+                const bool dark = portalColorSchemeFromVariant(gnomeReply.value().variant(), &known);
+                if (known) {
+                    self->applyPortalDarkMode(dark);
+                    return;
+                }
+            }
+            if (!self->fallbackLocalDarkMode() && portalReplied) {
+                self->applyPortalDarkMode(false);
+            }
+        });
+    });
+}
+
+QString ThemeManager::familyFromFontSpec(const QString& spec) {
+    QString s = spec.trimmed();
+    if (s.contains(',')) s = s.section(',', 0, 0).trimmed();
+    QStringList words = s.split(' ', Qt::SkipEmptyParts);
+    bool sizeOk = false;
+    if (!words.isEmpty()) words.last().toDouble(&sizeOk);
+    if (sizeOk) words.removeLast();
+    static const QStringList kStyleWords{
+        "thin", "hairline", "extralight", "ultralight", "light", "semilight", "book", "regular", "normal", "medium",
+        "semibold", "demibold", "bold", "extrabold", "ultrabold", "heavy", "black", "italic", "oblique",
+        "condensed", "semicondensed", "extracondensed", "expanded"};
+    while (words.size() > 1 && kStyleWords.contains(words.last().toLower())) words.removeLast();
+    return words.join(' ');
+}
+
+namespace {
+
+bool isKdeSession() {
+    const auto env = QProcessEnvironment::systemEnvironment();
+    const QString desktop = env.value(QStringLiteral("XDG_CURRENT_DESKTOP")).toLower();
+    return desktop.contains(QLatin1String("kde"))
+           || desktop.contains(QLatin1String("plasma"))
+           || !env.value(QStringLiteral("KDE_FULL_SESSION")).isEmpty();
+}
+
+QString readKdeFontSpec() {
+    QFile kdeGlobals(kdeGlobalsPath());
+    if (!kdeGlobals.open(QIODevice::ReadOnly)) return QString();
+    return kdeValue(kdeGlobals.readAll(), QStringLiteral("General"), QStringLiteral("font"));
+}
+
+QString userFontChoice() {
+    return QSettings("Sen", "SenApp").value("appearance/fontFamily").toString();
+}
+
+QString pickUiFont(const QStringList& specs) {
+    const QString chosen = ThemeManager::chooseUiFont(specs, &ThemeManager::isUsableUiFamily,
+                                                      ThemeManager::fallbackUiFamily());
+    const QString installed = ThemeManager::installedFamilyName(chosen);
+    return installed.isEmpty() ? chosen : installed;
+}
+
+}
+
+#ifdef SEN_TESTING
+QString ThemeManager::resolveFontSpecForTesting(const QString& spec) {
+    return pickUiFont({spec});
+}
+#endif
+
+void ThemeManager::applyDetectedFont(const QString& family) {
+    if (family.isEmpty()) return;
+    QSettings settings("Sen", "SenApp");
+    if (isUsableUiFamily(family)) settings.setValue("appearance/cachedDesktopFont", family);
+    else settings.remove("appearance/cachedDesktopFont");
+    setSystemFontFamily(family);
+}
+
+void ThemeManager::detectSystemFont() {
+    const QString user = userFontChoice();
+    const QString kdeSpec = readKdeFontSpec();
+    if (isKdeSession()) {
+        applyDetectedFont(pickUiFont({user, kdeSpec}));
+        return;
+    }
+    if (m_systemFontFamily.isEmpty() || !isUsableUiFamily(m_systemFontFamily)) {
+        applyDetectedFont(pickUiFont({user, kdeSpec}));
+    }
+
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        "org.freedesktop.portal.Desktop",
+        "/org/freedesktop/portal/desktop",
+        "org.freedesktop.portal.Settings",
+        "Read"
+    );
+    msg << "org.gnome.desktop.interface" << "font-name";
+
+    QDBusPendingCall pending = QDBusConnection::sessionBus().asyncCall(msg, 3000);
+    auto* watcher = new QDBusPendingCallWatcher(pending, this);
+    QPointer<ThemeManager> self(this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [self, watcher, user, kdeSpec]() {
+        watcher->deleteLater();
+        if (!self) return;
+        QString portalSpec;
+        QDBusPendingReply<QDBusVariant> reply = *watcher;
+        if (reply.isValid()) portalSpec = unwrapDbusVariant(reply.value().variant()).toString();
+        self->applyDetectedFont(pickUiFont({user, portalSpec, kdeSpec}));
+    });
+}
+
+void ThemeManager::onPortalSettingChanged(const QString& ns, const QString& key) {
+    onPortalSettingChanged(ns, key, QDBusVariant());
+}
+
+void ThemeManager::onPortalSettingChanged(const QString& ns, const QString& key, const QDBusVariant& value) {
+    const QVariant raw = value.variant();
+    if (key == QLatin1String("color-scheme")) {
+        if (raw.isValid()) {
+            bool known = false;
+            const bool dark = portalColorSchemeFromVariant(raw, &known);
+            if (known) {
+                applyPortalDarkMode(dark);
+                return;
+            }
+        }
+        detectGnomeOrPortalTheme();
+    } else if (key == QLatin1String("accent-color")) {
+        if (raw.isValid()) {
+            const QColor detectedAccent = portalAccentFromVariant(raw);
+            if (detectedAccent.isValid()) {
+                QSettings("Sen", "SenApp").setValue("appearance/cachedAccentColor", detectedAccent.name());
+                applySystemAccentColor(detectedAccent);
+                return;
+            }
+        }
+        detectSystemAccentColor();
+    } else if (key == QLatin1String("font-name")) {
+        if (raw.isValid() && !isKdeSession()) {
+            applyDetectedFont(pickUiFont({userFontChoice(), unwrapDbusVariant(raw).toString()}));
+            return;
+        }
+        detectSystemFont();
+    } else if (ns == QLatin1String("org.freedesktop.appearance")) {
+        detectGnomeOrPortalTheme();
+        detectSystemAccentColor();
+    } else if (ns == QLatin1String("org.gnome.desktop.interface")) {
+        detectGnomeOrPortalTheme();
+        detectSystemFont();
+    }
+}
+
+}
