@@ -67,6 +67,7 @@ void MessageScheduler::clear() {
     m_entries.clear();
     updateTimer();
     emit changed();
+    save();
 }
 
 bool MessageScheduler::schedule(const QString& convId, bool isGroup, const QString& text, qint64 sendAtMs,
@@ -95,10 +96,12 @@ bool MessageScheduler::schedule(const QString& convId, bool isGroup, const QStri
 }
 
 void MessageScheduler::cancel(const QString& id) {
-    for (auto& e : m_entries) {
+    for (int i = 0; i < m_entries.size(); ++i) {
+        auto& e = m_entries[i];
         if (e.id == id && (e.state == "pending" || e.state == "failed")) {
             e.state = QStringLiteral("cancelled");
             save();
+            m_entries.removeAt(i);
             updateTimer();
             emit changed();
             return;
@@ -145,6 +148,11 @@ void MessageScheduler::runDue(qint64 nowMs) {
                 if (!ok) emit self->sendFailed(error);
             }
             self->save();
+            if (ok) {
+                for (int i = self->m_entries.size() - 1; i >= 0; --i) {
+                    if (self->m_entries[i].id == id) self->m_entries.removeAt(i);
+                }
+            }
             self->updateTimer();
             emit self->changed();
         });
