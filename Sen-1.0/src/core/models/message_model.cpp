@@ -8,6 +8,8 @@
 #include "text_fold.h"
 #include <QDateTime>
 #include <QRegularExpression>
+#include <QMutex>
+#include <QMutexLocker>
 #include <QSet>
 #include <QUrl>
 #include <algorithm>
@@ -1423,13 +1425,25 @@ void MessageModel::updatePollVote(const QString& convId, qint64 pollId, int opti
 }
 
 QString MessageModel::internMessageType(QStringView type) {
+    // Cache so repeated interning returns the same QString instance; the
+    // Rust FFI round-trip allocates a fresh string per call.
+    static QHash<QString, QString> cache;
+    static QMutex mutex;
+    const QString key = type.toString();
+    {
+        QMutexLocker lock(&mutex);
+        if (auto it = cache.constFind(key); it != cache.constEnd()) return it.value();
+    }
+    QString result;
+    {
     const QJsonObject request{{QStringLiteral("op"), QStringLiteral("intern_type")},
                                {QStringLiteral("value"), type.toString()}};
     const QByteArray rust = Sen::Core::Network::RustConfig::instance().callJson(
         "cp_protocol_helper", QJsonDocument(request).toJson(QJsonDocument::Compact));
     const QString fromRust = QJsonDocument::fromJson(rust).object()
                                  .value(QStringLiteral("value")).toString();
-    if (!fromRust.isEmpty()) return fromRust;
+    if (!fromRust.isEmpty()) result = fromRust;
+    else {
     static const QString kText = QStringLiteral("text");
     static const QString kImage = QStringLiteral("image");
     static const QString kFile = QStringLiteral("file");
@@ -1444,45 +1458,63 @@ QString MessageModel::internMessageType(QStringView type) {
     static const QString kCall = QStringLiteral("call");
     static const QString kCard = QStringLiteral("card");
     static const QString kPoll = QStringLiteral("poll");
-    if (type.isEmpty() || type == kText) return kText;
-    if (type == kImage) return kImage;
-    if (type == kFile) return kFile;
-    if (type == kSticker) return kSticker;
-    if (type == kVoice) return kVoice;
-    if (type == kVideo) return kVideo;
-    if (type == kLocation) return kLocation;
-    if (type == kEcard) return kEcard;
-    if (type == kSystem) return kSystem;
-    if (type == kLink) return kLink;
-    if (type == kBankcard) return kBankcard;
-    if (type == kCall) return kCall;
-    if (type == kCard) return kCard;
-    if (type == kPoll) return kPoll;
-    return type.toString();
+    if (type.isEmpty() || type == kText) result = kText;
+    else if (type == kImage) result = kImage;
+    else if (type == kFile) result = kFile;
+    else if (type == kSticker) result = kSticker;
+    else if (type == kVoice) result = kVoice;
+    else if (type == kVideo) result = kVideo;
+    else if (type == kLocation) result = kLocation;
+    else if (type == kEcard) result = kEcard;
+    else if (type == kSystem) result = kSystem;
+    else if (type == kLink) result = kLink;
+    else if (type == kBankcard) result = kBankcard;
+    else if (type == kCall) result = kCall;
+    else if (type == kCard) result = kCard;
+    else if (type == kPoll) result = kPoll;
+    else result = type.toString();
+    }
+    }
+    QMutexLocker lock(&mutex);
+    cache.insert(key, result);
+    return result;
 }
 
 QString MessageModel::internStatus(QStringView status) {
+    static QHash<QString, QString> cache;
+    static QMutex mutex;
+    const QString key = status.toString();
+    {
+        QMutexLocker lock(&mutex);
+        if (auto it = cache.constFind(key); it != cache.constEnd()) return it.value();
+    }
+    QString result;
     const QJsonObject request{{QStringLiteral("op"), QStringLiteral("intern_status")},
                               {QStringLiteral("value"), status.toString()}};
     const QByteArray rust = Sen::Core::Network::RustConfig::instance().callJson(
         "cp_protocol_helper", QJsonDocument(request).toJson(QJsonDocument::Compact));
     const QString fromRust = QJsonDocument::fromJson(rust).object()
                                  .value(QStringLiteral("value")).toString();
-    if (!fromRust.isEmpty() || status.isEmpty()) {
-        if (!fromRust.isEmpty()) return fromRust;
+    if (!fromRust.isEmpty()) {
+        result = fromRust;
+    } else if (status.isEmpty()) {
+        result = {};
+    } else {
+        static const QString kSent = QStringLiteral("sent");
+        static const QString kDelivered = QStringLiteral("delivered");
+        static const QString kSeen = QStringLiteral("seen");
+        static const QString kSending = QStringLiteral("sending");
+        static const QString kFailed = QStringLiteral("failed");
+        if (status == kSent) result = kSent;
+        else if (status == kDelivered) result = kDelivered;
+        else if (status == kSeen) result = kSeen;
+        else if (status == kSending) result = kSending;
+        else if (status == kFailed) result = kFailed;
+        else result = status.toString();
     }
-    if (status.isEmpty()) return {};
-    static const QString kSent = QStringLiteral("sent");
-    static const QString kDelivered = QStringLiteral("delivered");
-    static const QString kSeen = QStringLiteral("seen");
-    static const QString kSending = QStringLiteral("sending");
-    static const QString kFailed = QStringLiteral("failed");
-    if (status == kSent) return kSent;
-    if (status == kDelivered) return kDelivered;
-    if (status == kSeen) return kSeen;
-    if (status == kSending) return kSending;
-    if (status == kFailed) return kFailed;
-    return status.toString();
+    QMutexLocker lock(&mutex);
+    cache.insert(key, result);
+    return result;
 }
 
 }

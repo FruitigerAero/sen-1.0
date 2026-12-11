@@ -93,15 +93,30 @@ pub fn text_properties_json(styles: &serde_json::Value) -> String {
 
 
 pub fn intern_message_type(t: &str) -> String {
-    const KNOWN: [&str; 14] = [
-        "text", "image", "file", "sticker", "voice", "video", "location", "ecard",
-        "system", "link", "bankcard", "call", "card", "poll",
-    ];
-    if t.is_empty() || KNOWN.contains(&t) { "text".to_owned() } else { t.to_owned() }
+    // Mirrors the C++ fallback in MessageModel::internMessageType: every
+    // known type interns to itself, unknown types pass through, empty is text.
+    if t.is_empty() { "text".to_owned() } else { t.to_owned() }
 }
 
 pub fn intern_status(s: &str) -> String {
     if s.is_empty() { return String::new(); }
     const KNOWN: [&str; 5] = ["sent", "delivered", "seen", "sending", "failed"];
     if KNOWN.contains(&s) { s.to_owned() } else { s.to_owned() }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn intern_message_type_returns_each_known_type_unchanged() {
+        for known in [
+            "text", "image", "file", "sticker", "voice", "video", "location", "ecard",
+            "system", "link", "bankcard", "call", "card", "poll",
+        ] {
+            assert_eq!(intern_message_type(known), known);
+        }
+        assert_eq!(intern_message_type("custom.x"), "custom.x");
+        assert_eq!(intern_message_type(""), "text");
+    }
 }
