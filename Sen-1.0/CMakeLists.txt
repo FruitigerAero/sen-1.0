@@ -327,6 +327,12 @@ install(TARGETS sen
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
 
+if(TARGET chatplus_rust_core)
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/libchatplus_core.so"
+        DESTINATION ${CMAKE_INSTALL_BINDIR}
+    )
+endif()
+
 set(ZCALL_BUILD_TESTS ${BUILD_TESTING} CACHE BOOL "" FORCE)
 add_subdirectory(engines/zcall-cpp)
 add_custom_target(sen_call_audio_beside_engine ALL
