@@ -1629,14 +1629,14 @@ Item {
                                             id: newPasscode
                                             Layout.fillWidth: true
                                             echoMode: TextInput.Password
-                                            placeholderText: I18n.t("Mã mới (ít nhất 4 ký tự)", "New passcode (at least 4 characters)")
+                                            placeholderText: I18n.t("Mã mới (ít nhất 6 ký tự)", "New passcode (at least 6 characters)")
                                         }
                                         RowLayout {
                                             Layout.fillWidth: true
                                             spacing: 8
                                             ZButton {
                                                 text: ZaloClient.appLock.hasPasscode ? I18n.t("Đổi mã", "Change passcode") : I18n.t("Đặt mã", "Set passcode")
-                                                enabled: newPasscode.text.length >= 4
+                                                enabled: newPasscode.text.length >= 6
                                                 onClicked: {
                                                     const ok = ZaloClient.appLock.setPasscode(currentPasscode.text, newPasscode.text);
                                                     lockCard.feedbackOk = ok;

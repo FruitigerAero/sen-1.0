@@ -19,7 +19,7 @@ class AppLock : public QObject {
 
 public:
     static constexpr int kIterations = 120000;
-    static constexpr int kMinLength = 4;
+    static constexpr int kMinLength = 6;
     static constexpr int kFreeAttempts = 5;
     static constexpr int kPenaltySeconds = 30;
 
@@ -51,6 +51,7 @@ signals:
 
 private:
     bool verify(const QString& passcode) const;
+    void persistFailureState();
     void restartIdle();
     void syncEventFilter();
 

@@ -2914,11 +2914,11 @@ private slots:
             client.openShareCard("u-gallery", "Fixture Gallery");
             shot("share_card_" + suffix);
             client.closeForwardModal();
-            client.appLock()->setPasscode("", "9753");
+            client.appLock()->setPasscode("", "975310");
             client.appLock()->lock();
             shot("lock_" + suffix);
-            QVERIFY(client.appLock()->unlock("9753"));
-            QVERIFY(client.appLock()->removePasscode("9753"));
+            QVERIFY(client.appLock()->unlock("975310"));
+            QVERIFY(client.appLock()->removePasscode("975310"));
             auto* chat = window->findChild<QQuickItem*>("chatArea");
             QVERIFY(chat != nullptr);
             QVERIFY(QMetaObject::invokeMethod(chat, "openReactionDetails", Q_ARG(QString, QStringLiteral("9104")),
@@ -5111,13 +5111,13 @@ private slots:
         QCOMPARE(client.messageModel()->threadSize("u-notif"), before + 1);
         QVERIFY(convs->conversation("u-notif").lastMessage.contains(QString::fromUtf8("đã nhận")));
 
-        client.appLock()->setPasscode("", "4321");
+        client.appLock()->setPasscode("", "432100");
         client.appLock()->lock();
         notifications->registerForTesting("thread:u-notif", 10);
         notifications->replyForTesting(10, "blocked");
         QCOMPARE(client.messageModel()->threadSize("u-notif"), before + 1);
-        QVERIFY(client.appLock()->unlock("4321"));
-        QVERIFY(client.appLock()->removePasscode("4321"));
+        QVERIFY(client.appLock()->unlock("432100"));
+        QVERIFY(client.appLock()->removePasscode("432100"));
     }
 
     void testUnreadMarkerDraftsAndNavigation() {
@@ -5593,26 +5593,37 @@ private slots:
             QVERIFY(!lock.isEventFilterInstalledForTesting());
             QVERIFY(!lock.locked());
             QVERIFY(!lock.setPasscode("", "12"));
-            QVERIFY(lock.setPasscode("", "2468"));
+            QVERIFY(!lock.setPasscode("", "24681"));
+            QVERIFY(lock.setPasscode("", "246810"));
             QVERIFY(!lock.isEventFilterInstalledForTesting());
             lock.setAutoLockMinutes(5);
             QVERIFY(lock.isEventFilterInstalledForTesting());
-            QVERIFY(!lock.setPasscode("0000", "1357"));
+            QVERIFY(!lock.setPasscode("0000", "135790"));
             lock.lock();
             QVERIFY(lock.locked());
             QVERIFY(!lock.isEventFilterInstalledForTesting());
             for (int i = 0; i < AppLock::kFreeAttempts; ++i) QVERIFY(!lock.unlock("0000"));
             QVERIFY(lock.retryAfterSeconds() > 0);
-            QVERIFY(!lock.unlock("2468"));
+            QVERIFY(!lock.unlock("246810"));
         }
         {
             AppLock lock;
             QVERIFY(lock.hasPasscode());
             QVERIFY(lock.locked());
-            QVERIFY(lock.unlock("2468"));
+            // Lockout persisted across restart: still blocked, correct code rejected.
+            QVERIFY(lock.retryAfterSeconds() > 0);
+            QVERIFY(!lock.unlock("246810"));
+            QSettings settings;
+            settings.setValue("lock/blockedUntil", 0);
+            settings.setValue("lock/failures", 0);
+            settings.sync();
+        }
+        {
+            AppLock lock;
+            QVERIFY(lock.unlock("246810"));
             QVERIFY(lock.isEventFilterInstalledForTesting());
             QVERIFY(!lock.removePasscode("0000"));
-            QVERIFY(lock.removePasscode("2468"));
+            QVERIFY(lock.removePasscode("246810"));
             QVERIFY(!lock.hasPasscode());
             QVERIFY(!lock.isEventFilterInstalledForTesting());
             lock.setAutoLockMinutes(0);

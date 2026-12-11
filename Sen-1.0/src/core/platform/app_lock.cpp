@@ -32,6 +32,8 @@ AppLock::AppLock(QObject* parent) : QObject(parent) {
     m_hash = QByteArray::fromBase64(settings.value("lock/hash").toByteArray());
     if (settings.value("lock/iterations").toInt() != kIterations) m_hash.clear();
     m_autoLockMinutes = qBound(0, settings.value("lock/autoMinutes", 0).toInt(), 24 * 60);
+    m_failures = qMax(0, settings.value("lock/failures", 0).toInt());
+    m_blockedUntil = settings.value("lock/blockedUntil", 0).toLongLong();
     m_locked = hasPasscode();
 
     m_idle.setSingleShot(true);
@@ -43,6 +45,7 @@ AppLock::AppLock(QObject* parent) : QObject(parent) {
         if (retryAfterSeconds() == 0) m_retryTick.stop();
         emit retryChanged();
     });
+    if (retryAfterSeconds() > 0) m_retryTick.start();
     restartIdle();
 }
 
@@ -71,6 +74,12 @@ bool AppLock::verify(const QString& passcode) const {
     return hasPasscode() && sameBytes(derive(passcode, m_salt), m_hash);
 }
 
+void AppLock::persistFailureState() {
+    QSettings settings;
+    settings.setValue("lock/failures", m_failures);
+    settings.setValue("lock/blockedUntil", m_blockedUntil);
+}
+
 bool AppLock::setPasscode(const QString& current, const QString& passcode) {
     if (passcode.size() < kMinLength) return false;
     if (hasPasscode() && !verify(current)) return false;
@@ -96,6 +105,8 @@ bool AppLock::removePasscode(const QString& current) {
     settings.remove("lock/salt");
     settings.remove("lock/hash");
     settings.remove("lock/iterations");
+    settings.remove("lock/failures");
+    settings.remove("lock/blockedUntil");
     if (m_locked) {
         m_locked = false;
         emit lockedChanged();
@@ -118,15 +129,24 @@ bool AppLock::unlock(const QString& passcode) {
     if (!m_locked) return true;
     if (retryAfterSeconds() > 0) return false;
     if (!verify(passcode)) {
-        if (++m_failures >= kFreeAttempts) {
-            m_blockedUntil = QDateTime::currentMSecsSinceEpoch() + kPenaltySeconds * 1000;
+        ++m_failures;
+        if (m_failures >= kFreeAttempts) {
+            const int round = qMin(m_failures - kFreeAttempts, 10);
+            m_blockedUntil = QDateTime::currentMSecsSinceEpoch()
+                             + qint64(kPenaltySeconds) * 1000 * (qint64(1) << round);
             m_retryTick.start();
         }
+        persistFailureState();
         emit retryChanged();
         return false;
     }
     m_failures = 0;
     m_blockedUntil = 0;
+    {
+        QSettings settings;
+        settings.remove("lock/failures");
+        settings.remove("lock/blockedUntil");
+    }
     m_locked = false;
     restartIdle();
     emit retryChanged();
