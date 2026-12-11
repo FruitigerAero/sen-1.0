@@ -109,7 +109,6 @@ class TestSystem : public QObject {
 
 private slots:
     void initTestCase() {
-        QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName("Sen");
         QCoreApplication::setApplicationName("SenApp");
         QSettings settings("Sen", "SenApp");
