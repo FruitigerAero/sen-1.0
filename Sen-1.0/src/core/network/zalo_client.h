@@ -813,6 +813,7 @@ public:
     Q_INVOKABLE void showNotice(const QString& text) { emit notice(text); }
     Q_INVOKABLE void openLink(const QString& url, const QString& title = QString(), const QString& thumb = QString());
     Q_INVOKABLE bool openExternalUrl(const QString& url);
+    Q_INVOKABLE bool openMediaFileExternally(const QString& url);
     Q_INVOKABLE QString linkifyText(const QString& text) const;
     static QUrl externalUrl(const QString& url);
     enum class LocalFileRisk { Safe, Dangerous, Blocked };

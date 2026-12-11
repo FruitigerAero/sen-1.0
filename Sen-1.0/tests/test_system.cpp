@@ -6675,6 +6675,15 @@ private slots:
         QCOMPARE(dangerSpy.count(), dangerBefore);
         client.confirmOpenLocalFile(script);
         QCOMPARE(dangerSpy.count(), dangerBefore);
+
+        // Trusted media path (app cache): safe image opens without the danger
+        // gate; a received-style file:// link still warns and is blocked.
+        client.openMediaFileExternally(png);
+        QCOMPARE(dangerSpy.count(), dangerBefore);
+        const int noticesBefore = noticeSpy.count();
+        QVERIFY(!client.openExternalUrl(QStringLiteral("file://") + png));
+        QVERIFY(noticeSpy.count() > noticesBefore);
+        QCOMPARE(dangerSpy.count(), dangerBefore);
     }
 
     void testSidebarTypeFilterStranger() {

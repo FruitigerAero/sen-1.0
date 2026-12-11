@@ -1547,6 +1547,15 @@ QUrl ZaloClient::externalUrl(const QString& url) {
     return u;
 }
 
+bool ZaloClient::openMediaFileExternally(const QString& url) {
+    // Trusted entry point for the app's own media viewer: local cache files
+    // go through the same risk gate as downloads, remote URLs as external.
+    const QUrl u = QUrl::fromUserInput(url);
+    if (u.isLocalFile()) return openLocalFile(u.toLocalFile());
+    if (!url.contains(QLatin1String("://")) && QFileInfo::exists(url)) return openLocalFile(url);
+    return openExternalUrl(url);
+}
+
 bool ZaloClient::openExternalUrl(const QString& url) {
     const QUrl u = externalUrl(url);
     if (!u.isValid()) {

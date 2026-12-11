@@ -482,7 +482,7 @@ Rectangle {
                 visible: root.isVideo && root.currentUrl.length > 0
                 Layout.alignment: Qt.AlignHCenter
                 text: I18n.t("Mở bằng trình phát ngoài", "Open in external player")
-                onClicked: ZaloClient.openExternalUrl(root.currentUrl)
+                onClicked: ZaloClient.openMediaFileExternally(root.currentUrl)
             }
         }
 
@@ -810,7 +810,7 @@ Rectangle {
                         icon: "open_external"
                         tip: root.isVideo ? I18n.t("Mở video trong trình duyệt", "Open video in browser")
                                           : I18n.t("Mở ảnh gốc trong trình duyệt", "Open original in browser")
-                        onClicked: ZaloClient.openExternalUrl(root.currentUrl)
+                        onClicked: ZaloClient.openMediaFileExternally(root.currentUrl)
                     }
                 }
             }
