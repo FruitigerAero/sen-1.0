@@ -388,6 +388,33 @@ private Q_SLOTS:
         }
     }
 
+    void videoAssemblerCapsPendingFrame() {
+        int frames = 0;
+        VideoAssembler asmb([&frames](const VideoFrame&) { ++frames; }, [] { return 0.0; }, false, [] {});
+        for (int i = 0; i <= 4096; ++i) {
+            VideoPacket pkt;
+            pkt.seq = uint16_t(i);
+            pkt.ts = 1234;
+            pkt.pt = kDeltaPt;
+            pkt.payload = QByteArray(1, 'x');
+            asmb.push(pkt);
+        }
+        QCOMPARE(frames, 0);
+        QCOMPARE(asmb.stats.dropped, 1);
+
+        VideoAssembler bigAsm([&frames](const VideoFrame&) { ++frames; }, [] { return 0.0; }, false, [] {});
+        for (int i = 0; i < 5; ++i) {
+            VideoPacket pkt;
+            pkt.seq = uint16_t(i);
+            pkt.ts = 5678;
+            pkt.pt = kDeltaPt;
+            pkt.payload = QByteArray(1024 * 1024, 'x');
+            bigAsm.push(pkt);
+        }
+        QCOMPARE(frames, 0);
+        QCOMPARE(bigAsm.stats.dropped, 1);
+    }
+
     void sendRate() {
         const QJsonArray scenarios = loadVectors("send-rate.json").toArray();
         QVERIFY(!scenarios.isEmpty());

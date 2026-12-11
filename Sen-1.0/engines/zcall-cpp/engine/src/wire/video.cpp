@@ -13,6 +13,8 @@ namespace {
 constexpr int kReorderFrames = 3;
 constexpr double kReorderMs = 200;
 constexpr size_t kMaxPending = 30;
+constexpr size_t kMaxPiecesPerFrame = 4096;
+constexpr int64_t kMaxFrameBytes = 4 * 1024 * 1024;
 const QByteArray kStartCode("\x00\x00\x00\x01", 4);
 
 bool isSvcNal(int t) { return t == 14 || t == 15 || t == 20; }
@@ -47,6 +49,16 @@ void VideoAssembler::push(const VideoPacket& pkt) {
         }
     }
     Pending& f = it->second;
+    const auto existing = f.parts.find(idx);
+    const int64_t newBytes =
+        f.bytes - (existing != f.parts.end() ? int64_t(existing->second.size()) : 0) + pkt.payload.size();
+    const size_t newCount = f.parts.size() + (existing == f.parts.end() ? 1 : 0);
+    if (newCount > kMaxPiecesPerFrame || newBytes > kMaxFrameBytes) {
+        m_pending.erase(it);
+        ++stats.dropped;
+        return;
+    }
+    f.bytes = newBytes;
     f.parts[idx] = pkt.payload;
     if (pkt.pt == kKeyPt) f.key = true;
     if (pkt.marker) f.end = idx;

@@ -60,6 +60,7 @@ public:
 private:
     struct Pending {
         std::map<int64_t, QByteArray> parts;
+        int64_t bytes{0};
         bool key{false};
         std::optional<int64_t> end;
     };
