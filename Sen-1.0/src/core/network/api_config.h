@@ -26,11 +26,14 @@ public:
 
 private:
     ApiConfig();
-    void loadFile(const QString& path);
+    bool loadFile(const QString& path);
     void applySettings();
+    void ensureLoaded() const;
 
     QJsonObject m_values;
     QJsonObject m_routes;
+    mutable bool m_loaded{false};
+    mutable bool m_loading{false};
 };
 
 inline QString apiRoute(const char* key) { return ApiConfig::instance().route(QString::fromLatin1(key)); }

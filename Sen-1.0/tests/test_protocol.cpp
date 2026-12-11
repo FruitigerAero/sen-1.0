@@ -6,6 +6,7 @@
 
 #include <QRandomGenerator>
 
+#include "network/api_config.h"
 #include "network/zalo_crypto.h"
 
 using namespace Sen::Core::Network;
@@ -14,6 +15,11 @@ class TestProtocol : public QObject {
     Q_OBJECT
 
 private slots:
+    void apiConfigLoadsBundledValues() {
+        QCOMPARE(ApiConfig::instance().value(QStringLiteral("host.chat")), QStringLiteral("https://chat.zalo.me/"));
+        QVERIFY(!ApiConfig::instance().value(QStringLiteral("crypto.zcidKey")).isEmpty());
+    }
+
     void paramsEncryptorMatchesZcaJs() {
         const ZaloCrypto::ParamsEncryptor enc(30, "test-imei", 1700000000000LL, "a1b2c3d4e5");
         QCOMPARE(enc.zcid(), QString("D030581B24D15348598F1FC1D1CE6BDF7786AACE1A11883E6084878E9DC9FEED"));

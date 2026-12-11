@@ -33,11 +33,11 @@ ApiConfig& ApiConfig::instance() {
     return config;
 }
 
-void ApiConfig::loadFile(const QString& path) {
+bool ApiConfig::loadFile(const QString& path) {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
         if (path != defaultConfigPath()) qWarning() << "[api-config] cannot read" << path;
-        return;
+        return false;
     }
     const QByteArray bytes = file.readAll();
     const QJsonDocument document = QJsonDocument::fromJson(bytes);
@@ -52,6 +52,7 @@ void ApiConfig::loadFile(const QString& path) {
         fprintf(stderr, "[api-config] loaded %s: %d bytes, %d values, %d routes\n",
                 qPrintable(path), int(bytes.size()), int(values.size()), int(routes.size()));
     }
+    return true;
 }
 
 void ApiConfig::applySettings() {
@@ -67,11 +68,14 @@ void ApiConfig::applySettings() {
 }
 
 void ApiConfig::reload() {
+    m_loading = true;
+    m_loaded = false;
     m_values = QJsonObject();
     m_routes = QJsonObject();
-    loadFile(defaultConfigPath());
+    bool loaded = loadFile(defaultConfigPath());
     const QString override = qEnvironmentVariable(kOverrideEnv);
-    if (!override.isEmpty()) loadFile(override);
+    if (!override.isEmpty()) loaded = loadFile(override) || loaded;
+    m_loaded = loaded;
     applySettings();
 
     // Hand the config bytes to the staged Rust core — no paths or secrets
@@ -90,9 +94,19 @@ void ApiConfig::reload() {
                 qPrintable(value(QStringLiteral("host.chat"))),
                 qPrintable(route(QStringLiteral("message.sms"))));
     }
+    m_loading = false;
+}
+
+void ApiConfig::ensureLoaded() const {
+    // The singleton can be constructed during static initialization, before
+    // Qt resources are registered; retry the load on first real use.
+    if (m_loaded || m_loading) return;
+    if (!QFile::exists(defaultConfigPath()) && qEnvironmentVariableIsEmpty(kOverrideEnv)) return;
+    const_cast<ApiConfig*>(this)->reload();
 }
 
 QString ApiConfig::route(const QString& name) const {
+    ensureLoaded();
     // Rust core is authoritative when available; Qt stays as fallback.
     const QString rust = RustConfig::instance().route(name);
     if (!rust.isEmpty()) {
@@ -109,6 +123,7 @@ QString ApiConfig::route(const QString& name) const {
 }
 
 QString ApiConfig::value(const QString& key) const {
+    ensureLoaded();
     const QString rust = RustConfig::instance().value(key);
     if (!rust.isEmpty()) {
         if (!qEnvironmentVariableIsEmpty("SEN_RUST_DEBUG"))
