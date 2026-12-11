@@ -1,5 +1,6 @@
 #include <QtTest>
 #include <QGuiApplication>
+#include <QStandardPaths>
 #include <QFont>
 #include <QSignalSpy>
 
@@ -19,6 +20,7 @@ class TestE2E : public QObject {
 
 private slots:
     void initTestCase() {
+        QStandardPaths::setTestModeEnabled(true);
         QCoreApplication::setOrganizationName("Sen");
         QCoreApplication::setApplicationName("SenApp");
         QSettings settings("Sen", "SenApp");

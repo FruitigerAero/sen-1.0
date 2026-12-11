@@ -365,7 +365,14 @@ install(FILES assets/fonts/SenEmoji-CBDT.ttf assets/fonts/NotoSans-VF.ttf assets
 if(BUILD_TESTING)
     enable_testing()
     find_package(Qt6 REQUIRED COMPONENTS Test)
-    
+
+    # Keep tests out of the developer's real QSettings/XDG dirs (also covers
+    # code touched during static initialization, before initTestCase runs).
+    function(sen_test_env name)
+        set_tests_properties(${name} PROPERTIES ENVIRONMENT
+            "XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/test-home/${name}/config;XDG_DATA_HOME=${CMAKE_CURRENT_BINARY_DIR}/test-home/${name}/data;XDG_CACHE_HOME=${CMAKE_CURRENT_BINARY_DIR}/test-home/${name}/cache")
+    endfunction()
+
     add_executable(test_crypto
         tests/test_crypto.cpp
         src/core/crypto/db_cross.cpp
@@ -381,6 +388,7 @@ if(BUILD_TESTING)
         ${CMAKE_DL_LIBS}
     )
     add_test(NAME test_crypto COMMAND test_crypto)
+    sen_test_env(test_crypto)
 
     add_executable(test_models
         tests/test_models.cpp
@@ -397,6 +405,7 @@ if(BUILD_TESTING)
         Qt6::Test
     )
     add_test(NAME test_models COMMAND test_models)
+    sen_test_env(test_models)
 
     add_executable(test_protocol
         tests/test_protocol.cpp
@@ -414,6 +423,7 @@ if(BUILD_TESTING)
     qt_add_resources(test_protocol sen_test_api_config PREFIX "/Sen"
         FILES assets/config/api.json)
     add_test(NAME test_protocol COMMAND test_protocol)
+    sen_test_env(test_protocol)
 
     add_executable(test_errors
         tests/test_errors.cpp
@@ -426,6 +436,7 @@ if(BUILD_TESTING)
         Qt6::Test
     )
     add_test(NAME test_errors COMMAND test_errors)
+    sen_test_env(test_errors)
 
     add_executable(test_sync_v2
         tests/test_sync_v2.cpp
@@ -441,6 +452,7 @@ if(BUILD_TESTING)
         ${SEN_ZSTD_TARGET}
     )
     add_test(NAME test_sync_v2 COMMAND test_sync_v2)
+    sen_test_env(test_sync_v2)
 
     add_library(sen_test_core OBJECT
         src/core/crypto/db_cross.cpp
@@ -538,6 +550,7 @@ if(BUILD_TESTING)
     )
     target_link_libraries(test_e2e PRIVATE sen_test_core)
     add_test(NAME test_e2e COMMAND test_e2e)
+    sen_test_env(test_e2e)
 
     if(Qt6_VERSION VERSION_LESS 6.5)
         set(SEN_QT_RCC_DIR ${CMAKE_CURRENT_BINARY_DIR}/.rcc)
@@ -557,6 +570,7 @@ if(BUILD_TESTING)
     add_dependencies(test_system sen)
     target_link_libraries(test_system PRIVATE sen_test_core)
     add_test(NAME test_system COMMAND test_system)
+    sen_test_env(test_system)
     add_executable(test_qml_gates "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_qml_gates.cpp")
     set_target_properties(test_qml_gates PROPERTIES AUTOMOC ON)
     target_link_libraries(test_qml_gates PRIVATE Qt6::Core Qt6::Gui Qt6::Test)
@@ -569,12 +583,17 @@ if(BUILD_TESTING)
     endif()
     add_dependencies(test_qml_gates sen)
     add_test(NAME qml_style_lint COMMAND test_qml_gates qmlStyle)
+    sen_test_env(qml_style_lint)
     add_test(NAME qml_aot_coverage COMMAND test_qml_gates qmlAotCoverage)
+    sen_test_env(qml_aot_coverage)
     add_test(NAME cpp_invariants COMMAND test_qml_gates cppInvariants)
+    sen_test_env(cpp_invariants)
     add_test(NAME ui_visual_diff COMMAND test_qml_gates uiVisualDiff)
+    sen_test_env(ui_visual_diff)
 
     # Debug flags read outside main() must still be registered with the parser, or the app exits on start.
     add_test(NAME cli_accepts_force_sync_v2 COMMAND sen --force-sync-v2 --version)
+    sen_test_env(cli_accepts_force_sync_v2)
     set_tests_properties(cli_accepts_force_sync_v2 PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
 

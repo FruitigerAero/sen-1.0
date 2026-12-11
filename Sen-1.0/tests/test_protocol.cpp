@@ -1,5 +1,6 @@
 #include <QtTest>
 #include <QByteArray>
+#include <QStandardPaths>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonArray>
@@ -15,6 +16,8 @@ class TestProtocol : public QObject {
     Q_OBJECT
 
 private slots:
+    void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
+
     void apiConfigLoadsBundledValues() {
         QCOMPARE(ApiConfig::instance().value(QStringLiteral("host.chat")), QStringLiteral("https://chat.zalo.me/"));
         QVERIFY(!ApiConfig::instance().value(QStringLiteral("crypto.zcidKey")).isEmpty());
