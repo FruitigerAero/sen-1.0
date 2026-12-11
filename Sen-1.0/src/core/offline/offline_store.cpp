@@ -750,7 +750,7 @@ void ZaloOfflineStore::clearCache() {
     m_ownerUidLoaded = true;
     QSqlQuery q(m_db);
     for (const char* table : {"messages", "reactions", "reaction_events", "unread_reactions", "conversations", "profiles",
-                              "read_points"}) {
+                              "read_points", "sync_checkpoints"}) {
         q.exec(QStringLiteral("DELETE FROM %1;").arg(QLatin1String(table)));
     }
     q.exec("DELETE FROM meta WHERE key NOT IN "
