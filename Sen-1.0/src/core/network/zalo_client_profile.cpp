@@ -1581,7 +1581,7 @@ void ZaloClient::installAvailableUpdate() {
     QString downloadDir = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
     if (downloadDir.isEmpty()) downloadDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
     QDir().mkpath(downloadDir);
-    const QString destPath = downloadDir + QLatin1Char('/') + m_updateAssetName;
+    const QString destPath = downloadDir + QLatin1Char('/') + QFileInfo(m_updateAssetName).fileName();
 
     m_updatingApp = true;
     m_updateInstalledRestartRequired = false;
@@ -1733,7 +1733,10 @@ void ZaloClient::installAvailableUpdate() {
         };
 
         if (guard->m_updateShaSumsUrl.isEmpty()) {
-            applyPackage();
+            QFile::remove(destPath);
+            guard->m_updatingApp = false;
+            guard->m_updateState = UpdateCheckState::VerifyFailed;
+            emit guard->updateCheckChanged();
             return;
         }
 
