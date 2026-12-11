@@ -6627,9 +6627,7 @@ private slots:
             QSignalSpy noticeSpy(&reader, &Sen::Core::Network::ZaloClient::notice);
             reader.openExternalUrl(QStringLiteral("javascript:alert(1)"));
             reader.openExternalUrl(QStringLiteral("file:///etc/passwd"));
-            // Only the invalid javascript: URL emits a notice; file:// is
-            // routed to openLocalFile without one (zalo_client.cpp).
-            QCOMPARE(noticeSpy.count(), 1);
+            QCOMPARE(noticeSpy.count(), 2);
         }
     }
 

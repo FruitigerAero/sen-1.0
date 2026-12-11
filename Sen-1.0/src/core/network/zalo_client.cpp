@@ -1553,7 +1553,13 @@ bool ZaloClient::openExternalUrl(const QString& url) {
         emit notice(L("Liên kết không hợp lệ.", "This link is not valid."));
         return false;
     }
-    if (u.isLocalFile()) return openLocalFile(u.toLocalFile());
+    if (u.isLocalFile()) {
+        // Links from received messages must never open local files silently:
+        // hrefs are sender-controlled and xdg-open needs no prompt for
+        // .desktop files, scripts or executables.
+        emit notice(L("Không mở được tệp cục bộ từ liên kết.", "Local files can't be opened from links."));
+        return false;
+    }
     if (!Fs::FileUtils::sandboxed()) {
         const QString failureFile = nextOpenFailureFile();
         if (Fs::FileUtils::openUrlDetached(u.toString(QUrl::FullyEncoded), failureFile)) {
