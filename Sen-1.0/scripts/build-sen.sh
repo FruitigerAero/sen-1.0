@@ -4,11 +4,14 @@
 set -eo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-STAGE="${SEN_STAGE:-/home/dang/Projects/sen-build}"
-PKG="${SEN_PKG:-/home/dang/Sen-1.0-package/Sen-1.0}"
-ZIP="${SEN_ZIP:-/home/dang/Downloads/Sen-1.0-linux-x86_64.zip}"
+STAGE="${SEN_STAGE:-$(mktemp -d /tmp/sen-build.XXXXXX)}"
+PKG="${SEN_PKG:-$SRC/../Sen-1.0-package/Sen-1.0}"
+ZIP="${SEN_ZIP:-$SRC/../Sen-1.0-linux-x86_64.zip}"
 
 # 1. clean staging copy (keeps the source tree and its custom untracked files intact)
+case "$STAGE" in
+    ""|"/"|"$HOME"|"$SRC") echo "refusing to rm -rf STAGE='$STAGE'" >&2; exit 1 ;;
+esac
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
 tar -C "$SRC" --exclude=.git --exclude='build*' -cf - . | tar -C "$STAGE" -xf -
@@ -31,9 +34,10 @@ done < <(find "$STAGE" -type f \( \
 sed -i -E 's/project\(sen VERSION [0-9.]+/project(sen VERSION 1.0/' "$STAGE/CMakeLists.txt"
 
 # 3. curated Sen assets win over the upstream ones
-cp -f "$PKG/assets/icons/sen.svg" "$STAGE/assets/icons/sen.svg"
-cp -f "$PKG/sen.desktop" "$STAGE/sen.desktop"
-cp -f "$PKG/sen.desktop" "$STAGE/assets/sen.desktop"
+mkdir -p "$PKG"
+if [ -f "$PKG/assets/icons/sen.svg" ]; then cp -f "$PKG/assets/icons/sen.svg" "$STAGE/assets/icons/sen.svg"; fi
+if [ -f "$PKG/sen.desktop" ]; then cp -f "$PKG/sen.desktop" "$STAGE/sen.desktop"; fi
+if [ -f "$PKG/sen.desktop" ]; then cp -f "$PKG/sen.desktop" "$STAGE/assets/sen.desktop"; fi
 
 # 4. build (Rust core is picked up from ../chatplus-rust relative to STAGE)
 cmake -S "$STAGE" -B "$STAGE/build" -G Ninja \
@@ -46,7 +50,7 @@ strip "$STAGE/build/sen" "$STAGE/build/libchatplus_core.so" \
       "$STAGE/build/engines/zcall-cpp/audio/sen-call-audio"
 mkdir -p "$PKG/bin" "$PKG/libexec/sen"
 cp -f "$STAGE/build/sen" "$PKG/bin/sen"
-cp -f "$STAGE/build/libchatplus_core.so" "$PKG/bin/libsen_core.so"
+cp -f "$STAGE/build/libchatplus_core.so" "$PKG/bin/libchatplus_core.so"
 cp -f "$STAGE/build/engines/zcall-cpp/engine/sen-call" "$PKG/libexec/sen/sen-call"
 cp -f "$STAGE/build/engines/zcall-cpp/audio/sen-call-audio" "$PKG/libexec/sen/sen-call-audio"
 
