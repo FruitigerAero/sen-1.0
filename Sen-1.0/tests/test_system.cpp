@@ -3194,7 +3194,7 @@ private slots:
         SystemTrayController tray;
         QObject::connect(&tray, &SystemTrayController::antiPeekingToggled, &client, &ZaloClient::setAntiPeeking);
         QObject::connect(&client, &ZaloClient::settingsChanged, &tray, [&]() { tray.setAntiPeeking(client.antiPeeking()); });
-        client.setAntiPeeking(false);
+        client.confirmAntiPeeking(false);
         // Toggling anti-peeking only requests the PIN flow; the state
         // changes in confirmAntiPeeking (zalo_client_profile.cpp).
         QSignalSpy flowSpy(&client, &ZaloClient::hiddenFlowRequested);
