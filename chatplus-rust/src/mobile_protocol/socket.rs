@@ -114,6 +114,7 @@ pub struct MobileSocket {
     http_header_drained: bool,
     /// Pushed by the receive loop for messages that aren't a waiter response.
     pub events: mpsc::UnboundedReceiver<UnpackedChatElement>,
+    events_tx: mpsc::UnboundedSender<UnpackedChatElement>,
 }
 
 impl MobileSocket {
@@ -154,6 +155,7 @@ impl MobileSocket {
             seq: 1,
             http_header_drained: false,
             events: rx,
+            events_tx: tx,
         };
 
         // Drain the server's HTTP header reply.
@@ -273,14 +275,8 @@ impl MobileSocket {
                 }
                 return Ok(el);
             }
-            let _ = self.events_sender_hint(&el);
+            let _ = self.events_tx.send(el);
         }
-    }
-
-    // Events are delivered via a separate forwarder task in a full app; here
-    // we simply drop unmatched pushes to keep this loop minimal.
-    fn events_sender_hint(&self, _el: &UnpackedChatElement) -> Option<()> {
-        None
     }
 
     /// Send a sealed ChatElement and wait for the matching reply cmd.
@@ -326,6 +322,7 @@ impl MobileSocket {
             if cmds.contains(&el.cmd) && (el.msg_type == 3 || el.msg_type == 4) {
                 return Ok(el);
             }
+            let _ = self.events_tx.send(el);
         }
     }
 
