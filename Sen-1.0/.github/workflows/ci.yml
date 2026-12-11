@@ -195,7 +195,7 @@ jobs:
       - name: Verify version matches tag
         run: |
           TAG_VER="${GITHUB_REF_NAME#v}"
-          CMAKE_VER=$(sed -n 's/^[[:space:]]*project(zalos VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt | head -n1)
+          CMAKE_VER=$(sed -n 's/^[[:space:]]*project(sen VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt | head -n1)
           if [ "${CMAKE_VER}" != "${TAG_VER}" ]; then
             echo "Version mismatch: CMakeLists.txt=${CMAKE_VER}, tag=${TAG_VER}" >&2
             exit 1
