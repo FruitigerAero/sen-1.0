@@ -31,7 +31,7 @@ private slots:
     void protoParsesVarintBytesAndFixed32();
     void protoRejectsTruncatedAndGroups();
     void zstdRawBlockFrame();
-    void zstdRejectsGarbageOrSkipsWhenMissing();
+    void zstdRejectsGarbage();
     void zstdFrameWithoutContentSize();
     void zstdTruncatedFrameWithoutContentSize();
     void messageVectorsDecrypt();
@@ -47,21 +47,21 @@ private slots:
 
 void TestSyncV2::framesSplitInLittleEndianLength() {
     const QByteArray data = bytesOf({3, 0, 0, 0, 'a', 'b', 'c', 0, 0, 0, 0});
-    QVector<QByteArray> frames;
+    QVector<QByteArrayView> frames;
     QVERIFY(splitFrames(data, &frames));
     QCOMPARE(frames.size(), 2);
-    QCOMPARE(frames.at(0), QByteArray("abc"));
+    QCOMPARE(QByteArray(frames.at(0)), QByteArray("abc"));
     QVERIFY(frames.at(1).isEmpty());
 }
 
 void TestSyncV2::framesRejectTruncatedBody() {
-    QVector<QByteArray> frames;
+    QVector<QByteArrayView> frames;
     QVERIFY(!splitFrames(bytesOf({4, 0, 0, 0, 'a'}), &frames));
     QVERIFY(!splitFrames(bytesOf({1, 0}), &frames));
 }
 
 void TestSyncV2::framesRejectOversizedLength() {
-    QVector<QByteArray> frames;
+    QVector<QByteArrayView> frames;
     QVERIFY(!splitFrames(bytesOf({0xff, 0xff, 0xff, 0x7f, 'a', 'b'}), &frames));
     QVERIFY(!splitFrames(bytesOf({0x01, 0x00, 0x00, 0x04, 'a', 'b'}), &frames));
 }
@@ -75,7 +75,7 @@ void TestSyncV2::protoParsesVarintBytesAndFixed32() {
     QCOMPARE(fields->at(0).wireType, 0);
     QCOMPARE(fields->at(0).varint, quint64(150));
     QCOMPARE(fields->at(1).number, 2);
-    QCOMPARE(fields->at(1).bytes, QByteArray("ab"));
+    QCOMPARE(QByteArray(fields->at(1).bytes), QByteArray("ab"));
     QCOMPARE(fields->at(2).number, 3);
     QCOMPARE(fields->at(2).wireType, 5);
     QCOMPARE(fields->at(2).bytes.size(), 4);
@@ -93,16 +93,14 @@ void TestSyncV2::zstdRawBlockFrame() {
     QByteArray out;
     QByteArray detail;
     const ZstdStatus status = zstdDecompress(frame, &out, &detail);
-    if (status == ZstdStatus::Unavailable) QSKIP("libzstd.so.1 is not installed in this environment");
     QCOMPARE(static_cast<int>(status), static_cast<int>(ZstdStatus::Ok));
     QCOMPARE(out, QByteArray("hello"));
 }
 
-void TestSyncV2::zstdRejectsGarbageOrSkipsWhenMissing() {
+void TestSyncV2::zstdRejectsGarbage() {
     QByteArray out;
     QByteArray detail;
     const ZstdStatus status = zstdDecompress(bytesOf({0x01, 0x02, 0x03, 0x04, 0x05, 0x06}), &out, &detail);
-    if (status == ZstdStatus::Unavailable) QSKIP("libzstd.so.1 is not installed in this environment");
     QCOMPARE(static_cast<int>(status), static_cast<int>(ZstdStatus::Error));
     QVERIFY(out.isEmpty());
 }
@@ -115,7 +113,6 @@ void TestSyncV2::zstdFrameWithoutContentSize() {
     QByteArray out;
     QByteArray detail;
     const ZstdStatus status = zstdDecompress(frame, &out, &detail);
-    if (status == ZstdStatus::Unavailable) QSKIP("libzstd.so.1 is not installed in this environment");
     QCOMPARE(static_cast<int>(status), static_cast<int>(ZstdStatus::Ok));
     QCOMPARE(out, QByteArray("hello sync v2 streaming frame"));
 }
@@ -127,7 +124,6 @@ void TestSyncV2::zstdTruncatedFrameWithoutContentSize() {
     QByteArray out;
     QByteArray detail;
     const ZstdStatus status = zstdDecompress(frame, &out, &detail);
-    if (status == ZstdStatus::Unavailable) QSKIP("libzstd.so.1 is not installed in this environment");
     QCOMPARE(static_cast<int>(status), static_cast<int>(ZstdStatus::Error));
     QVERIFY(out.isEmpty());
 }
@@ -264,7 +260,7 @@ void TestSyncV2::protoSyncV2ChunkParsesPartitionAndMessage() {
                          + fieldVarint(2, 1001)
                          + fieldVarint(4, 3)
                          + fieldVarint(5, 1700000000000ULL)
-                         + fieldBytes(6, QByteArray("g999"))
+                         + fieldVarint(6, 999)
                          + fieldBytes(7, QByteArray("xin chao"))
                          + fieldBytes(8, meta);
     const QByteArray part = fieldBytes(1, QByteArray("oneone/peer1")) + fieldBytes(2, msg);
@@ -280,7 +276,7 @@ void TestSyncV2::protoSyncV2ChunkParsesPartitionAndMessage() {
     QCOMPARE(m.clientId, quint64(1001));
     QCOMPARE(m.msgType, 3);
     QCOMPARE(m.timestamp, quint64(1700000000000ULL));
-    QCOMPARE(m.globalId, QStringLiteral("g999"));
+    QCOMPARE(m.globalId, QStringLiteral("999"));
     QCOMPARE(m.content, QStringLiteral("xin chao"));
     QCOMPARE(m.attaches.size(), 1);
     QCOMPARE(m.attaches.at(0).title, QStringLiteral("photo.jpg"));
@@ -336,7 +332,7 @@ void TestSyncV2::protoSyncV2ConversationAndMetaFields() {
     const QByteArray meta = fieldBytes(2, mention) + fieldBytes(4, quote) + fieldVarint(6, 60000);
     const QByteArray msg = fieldBytes(1, QByteArray("oneone/u-sender")) + fieldVarint(2, 2002)
                          + fieldVarint(4, 1) + fieldVarint(5, 1700000050000ULL)
-                         + fieldBytes(6, QByteArray("g2002")) + fieldBytes(7, QByteArray("@Owner hi"))
+                         + fieldVarint(6, 2002) + fieldBytes(7, QByteArray("@Owner hi"))
                          + fieldBytes(8, meta);
     const QByteArray msgChunk = fieldBytes(2, fieldBytes(1, QByteArray("oneone/u-peer")) + fieldBytes(2, msg));
 

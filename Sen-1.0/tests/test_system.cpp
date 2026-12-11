@@ -5912,7 +5912,8 @@ private slots:
         QCOMPARE(client.currentConversationStatus(), QString("Truy cập gần đây"));
 
         auto* session = client.apiClient()->session();
-        emit session->typingReceived(QStringLiteral("u-peer-test"), QStringLiteral("u-peer-test"), false);
+        emit session->typingReceived(QStringLiteral("u-peer-test"), QStringLiteral("u-peer-test"), false,
+                                     QStringLiteral("mobile"));
         QCOMPARE(client.currentConversationStatus(), QString("Đang soạn tin..."));
 
         client.selectConversation("grp-test-99", "Nhóm Test", "");
@@ -6769,7 +6770,7 @@ private slots:
         client.selectConversation(grp.id, grp.name, "");
 
         QSignalSpy statusSpy(&client, &ZaloClient::conversationStatusChanged);
-        emit session->typingReceived(grp.id, QStringLiteral("u-bob"), true);
+        emit session->typingReceived(grp.id, QStringLiteral("u-bob"), true, QStringLiteral("mobile"));
         QCOMPARE(client.currentConversationIsTyping(), true);
         QVERIFY(statusSpy.count() >= 1);
 

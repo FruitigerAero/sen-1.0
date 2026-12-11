@@ -388,6 +388,7 @@ if(BUILD_TESTING)
         src/core/models/message_model.cpp
         src/core/models/contact_model.cpp
         src/core/models/emoji_catalog.cpp
+        src/core/network/rust_config.cpp
     )
     target_include_directories(test_models PRIVATE src src/core)
     target_link_libraries(test_models PRIVATE
@@ -400,6 +401,8 @@ if(BUILD_TESTING)
     add_executable(test_protocol
         tests/test_protocol.cpp
         src/core/network/zalo_crypto.cpp
+        src/core/network/rust_config.cpp
+        src/core/network/api_config.cpp
     )
     target_include_directories(test_protocol PRIVATE src src/core)
     target_link_libraries(test_protocol PRIVATE
@@ -408,11 +411,14 @@ if(BUILD_TESTING)
         OpenSSL::Crypto
         ZLIB::ZLIB
     )
+    qt_add_resources(test_protocol sen_test_api_config PREFIX "/Sen"
+        FILES assets/config/api.json)
     add_test(NAME test_protocol COMMAND test_protocol)
 
     add_executable(test_errors
         tests/test_errors.cpp
         src/core/network/error_catalog.cpp
+        src/core/network/rust_config.cpp
     )
     target_include_directories(test_errors PRIVATE src src/core)
     target_link_libraries(test_errors PRIVATE
@@ -469,6 +475,7 @@ if(BUILD_TESTING)
         src/core/sync/v2/sync_v2_crypto.cpp
         src/core/sync/v2/sync_v2_frames.cpp
         src/core/offline/offline_store.cpp
+        src/core/network/rust_config.cpp
         src/core/network/zalo_crypto.cpp
         src/core/network/zalo_session.cpp
         src/core/network/zalo_session_upload.cpp
@@ -495,6 +502,9 @@ if(BUILD_TESTING)
         src/core/platform/file_picker.cpp
         src/core/platform/avatar_image_provider.cpp
         src/core/platform/shape_utils.cpp
+        src/core/platform/app_icon.cpp
+        src/core/platform/shape_image_provider.cpp
+        src/core/platform/video_surface.cpp
     )
     target_compile_definitions(sen_test_core PUBLIC SEN_TESTING SEN_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
         SEN_APP_VERSION="${PROJECT_VERSION}"

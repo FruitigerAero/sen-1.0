@@ -691,7 +691,7 @@ private slots:
     }
 
     void testMessageItemPackingAndStringInterning() {
-        const size_t expectedSize = 15 * sizeof(QString) + 4 * sizeof(qint64) + 2 * sizeof(QVariantMap)
+        const size_t expectedSize = 15 * sizeof(QString) + 5 * sizeof(qint64) + 2 * sizeof(QVariantMap)
                                   + sizeof(QVector<MessageMention>) + sizeof(QStringList) + 8;
         QCOMPARE(sizeof(MessageItem), expectedSize);
         const QString t1 = MessageModel::internMessageType(QStringLiteral("image"));
