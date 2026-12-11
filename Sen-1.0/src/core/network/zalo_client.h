@@ -608,6 +608,7 @@ public:
     Q_INVOKABLE void logout();
 
 #ifdef SEN_TESTING
+    bool openLocalFileForTesting(const QString& path) { return openLocalFile(path); }
     void applyAliasesForTesting(const QHash<QString, QString>& aliases) { applyAliases(aliases); }
     void applyGroupInfoForTesting(const QJsonObject& gridInfoMap) { applyGroupInfo(gridInfoMap); }
     Models::MessageItem toMessageItemForTesting(const QJsonObject& msg, bool isGroup) const {
@@ -814,6 +815,9 @@ public:
     Q_INVOKABLE bool openExternalUrl(const QString& url);
     Q_INVOKABLE QString linkifyText(const QString& text) const;
     static QUrl externalUrl(const QString& url);
+    enum class LocalFileRisk { Safe, Dangerous, Blocked };
+    static LocalFileRisk localFileRisk(const QString& path);
+    Q_INVOKABLE void confirmOpenLocalFile(const QString& path);
     static QString linkHrefOf(const QJsonObject& obj, const QJsonObject& params);
     static QString uniqueFilePath(const QString& dir, const QString& fileName);
     Q_INVOKABLE QVariantMap qrModules(const QString& text) const;
@@ -1001,6 +1005,7 @@ signals:
     void friendRequestFinished(bool ok, const QString& message);
     void groupCreateFinished(bool ok, const QString& message);
     void notice(const QString& message);
+    void dangerousFileOpenRequested(const QString& path);
     void directorySizeReady(const QVariantMap& result);
     void conversationStatusChanged();
     void presenceChanged();
@@ -1037,6 +1042,7 @@ private:
     QString L(const QString& vi, const QString& en) const { return m_appLanguage == "en" ? en : vi; }
     void noticeCallUnavailable(const QString& reason);
     bool openLocalFile(const QString& path);
+    bool openLocalFileNow(const QString& path);
     QString nextOpenFailureFile();
     void watchOpenFailure(const QString& failureFile, const QUrl& url);
     void reportOpenFailure(const QUrl& url);

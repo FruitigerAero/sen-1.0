@@ -1619,12 +1619,62 @@ void ZaloClient::reportOpenFailure(const QUrl& url) {
                   "No app can open this link. The link was copied."));
 }
 
-bool ZaloClient::openLocalFile(const QString& path) {
+ZaloClient::LocalFileRisk ZaloClient::localFileRisk(const QString& path) {
+    const QFileInfo info(path);
+    const QString suffix = info.suffix().toLower();
+    if (suffix == QLatin1String("desktop")) return LocalFileRisk::Blocked;
+    static const QSet<QString> kDangerousSuffixes{QStringLiteral("sh"), QStringLiteral("bash"),
+                                                  QStringLiteral("zsh"), QStringLiteral("fish"),
+                                                  QStringLiteral("ksh"), QStringLiteral("py"),
+                                                  QStringLiteral("pl"), QStringLiteral("rb"),
+                                                  QStringLiteral("js"), QStringLiteral("mjs"),
+                                                  QStringLiteral("bat"), QStringLiteral("cmd"),
+                                                  QStringLiteral("ps1"), QStringLiteral("appimage"),
+                                                  QStringLiteral("run"), QStringLiteral("exe"),
+                                                  QStringLiteral("com"), QStringLiteral("scr"),
+                                                  QStringLiteral("msi"), QStringLiteral("dmg"),
+                                                  QStringLiteral("pkg"), QStringLiteral("deb"),
+                                                  QStringLiteral("rpm"), QStringLiteral("jar")};
+    if (kDangerousSuffixes.contains(suffix)) return LocalFileRisk::Dangerous;
+    if (info.exists()) {
+        const auto perms = info.permissions();
+        if (perms & (QFile::ExeOwner | QFile::ExeGroup | QFile::ExeOther)) return LocalFileRisk::Dangerous;
+        QFile f(path);
+        if (f.open(QIODevice::ReadOnly)) {
+            const QByteArray magic = f.read(4);
+            if (magic.startsWith(QByteArray::fromRawData("\x7f" "ELF", 4)) || magic.startsWith(QByteArray("MZ"))) {
+                return LocalFileRisk::Dangerous;
+            }
+        }
+    }
+    return LocalFileRisk::Safe;
+}
+
+bool ZaloClient::openLocalFileNow(const QString& path) {
     if (Fs::FileUtils::openLocalPath(path)) return true;
     ErrorCatalog::trace("open", QStringLiteral("open local file failed suffix=%1").arg(QFileInfo(path).suffix()));
     emit notice(L("Không có ứng dụng nào mở được tệp này. Tệp vẫn được lưu tại ", "No app could open this file. It is saved at ")
                 + QDir::toNativeSeparators(path));
     return false;
+}
+
+void ZaloClient::confirmOpenLocalFile(const QString& path) {
+    openLocalFileNow(path);
+}
+
+bool ZaloClient::openLocalFile(const QString& path) {
+    switch (localFileRisk(path)) {
+    case LocalFileRisk::Blocked:
+        emit notice(L("Không mở tệp .desktop từ ứng dụng này.", "Desktop launcher files can't be opened from the app."));
+        return false;
+    case LocalFileRisk::Dangerous:
+        emit dangerousFileOpenRequested(path);
+        emit notice(L("Tệp thực thi: cần xác nhận trước khi mở.", "Executable file: confirmation required before opening."));
+        return false;
+    case LocalFileRisk::Safe:
+        break;
+    }
+    return openLocalFileNow(path);
 }
 
 bool ZaloClient::isAppOnlyLink(const QString& url) {

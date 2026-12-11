@@ -6631,6 +6631,52 @@ private slots:
         }
     }
 
+    void testLocalFileRiskGate() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        auto write = [&dir](const QString& name, const QByteArray& data, bool exec = false) {
+            const QString path = dir.filePath(name);
+            QFile f(path);
+            if (!f.open(QIODevice::WriteOnly)) return QString();
+            f.write(data);
+            f.close();
+            if (exec && !QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner))
+                return QString();
+            return path;
+        };
+        const QString desktop = write(QStringLiteral("evil.desktop"), QByteArray("[Desktop Entry]\nExec=evil\n"));
+        const QString script = write(QStringLiteral("run.sh"), QByteArray("#!/bin/sh\nexit 0\n"), true);
+        const QString scriptNoExec = write(QStringLiteral("notes.sh"), QByteArray("echo hi\n"));
+        const QString elf = write(QStringLiteral("blob"), QByteArray("\x7f" "ELF...."));
+        const QString txt = write(QStringLiteral("notes.txt"), QByteArray("hello\n"));
+        const QString png = write(QStringLiteral("pic.png"), QByteArray("\x89PNG\r\n\x1a\n", 8));
+        QVERIFY(!desktop.isEmpty() && !script.isEmpty() && !scriptNoExec.isEmpty() && !elf.isEmpty()
+                && !txt.isEmpty() && !png.isEmpty());
+
+        using Risk = ZaloClient::LocalFileRisk;
+        QVERIFY(ZaloClient::localFileRisk(desktop) == Risk::Blocked);
+        QVERIFY(ZaloClient::localFileRisk(script) == Risk::Dangerous);
+        QVERIFY(ZaloClient::localFileRisk(scriptNoExec) == Risk::Dangerous);
+        QVERIFY(ZaloClient::localFileRisk(elf) == Risk::Dangerous);
+        QVERIFY(ZaloClient::localFileRisk(txt) == Risk::Safe);
+        QVERIFY(ZaloClient::localFileRisk(png) == Risk::Safe);
+
+        ZaloClient client;
+        QSignalSpy dangerSpy(&client, &ZaloClient::dangerousFileOpenRequested);
+        QSignalSpy noticeSpy(&client, &ZaloClient::notice);
+        QVERIFY(!client.openLocalFileForTesting(desktop));
+        QCOMPARE(dangerSpy.count(), 0);
+        QVERIFY(noticeSpy.count() >= 1);
+        QVERIFY(!client.openLocalFileForTesting(script));
+        QCOMPARE(dangerSpy.count(), 1);
+        QCOMPARE(dangerSpy.first().at(0).toString(), script);
+        const int dangerBefore = dangerSpy.count();
+        client.openLocalFileForTesting(txt);
+        QCOMPARE(dangerSpy.count(), dangerBefore);
+        client.confirmOpenLocalFile(script);
+        QCOMPARE(dangerSpy.count(), dangerBefore);
+    }
+
     void testSidebarTypeFilterStranger() {
         ZaloClient client;
         ThemeManager themeMgr;

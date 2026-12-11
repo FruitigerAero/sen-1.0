@@ -512,6 +512,24 @@ ApplicationWindow {
         active: false
         sourceComponent: HiddenPinPopup {}
     }
+    ZConfirmDialog {
+        id: dangerousFileDialog
+        property string filePath: ""
+        danger: true
+        title: I18n.t("Mở tệp thực thi?", "Open executable file?")
+        okText: I18n.t("Mở", "Open")
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: I18n.t("Tệp này có thể là chương trình thực thi. Chỉ mở khi bạn chắc chắn nó an toàn.\n",
+                         "This file may be an executable program. Open it only if you're sure it's safe.\n")
+                  + dangerousFileDialog.filePath
+            font.family: Theme.fontFamily
+            font.pixelSize: 13
+            color: Theme.surfaceText
+        }
+        onAccepted: ZaloClient.confirmOpenLocalFile(dangerousFileDialog.filePath)
+    }
     Connections {
         target: ZaloClient
         function onAppOnlyLinkRequested(url: string, title: string, thumb: string) {
@@ -521,6 +539,10 @@ ApplicationWindow {
         function onHiddenFlowRequested(flow: string, convId: string, convName: string, bypass: bool) {
             hiddenPinPopupLoader.active = true;
             hiddenPinPopupLoader.item.start(flow, convId, convName, bypass);
+        }
+        function onDangerousFileOpenRequested(path: string) {
+            dangerousFileDialog.filePath = path;
+            dangerousFileDialog.open();
         }
     }
 
