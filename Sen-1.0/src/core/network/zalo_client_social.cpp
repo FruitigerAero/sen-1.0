@@ -964,7 +964,8 @@ bool ZaloClient::revealMessage(const QString& msgId) {
     if (ts <= 0 || owner != convId || oldest <= 0 || ts >= oldest) return false;
     const int between = m_offlineStore->countMessagesBetween(convId, ts, oldest);
     QHash<QString, QJsonObject> raws;
-    const auto rows = m_offlineStore->loadMessages(convId, &raws, between + 20, oldest);
+    const auto rows = m_offlineStore->loadMessages(convId, &raws, between + 20, oldest,
+                                                   oldestCacheRowid(convId, oldest));
     mergeCacheRows(convId, rows, raws);
     return m_messageModel->rowOfMessage(msgId) >= 0;
 }

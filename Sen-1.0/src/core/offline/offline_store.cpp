@@ -553,6 +553,14 @@ qint64 ZaloOfflineStore::messageTs(const QString& msgId, QString* convId) const 
     return q.value(0).toLongLong();
 }
 
+qint64 ZaloOfflineStore::messageRowid(const QString& msgId) const {
+    if (!m_db.isOpen() || msgId.isEmpty()) return 0;
+    QSqlQuery q(m_db);
+    q.prepare("SELECT rowid FROM messages WHERE id = :id LIMIT 1;");
+    q.bindValue(":id", msgId);
+    return (q.exec() && q.next()) ? q.value(0).toLongLong() : 0;
+}
+
 int ZaloOfflineStore::countMessagesBetween(const QString& convId, qint64 fromTs, qint64 toTs) const {
     if (!m_db.isOpen()) return 0;
     QSqlQuery q(m_db);
@@ -1006,18 +1014,13 @@ QVector<Models::MessageItem> ZaloOfflineStore::loadMessages(const QString& convI
         q.prepare("SELECT * FROM (" + columns +
                   "AND (expire_on = 0 OR expire_on > :now) ORDER BY ts DESC, r DESC LIMIT :limit) "
                   "ORDER BY ts ASC, r ASC;");
-    } else if (beforeRowid >= 0) {
+    } else {
         q.prepare("SELECT * FROM (" + columns +
                   "AND (ts < :before OR (ts = :before AND rowid < :before_rowid)) "
                   "AND (expire_on = 0 OR expire_on > :now) ORDER BY ts DESC, r DESC LIMIT :limit) "
                   "ORDER BY ts ASC, r ASC;");
         q.bindValue(":before", beforeTs);
         q.bindValue(":before_rowid", beforeRowid);
-    } else {
-        q.prepare("SELECT * FROM (" + columns +
-                  "AND ts <= :before AND (expire_on = 0 OR expire_on > :now) ORDER BY ts DESC, r DESC LIMIT :limit) "
-                  "ORDER BY ts ASC, r ASC;");
-        q.bindValue(":before", beforeTs);
     }
     q.bindValue(":conv_id", convId);
     q.bindValue(":limit", limit);

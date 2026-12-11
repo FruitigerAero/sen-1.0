@@ -1090,6 +1090,7 @@ private:
     void mergeCachedThread(const QString& convId);
     void mergeCacheRows(const QString& convId, QVector<Models::MessageItem> rows, const QHash<QString, QJsonObject>& raws);
     bool loadOlderFromCache(const QString& convId);
+    qint64 oldestCacheRowid(const QString& convId, qint64 oldestTs);
     static constexpr int kCachePageRows = 200;
     QJsonObject rawMessage(const QString& msgId) const;
     void persistMessage(const QString& convId, const QString& msgId);

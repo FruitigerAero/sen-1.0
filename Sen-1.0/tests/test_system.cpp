@@ -1774,6 +1774,20 @@ private slots:
         QCOMPARE(seen.size(), 250);
         QVERIFY(seen.contains(QStringLiteral("1")));
         QVERIFY(seen.contains(QStringLiteral("250")));
+
+        // Oldest row arrived without a cache rowid (live/network history
+        // path): resolve the paging cursor by message id instead.
+        const auto firstPage = store.loadMessages("u-page-peer", nullptr, 200);
+        QCOMPARE(firstPage.size(), 200);
+        MessageItem oldestNoRowid = firstPage.first();
+        const qint64 realRowid = oldestNoRowid.rowid;
+        QVERIFY(realRowid > 0);
+        oldestNoRowid.rowid = 0;
+        QCOMPARE(store.messageRowid(oldestNoRowid.id), realRowid);
+        const auto rest = store.loadMessages("u-page-peer", nullptr, 201, oldestNoRowid.ts,
+                                             store.messageRowid(oldestNoRowid.id));
+        QCOMPARE(rest.size(), 50);
+        QCOMPARE(store.messageRowid(QStringLiteral("no-such-id")), qint64(0));
         store.clearCache();
     }
 

@@ -13,6 +13,7 @@
 #include <QSqlDatabase>
 #include <QSqlQuery>
 
+#include <limits>
 #include <memory>
 
 #include "models/conversation_model.h"
@@ -84,7 +85,8 @@ public:
     SaveStats saveStats() const { return m_saveStats; }
     bool recordGroupSeen(const QString& msgId, const QString& userId);
     QVector<Models::MessageItem> loadMessages(const QString& convId, QHash<QString, QJsonObject>* raws = nullptr,
-                                              int limit = 2000, qint64 beforeTs = 0, qint64 beforeRowid = -1);
+                                              int limit = 2000, qint64 beforeTs = 0,
+                                              qint64 beforeRowid = std::numeric_limits<qint64>::max());
     QJsonObject rawMessage(const QString& msgId) const;
 
     struct SearchHit {
@@ -101,6 +103,7 @@ public:
     void setFtsAvailableForTesting(bool available) { m_ftsAvailable = available; }
 #endif
     qint64 messageTs(const QString& msgId, QString* convId = nullptr) const;
+    qint64 messageRowid(const QString& msgId) const;
     int countMessagesBetween(const QString& convId, qint64 fromTs, qint64 toTs) const;
     bool hasAnyMessages() const;
     static QByteArray encodeRaw(const QJsonObject& raw);

@@ -137,11 +137,25 @@ void ZaloClient::mergeCachedThread(const QString& convId) {
     mergeCacheRows(convId, cached, raws);
 }
 
+qint64 ZaloClient::oldestCacheRowid(const QString& convId, qint64 oldestTs) {
+    qint64 rowid = m_messageModel->oldestRowid(convId);
+    if (rowid > 0) return rowid;
+    // The oldest model row may have arrived live/from network history and
+    // never carried a cache rowid; resolve its DB rowid by message id.
+    for (const auto& m : m_messageModel->threadOf(convId)) {
+        if (m.ts == oldestTs && !m.id.isEmpty()) {
+            rowid = m_offlineStore->messageRowid(m.id);
+            if (rowid > 0) return rowid;
+        }
+    }
+    return std::numeric_limits<qint64>::max();
+}
+
 bool ZaloClient::loadOlderFromCache(const QString& convId) {
     if (!cacheUsable() || !m_cacheMerged.contains(convId)) return false;
     const qint64 oldest = m_messageModel->oldestTimestamp(convId);
     if (oldest <= 0) return false;
-    const qint64 oldestRowid = m_messageModel->oldestRowid(convId);
+    const qint64 oldestRowid = oldestCacheRowid(convId, oldest);
     QHash<QString, QJsonObject> raws;
     const auto rows = m_offlineStore->loadMessages(convId, &raws, kCachePageRows + 1, oldest, oldestRowid);
     const int before = m_messageModel->threadSize(convId);
