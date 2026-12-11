@@ -480,6 +480,22 @@ private Q_SLOTS:
             QVERIFY2(qml.contains(QStringLiteral("case \"%1\"").arg(code)), qPrintable(code));
     }
 
+    void frameParserCapsBuffer() {
+        const QByteArray key = QByteArray(16, 'k');
+        QVector<IpcFrame> frames;
+        FrameParser parser(key, false, [&frames](const IpcFrame& f) { frames.push_back(f); });
+        parser.push(QByteArray(32 * 1024, 'a'));
+        QCOMPARE(frames.size(), 0);
+        parser.push(QByteArray(32 * 1024 + 1, 'a'));
+        QCOMPARE(frames.size(), 1);
+        QVERIFY(frames[0].isError);
+        const QByteArray good = ipcEncrypt(QByteArray(R"({"type":"ping"})"), key);
+        parser.push(good + '$');
+        QCOMPARE(frames.size(), 2);
+        QVERIFY(!frames[1].isError);
+        QCOMPARE(QString::fromUtf8(frames[1].text), QStringLiteral(R"({"type":"ping"})"));
+    }
+
     void frameParserRejectsInvalidChunks() {
         const QByteArray key = QByteArray(16, 'k');
         int count = 0;

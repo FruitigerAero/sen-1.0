@@ -23,6 +23,8 @@ const unsigned char kZeroIv[16] = {0};
 
 bool isLowerHex(char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); }
 
+constexpr int kMaxBufSize = 64 * 1024;
+
 }
 
 std::optional<QByteArray> loadKey(const QString& keyFile, QString* error) {
@@ -95,6 +97,14 @@ FrameParser::FrameParser(QByteArray key, bool expectToken, std::function<void(co
 
 void FrameParser::push(const QByteArray& chunk) {
     m_buf += chunk;
+    if (m_buf.size() > kMaxBufSize) {
+        m_buf.clear();
+        IpcFrame f;
+        f.isError = true;
+        f.error = QStringLiteral("frame too large");
+        m_onFrame(f);
+        return;
+    }
     if (m_needToken) {
         const int nl = m_buf.indexOf('\n');
         if (nl < 0) return;
