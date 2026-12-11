@@ -1949,6 +1949,26 @@ QVariantMap ZaloClient::getDirectorySize(const QString& path) {
     return map;
 }
 
+void ZaloClient::getDirectorySizeAsync(const QString& path) {
+    QPointer<ZaloClient> self(this);
+    QThreadPool::globalInstance()->start([self, path]() {
+        const auto res = Fs::FileUtils::getDirectorySize(path);
+        QVariantMap map;
+        map["path"] = res.path;
+        map["totalSize"] = res.totalSize;
+        map["fileCount"] = res.fileCount;
+        map["dirCount"] = res.dirCount;
+        map["durationMs"] = res.durationMs;
+        if (self) {
+            QMetaObject::invokeMethod(self,
+                                      [self, map]() {
+                                          if (self) emit self->directorySizeReady(map);
+                                      },
+                                      Qt::QueuedConnection);
+        }
+    });
+}
+
 bool ZaloClient::generateThumbnail(const QString& inputPath, const QString& outputPath, int width, int height) {
     return Media::MediaUtils::generateThumbnailFs(inputPath, outputPath, width, height);
 }

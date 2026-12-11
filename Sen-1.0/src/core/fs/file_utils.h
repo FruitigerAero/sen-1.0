@@ -19,7 +19,6 @@ struct DirectorySizeResult {
     double fileCount{0.0};
     double dirCount{0.0};
     double durationMs{0.0};
-    int workers{1};
 };
 
 struct DirectoryTreeNode {
@@ -35,7 +34,7 @@ class FileUtils {
 public:
     static DiskUsage getDiskUsage(const QString& path);
 
-    static DirectorySizeResult getDirectorySize(const QString& path, int workers = 4);
+    static DirectorySizeResult getDirectorySize(const QString& path);
 
     static DirectoryTreeNode getDirectoryTree(const QString& path, int maxDepth = -1);
 

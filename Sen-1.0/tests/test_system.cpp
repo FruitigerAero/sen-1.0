@@ -1554,7 +1554,7 @@ private slots:
         QVERIFY(usage.available > 0.0);
         QVERIFY(usage.free <= usage.total);
 
-        DirectorySizeResult res = FileUtils::getDirectorySize("/tmp", 2);
+        DirectorySizeResult res = FileUtils::getDirectorySize("/tmp");
         QCOMPARE(res.path, QString("/tmp"));
         QVERIFY(res.durationMs >= 0.0);
 
@@ -3395,6 +3395,12 @@ private slots:
 
         QVariantMap dir = client.getDirectorySize("/tmp");
         QVERIFY(dir.contains("totalSize"));
+
+        QSignalSpy sizeSpy(&client, &ZaloClient::directorySizeReady);
+        client.getDirectorySizeAsync("/tmp");
+        QVERIFY2(sizeSpy.wait(5000), "directorySizeReady was not emitted");
+        QVERIFY(sizeSpy.count() >= 1);
+        QVERIFY(sizeSpy.first().first().toMap().contains("totalSize"));
 
         QString ocrResult = client.recognizeImageText("/nonexistent/file.png");
         QVERIFY(ocrResult.isEmpty());

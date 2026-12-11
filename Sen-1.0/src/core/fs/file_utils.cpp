@@ -26,10 +26,9 @@ DiskUsage FileUtils::getDiskUsage(const QString& path) {
     return usage;
 }
 
-DirectorySizeResult FileUtils::getDirectorySize(const QString& path, int workers) {
+DirectorySizeResult FileUtils::getDirectorySize(const QString& path) {
     DirectorySizeResult result;
     result.path = path;
-    result.workers = (workers > 0) ? workers : 1;
 
     QElapsedTimer timer;
     timer.start();
