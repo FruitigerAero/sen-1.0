@@ -1057,7 +1057,8 @@ private:
     void migrateCachedParses();
     void noteAccountFlags(const QString& uid, const QJsonObject& profile);
     void openRemoteFile(const QString& url, const QString& fileName, const QString& goneText);
-    void downloadToFile(const QString& url, const QString& path, std::function<void(const QString& error)> done);
+    void downloadToFile(const QString& url, const QString& path, qint64 maxBytes,
+                        std::function<void(const QString& error)> done);
     void queueUnknownSenders(int first, int last);
     void scheduleExpiry();
     void loadReadOnlyThreads();

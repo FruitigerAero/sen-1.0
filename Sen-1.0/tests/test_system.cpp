@@ -2375,6 +2375,14 @@ private slots:
         QCOMPARE(MobileHistorySync::downloadRetryDelayMs(500, none, 1, "20", now), 1000);
     }
 
+    void testMobileSyncBackupIntegrity() {
+        using Sen::Core::Sync::MobileHistorySync;
+        QVERIFY(MobileHistorySync::backupIntegrityOk(100, 100, QStringLiteral("abc123"), QStringLiteral("ABC123")));
+        QVERIFY(!MobileHistorySync::backupIntegrityOk(99, 100, QStringLiteral("abc123"), QStringLiteral("abc123")));
+        QVERIFY(!MobileHistorySync::backupIntegrityOk(100, 100, QStringLiteral("abc123"), QStringLiteral("def456")));
+        QVERIFY(MobileHistorySync::backupIntegrityOk(100, 0, QString(), QString()));
+    }
+
     void testTypedQmlSingletons() {
         ThemeManager themeMgr;
         QQmlEngine engine;

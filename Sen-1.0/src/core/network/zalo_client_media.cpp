@@ -78,7 +78,7 @@ QString ZaloClient::annotatedImageTempPath() const {
 void ZaloClient::saveMediaTo(const QString& url, const QString& destinationFileUrl) {
     const QString dest = QUrl(destinationFileUrl).isLocalFile() ? QUrl(destinationFileUrl).toLocalFile() : destinationFileUrl;
     if (url.isEmpty() || dest.isEmpty()) return;
-    downloadToFile(url, dest, [this, dest](const QString& error) {
+    downloadToFile(url, dest, 1024LL * 1024 * 1024, [this, dest](const QString& error) {
         if (!error.isEmpty()) {
             emit notice(L("Không lưu được tệp đa phương tiện", "Couldn't save the media file")
                         + (error.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(friendlyError(error))));
@@ -157,7 +157,7 @@ void ZaloClient::prepareVideoPlayback(const QString& url) {
     const QString key = QStringLiteral("video:") + hash;
     if (m_downloadsInFlight.contains(key)) return;
     m_downloadsInFlight.insert(key);
-    downloadToFile(url, cachePath, [this, url, cachePath, key](const QString& error) {
+    downloadToFile(url, cachePath, 512LL * 1024 * 1024, [this, url, cachePath, key](const QString& error) {
         m_downloadsInFlight.remove(key);
         if (!error.isEmpty()) {
             emit videoPlaybackReady(url, QString(), error);
@@ -194,7 +194,7 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
     const QString path = uniqueFilePath(dir, safe);
     m_downloadsInFlight.insert(key);
     emit notice(L("Đang tải ", "Downloading ") + QFileInfo(path).fileName() + "...");
-    downloadToFile(url, path, [this, path, key, goneText](const QString& error) {
+    downloadToFile(url, path, 1024LL * 1024 * 1024, [this, path, key, goneText](const QString& error) {
         m_downloadsInFlight.remove(key);
         if (isGoneError(error)) {
             emit notice(goneText);
@@ -224,9 +224,14 @@ QString ZaloClient::uniqueFilePath(const QString& dir, const QString& fileName) 
     return QDir(dir).filePath(QStringLiteral("%1 (%2)%3").arg(base, QString::number(QDateTime::currentMSecsSinceEpoch()), suffix));
 }
 
-void ZaloClient::downloadToFile(const QString& url, const QString& path, std::function<void(const QString& error)> done) {
+void ZaloClient::downloadToFile(const QString& url, const QString& path, qint64 maxBytes,
+                                std::function<void(const QString& error)> done) {
     const QUrl u(url);
     if (u.isLocalFile()) {
+        if (QFileInfo(u.toLocalFile()).size() > maxBytes) {
+            done(QStringLiteral("file_too_large"));
+            return;
+        }
         QFile::remove(path);
         done(QFile::copy(u.toLocalFile(), path) ? QString() : QStringLiteral("local_file_error"));
         return;
@@ -237,18 +242,40 @@ void ZaloClient::downloadToFile(const QString& url, const QString& path, std::fu
         return;
     }
     auto writeFailed = std::make_shared<bool>(false);
+    auto tooLarge = std::make_shared<bool>(false);
+    auto received = std::make_shared<qint64>(0);
     QNetworkReply* reply = m_apiClient->session()->getWithCookies(u);
-    connect(reply, &QNetworkReply::readyRead, this, [reply, out, writeFailed]() {
+    connect(reply, &QNetworkReply::downloadProgress, reply, [reply, tooLarge, maxBytes](qint64 got, qint64 total) {
+        if (*tooLarge) return;
+        if (got > maxBytes || (total > 0 && total > maxBytes)) {
+            *tooLarge = true;
+            reply->abort();
+        }
+    });
+    connect(reply, &QNetworkReply::readyRead, this, [reply, out, writeFailed, tooLarge, received, maxBytes]() {
         const QByteArray chunk = reply->readAll();
-        if (*writeFailed || chunk.isEmpty()) return;
+        if (*writeFailed || *tooLarge || chunk.isEmpty()) return;
+        *received += chunk.size();
+        if (*received > maxBytes) {
+            *tooLarge = true;
+            reply->abort();
+            return;
+        }
         if (out->write(chunk) != chunk.size()) {
             *writeFailed = true;
             reply->abort();
         }
     });
-    connect(reply, &QNetworkReply::finished, this, [reply, out, writeFailed, done]() {
+    connect(reply, &QNetworkReply::finished, this, [reply, out, writeFailed, tooLarge, received, maxBytes, done]() {
         reply->deleteLater();
         const QByteArray tail = reply->readAll();
+        *received += tail.size();
+        if (*received > maxBytes) *tooLarge = true;
+        if (*tooLarge) {
+            out->cancelWriting();
+            done(QStringLiteral("response_too_large"));
+            return;
+        }
         if (!*writeFailed && !tail.isEmpty() && out->write(tail) != tail.size()) *writeFailed = true;
         if (*writeFailed) {
             out->cancelWriting();

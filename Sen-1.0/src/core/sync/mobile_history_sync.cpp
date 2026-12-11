@@ -1199,8 +1199,20 @@ void MobileHistorySync::download() {
         const QString md5 = QString::fromLatin1(md5Hasher->result().toHex());
         log(QStringLiteral("download integrity: content_length=%1 file_size=%2 expected_size=%3 md5=%4 checksum=%5")
                 .arg(contentLength).arg(file->size()).arg(m_expectedSize).arg(md5, m_checksum));
+        if (!backupIntegrityOk(file->size(), m_expectedSize, md5, m_checksum)) {
+            fail(L("Bản sao lưu tải về bị hỏng: kích thước hoặc mã kiểm tra không khớp. Hãy thử đồng bộ lại.",
+                   "The downloaded backup is corrupt: its size or checksum doesn't match. Please try syncing again."));
+            return;
+        }
         decryptAndRead();
     });
+}
+
+bool MobileHistorySync::backupIntegrityOk(qint64 fileSize, qint64 expectedSize, const QString& md5,
+                                          const QString& checksum) {
+    if (expectedSize > 0 && fileSize != expectedSize) return false;
+    if (!checksum.isEmpty() && md5.compare(checksum, Qt::CaseInsensitive) != 0) return false;
+    return true;
 }
 
 int MobileHistorySync::downloadRetryDelayMs(int httpStatus, int networkError, int attempt, const QByteArray& retryAfter,

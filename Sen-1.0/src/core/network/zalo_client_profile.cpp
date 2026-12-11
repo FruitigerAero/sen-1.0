@@ -1109,7 +1109,8 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
             QDir().mkpath(tempDir);
             const QString tempPath = QDir(tempDir).filePath(name);
             const QString caption = msgType == QLatin1String("file") ? QString() : text;
-            downloadToFile(sourceUrl, tempPath, [this, targetThreadId, isGroup, text, caption, mediaUrl, tempDir, tempPath, cliId, finish](const QString& err) {
+            downloadToFile(sourceUrl, tempPath, 512LL * 1024 * 1024,
+                         [this, targetThreadId, isGroup, text, caption, mediaUrl, tempDir, tempPath, cliId, finish](const QString& err) {
                 if (!err.isEmpty()) {
                     QDir(tempDir).removeRecursively();
                     const QString forwardContent = text.isEmpty() ? mediaUrl : (text + "\n" + mediaUrl);
