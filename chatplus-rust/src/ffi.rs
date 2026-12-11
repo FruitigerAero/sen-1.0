@@ -81,11 +81,13 @@ pub extern "C" fn cp_material_scheme(json: *const c_char) -> *mut c_char {
     let value = serde_json::from_str::<serde_json::Value>(&text).unwrap_or(serde_json::Value::Null);
     let seed = value.get("seed").and_then(serde_json::Value::as_str).unwrap_or("#6750A4");
     let dark = value.get("dark").and_then(serde_json::Value::as_bool).unwrap_or(false);
-    let rgb = (
-        u8::from_str_radix(&seed[1..3], 16).unwrap_or(0) as f64 / 255.0,
-        u8::from_str_radix(&seed[3..5], 16).unwrap_or(0) as f64 / 255.0,
-        u8::from_str_radix(&seed[5..7], 16).unwrap_or(0) as f64 / 255.0,
-    );
+    let rgb = seed
+        .strip_prefix('#')
+        .and_then(|s| s.get(..6))
+        .and_then(crate::crypto::hex_decode)
+        .filter(|bytes| bytes.len() == 3)
+        .map(|bytes| (bytes[0] as f64 / 255.0, bytes[1] as f64 / 255.0, bytes[2] as f64 / 255.0))
+        .unwrap_or((0x67 as f64 / 255.0, 0x50 as f64 / 255.0, 0xA4 as f64 / 255.0));
     into_ptr(serde_json::to_string(&crate::material::build_scheme(rgb, dark)).unwrap_or_else(|_| "{}".to_owned()))
 }
 
@@ -134,7 +136,7 @@ pub extern "C" fn cp_crypto_call(json: *const c_char) -> *mut c_char {
 }
 
 fn from_hex(text: &str) -> Vec<u8> {
-    (0..text.len()).step_by(2).filter_map(|i| u8::from_str_radix(&text[i..i + 2], 16).ok()).collect()
+    crate::crypto::hex_decode(text).unwrap_or_default()
 }
 
 /// MD5 hex of a hex-encoded byte string.
@@ -303,9 +305,9 @@ mod updater {
         for line in content.lines() {
             let line = line.trim();
             if line.len() < 66 { continue; }
-            let hash = &line[..64];
+            let Some(hash) = line.get(..64) else { continue; };
             if !hash.bytes().all(|b| b.is_ascii_hexdigit()) { continue; }
-            let rest = line[64..].trim_start_matches(|c: char| c.is_whitespace() || c == '*').trim();
+            let rest = line.get(64..).unwrap_or("").trim_start_matches(|c: char| c.is_whitespace() || c == '*').trim();
             let base = rest.rsplit('/').next().unwrap_or(rest);
             if base == file_name { return hash.to_lowercase(); }
         }
@@ -318,7 +320,7 @@ mod updater {
 pub extern "C" fn cp_sync_crypto(json: *const c_char) -> *mut c_char {
     use crate::sync_crypto as sc;
     fn unhex(text: &str) -> Vec<u8> {
-        (0..text.len()).step_by(2).filter_map(|i| u8::from_str_radix(&text[i..i + 2], 16).ok()).collect()
+        crate::crypto::hex_decode(text).unwrap_or_default()
     }
     fn as_hex(bytes: &[u8]) -> String {
         bytes.iter().map(|b| format!("{b:02x}")).collect()
@@ -476,5 +478,70 @@ pub extern "C" fn cp_mobile_call(json: *const c_char) -> *mut c_char {
 pub unsafe extern "C" fn cp_free_string(ptr: *mut c_char) {
     if !ptr.is_null() {
         drop(CString::from_raw(ptr));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn from_hex_odd_length_is_empty() {
+        assert!(from_hex("abc").is_empty());
+        assert!(from_hex("a").is_empty());
+    }
+
+    #[test]
+    fn from_hex_non_ascii_is_empty() {
+        assert!(from_hex("éé").is_empty());
+        // 3-byte char + ascii: byte length is even, string slicing would panic here.
+        assert!(from_hex("€a€a").is_empty());
+    }
+
+    #[test]
+    fn from_hex_valid() {
+        assert_eq!(from_hex("00ff10"), vec![0, 255, 16]);
+    }
+
+    fn scheme_for(seed: &str) -> String {
+        let json = serde_json::json!({ "seed": seed, "dark": false }).to_string();
+        let input = CString::new(json).unwrap();
+        let ptr = cp_material_scheme(input.as_ptr());
+        let out = unsafe { CStr::from_ptr(ptr) }.to_string_lossy().into_owned();
+        unsafe { cp_free_string(ptr) };
+        out
+    }
+
+    #[test]
+    fn material_scheme_empty_seed_falls_back_to_default() {
+        assert_eq!(scheme_for(""), scheme_for("#6750A4"));
+    }
+
+    #[test]
+    fn material_scheme_non_ascii_seed_falls_back_to_default() {
+        assert_eq!(scheme_for("#ééé"), scheme_for("#6750A4"));
+        assert_eq!(scheme_for("éééééé"), scheme_for("#6750A4"));
+    }
+
+    #[test]
+    fn material_scheme_short_seed_falls_back_to_default() {
+        assert_eq!(scheme_for("#12"), scheme_for("#6750A4"));
+    }
+
+    #[test]
+    fn sync_crypto_odd_hex_does_not_panic() {
+        let json = serde_json::json!({ "op": "agree", "privHex": "abc", "pubHex": "00" }).to_string();
+        let input = CString::new(json).unwrap();
+        let ptr = cp_sync_crypto(input.as_ptr());
+        let out = unsafe { CStr::from_ptr(ptr) }.to_string_lossy().into_owned();
+        unsafe { cp_free_string(ptr) };
+        let value: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(value["value"].as_str(), Some(""));
+    }
+
+    #[test]
+    fn sha256_for_file_non_ascii_line_does_not_panic() {
+        let content = format!("{}  file.deb", "é".repeat(40));
+        assert_eq!(updater::sha256_for_file(&content, "file.deb"), "");
     }
 }
