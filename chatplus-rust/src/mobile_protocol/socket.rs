@@ -19,6 +19,11 @@ use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio::time::{timeout, Duration};
 
+/// Max queued non-matching pushes. The channel is currently unread (the
+/// one-shot group-send caller drops the socket after its reply), so bound
+/// it: drop the oldest push on overflow instead of blocking the socket.
+const EVENT_CHANNEL_CAPACITY: usize = 1000;
+
 /// A socket endpoint from `login.get_key_set` (`SocketServer`).
 #[derive(Clone, Debug)]
 pub struct SocketEndpoint {
@@ -113,8 +118,8 @@ pub struct MobileSocket {
     seq: i32,
     http_header_drained: bool,
     /// Pushed by the receive loop for messages that aren't a waiter response.
-    pub events: mpsc::UnboundedReceiver<UnpackedChatElement>,
-    events_tx: mpsc::UnboundedSender<UnpackedChatElement>,
+    pub events: mpsc::Receiver<UnpackedChatElement>,
+    events_tx: mpsc::Sender<UnpackedChatElement>,
 }
 
 impl MobileSocket {
@@ -145,7 +150,7 @@ impl MobileSocket {
             .await
             .map_err(|e| format!("preamble write: {}", e))?;
 
-        let (tx, rx) = mpsc::unbounded_channel();
+        let (tx, rx) = mpsc::channel(EVENT_CHANNEL_CAPACITY);
         let mut sock = MobileSocket {
             stream,
             read_buf: Vec::with_capacity(8192),
@@ -275,7 +280,24 @@ impl MobileSocket {
                 }
                 return Ok(el);
             }
-            let _ = self.events_tx.send(el);
+            self.forward_event(el);
+        }
+    }
+
+    fn forward_event(&mut self, el: UnpackedChatElement) {
+        match self.events_tx.try_send(el) {
+            Ok(()) => {}
+            Err(mpsc::error::TrySendError::Full(el)) => {
+                match self.events.try_recv() {
+                    Ok(oldest) => eprintln!(
+                        "[mobile-socket] events channel full; dropping oldest push cmd={} seq={}",
+                        oldest.cmd, oldest.seq_id
+                    ),
+                    Err(e) => eprintln!("[mobile-socket] events channel full; drop-oldest failed: {e}"),
+                }
+                let _ = self.events_tx.try_send(el);
+            }
+            Err(mpsc::error::TrySendError::Closed(_)) => {}
         }
     }
 
@@ -322,7 +344,7 @@ impl MobileSocket {
             if cmds.contains(&el.cmd) && (el.msg_type == 3 || el.msg_type == 4) {
                 return Ok(el);
             }
-            let _ = self.events_tx.send(el);
+            self.forward_event(el);
         }
     }
 
@@ -393,5 +415,50 @@ mod tests {
     fn find_marker() {
         assert_eq!(find_subslice(b"abc\r\n\r\ndef", b"\r\n\r\n"), Some(3));
         assert_eq!(find_subslice(b"abc", b"\r\n\r\n"), None);
+    }
+
+    #[tokio::test]
+    async fn events_channel_is_bounded_and_drops_oldest() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let client = TcpStream::connect(addr).await.unwrap();
+        let (_peer, _) = listener.accept().await.unwrap();
+        let (tx, rx) = mpsc::channel(EVENT_CHANNEL_CAPACITY);
+        let mut sock = MobileSocket {
+            stream: client,
+            read_buf: Vec::new(),
+            src_id: 1,
+            current_key: vec![0u8; 32],
+            previous_key: None,
+            seq: 1,
+            http_header_drained: true,
+            events: rx,
+            events_tx: tx,
+        };
+        let mk = |seq_id: i32| UnpackedChatElement {
+            version: 2,
+            need_ack: 0,
+            msg_type: 2,
+            seq_id,
+            src_id: 1,
+            src_type: 3,
+            cmd: 999,
+            sub_cmd: 0,
+            des_id: 1,
+            des_type: 3,
+            global_msg_id: 0,
+            ret_code: 0,
+            body: Vec::new(),
+        };
+        for seq in 0..=(EVENT_CHANNEL_CAPACITY as i32) {
+            sock.forward_event(mk(seq));
+        }
+        // Capacity+1 pushes: seq 0 dropped as oldest, queue holds 1..=1000.
+        assert_eq!(sock.events.try_recv().unwrap().seq_id, 1);
+        let mut count = 1;
+        while sock.events.try_recv().is_ok() {
+            count += 1;
+        }
+        assert_eq!(count, EVENT_CHANNEL_CAPACITY);
     }
 }
