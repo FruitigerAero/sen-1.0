@@ -1743,6 +1743,40 @@ private slots:
     }
 
 
+    void testOfflineStorePagingSameTimestamp() {
+        ZaloOfflineStore store;
+        store.bindOwner("u-page-owner");
+        store.clearCache();
+        store.bindOwner("u-page-owner");
+        constexpr qint64 kTs = 1700000000000LL;
+        for (int i = 1; i <= 250; ++i) {
+            MessageItem m;
+            m.id = QString::number(i);
+            m.text = QStringLiteral("msg %1").arg(i);
+            m.ts = kTs;
+            m.senderId = QStringLiteral("u-page-peer");
+            QVERIFY2(store.saveMessage("u-page-peer", m), qPrintable(m.id));
+        }
+        QSet<QString> seen;
+        auto page = store.loadMessages("u-page-peer", nullptr, 200);
+        QCOMPARE(page.size(), 200);
+        for (const auto& m : page) seen.insert(m.id);
+        for (int guard = 0; guard < 10 && !page.isEmpty(); ++guard) {
+            const MessageItem& oldest = page.first();
+            QVERIFY(oldest.rowid > 0);
+            page = store.loadMessages("u-page-peer", nullptr, 201, oldest.ts, oldest.rowid);
+            int fresh = 0;
+            for (const auto& m : page)
+                if (!seen.contains(m.id)) ++fresh;
+            for (const auto& m : page) seen.insert(m.id);
+            if (fresh == 0) break;
+        }
+        QCOMPARE(seen.size(), 250);
+        QVERIFY(seen.contains(QStringLiteral("1")));
+        QVERIFY(seen.contains(QStringLiteral("250")));
+        store.clearCache();
+    }
+
     void testMobileHistoryBackupPipeline() {
         using Sen::Core::Sync::MobileHistorySync;
 

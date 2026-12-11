@@ -29,6 +29,7 @@ struct MessageItem {
     QString messageType{QStringLiteral("text")};
     QString mediaUrl;
     qint64 ts{0};
+    qint64 rowid{0};
     QString senderId;
     QString senderAvatar;
     QString status;
@@ -129,6 +130,7 @@ public:
     bool isActiveThreadDuplicatedForTesting() const { return !m_currentConvId.isEmpty() && m_store.contains(m_currentConvId); }
     QString oldestMessageId(const QString& convId) const;
     qint64 oldestTimestamp(const QString& convId) const;
+    qint64 oldestRowid(const QString& convId) const;
     QString latestMessageId(const QString& convId) const;
     MessageItem message(const QString& convId, const QString& msgId) const;
     const QVector<MessageItem>& threadOf(const QString& convId) const;

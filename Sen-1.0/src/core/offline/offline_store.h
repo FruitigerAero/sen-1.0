@@ -84,7 +84,7 @@ public:
     SaveStats saveStats() const { return m_saveStats; }
     bool recordGroupSeen(const QString& msgId, const QString& userId);
     QVector<Models::MessageItem> loadMessages(const QString& convId, QHash<QString, QJsonObject>* raws = nullptr,
-                                              int limit = 2000, qint64 beforeTs = 0);
+                                              int limit = 2000, qint64 beforeTs = 0, qint64 beforeRowid = -1);
     QJsonObject rawMessage(const QString& msgId) const;
 
     struct SearchHit {

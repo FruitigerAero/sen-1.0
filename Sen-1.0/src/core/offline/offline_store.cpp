@@ -992,22 +992,29 @@ bool ZaloOfflineStore::isAnimatedImageHref(const QString& msgType, const QString
 }
 
 QVector<Models::MessageItem> ZaloOfflineStore::loadMessages(const QString& convId, QHash<QString, QJsonObject>* raws,
-                                                            int limit, qint64 beforeTs) {
+                                                            int limit, qint64 beforeTs, qint64 beforeRowid) {
     QVector<Models::MessageItem> list;
     if (!m_db.isOpen()) return list;
 
     QSqlQuery q(m_db);
     q.setForwardOnly(true);
+    const QString columns =
+        "SELECT id, sender_name, text, time_str, is_mine, is_e2ee, reaction, message_type, "
+        "media_url, ts, sender_id, sender_avatar, status, is_recalled, cli_msg_id, quote_msg_id, quote_sender, "
+        "quote_text, raw, href, file_size, rowid AS r, seen_uids FROM messages WHERE conv_id = :conv_id ";
     if (beforeTs <= 0) {
-        q.prepare("SELECT * FROM (SELECT id, sender_name, text, time_str, is_mine, is_e2ee, reaction, message_type, "
-                  "media_url, ts, sender_id, sender_avatar, status, is_recalled, cli_msg_id, quote_msg_id, quote_sender, "
-                  "quote_text, raw, href, file_size, rowid AS r, seen_uids FROM messages WHERE conv_id = :conv_id "
+        q.prepare("SELECT * FROM (" + columns +
                   "AND (expire_on = 0 OR expire_on > :now) ORDER BY ts DESC, r DESC LIMIT :limit) "
                   "ORDER BY ts ASC, r ASC;");
+    } else if (beforeRowid >= 0) {
+        q.prepare("SELECT * FROM (" + columns +
+                  "AND (ts < :before OR (ts = :before AND rowid < :before_rowid)) "
+                  "AND (expire_on = 0 OR expire_on > :now) ORDER BY ts DESC, r DESC LIMIT :limit) "
+                  "ORDER BY ts ASC, r ASC;");
+        q.bindValue(":before", beforeTs);
+        q.bindValue(":before_rowid", beforeRowid);
     } else {
-        q.prepare("SELECT * FROM (SELECT id, sender_name, text, time_str, is_mine, is_e2ee, reaction, message_type, "
-                  "media_url, ts, sender_id, sender_avatar, status, is_recalled, cli_msg_id, quote_msg_id, quote_sender, "
-                  "quote_text, raw, href, file_size, rowid AS r, seen_uids FROM messages WHERE conv_id = :conv_id "
+        q.prepare("SELECT * FROM (" + columns +
                   "AND ts <= :before AND (expire_on = 0 OR expire_on > :now) ORDER BY ts DESC, r DESC LIMIT :limit) "
                   "ORDER BY ts ASC, r ASC;");
         q.bindValue(":before", beforeTs);
@@ -1047,6 +1054,7 @@ QVector<Models::MessageItem> ZaloOfflineStore::loadMessages(const QString& convI
             item.quoteText = q.value(17).toString();
             item.href = q.value(19).toString();
             item.fileSize = q.value(20).toLongLong();
+            item.rowid = q.value(21).toLongLong();
             const QString seenColumn = q.value(22).toString();
             if (!seenColumn.isEmpty()) item.seenUids = seenColumn.split(QLatin1Char(','), Qt::SkipEmptyParts);
             const bool needRaw = raws != nullptr

@@ -141,8 +141,9 @@ bool ZaloClient::loadOlderFromCache(const QString& convId) {
     if (!cacheUsable() || !m_cacheMerged.contains(convId)) return false;
     const qint64 oldest = m_messageModel->oldestTimestamp(convId);
     if (oldest <= 0) return false;
+    const qint64 oldestRowid = m_messageModel->oldestRowid(convId);
     QHash<QString, QJsonObject> raws;
-    const auto rows = m_offlineStore->loadMessages(convId, &raws, kCachePageRows + 1, oldest);
+    const auto rows = m_offlineStore->loadMessages(convId, &raws, kCachePageRows + 1, oldest, oldestRowid);
     const int before = m_messageModel->threadSize(convId);
     mergeCacheRows(convId, rows, raws);
     return m_messageModel->threadSize(convId) > before;
@@ -176,6 +177,7 @@ void ZaloClient::mergeCacheRows(const QString& convId, QVector<Models::MessageIt
                 Models::MessageItem rebuilt = toMessageItem(raw, isGroup, &thread, &preview);
                 if (rebuilt.messageType == QLatin1String("poll_update")) continue;
                 rebuilt.id = row.id;
+                rebuilt.rowid = row.rowid;
                 rebuilt.status = row.status;
                 rebuilt.reaction = row.reaction;
                 for (const QString& u : row.seenUids) {

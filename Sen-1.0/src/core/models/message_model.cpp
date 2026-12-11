@@ -353,6 +353,7 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
             if (!incomingAnim.isEmpty()) {
                 const int idx = idIt.value();
                 MessageItem& existing = at(idx);
+                if (existing.rowid <= 0 && m.rowid > 0) existing.rowid = m.rowid;
                 if (existing.extra.value(QStringLiteral("animatedUrl")).toString().isEmpty()) {
                     existing.extra.insert(QStringLiteral("animatedUrl"), incomingAnim);
                     if (isActive && idx < baseSize) {
@@ -381,6 +382,7 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
             MessageItem& existing = at(existingIdx);
             const QString oldId = existing.id;
             MessageItem merged = m;
+            if (merged.rowid <= 0 && existing.rowid > 0) merged.rowid = existing.rowid;
             if (merged.status.isEmpty()) {
                 if (existing.id.startsWith(QLatin1String("local-"))) {
                     merged.status = QStringLiteral("sent");
@@ -743,6 +745,21 @@ qint64 MessageModel::oldestTimestamp(const QString& convId) const {
         if (m.ts > 0 && (oldest == 0 || m.ts < oldest)) oldest = m.ts;
     }
     return oldest;
+}
+
+qint64 MessageModel::oldestRowid(const QString& convId) const {
+    qint64 oldestTs = 0;
+    qint64 oldestRowid = -1;
+    for (const auto& m : threadOf(convId)) {
+        if (m.ts <= 0) continue;
+        if (oldestTs == 0 || m.ts < oldestTs) {
+            oldestTs = m.ts;
+            oldestRowid = m.rowid > 0 ? m.rowid : -1;
+        } else if (m.ts == oldestTs && m.rowid > 0 && (oldestRowid < 0 || m.rowid < oldestRowid)) {
+            oldestRowid = m.rowid;
+        }
+    }
+    return oldestRowid;
 }
 
 QString MessageModel::oldestMessageId(const QString& convId) const {
