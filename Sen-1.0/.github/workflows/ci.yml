@@ -40,7 +40,7 @@ jobs:
             echo "is_release=false" >> "$GITHUB_OUTPUT"
             echo "ℹ️ Not a release: packaging is skipped"
           fi
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Rust tests
         run: |
           if [ -f chatplus-rust/Cargo.toml ]; then
@@ -80,21 +80,21 @@ jobs:
             build: packaging/nix/build-nix.sh
             wrap: 'no'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           clean: true
       - name: Drop artifacts of a previous run on a reused runner
         run: rm -rf dist
       - name: Restore a package already built for this commit
         id: cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: dist
           key: zalos-pkg-${{ matrix.target }}-${{ github.sha }}
       - name: Use a job-private DOCKER_CONFIG
         if: steps.cache.outputs.cache-hit != 'true'
         run: echo "DOCKER_CONFIG=$RUNNER_TEMP/docker" >> "$GITHUB_ENV"
-      - uses: docker/login-action@v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         if: steps.cache.outputs.cache-hit != 'true'
         with:
           registry: ghcr.io
@@ -176,7 +176,7 @@ jobs:
             ubuntu-*) ls dist/Zalos-*.AppImage dist/zalos_*.deb dist/zalos-*.rpm ;;
             nix-*)    ls dist/zalos-*-nixos.tar.gz ;;
           esac
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ matrix.target }}
           path: dist/
@@ -196,10 +196,10 @@ jobs:
       contents: write
     runs-on: [self-hosted, Linux, X64, tunnm-cicd]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: release
           merge-multiple: true
@@ -220,7 +220,7 @@ jobs:
         run: bash scripts/ci-release-notes.sh "${GITHUB_REF_NAME}" release-notes.md
         env:
           GITHUB_REF_NAME: ${{ github.ref_name }}
-      - uses: softprops/action-gh-release@v3
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
           tag_name: ${{ github.ref_name }}
           name: Zalos ${{ github.ref_name }}
@@ -242,7 +242,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           clean: true
       - name: Download .deb and .rpm release assets
@@ -293,14 +293,14 @@ jobs:
           docker start -a "${CID}"
           docker cp "${CID}:/tmp/_repo" "${GITHUB_WORKSPACE}/_repo"
       - name: Setup GitHub Pages
-        uses: actions/configure-pages@v6
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v5
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
           path: './_repo'
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
 
   publish-snap:
     name: Publish Snap (version-synced)
@@ -308,7 +308,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Check Snapcraft credentials
         id: creds
         env:
@@ -323,10 +323,10 @@ jobs:
       - name: Build Snap
         if: steps.creds.outputs.enabled == 'true'
         id: snapcraft
-        uses: snapcore/action-build@v1
+        uses: snapcore/action-build@3bdaa03e1ba6bf59a65f84a751d943d549a54e79 # v1
       - name: Publish Snap to stable
         if: steps.creds.outputs.enabled == 'true'
-        uses: snapcore/action-publish@v1
+        uses: snapcore/action-publish@214b86e5ca036ead1668c79afb81e550e6c54d40 # v1
         env:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
         with:
