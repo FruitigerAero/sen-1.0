@@ -143,11 +143,11 @@ jobs:
             TOOL="/tmp/tools/appimagetool-x86_64"
             if [ ! -f "${TOOL}" ]; then
               curl -sSfL --retry 5 --retry-delay 3 --retry-all-errors \
-                -o "${TOOL}" "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+                -o "${TOOL}" "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage"
             fi
-            # Pinned hash of the continuous build fetched at pin time;
+            # Pinned hash of the tagged 1.9.1 release (not "continuous", which moves);
             # a mismatch fails closed (bump the hash deliberately).
-            echo "e8c1169c4af66c3184d7ee110713d4be04befe671fa358e2c1591ee840553b03  ${TOOL}" | sha256sum -c -
+            echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  ${TOOL}" | sha256sum -c -
             chmod +x "${TOOL}"
             for ARCHIVE in "${ARCHIVES[@]}"; do
               case "${ARCHIVE}" in
