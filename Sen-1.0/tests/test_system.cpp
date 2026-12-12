@@ -1558,9 +1558,6 @@ private slots:
         DirectorySizeResult res = FileUtils::getDirectorySize("/tmp");
         QCOMPARE(res.path, QString("/tmp"));
         QVERIFY(res.durationMs >= 0.0);
-
-        DirectoryTreeNode tree = FileUtils::getDirectoryTree("/tmp", 1);
-        QVERIFY(tree.depth == 0);
     }
 
     void testMediaUtilsThumbnails() {

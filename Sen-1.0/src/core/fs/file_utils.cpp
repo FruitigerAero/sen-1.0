@@ -56,67 +56,6 @@ DirectorySizeResult FileUtils::getDirectorySize(const QString& path) {
     return result;
 }
 
-static DirectoryTreeNode scanNode(const QString& rootPath, const QString& currentPath, int depth, int maxDepth) {
-    DirectoryTreeNode node;
-    node.depth = depth;
-    node.relativePath = QDir(rootPath).relativeFilePath(currentPath);
-    if (node.relativePath.isEmpty()) {
-        node.relativePath = ".";
-    }
-
-    QDir dir(currentPath);
-    QFileInfoList entries = dir.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden | QDir::NoSymLinks, QDir::Name);
-
-    for (const auto& entry : entries) {
-        if (entry.isSymLink()) continue;
-        if (entry.isDir()) {
-            node.dirCount += 1.0;
-            if (maxDepth < 0 || depth < maxDepth) {
-                DirectoryTreeNode child = scanNode(rootPath, entry.absoluteFilePath(), depth + 1, maxDepth);
-                node.totalSize += child.totalSize;
-                node.fileCount += child.fileCount;
-                node.dirCount += child.dirCount;
-                node.children.append(child);
-            }
-        } else {
-            node.fileCount += 1.0;
-            node.totalSize += static_cast<double>(entry.size());
-        }
-    }
-    return node;
-}
-
-DirectoryTreeNode FileUtils::getDirectoryTree(const QString& path, int maxDepth) {
-    QDir dir(path);
-    if (!dir.exists()) {
-        DirectoryTreeNode emptyNode;
-        emptyNode.relativePath = path;
-        return emptyNode;
-    }
-    return scanNode(path, path, 0, maxDepth);
-}
-
-qint64 FileUtils::cleanCacheDirectory(const QString& dirPath, qint64 maxAgeSeconds) {
-    qint64 removedBytes = 0;
-    QDir dir(dirPath);
-    if (!dir.exists()) return 0;
-
-    QDateTime cutoff = QDateTime::currentDateTime().addSecs(-maxAgeSeconds);
-    QDirIterator it(dirPath, QDir::Files | QDir::NoDotAndDotDot | QDir::NoSymLinks, QDirIterator::Subdirectories);
-
-    while (it.hasNext()) {
-        it.next();
-        QFileInfo info = it.fileInfo();
-        if (info.lastModified() < cutoff) {
-            qint64 sz = info.size();
-            if (QFile::remove(info.absoluteFilePath())) {
-                removedBytes += sz;
-            }
-        }
-    }
-    return removedBytes;
-}
-
 bool FileUtils::sandboxed() {
     return qEnvironmentVariableIsSet("FLATPAK_ID") || qEnvironmentVariableIsSet("SNAP");
 }

@@ -2,8 +2,6 @@
 
 #include <QProcessEnvironment>
 #include <QString>
-#include <QVector>
-#include <QDateTime>
 
 namespace Sen::Core::Fs {
 
@@ -21,24 +19,11 @@ struct DirectorySizeResult {
     double durationMs{0.0};
 };
 
-struct DirectoryTreeNode {
-    QString relativePath;
-    int depth{0};
-    double totalSize{0.0};
-    double fileCount{0.0};
-    double dirCount{0.0};
-    QVector<DirectoryTreeNode> children;
-};
-
 class FileUtils {
 public:
     static DiskUsage getDiskUsage(const QString& path);
 
     static DirectorySizeResult getDirectorySize(const QString& path);
-
-    static DirectoryTreeNode getDirectoryTree(const QString& path, int maxDepth = -1);
-
-    static qint64 cleanCacheDirectory(const QString& dirPath, qint64 maxAgeSeconds);
 
     static bool openLocalPath(const QString& path);
 
