@@ -1,0 +1,89 @@
+#!/bin/sh
+set -e
+
+APPDIR="$(dirname "$(readlink -f "$0")")"
+export APPDIR
+
+export PATH="${APPDIR}/usr/bin:${PATH}"
+
+_ldconfig="$(command -v ldconfig 2>/dev/null || echo /sbin/ldconfig)"
+case "$(uname -m)" in
+    x86_64|amd64) _ldarch="x86-64" ;;
+    aarch64|arm64) _ldarch="AArch64" ;;
+    *) _ldarch="" ;;
+esac
+_ldcache=""
+[ -x "${_ldconfig}" ] && _ldcache="$("${_ldconfig}" -p 2>/dev/null || true)"
+
+_has_host_lib() {
+    [ -n "${_ldcache}" ] || return 1
+    if [ -n "${_ldarch}" ]; then
+        printf '%s\n' "${_ldcache}" | grep -Eq "^[[:space:]]*$1 \(.*${_ldarch}"
+    else
+        printf '%s\n' "${_ldcache}" | grep -Eq "^[[:space:]]*$1 "
+    fi
+}
+
+export ZALOS_BUNDLED_QT=1
+export LD_LIBRARY_PATH="${APPDIR}/usr/lib/qt6-fallback/lib:${APPDIR}/usr/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+if [ -d "${APPDIR}/usr/lib/xkb-fallback" ] && ! _has_host_lib "libxkbcommon-x11\.so\.0"; then
+    export LD_LIBRARY_PATH="${APPDIR}/usr/lib/xkb-fallback:${LD_LIBRARY_PATH}"
+fi
+export QT_PLUGIN_PATH="${APPDIR}/usr/lib/qt6-fallback/plugins"
+export QML2_IMPORT_PATH="${APPDIR}/usr/lib/qt6-fallback/qml"
+export QML_IMPORT_PATH="${APPDIR}/usr/lib/qt6-fallback/qml"
+
+
+export XDG_DATA_DIRS="${APPDIR}/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+
+if [ -z "${QT_QPA_PLATFORM:-}" ]; then
+    if [ -n "${WAYLAND_DISPLAY:-}" ] || [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then
+        export QT_QPA_PLATFORM="wayland;xcb"
+    elif [ -n "${DISPLAY:-}" ]; then
+        export QT_QPA_PLATFORM="xcb"
+    fi
+fi
+
+if [ -z "${GLIBC_TUNABLES:-}" ]; then
+    export GLIBC_TUNABLES="glibc.malloc.arena_max=2:glibc.malloc.tcache_max=64:glibc.malloc.trim_threshold=131072:glibc.malloc.mmap_threshold=131072"
+fi
+
+_detach=0
+if [ -n "${APPIMAGE:-}" ] && [ -z "${ZALOS_NO_DETACH:-}" ] && [ -z "${ZALOS_DEBUG:-}" ] && [ -z "${ZALOS_FOREGROUND:-}" ] \
+   && [ -z "${CI:-}" ] && [ -z "${GITHUB_ACTIONS:-}" ] && [ ! -e /run/firejail ] \
+   && [ -t 0 ] && [ -t 1 ] && command -v setsid >/dev/null 2>&1; then
+    _detach=1
+    for _arg in "$@"; do
+        case "${_arg}" in
+            --debug|--test-gui|--screenshot|--screenshot=*|-h|--help|-v|--version|-f|--foreground)
+                _detach=0
+                break
+                ;;
+        esac
+    done
+fi
+
+if [ "${_detach}" -eq 1 ]; then
+    if ! grep -Fq " ${APPDIR} " /proc/mounts 2>/dev/null; then
+        APPIMAGE_EXTRACT_AND_RUN=1 ZALOS_NO_DETACH=1 setsid "${APPIMAGE}" "$@" </dev/null >/dev/null 2>&1 &
+    else
+        ZALOS_NO_DETACH=1 setsid "${APPIMAGE}" "$@" </dev/null >/dev/null 2>&1 &
+    fi
+    exit 0
+fi
+
+if [ "$#" -gt 0 ]; then
+    _n="$#"
+    _i=0
+    while [ "${_i}" -lt "${_n}" ]; do
+        _arg="$1"
+        shift
+        case "${_arg}" in
+            -f|--foreground) ;;
+            *) set -- "$@" "${_arg}" ;;
+        esac
+        _i=$((_i + 1))
+    done
+fi
+
+exec "${APPDIR}/usr/bin/zalos" "$@"
