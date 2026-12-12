@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM docker.io/library/ubuntu:24.04
+FROM docker.io/library/ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
 
 ARG TARGETARCH
 
@@ -65,7 +65,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     xvfb \
     xauth
 
-RUN pip3 install --break-system-packages --no-cache-dir aqtinstall \
+RUN pip3 install --break-system-packages --no-cache-dir aqtinstall==3.3.0 \
     && ARCH_EFF="${TARGETARCH:-$(uname -m)}" \
     && if [ "${ARCH_EFF}" = "arm64" ] || [ "${ARCH_EFF}" = "aarch64" ]; then \
          aqt install-qt linux_arm64 desktop 6.8.3 linux_gcc_arm64 -O /opt/qt \
@@ -78,6 +78,7 @@ RUN pip3 install --break-system-packages --no-cache-dir aqtinstall \
     && pip3 uninstall -y --break-system-packages aqtinstall || true
 
 RUN curl -fsSL https://ffmpeg.org/releases/ffmpeg-7.1.5.tar.xz -o /tmp/ffmpeg.tar.xz \
+    && echo "597acc9d2c575bf43f59825f0466a93f069f94140bb85a0e3abda66d1ad2f3f1  /tmp/ffmpeg.tar.xz" | sha256sum -c - \
     && mkdir -p /tmp/ff-src && tar -xf /tmp/ffmpeg.tar.xz -C /tmp/ff-src --strip-components=1 \
     && cd /tmp/ff-src \
     && ./configure --prefix=/tmp/ff-out \
@@ -100,7 +101,7 @@ RUN curl -fsSL https://ffmpeg.org/releases/ffmpeg-7.1.5.tar.xz -o /tmp/ffmpeg.ta
     && if printf '%s\n' "${LDD_CHK}" | grep -qE "not found|undefined symbol"; then printf '%s\n' "${LDD_CHK}" >&2; exit 1; fi \
     && rm -rf /tmp/ffmpeg.tar.xz /tmp/ff-src /tmp/ff-out
 
-RUN pip3 install --break-system-packages --no-cache-dir aqtinstall \
+RUN pip3 install --break-system-packages --no-cache-dir aqtinstall==3.3.0 \
     && aqt install-src linux 6.8.3 --archives qtbase -O /tmp/qt-src \
     && LD_LIBRARY_PATH=/opt/qt6/lib /opt/qt6/bin/qt-cmake -G Ninja \
         -S /tmp/qt-src/6.8.3/Src/qtbase/src/plugins/sqldrivers -B /tmp/qsql-build \

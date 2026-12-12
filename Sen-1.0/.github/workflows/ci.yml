@@ -122,7 +122,7 @@ jobs:
           docker tag "${base_image}" "zalos-base-${{ matrix.target }}"
       - name: Enable aarch64 emulation (binfmt)
         if: matrix.platform == 'linux/arm64' && steps.cache.outputs.cache-hit != 'true'
-        run: docker run --privileged --rm tonistiigi/binfmt --install arm64 || true
+        run: docker run --privileged --rm tonistiigi/binfmt:qemu-v10.2.3@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0 --install arm64 || true
       - name: Build ${{ matrix.target }}
         if: steps.cache.outputs.cache-hit != 'true'
         run: bash scripts/ci-package.sh "zalos-base-${{ matrix.target }}" "${{ matrix.platform }}" "${{ matrix.build }}"
@@ -144,8 +144,11 @@ jobs:
             if [ ! -f "${TOOL}" ]; then
               curl -sSfL --retry 5 --retry-delay 3 --retry-all-errors \
                 -o "${TOOL}" "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
-              chmod +x "${TOOL}"
             fi
+            # Pinned hash of the continuous build fetched at pin time;
+            # a mismatch fails closed (bump the hash deliberately).
+            echo "e8c1169c4af66c3184d7ee110713d4be04befe671fa358e2c1591ee840553b03  ${TOOL}" | sha256sum -c -
+            chmod +x "${TOOL}"
             for ARCHIVE in "${ARCHIVES[@]}"; do
               case "${ARCHIVE}" in
                 *-x86_64-AppDir.tar.gz) TARGET_ARCH=x86_64 ;;
@@ -275,7 +278,7 @@ jobs:
           CID=$(docker create \
             -e GPG_PRIVATE_KEY_FILE=/tmp/zalos-gpg.key \
             -e GPG_PASSPHRASE_FILE=/tmp/zalos-gpg.pass \
-            ubuntu:24.04 bash -c "
+            ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 bash -c "
               set -e
               export DEBIAN_FRONTEND=noninteractive
               apt-get update -qq

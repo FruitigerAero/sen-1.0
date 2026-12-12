@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM docker.io/nixos/nix:latest
+FROM docker.io/nixos/nix:2.36.0
 
 LABEL maintainer="Zalos Developers"
 LABEL description="Nix (nixos-unstable) build environment for Zalos: builds the Nix package"
