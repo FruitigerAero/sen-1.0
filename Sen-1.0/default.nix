@@ -2,7 +2,7 @@
 
 pkgs.stdenv.mkDerivation rec {
   pname = "zalos";
-  version = "1.3.1";
+  version = "1.0";
 
   src = pkgs.lib.cleanSourceWith {
     src = ./.;
@@ -53,7 +53,7 @@ pkgs.stdenv.mkDerivation rec {
   cmakeFlags = [
     "-DCMAKE_BUILD_TYPE=Release"
     "-DBUILD_TESTING=OFF"
-    "-DZALOS_QML_AOT=ON"
+    "-DSEN_QML_AOT=ON"
   ];
 
   meta = with pkgs.lib; {

@@ -51,7 +51,7 @@ parts:
       - -DCMAKE_BUILD_TYPE=Release
       - -DCMAKE_INSTALL_PREFIX=/usr
       - -DBUILD_TESTING=OFF
-      - -DZALOS_QML_AOT=ON
+      - -DSEN_QML_AOT=ON
     build-packages:
       - pkg-config
       - qt6-base-dev

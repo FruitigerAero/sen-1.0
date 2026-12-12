@@ -105,7 +105,9 @@ services:
     volumes:
       - .:/workspace:z
     working_dir: /workspace
-    command: bash /workspace/scripts/test-fedora-rpm.sh
+    environment:
+      - TARGET=rpm
+    command: bash /workspace/scripts/test-deps.sh
 
   test-fedora-rpm-latest:
     image: docker.io/library/fedora:45
@@ -113,7 +115,9 @@ services:
     volumes:
       - .:/workspace:z
     working_dir: /workspace
-    command: bash /workspace/scripts/test-fedora-rpm.sh
+    environment:
+      - TARGET=rpm
+    command: bash /workspace/scripts/test-deps.sh
 
   test-fedora-gui:
     image: localhost/zalos-fedora:43
@@ -228,7 +232,9 @@ services:
     user: "0:0"
     volumes:
       - .:/workspace:z
-    command: bash /workspace/scripts/test-deb.sh
+    environment:
+      - TARGET=deb
+    command: bash /workspace/scripts/test-deps.sh
 
   test-deps-deb:
     image: docker.io/library/ubuntu:24.04
@@ -289,7 +295,9 @@ services:
     user: "0:0"
     volumes:
       - .:/workspace:z
-    command: bash /workspace/scripts/test-deb.sh
+    environment:
+      - TARGET=deb
+    command: bash /workspace/scripts/test-deps.sh
 
   package-rpm-arm64:
     image: localhost/zalos-fedora-arm64:43

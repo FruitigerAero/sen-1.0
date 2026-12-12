@@ -5,7 +5,7 @@
 %global _find_debuginfo_dwz_opts %{nil}
 
 Name:           zalos
-Version:        1.3.1
+Version:        1.0
 Release:        1%{?dist}
 Summary:        Native Qt6 (C++/QML) messaging client for Zalo on Linux
 License:        MIT AND BSD-3-Clause AND OFL-1.1
@@ -66,7 +66,7 @@ includes native cryptographic verification for E2EE message synchronization.
 export CFLAGS="$(echo %{build_cflags} | sed 's/-g[a-z0-9=-]*//g')"
 export CXXFLAGS="$(echo %{build_cxxflags} | sed 's/-g[a-z0-9=-]*//g') -g0 -DNDEBUG"
 %endif
-%cmake -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DZALOS_QML_AOT=ON
+%cmake -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DSEN_QML_AOT=ON
 %ifarch aarch64
 %cmake_build -- -j5
 %else
