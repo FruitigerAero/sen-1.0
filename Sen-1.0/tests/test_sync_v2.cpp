@@ -1,3 +1,4 @@
+#include "test_isolation.h"
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>

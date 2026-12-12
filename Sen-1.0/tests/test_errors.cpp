@@ -1,3 +1,4 @@
+#include "test_isolation.h"
 #include <QtTest>
 
 #include "network/error_catalog.h"

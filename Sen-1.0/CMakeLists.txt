@@ -368,8 +368,8 @@ if(BUILD_TESTING)
 
     # Keep tests out of the developer's real QSettings/XDG dirs (also covers
     # code touched during static initialization, before initTestCase runs).
-    # Note: running a test binary directly bypasses this and uses the real
-    # dirs (the QSettings path is cached before main()); use ctest.
+    # Test binaries also set this themselves before main() (test_isolation.h)
+    # so direct runs stay isolated; ctest's per-test dirs win when set.
     function(sen_test_env name)
         set_tests_properties(${name} PROPERTIES ENVIRONMENT
             "XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/test-home/${name}/config;XDG_DATA_HOME=${CMAKE_CURRENT_BINARY_DIR}/test-home/${name}/data;XDG_CACHE_HOME=${CMAKE_CURRENT_BINARY_DIR}/test-home/${name}/cache")

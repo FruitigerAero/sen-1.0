@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+#include "test_isolation.h"
 #include <QTest>
 
 #include <QCoreApplication>
