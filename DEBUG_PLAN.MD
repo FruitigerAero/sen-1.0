@@ -2,6 +2,8 @@
 
 What this repo does: Sen is a desktop app for Linux that talks to Zalo. It has three parts: a Qt/C++ window app (`Sen-1.0/src/`), a Rust helper library (`chatplus-rust/`), and a C++ call engine (`Sen-1.0/engines/zcall-cpp/`). Load assumed: **one person, one computer, one app window** at a time, plus the call-engine helper programs the app starts. It is not a server for many users, so I did not judge it by server load. But one user can still lose messages, lock themselves out, or fill their disk — those count as must-fix here.
 
+Version note: **1.3.1** is the version of this tree per `Sen-1.0/CHANGELOG.md` (`## [1.3.1]`) and `project(sen VERSION 1.3.1 …)` in `Sen-1.0/CMakeLists.txt`. Upstream tags up to `v1.5.2` exist but are not in this tree — do not bump this tree to them here. Flatpak still points at external tag `v1.2.6` (`Sen-1.0/packaging/flatpak/io.github.cpfriend1721994.zalos.yml`).
+
 ## Must fix
 
 1. **A release build cannot finish** (`Sen-1.0/.github/workflows/ci.yml:57,198,275`)
