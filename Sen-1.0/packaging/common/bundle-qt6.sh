@@ -68,7 +68,7 @@ find "${DEST_QT}/qml" -type f \( -name '*.qmltypes' -o -name '*.a' -o -name '*.p
 
 is_excluded_lib() {
     case "$1" in
-        linux-vdso.so*|ld-linux-*.so*|libc.so*|libm.so*|libdl.so*|libpthread.so*|librt.so*|\
+        linux-vdso.so*|ld-linux-*.so*|libc.so*|libm.so*|libmvec.so*|libdl.so*|libpthread.so*|librt.so*|\
         libresolv.so*|libutil.so*|libnsl.so*|libanl.so*|libcrypt.so*|libstdc++.so*|libgcc_s.so*|\
         libGL.so*|libGLX.so*|libGLdispatch.so*|libOpenGL.so*|libEGL.so*|libvulkan.so*|libdrm*.so*|libgbm.so*|libwayland-*.so*|\
         libX11.so*|libX11-xcb.so*|libXau.so*|libXdmcp.so*|libXext.so*|libXfixes.so*|libXrender.so*|libXrandr.so*|\
