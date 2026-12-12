@@ -140,3 +140,19 @@ Verdict: Fix 1–3 first — today this tree cannot produce a trustworthy releas
 Lean: -150 lines, -0 dependencies possible.
 
 Not checked: I did not build or run anything (read-only audit); the large bodies of `zalo_session.cpp` and `zalo_client_profile.cpp` were read at the session/crypto/download paths only, the social/profile bulk was skimmed via grep; QML screens were not read fully; `bundle-qt6.sh` internals and `flake.lock` freshness were skipped. Possibly 5–10 smaller findings were left out to stay under 20.
+
+## CI never run — first-pipeline checklist (changes since 47a3e94)
+
+Nothing below has run in GitHub Actions. Watch these steps on the first pipeline run, in pipeline order:
+
+- [ ] **Heads-up (pre-existing, not a regression):** the `package` matrix still calls `packaging/deb/build-deb.sh`, `packaging/appimage/build-appimage.sh`, `packaging/rpm/build-rpm-prebuilt.sh`, `packaging/nix/build-nix.sh` — none exist in this tree, so the Build step will fail there before anything below is exercised. Finding 1's fix (version reads) landed; the missing scripts did not.
+- [ ] `release-gate`: `actions/checkout` now pinned by commit SHA (as are **all** `uses:` in `ci.yml`); new Rust tests step runs `cargo test` (manifest path or `../chatplus-rust` fallback, #14 / `7c57ecc`).
+- [ ] `package` (ubuntu targets): binfmt step now pulls `tonistiigi/binfmt:qemu-v10.2.3@sha256:400a…` (#19 / `3dad40d`); `actions/cache` + `docker/login-action` SHA-pinned, jet lag notwithstanding.
+- [ ] `package`: "Cross-package AppImages" step verifies the pinned appimagetool SHA-256 (`e8c1169c…`) with `sha256sum -c` before running it — fails closed if upstream's continuous build changes; bump the hash in `ci.yml` deliberately.
+- [ ] `base-images` workflow (push to main, triggered by the Dockerfile changes): `Dockerfile.ubuntu` base pinned by digest, `aqtinstall==3.3.0`, FFmpeg 7.1.5 tarball checked against SHA-256 `597acc9d…`; `Dockerfile.nix` base `nixos/nix:latest`→`2.36.0`. Note: `base-images.yml`'s own `docker/*` actions are **not** SHA-pinned (only `ci.yml` was).
+- [ ] `release`: "Verify version matches tag" now reads `project(sen VERSION 1.3.1 …)` — the tag must be `v1.3.1` or the job stops with "Version mismatch" (#1 / `d8c3905`, version restored in `9baf2c6`). `actions/download-artifact` + `softprops/action-gh-release` SHA-pinned.
+- [ ] `publish-repo`: the GPG-signing container is now `ubuntu:24.04@sha256:168a88cc…`; Pages actions (`configure-pages`, `upload-pages-artifact`, `deploy-pages`) SHA-pinned.
+- [ ] `publish-snap`: `snapcore/action-build`/`action-publish` SHA-pinned; `snap/snapcraft.yaml` passes `-DSEN_QML_AOT=ON` (was the no-op `-DZALOS_QML_AOT=ON`, #18 / `ed33712`) and takes its version from `project(sen`.
+- [ ] Compose-only (not run by CI): `test-fedora-rpm`, `test-fedora-rpm-latest`, `test-deb-ubuntu2404`, `test-deb-ubuntu-latest` now run `scripts/test-deps.sh` with `TARGET=rpm|deb` — `scripts/test-deb.sh` and `scripts/test-fedora-rpm.sh` are deleted (#18). Note `test-deps.sh` does not repeat the old scripts' QML-AOT-symbol grep.
+- [ ] Manual scripts (never in CI): `scripts/build-sen.sh` got portable defaults, a guarded `rm -rf`, `mkdir` before copies, and ships `libchatplus_core.so` (#7 / `e786e39`); `scripts/install-user.sh` now installs the real engine paths + Rust lib and fails on missing files, `uninstall-user.sh` removes `~/.local/libexec/sen/` (#16 / `1cff813`). Test both by hand on a clean account.
+- [ ] Packagers changed alongside: `packaging/rpm/zalos.spec` and `default.nix` pass `-DSEN_QML_AOT=ON` and carry `Version: 1.3.1` again (`ed33712`, restored in `9baf2c6`); the Flatpak manifest's external `v1.2.6` tag/commit were left as-is (no `v1.0` upstream tag exists to point at).
