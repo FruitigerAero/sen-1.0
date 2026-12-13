@@ -2,11 +2,6 @@ name: Base images (multiarch → GHCR)
 
 on:
   workflow_dispatch: {}
-  push:
-    branches: [ main ]
-    paths:
-      - 'Dockerfile.ubuntu'
-      - 'Dockerfile.nix'
 
 concurrency:
   group: base-images
@@ -19,16 +14,16 @@ permissions:
 jobs:
   build:
     name: ${{ matrix.name }} (${{ matrix.tag }})
-    runs-on: [self-hosted, Linux, X64, tunnm-cicd]
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         include:
           - name: zalos-ubuntu
-            file: Dockerfile.ubuntu
+            file: Sen-1.0/Dockerfile.ubuntu
             tag: 24.04
           - name: zalos-nix
-            file: Dockerfile.nix
+            file: Sen-1.0/Dockerfile.nix
             tag: latest
     steps:
       - uses: actions/checkout@v7
@@ -48,7 +43,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
-          context: .
+          context: Sen-1.0
           file: ${{ matrix.file }}
           platforms: linux/amd64,linux/arm64
           push: true
