@@ -32,6 +32,14 @@ else
     ln -sfn "$(qmake6 -query QT_INSTALL_QML)"     "$QT_ROOT/qml"
 fi
 
+# OpenH264 is dlopen'd by sen (no DT_NEEDED): without the headers at build
+# time the codec is compiled out entirely, so fail here instead of silently
+# shipping an AppImage with audio-only calls.
+if [ ! -f /usr/include/wels/codec_api.h ] && [ ! -f "$QT_ROOT/include/wels/codec_api.h" ]; then
+    echo "❌ OpenH264 headers (wels/codec_api.h) not found: install libopenh264-dev (Debian/Ubuntu) or openh264-devel (Fedora)" >&2
+    exit 1
+fi
+
 echo "==> Configuring Release build (version $VERSION, Qt root $QT_ROOT)..."
 cmake -S . -B "$BUILD_DIR/build" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
@@ -56,6 +64,28 @@ cp assets/icons/sen.svg "$APPDIR/sen.svg"
 echo "==> Bundling Qt..."
 bash packaging/common/bundle-qt6.sh "$QT_ROOT" "$APPDIR/usr/lib/qt6-fallback" \
     "$APPDIR/usr/bin" "$APPDIR/usr/libexec/sen" --build-icu-shim
+
+# Copy the OpenH264 runtime next to the bundled Qt libs: bundle-qt6.sh only
+# collects DT_NEEDED libraries, and sen dlopen()s libopenh264 at runtime.
+# AppRun puts usr/lib/qt6-fallback/lib on LD_LIBRARY_PATH, so dlopen finds it.
+# (After bundle-qt6.sh, which rm -rf's that directory first.)
+OPENH264_SRC=""
+for cand in /lib/*/libopenh264.so.[0-9]* /usr/lib/*/libopenh264.so.[0-9]* /usr/lib/libopenh264.so.[0-9]* "$QT_ROOT/lib"/libopenh264.so.[0-9]*; do
+    if [ -e "$cand" ]; then OPENH264_SRC="$cand"; break; fi
+done
+if [ -z "$OPENH264_SRC" ]; then
+    OPENH264_SRC="$(ldconfig -p 2>/dev/null | awk '/libopenh264\.so\.[0-9]+ \(/{print $NF; exit}')"
+fi
+if [ -z "$OPENH264_SRC" ] || [ ! -e "$OPENH264_SRC" ]; then
+    echo "❌ libopenh264 runtime library not found: install libopenh264-8/libopenh264 (Debian/Ubuntu) or openh264 (Fedora) — it is dlopen'd at runtime and must be bundled for video calls" >&2
+    exit 1
+fi
+# sen dlopen()s the SONAME (libopenh264.so.8 etc.), so copy under that name,
+# not the versioned on-disk filename (libopenh264.so.2.6.0).
+OPENH264_NAME="$(readelf -d "$OPENH264_SRC" 2>/dev/null | sed -n 's/.*\[\(libopenh264\.so\.[0-9]*\)\].*/\1/p' | head -n1)"
+[ -n "$OPENH264_NAME" ] || OPENH264_NAME="$(basename "$OPENH264_SRC")"
+echo "==> Bundling OpenH264 runtime: $OPENH264_SRC -> $OPENH264_NAME"
+cp -L "$OPENH264_SRC" "$APPDIR/usr/lib/qt6-fallback/lib/$OPENH264_NAME"
 
 echo "==> Downloading/checking pinned appimagetool 1.9.1 ($TOOL_ARCH)..."
 TOOL="$BUILD_DIR/appimagetool-$TOOL_ARCH.AppImage"
