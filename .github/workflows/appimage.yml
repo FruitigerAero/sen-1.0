@@ -3,8 +3,8 @@
 # IMPORTANT: run base-images.yml first. The container image used below
 # (ghcr.io/<owner>/zalos-ubuntu:24.04 — Ubuntu 24.04, Qt 6.8.3 at /opt/qt6,
 # glibc 2.39, patchelf, libopenh264-dev) is built and pushed by that workflow,
-# and does not exist yet. base-images.yml runs on workflow_dispatch, or on
-# push to main touching Dockerfile.ubuntu / Dockerfile.nix.
+# and does not exist yet. base-images.yml runs on workflow_dispatch only
+# (building Sen-1.0/Dockerfile.ubuntu / Sen-1.0/Dockerfile.nix).
 #
 # This workflow deliberately builds only the AppImage via
 # Sen-1.0/packaging/appimage/build-appimage.sh; it does not use ci.yml's
@@ -34,6 +34,7 @@ jobs:
     container:
       # GHCR repository names must be lowercase; github.repository_owner is
       # lowercase for this project (base-images.yml lowercases it the same way).
+      # Keep this in step with base-images.yml's image=ghcr.io/<lowercased-owner>/… tag.
       image: ghcr.io/${{ github.repository_owner }}/zalos-ubuntu:24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -47,12 +48,14 @@ jobs:
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - name: Build AppImage
-        run: bash Sen-1.0/packaging/appimage/build-appimage.sh
+        working-directory: Sen-1.0
+        run: bash packaging/appimage/build-appimage.sh
       - name: Fail if the AppDir lacks the Rust library
+        working-directory: Sen-1.0
         run: |
-          test -f Sen-1.0/build-appimage/AppDir/usr/bin/libchatplus_core.so \
+          test -f build-appimage/AppDir/usr/bin/libchatplus_core.so \
             || { echo "❌ libchatplus_core.so missing from AppDir — Rust core was not built" >&2; exit 1; }
-          ls -lh Sen-1.0/build-appimage/AppDir/usr/bin/libchatplus_core.so Sen-1.0/dist/
+          ls -lh build-appimage/AppDir/usr/bin/libchatplus_core.so dist/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: AppImage-${{ matrix.arch }}
