@@ -1,0 +1,61 @@
+# AppImage build (x86_64 + aarch64), workflow_dispatch only.
+#
+# IMPORTANT: run base-images.yml first. The container image used below
+# (ghcr.io/<owner>/zalos-ubuntu:24.04 — Ubuntu 24.04, Qt 6.8.3 at /opt/qt6,
+# glibc 2.39, patchelf, libopenh264-dev) is built and pushed by that workflow,
+# and does not exist yet. base-images.yml runs on workflow_dispatch, or on
+# push to main touching Dockerfile.ubuntu / Dockerfile.nix.
+#
+# This workflow deliberately builds only the AppImage via
+# Sen-1.0/packaging/appimage/build-appimage.sh; it does not use ci.yml's
+# package matrix (deb/rpm/nix build scripts do not exist yet).
+
+name: AppImage
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  appimage:
+    name: AppImage (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm64
+    container:
+      # GHCR repository names must be lowercase; github.repository_owner is
+      # lowercase for this project (base-images.yml lowercases it the same way).
+      image: ghcr.io/${{ github.repository_owner }}/zalos-ubuntu:24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          clean: true
+      # The base image has no cargo. Without cargo, CMake silently skips
+      # chatplus_rust_core and the AppImage ships without
+      # libchatplus_core.so (build-appimage.sh now fails loudly on that too).
+      - name: Install Rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Build AppImage
+        run: bash Sen-1.0/packaging/appimage/build-appimage.sh
+      - name: Fail if the AppDir lacks the Rust library
+        run: |
+          test -f Sen-1.0/build-appimage/AppDir/usr/bin/libchatplus_core.so \
+            || { echo "❌ libchatplus_core.so missing from AppDir — Rust core was not built" >&2; exit 1; }
+          ls -lh Sen-1.0/build-appimage/AppDir/usr/bin/libchatplus_core.so Sen-1.0/dist/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: AppImage-${{ matrix.arch }}
+          path: Sen-1.0/dist/*.AppImage
+          if-no-files-found: error
+          overwrite: true
