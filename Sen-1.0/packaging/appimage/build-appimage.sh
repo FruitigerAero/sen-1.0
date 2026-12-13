@@ -87,6 +87,14 @@ OPENH264_NAME="$(readelf -d "$OPENH264_SRC" 2>/dev/null | sed -n 's/.*\[\(libope
 echo "==> Bundling OpenH264 runtime: $OPENH264_SRC -> $OPENH264_NAME"
 cp -L "$OPENH264_SRC" "$APPDIR/usr/lib/qt6-fallback/lib/$OPENH264_NAME"
 
+# The Rust core is built only when cargo is found (CMakeLists.txt:186-190);
+# without it the build above succeeds silently without libchatplus_core.so.
+# Fail loudly here rather than ship an AppImage whose Rust core is missing.
+test -f "$APPDIR/usr/bin/libchatplus_core.so" || {
+    echo "❌ libchatplus_core.so missing from AppDir ($APPDIR/usr/bin/): Rust core was not built — is cargo installed and ../chatplus-rust/Cargo.toml present?" >&2
+    exit 1
+}
+
 echo "==> Downloading/checking pinned appimagetool 1.9.1 ($TOOL_ARCH)..."
 TOOL="$BUILD_DIR/appimagetool-$TOOL_ARCH.AppImage"
 if [ ! -f "$TOOL" ]; then
