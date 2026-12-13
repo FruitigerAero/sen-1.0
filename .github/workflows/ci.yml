@@ -1,8 +1,10 @@
 name: Zalos CD Pipeline
 
+# workflow_dispatch only for now: the package matrix still calls build scripts
+# that do not exist (packaging/deb, packaging/rpm, packaging/nix — see
+# DEBUG_PLAN.MD finding 1), so a tag push must not start this pipeline.
+# Dispatching from a v* tag ref still runs the release jobs below.
 on:
-  push:
-    tags: [ 'v*' ]
   workflow_dispatch:
     inputs:
       force_release:
@@ -27,7 +29,7 @@ permissions:
 jobs:
   release-gate:
     name: Release gate
-    runs-on: [self-hosted, Linux, X64, tunnm-cicd]
+    runs-on: ubuntu-24.04
     outputs:
       is_release: ${{ steps.gate.outputs.is_release }}
     steps:
@@ -42,18 +44,13 @@ jobs:
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Rust tests
-        run: |
-          if [ -f chatplus-rust/Cargo.toml ]; then
-            cargo test --manifest-path chatplus-rust/Cargo.toml
-          else
-            cargo test --manifest-path ../chatplus-rust/Cargo.toml
-          fi
+        run: cargo test --manifest-path chatplus-rust/Cargo.toml
 
   package:
     name: ${{ matrix.target }}
     needs: [release-gate]
     if: needs.release-gate.outputs.is_release == 'true'
-    runs-on: [self-hosted, Linux, X64, tunnm-cicd]
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -84,12 +81,12 @@ jobs:
         with:
           clean: true
       - name: Drop artifacts of a previous run on a reused runner
-        run: rm -rf dist
+        run: rm -rf Sen-1.0/dist
       - name: Restore a package already built for this commit
         id: cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          path: dist
+          path: Sen-1.0/dist
           key: zalos-pkg-${{ matrix.target }}-${{ github.sha }}
       - name: Use a job-private DOCKER_CONFIG
         if: steps.cache.outputs.cache-hit != 'true'
@@ -123,19 +120,23 @@ jobs:
       - name: Enable aarch64 emulation (binfmt)
         if: matrix.platform == 'linux/arm64' && steps.cache.outputs.cache-hit != 'true'
         run: docker run --privileged --rm tonistiigi/binfmt:qemu-v10.2.3@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0 --install arm64 || true
+      # ci-package.sh expects Sen-1.0 as cwd (Dockerfile.app context, dist/ output);
+      # the matrix.build commands likewise run inside the container at /workspace,
+      # which is the Sen-1.0 tree — so they stay packaging/… relative.
       - name: Build ${{ matrix.target }}
         if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: Sen-1.0
         run: bash scripts/ci-package.sh "zalos-base-${{ matrix.target }}" "${{ matrix.platform }}" "${{ matrix.build }}"
       - name: Cross-package AppImages on the host (container fallback)
         if: matrix.wrap == 'yes' && steps.cache.outputs.cache-hit != 'true'
         run: |
-          mapfile -t ARCHIVES < <(ls dist/Zalos-*-AppDir.tar.gz 2>/dev/null || true)
+          mapfile -t ARCHIVES < <(ls Sen-1.0/dist/Zalos-*-AppDir.tar.gz 2>/dev/null || true)
           if [ "${#ARCHIVES[@]}" -gt 0 ]; then
             echo "==> Cross-packaging ${#ARCHIVES[@]} AppDir bundle(s) into AppImages..."
             mkdir -p /tmp/tools/bin
             if ! command -v file &>/dev/null; then
               echo "==> Setting up file utility shim for appimagetool..."
-              cp scripts/file-shim.sh /tmp/tools/bin/file
+              cp Sen-1.0/scripts/file-shim.sh /tmp/tools/bin/file
               chmod +x /tmp/tools/bin/file
               (sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends file) 2>/dev/null || true
             fi
@@ -171,15 +172,15 @@ jobs:
           fi
       - name: Verify ${{ matrix.target }} produced its files
         run: |
-          ls -lh dist/
+          ls -lh Sen-1.0/dist/
           case "${{ matrix.target }}" in
-            ubuntu-*) ls dist/Zalos-*.AppImage dist/zalos_*.deb dist/zalos-*.rpm ;;
-            nix-*)    ls dist/zalos-*-nixos.tar.gz ;;
+            ubuntu-*) ls Sen-1.0/dist/Zalos-*.AppImage Sen-1.0/dist/zalos_*.deb Sen-1.0/dist/zalos-*.rpm ;;
+            nix-*)    ls Sen-1.0/dist/zalos-*-nixos.tar.gz ;;
           esac
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ matrix.target }}
-          path: dist/
+          path: Sen-1.0/dist/
           if-no-files-found: error
           overwrite: true
       - name: Reclaim disk (unused images + layer/build cache)
@@ -194,7 +195,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
-    runs-on: [self-hosted, Linux, X64, tunnm-cicd]
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -206,9 +207,9 @@ jobs:
       - name: Verify version matches tag
         run: |
           TAG_VER="${GITHUB_REF_NAME#v}"
-          CMAKE_VER=$(sed -n 's/^[[:space:]]*project(sen VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt | head -n1)
+          CMAKE_VER=$(sed -n 's/^[[:space:]]*project(sen VERSION \([0-9.]*\).*/\1/p' Sen-1.0/CMakeLists.txt | head -n1)
           if [ "${CMAKE_VER}" != "${TAG_VER}" ]; then
-            echo "Version mismatch: CMakeLists.txt=${CMAKE_VER}, tag=${TAG_VER}" >&2
+            echo "Version mismatch: Sen-1.0/CMakeLists.txt=${CMAKE_VER}, tag=${TAG_VER}" >&2
             exit 1
           fi
       - name: SHA256 checksums
@@ -217,7 +218,8 @@ jobs:
           sha256sum * > SHA256SUMS
           cat SHA256SUMS
       - name: Build release notes from CHANGELOG.md
-        run: bash scripts/ci-release-notes.sh "${GITHUB_REF_NAME}" release-notes.md
+        working-directory: Sen-1.0
+        run: bash scripts/ci-release-notes.sh "${GITHUB_REF_NAME}" "$GITHUB_WORKSPACE/release-notes.md"
         env:
           GITHUB_REF_NAME: ${{ github.ref_name }}
       - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
@@ -233,7 +235,7 @@ jobs:
     name: Publish APT & RPM repo
     needs: [release]
     if: ${{ always() && (needs.release.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.publish_repo)) }}
-    runs-on: [self-hosted, Linux, X64, tunnm-cicd]
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       pages: write
@@ -286,7 +288,7 @@ jobs:
               bash /tmp/scripts/build-pkg-repo.sh /tmp/repo-pkgs /tmp/_repo
               rm -f /tmp/zalos-gpg.key /tmp/zalos-gpg.pass
             ")
-          docker cp "${GITHUB_WORKSPACE}/scripts" "${CID}:/tmp/scripts"
+          docker cp "${GITHUB_WORKSPACE}/Sen-1.0/scripts" "${CID}:/tmp/scripts"
           docker cp "${GITHUB_WORKSPACE}/repo-pkgs" "${CID}:/tmp/repo-pkgs"
           docker cp "${GPG_KEY_HOST}" "${CID}:/tmp/zalos-gpg.key"
           docker cp "${GPG_PASS_HOST}" "${CID}:/tmp/zalos-gpg.pass"
@@ -318,12 +320,14 @@ jobs:
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "SNAPCRAFT_STORE_CREDENTIALS not set — skipping Store upload (Launchpad uses snap/snapcraft.yaml override-pull)."
+            echo "SNAPCRAFT_STORE_CREDENTIALS not set — skipping Store upload (Launchpad uses Sen-1.0/snap/snapcraft.yaml override-pull)."
           fi
       - name: Build Snap
         if: steps.creds.outputs.enabled == 'true'
         id: snapcraft
         uses: snapcore/action-build@3bdaa03e1ba6bf59a65f84a751d943d549a54e79 # v1
+        with:
+          path: Sen-1.0
       - name: Publish Snap to stable
         if: steps.creds.outputs.enabled == 'true'
         uses: snapcore/action-publish@214b86e5ca036ead1668c79afb81e550e6c54d40 # v1
