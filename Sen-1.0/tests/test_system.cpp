@@ -1741,6 +1741,20 @@ private slots:
     }
 
 
+    void testOfflineOwnerlessCacheIsAdopted() {
+        {
+            ZaloOfflineStore store;
+            store.clearCache();
+            ConversationItem conv; conv.id = "u-ownerless"; conv.name = "Ownerless";
+            QVERIFY(store.saveConversation(conv));
+        }
+        ZaloOfflineStore reopened;
+        QVERIFY(!reopened.bindOwner("u-adopted-owner"));
+        QCOMPARE(reopened.ownerUid(), QString("u-adopted-owner"));
+        QCOMPARE(reopened.loadConversations().size(), 1);
+    }
+
+
     void testOfflineStorePagingSameTimestamp() {
         ZaloOfflineStore store;
         store.bindOwner("u-page-owner");

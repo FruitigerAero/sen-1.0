@@ -737,7 +737,7 @@ bool ZaloOfflineStore::bindOwner(const QString& uid) {
     if (!m_db.isOpen() || uid.isEmpty()) return false;
     const QString current = ownerUid();
     if (current == uid) return false;
-    clearCache();
+    if (!current.isEmpty()) clearCache();
     QSqlQuery q(m_db);
     q.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('owner_uid', :uid);");
     q.bindValue(":uid", uid);
