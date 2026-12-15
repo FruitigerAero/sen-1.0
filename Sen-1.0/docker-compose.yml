@@ -35,28 +35,6 @@ services:
         ctest --output-on-failure
       "
 
-  package-rpm:
-    image: localhost/zalos-ubuntu:24.04
-    build:
-      context: .
-      dockerfile: Dockerfile.ubuntu
-    volumes:
-      - .:/workspace:z
-    working_dir: /workspace
-    environment:
-      - HOME=/tmp
-    command: bash -c "bash /workspace/packaging/deb/build-deb.sh && bash /workspace/packaging/rpm/build-rpm-prebuilt.sh"
-
-  package-rpm-source:
-    image: localhost/zalos-fedora:43
-    build:
-      context: .
-      dockerfile: Dockerfile
-    volumes:
-      - .:/workspace:z
-    working_dir: /workspace
-    command: bash /workspace/packaging/rpm/build-rpm.sh
-
   package-appimage:
     image: localhost/zalos-ubuntu:24.04
     build:
@@ -68,15 +46,6 @@ services:
     environment:
       - HOME=/tmp
     command: bash /workspace/packaging/appimage/build-appimage.sh
-
-  package-nix:
-    image: docker.io/nixos/nix:latest
-    volumes:
-      - .:/workspace:z
-    working_dir: /workspace
-    environment:
-      - NIX_CONFIG=experimental-features = nix-command flakes
-    command: bash /workspace/packaging/nix/build-nix.sh
 
   gui-check:
     image: localhost/zalos-fedora:43
@@ -215,18 +184,6 @@ services:
         cd build-ubuntu && ctest --output-on-failure
       "
 
-  package-deb:
-    image: localhost/zalos-ubuntu:24.04
-    build:
-      context: .
-      dockerfile: Dockerfile.ubuntu
-    volumes:
-      - .:/workspace:z
-    working_dir: /workspace
-    environment:
-      - HOME=/tmp
-    command: bash /workspace/packaging/deb/build-deb.sh
-
   test-deb-ubuntu2404:
     image: docker.io/library/ubuntu:24.04
     user: "0:0"
@@ -299,19 +256,6 @@ services:
       - TARGET=deb
     command: bash /workspace/scripts/test-deps.sh
 
-  package-rpm-arm64:
-    image: localhost/zalos-fedora-arm64:43
-    platform: linux/arm64
-    build:
-      context: .
-      dockerfile: Dockerfile
-      platforms:
-        - linux/arm64
-    volumes:
-      - .:/workspace:z
-    working_dir: /workspace
-    command: bash /workspace/packaging/rpm/build-rpm.sh
-
   package-appimage-arm64:
     image: localhost/zalos-ubuntu-arm64:24.04
     platform: linux/arm64
@@ -327,28 +271,4 @@ services:
       - HOME=/tmp
     command: bash /workspace/packaging/appimage/build-appimage.sh
 
-  package-deb-arm64:
-    image: localhost/zalos-ubuntu-arm64:24.04
-    platform: linux/arm64
-    build:
-      context: .
-      dockerfile: Dockerfile.ubuntu
-      platforms:
-        - linux/arm64
-    volumes:
-      - .:/workspace:z
-    working_dir: /workspace
-    environment:
-      - HOME=/tmp
-    command: bash /workspace/packaging/deb/build-deb.sh
 
-  package-nix-arm64:
-    image: docker.io/nixos/nix:latest
-    platform: linux/arm64
-    volumes:
-      - .:/workspace:z
-    working_dir: /workspace
-    environment:
-      - NIX_CONFIG=experimental-features = nix-command flakes
-      - ZALOS_EMULATED=1
-    command: bash /workspace/packaging/nix/build-nix.sh

@@ -1,8 +1,6 @@
 name: Zalos CD Pipeline
 
-# workflow_dispatch only for now: the package matrix still calls build scripts
-# that do not exist (packaging/deb, packaging/rpm, packaging/nix — see
-# DEBUG_PLAN.MD finding 1), so a tag push must not start this pipeline.
+# workflow_dispatch only for now: a tag push must not start this pipeline.
 # Dispatching from a v* tag ref still runs the release jobs below.
 on:
   workflow_dispatch:
@@ -12,11 +10,6 @@ on:
         required: false
         type: boolean
         default: false
-      publish_repo:
-        description: 'Publish APT & RPM repo from the latest GitHub Release to GitHub Pages'
-        required: false
-        type: boolean
-        default: true
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -59,23 +52,13 @@ jobs:
           - target: ubuntu-x86_64
             base_path: zalos-ubuntu:24.04
             platform: linux/amd64
-            build: "bash packaging/deb/build-deb.sh && bash packaging/appimage/build-appimage.sh && bash packaging/rpm/build-rpm-prebuilt.sh"
+            build: "bash packaging/appimage/build-appimage.sh"
             wrap: 'yes'
           - target: ubuntu-aarch64
             base_path: zalos-ubuntu:24.04
             platform: linux/arm64
-            build: "bash packaging/deb/build-deb.sh && bash packaging/appimage/build-appimage.sh && bash packaging/rpm/build-rpm-prebuilt.sh"
+            build: "bash packaging/appimage/build-appimage.sh"
             wrap: 'yes'
-          - target: nix-x86_64
-            base_path: zalos-nix:latest
-            platform: linux/amd64
-            build: packaging/nix/build-nix.sh
-            wrap: 'no'
-          - target: nix-aarch64
-            base_path: zalos-nix:latest
-            platform: linux/arm64
-            build: packaging/nix/build-nix.sh
-            wrap: 'no'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -173,10 +156,7 @@ jobs:
       - name: Verify ${{ matrix.target }} produced its files
         run: |
           ls -lh Sen-1.0/dist/
-          case "${{ matrix.target }}" in
-            ubuntu-*) ls Sen-1.0/dist/Zalos-*.AppImage Sen-1.0/dist/zalos_*.deb Sen-1.0/dist/zalos-*.rpm ;;
-            nix-*)    ls Sen-1.0/dist/zalos-*-nixos.tar.gz ;;
-          esac
+          ls Sen-1.0/dist/Zalos-*.AppImage
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ matrix.target }}
@@ -230,79 +210,6 @@ jobs:
           body_path: release-notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  publish-repo:
-    name: Publish APT & RPM repo
-    needs: [release]
-    if: ${{ always() && (needs.release.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.publish_repo)) }}
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          clean: true
-      - name: Download .deb and .rpm release assets
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          rm -rf repo-pkgs _repo
-          mkdir -p repo-pkgs
-          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
-            gh release download "${{ github.ref_name }}" -p '*.deb' -p '*.rpm' -D repo-pkgs --clobber
-          else
-            gh release download -p '*.deb' -p '*.rpm' -D repo-pkgs --clobber
-          fi
-          ls -lh repo-pkgs/
-      - name: Build and sign APT & RPM repository
-        env:
-          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
-          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-        run: |
-          GPG_KEY_HOST="${RUNNER_TEMP}/zalos-gpg.key"
-          GPG_PASS_HOST="${RUNNER_TEMP}/zalos-gpg.pass"
-          (
-            umask 077
-            printf '%s\n' "${GPG_PRIVATE_KEY}" > "${GPG_KEY_HOST}"
-            printf '%s' "${GPG_PASSPHRASE}" > "${GPG_PASS_HOST}"
-          )
-          CID=""
-          cleanup() {
-            rm -f "${GPG_KEY_HOST}" "${GPG_PASS_HOST}"
-            [ -n "${CID}" ] && docker rm -f "${CID}" >/dev/null 2>&1 || true
-          }
-          trap cleanup EXIT
-          CID=$(docker create \
-            -e GPG_PRIVATE_KEY_FILE=/tmp/zalos-gpg.key \
-            -e GPG_PASSPHRASE_FILE=/tmp/zalos-gpg.pass \
-            ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 bash -c "
-              set -e
-              export DEBIAN_FRONTEND=noninteractive
-              apt-get update -qq
-              apt-get install -y --no-install-recommends dpkg-dev apt-utils createrepo-c rpm gnupg ca-certificates
-              bash /tmp/scripts/build-pkg-repo.sh /tmp/repo-pkgs /tmp/_repo
-              rm -f /tmp/zalos-gpg.key /tmp/zalos-gpg.pass
-            ")
-          docker cp "${GITHUB_WORKSPACE}/Sen-1.0/scripts" "${CID}:/tmp/scripts"
-          docker cp "${GITHUB_WORKSPACE}/repo-pkgs" "${CID}:/tmp/repo-pkgs"
-          docker cp "${GPG_KEY_HOST}" "${CID}:/tmp/zalos-gpg.key"
-          docker cp "${GPG_PASS_HOST}" "${CID}:/tmp/zalos-gpg.pass"
-          docker start -a "${CID}"
-          docker cp "${CID}:/tmp/_repo" "${GITHUB_WORKSPACE}/_repo"
-      - name: Setup GitHub Pages
-        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
-        with:
-          path: './_repo'
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
 
   publish-snap:
     name: Publish Snap (version-synced)
