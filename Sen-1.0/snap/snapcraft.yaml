@@ -13,10 +13,10 @@ platforms:
 
 apps:
   zalos:
-    command: usr/bin/zalos
+    command: usr/bin/sen
     extensions: [gnome]
     common-id: io.github.cpfriend1721994.zalos
-    desktop: usr/share/applications/zalos.desktop
+    desktop: usr/share/applications/sen.desktop
     environment:
       QT_PLUGIN_PATH: $SNAP/usr/lib/x86_64-linux-gnu/qt6/plugins:$SNAP/usr/lib/aarch64-linux-gnu/qt6/plugins:$SNAP/usr/lib/arm-linux-gnueabihf/qt6/plugins:$SNAP/usr/lib/riscv64-linux-gnu/qt6/plugins
       QML_IMPORT_PATH: $SNAP/usr/lib/x86_64-linux-gnu/qt6/qml:$SNAP/usr/lib/aarch64-linux-gnu/qt6/qml:$SNAP/usr/lib/arm-linux-gnueabihf/qt6/qml:$SNAP/usr/lib/riscv64-linux-gnu/qt6/qml
