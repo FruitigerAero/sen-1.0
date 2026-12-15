@@ -1474,8 +1474,8 @@ QString ZaloClient::updateStatus() const {
         return L("Kiểm tra SHA-256 không khớp. Đã hủy cập nhật để đảm bảo an toàn.",
                  "SHA-256 verification failed. Update aborted for safety.");
     case UpdateCheckState::InstallFailed:
-        return L("Không thể tự cài đặt gói cập nhật. File đã tải tại: ",
-                 "Could not install automatically. Downloaded file: ") + m_updateSavedPath;
+        return L("Không thể tự cài đặt gói cập nhật. Vui lòng tải lại từ GitHub.",
+                 "Could not install automatically. Please download the update from GitHub.");
     case UpdateCheckState::SavedToDownloads:
         return L("Thư mục AppImage không có quyền ghi. Đã tải bản mới về: ",
                  "AppImage folder is read-only. Downloaded update to: ") + m_updateSavedPath;
@@ -1659,7 +1659,7 @@ void ZaloClient::installAvailableUpdate() {
         }
         outFile->deleteLater();
 
-        auto applyPackage = [guard, destPath, kind, appImageTarget]() {
+        auto applyPackage = [guard, destPath, kind, appImageTarget](const QString& expectedHash) {
             if (!guard) return;
             if (kind == Platform::PackageKind::AppImage) {
                 const QFileInfo targetInfo(appImageTarget);
@@ -1682,7 +1682,7 @@ void ZaloClient::installAvailableUpdate() {
                         if (!guard) return;
                         guard->m_updatingApp = false;
                         if (!replaced) {
-                            guard->m_updateSavedPath = destPath;
+                            QFile::remove(destPath);
                             guard->m_updateState = UpdateCheckState::InstallFailed;
                         } else {
                             guard->m_updateInstalledRestartRequired = true;
@@ -1699,20 +1699,24 @@ void ZaloClient::installAvailableUpdate() {
 
             const QString pkexec = QStandardPaths::findExecutable(QStringLiteral("pkexec"));
             if (pkexec.isEmpty()) {
+                QFile::remove(destPath);
                 guard->m_updatingApp = false;
-                guard->m_updateSavedPath = destPath;
                 guard->m_updateState = UpdateCheckState::InstallFailed;
                 emit guard->updateCheckChanged();
-                Fs::FileUtils::openLocalPath(destPath);
                 return;
             }
 
-            QStringList args;
-            if (kind == Platform::PackageKind::Deb) {
-                args = {QStringLiteral("apt-get"), QStringLiteral("install"), QStringLiteral("-y"), destPath};
-            } else {
-                args = {QStringLiteral("dnf"), QStringLiteral("install"), QStringLiteral("-y"), destPath};
-            }
+            // Root copies the file to a root-owned directory and re-checks the
+            // hash there, so a package swapped after the check above is refused.
+            const QString script = QStringLiteral(
+                "set -eu; dir=$(mktemp -d); trap 'rm -rf \"$dir\"' EXIT; "
+                "name=$(basename -- \"$1\"); cp -- \"$1\" \"$dir/$name\"; "
+                "chmod 0755 \"$dir\"; chmod 0644 \"$dir/$name\"; "
+                "printf '%s  %s\\n' \"$2\" \"$dir/$name\" | sha256sum -c - >/dev/null; ")
+                + (kind == Platform::PackageKind::Deb ? QStringLiteral("apt-get install -y \"$dir/$name\"")
+                                                      : QStringLiteral("dnf install -y \"$dir/$name\""));
+            const QStringList args{ QStringLiteral("/bin/sh"), QStringLiteral("-c"), script,
+                                    QStringLiteral("sen-update"), destPath, expectedHash };
 
             auto* proc = new QProcess(guard);
             connect(proc, &QProcess::finished, guard, [guard, proc, destPath](int exitCode, QProcess::ExitStatus status) {
@@ -1724,9 +1728,8 @@ void ZaloClient::installAvailableUpdate() {
                     guard->m_updateInstalledRestartRequired = true;
                     guard->m_updateState = UpdateCheckState::InstalledRestartRequired;
                 } else {
-                    guard->m_updateSavedPath = destPath;
+                    QFile::remove(destPath);
                     guard->m_updateState = UpdateCheckState::InstallFailed;
-                    Fs::FileUtils::openLocalPath(destPath);
                 }
                 emit guard->updateCheckChanged();
             });
@@ -1768,7 +1771,7 @@ void ZaloClient::installAvailableUpdate() {
                 const bool verified = Platform::verifyFileSha256(destPath, expected);
                 if (!verified) QFile::remove(destPath);
                 if (!guard) return;
-                QMetaObject::invokeMethod(guard, [guard, verified, applyPackage]() {
+                QMetaObject::invokeMethod(guard, [guard, verified, applyPackage, expected]() {
                     if (!guard) return;
                     if (!verified) {
                         guard->m_updatingApp = false;
@@ -1776,7 +1779,7 @@ void ZaloClient::installAvailableUpdate() {
                         emit guard->updateCheckChanged();
                         return;
                     }
-                    applyPackage();
+                    applyPackage(expected);
                 }, Qt::QueuedConnection);
             });
         });
