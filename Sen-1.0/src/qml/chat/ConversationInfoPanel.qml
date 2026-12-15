@@ -569,7 +569,7 @@ Rectangle {
                         actionEnabled: root.hasConversation
                         iconName: "group_add"
                         caption: ZaloClient.currentConversationIsGroup ? I18n.t("Thêm thành viên", "Add member") : I18n.t("Tạo nhóm", "Create group")
-                        onTriggered: ZaloClient.currentConversationIsGroup ? ZaloClient.openAddMemberModal() : ZaloClient.openCreateGroup()
+                        onTriggered: ZaloClient.currentConversationIsGroup ? ZaloClient.groupAdmin.openManage(ZaloClient.currentConversationId) : ZaloClient.openCreateGroup()
                     }
                 }
 

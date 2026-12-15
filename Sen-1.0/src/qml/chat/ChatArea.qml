@@ -781,7 +781,7 @@ Rectangle {
                                 ToolTip.text: ZaloClient.currentConversationIsGroup
                                               ? I18n.t("Thêm thành viên vào nhóm", "Add member to group")
                                               : I18n.t("Tạo nhóm với người này", "Create group with this person")
-                                onClicked: ZaloClient.currentConversationIsGroup ? ZaloClient.openAddMemberModal() : ZaloClient.openCreateGroup()
+                                onClicked: ZaloClient.currentConversationIsGroup ? ZaloClient.groupAdmin.openManage(ZaloClient.currentConversationId) : ZaloClient.openCreateGroup()
                             }
                         }
 

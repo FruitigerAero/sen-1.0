@@ -857,7 +857,7 @@ Item {
                                         ToolTip.visible: containsMouse
                                         ToolTip.delay: 500
                                         ToolTip.text: I18n.t("Tải video về (lưu trong Tải xuống/Sen)", "Download video (saved in Downloads/Sen)")
-                                        onClicked: ZaloClient.downloadFileMessage(fileCardBox.fileUrl, msgRow.text)
+                                        onClicked: ZaloClient.saveMediaTo(fileCardBox.fileUrl, ZaloClient.suggestedMediaSaveUrl(fileCardBox.fileUrl))
                                     }
                                 }
                             }
