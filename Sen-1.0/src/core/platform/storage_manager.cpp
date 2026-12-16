@@ -20,8 +20,9 @@ namespace Sen::Core::Platform {
 namespace {
 
 constexpr qint64 kMb = 1024 * 1024;
+constexpr qint64 kGb = 1024 * kMb;
 constexpr qint64 kDayMs = 24LL * 60 * 60 * 1000;
-const QStringList kKeys = {"avatars", "voice", "sounds", "qmlcache", "downloads"};
+const QStringList kKeys = {"avatars", "voice", "sounds", "qmlcache", "videos", "downloads"};
 
 struct DirStats {
     qint64 bytes{0};
@@ -76,6 +77,7 @@ QString StorageManager::directory(const QString& key) {
     if (key == "voice") return cache + "/voice";
     if (key == "sounds") return cache + "/sounds";
     if (key == "qmlcache") return cache + "/qmlcache";
+    if (key == "videos") return cache + "/videos";
     if (key == "downloads") return QDir(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)).filePath("Sen");
     return {};
 }
@@ -137,6 +139,25 @@ qint64 StorageManager::pruneDirectory(const QString& dir, qint64 limitBytes, qin
         if (QFile::remove(e.path)) {
             total -= e.size;
             freed += e.size;
+            // A pruned video takes its same-base thumbnail with it.
+            static const QStringList kVideoExts{QStringLiteral(".mp4"), QStringLiteral(".mov"),
+                                                QStringLiteral(".webm"), QStringLiteral(".mkv"),
+                                                QStringLiteral(".m4v"), QStringLiteral(".avi")};
+            const QFileInfo info(e.path);
+            if (kVideoExts.contains(info.suffix().prepend(QLatin1Char('.')).toLower())) {
+                QString base = info.completeBaseName();
+                const int pitch = base.indexOf(QStringLiteral("-pitch-"));
+                if (pitch > 0) base.truncate(pitch);
+                for (const QString& ext : {QStringLiteral(".jpg"), QStringLiteral(".jpeg"),
+                                           QStringLiteral(".png"), QStringLiteral(".webp")}) {
+                    const QString thumb = info.dir().filePath(base + ext);
+                    QFileInfo thumbInfo(thumb);
+                    const qint64 thumbSize = thumbInfo.size();
+                    if (thumbInfo.exists() && thumbInfo.absoluteFilePath() != info.absoluteFilePath()
+                        && QFile::remove(thumb))
+                        freed += thumbSize;
+                }
+            }
         }
     }
     return freed;
@@ -146,6 +167,7 @@ qint64 StorageManager::prune() {
     cleanTemporaryFiles();
     qint64 freed = pruneDirectory(directory("avatars"), qint64(m_avatarLimitMb) * kMb, qint64(m_maxAgeDays) * kDayMs);
     freed += pruneDirectory(directory("voice"), -1, kDayMs);
+    freed += pruneDirectory(directory("videos"), 2 * kGb, qint64(m_maxAgeDays) * kDayMs);
     if (freed > 0) emit usageChanged();
     return freed;
 }
@@ -158,6 +180,7 @@ void StorageManager::pruneAsync() {
         cleanTemporaryFiles();
         qint64 freed = pruneDirectory(directory("avatars"), qint64(limitMb) * kMb, qint64(maxAgeDays) * kDayMs);
         freed += pruneDirectory(directory("voice"), -1, kDayMs);
+        freed += pruneDirectory(directory("videos"), 2 * kGb, qint64(maxAgeDays) * kDayMs);
         QObject* app = QCoreApplication::instance();
         if (freed > 0 && app && self) {
             QMetaObject::invokeMethod(app, [self]() {
@@ -171,7 +194,7 @@ void StorageManager::cleanTemporaryFiles() {
     const QString tempDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
     if (tempDir.isEmpty()) return;
     QDir dir(tempDir);
-    const QStringList filters = {"sen_paste_*", "sen_annotated_*", "sen_print_*"};
+    const QStringList filters = {"sen_paste_*", "sen_annotated_*", "sen_print_*", "chatplus-vthumb-*"};
     const QFileInfoList list = dir.entryInfoList(filters, QDir::Files | QDir::NoSymLinks);
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     constexpr qint64 kMaxAgeMs = 15 * 60 * 1000;

@@ -1750,6 +1750,7 @@ Item {
                                     case "voice": return I18n.t("Bản ghi âm tạm", "Temporary voice recordings");
                                     case "sounds": return I18n.t("Âm thanh thông báo", "Notification sounds");
                                     case "qmlcache": return I18n.t("Bộ nhớ đệm giao diện", "Interface cache");
+                                    case "videos": return I18n.t("Video đã xem (bộ nhớ đệm)", "Watched videos (cache)");
                                     case "downloads": return I18n.t("File đã tải (thư mục Downloads/Sen)", "Downloaded files (Downloads/Sen)");
                                     }
                                     return key;

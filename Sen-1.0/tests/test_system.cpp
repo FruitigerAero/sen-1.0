@@ -5770,12 +5770,39 @@ private slots:
         QVERIFY(QFile::exists(dir.path() + "/new"));
         StorageManager storage;
         const QVariantList usage = storage.usage();
-        QCOMPARE(usage.size(), 5);
+        QCOMPARE(usage.size(), 6);
         for (const QVariant& v : usage) {
             const QVariantMap m = v.toMap();
             QCOMPARE(m.value("clearable").toBool(), m.value("key").toString() != "downloads");
         }
         QCOMPARE(storage.clear("downloads"), qint64(0));
+
+        // Videos are counted and clearable; a pruned video drops its thumbnail.
+        {
+            const QString videoDir = StorageManager::directory("videos");
+            QVERIFY(QDir().mkpath(videoDir));
+            QFile clip(videoDir + "/clip-test.mp4");
+            QVERIFY(clip.open(QIODevice::WriteOnly));
+            clip.write(QByteArray(2048, 'v'));
+            clip.close();
+            QVERIFY(storage.clear("videos") >= 2048);
+            QVERIFY(!QFile::exists(videoDir + "/clip-test.mp4"));
+
+            QTemporaryDir thumbs;
+            auto makeOld = [&](const QString& name, int bytes, int daysOld) {
+                QFile f(thumbs.path() + "/" + name);
+                QVERIFY(f.open(QIODevice::WriteOnly));
+                f.write(QByteArray(bytes, 'x'));
+                f.flush();
+                QVERIFY(f.setFileTime(now.addDays(-daysOld), QFileDevice::FileModificationTime));
+                f.close();
+            };
+            makeOld("clip.mp4", 100, 40);
+            makeOld("clip.jpg", 50, 0);
+            QCOMPARE(StorageManager::pruneDirectory(thumbs.path(), -1, 31LL * 24 * 3600 * 1000), qint64(150));
+            QVERIFY(!QFile::exists(thumbs.path() + "/clip.mp4"));
+            QVERIFY(!QFile::exists(thumbs.path() + "/clip.jpg"));
+        }
 
         Sen::Core::Media::VoiceRecorder recorder;
         if (recorder.available()) QSKIP("a microphone is present");
