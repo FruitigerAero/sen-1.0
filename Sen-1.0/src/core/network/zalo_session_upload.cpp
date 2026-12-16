@@ -31,6 +31,12 @@ namespace Sen::Core::Network {
 
 using namespace Detail;
 
+namespace {
+
+constexpr qint64 kMaxGifBytes = 20LL * 1024 * 1024;
+
+}
+
 int ZaloSession::sharefileSetting(const char* key, int fallback) const {
     const QJsonValue v = m_serverSettings.value("features").toObject().value("sharefile").toObject().value(key);
     return v.isDouble() ? v.toInt() : fallback;
@@ -59,6 +65,10 @@ void ZaloSession::sendAttachment(const QString& threadId, bool isGroup, const QS
 
     const bool isImage = (ext == "jpg" || ext == "jpeg" || ext == "png" || ext == "webp");
     const bool isGif = (ext == "gif");
+    if (isGif && info.size() > kMaxGifBytes) {
+        cb(false, {}, QStringLiteral("file_too_large"), -2);
+        return;
+    }
     const bool isVideo = (ext == "mp4" || ext == "mov" || ext == "webm" || ext == "mkv" || ext == "avi");
     QSize size;
     if (isImage || isGif) size = QImageReader(filePath).size();
@@ -97,6 +107,10 @@ void ZaloSession::sendGif(const QString& threadId, bool isGroup, const QString& 
         return;
     }
     const qint64 totalSize = file.size();
+    if (totalSize > kMaxGifBytes) {
+        cb(false, {}, QStringLiteral("file_too_large"), -2);
+        return;
+    }
     const QByteArray gifBytes = file.readAll();
     file.close();
     if (gifBytes.isEmpty()) {

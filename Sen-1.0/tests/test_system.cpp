@@ -5774,6 +5774,23 @@ private slots:
         QVERIFY(!after.contains("lock/hash"));
     }
 
+    void testOversizedGifRejected() {
+        ZaloClient client;
+        QTemporaryFile gif(QStringLiteral("big-XXXXXX.gif"));
+        QVERIFY(gif.open());
+        QVERIFY(gif.resize(20LL * 1024 * 1024 + 1));
+        gif.close();
+        bool called = false;
+        QString error;
+        int code = 0;
+        client.apiClient()->session()->sendAttachment(
+            "u-peer", false, gif.fileName(), "",
+            [&](bool, const QJsonValue&, const QString& err, int c) { called = true; error = err; code = c; });
+        QVERIFY(called);
+        QCOMPARE(error, QString("file_too_large"));
+        QCOMPARE(code, -2);
+    }
+
     void testStoragePruneAndVoiceRecorder() {
         using Sen::Core::Platform::StorageManager;
         QTemporaryDir dir;
