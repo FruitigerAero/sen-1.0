@@ -487,25 +487,27 @@ Rectangle {
         }
 
         Repeater {
-            model: [ { step: -1, icon: "chevron_left", left: true }, { step: 1, icon: "chevron_right", left: false } ]
+            model: [ { step: -1, icon: "chevron_left", atLeft: true }, { step: 1, icon: "chevron_right", atLeft: false } ]
             Rectangle {
                 id: navBtn
-                required property var modelData
+                required property int step
+                required property string icon
+                required property bool atLeft
                 visible: root.count > 1
                 width: 44
                 height: 44
                 radius: Theme.shapeExtraLarge
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.left: navBtn.modelData.left ? parent.left : undefined
-                anchors.right: navBtn.modelData.left ? undefined : parent.right
+                anchors.left: navBtn.atLeft ? parent.left : undefined
+                anchors.right: navBtn.atLeft ? undefined : parent.right
                 color: navMouse.containsMouse ? "#47FFFFFF" : "#24FFFFFF"
-                ZIcon { anchors.centerIn: parent; name: navBtn.modelData.icon; size: 24; color: "#FFFFFF" }
+                ZIcon { anchors.centerIn: parent; name: navBtn.icon; size: 24; color: "#FFFFFF" }
                 MouseArea {
                     id: navMouse
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.go(navBtn.modelData.step)
+                    onClicked: root.go(navBtn.step)
                 }
             }
         }
@@ -835,7 +837,9 @@ Rectangle {
         onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
         delegate: Rectangle {
             id: thumbTile
-            required property var modelData
+            required property string thumb
+            required property string url
+            required property bool isVideo
             required property int index
             width: 56
             height: 56
@@ -847,15 +851,15 @@ Rectangle {
             Image {
                 anchors.fill: parent
                 anchors.margins: 2
-                source: MediaSource.toSource(thumbTile.modelData.thumb
-                                                     || (thumbTile.modelData.isVideo ? "" : thumbTile.modelData.url))
+                source: MediaSource.toSource(thumbTile.thumb
+                                                     || (thumbTile.isVideo ? "" : thumbTile.url))
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 sourceSize.width: 112
                 sourceSize.height: 112
             }
             Rectangle {
-                visible: !!(thumbTile.modelData.isVideo)
+                visible: !!(thumbTile.isVideo)
                 anchors.centerIn: parent
                 width: 22
                 height: 22

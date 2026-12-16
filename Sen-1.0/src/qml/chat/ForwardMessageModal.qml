@@ -342,15 +342,21 @@ Item {
                     spacing: 4
                     ScrollBar.vertical: ScrollBar { active: true; width: 6 }
                     delegate: TargetRow {
-                        required property var modelData
+                        required property string id
+                        required property string name
+                        required property string avatarUrl
+                        required property string lastMessage
+                        required property bool isGroup
+                        required property int memberCount
+                        required property var memberAvatars
                         width: targetList.width
-                        rowId: modelData.id || ""
-                        rowName: modelData.name || (modelData.isGroup ? I18n.t("Nhóm", "Group") : I18n.t("Người dùng Zalo", "Zalo user"))
-                        rowAvatar: modelData.avatarUrl || ""
-                        rowIsGroup: !!modelData.isGroup
-                        rowMemberCount: modelData.memberCount || 0
-                        rowMembers: modelData.memberAvatars || []
-                        rowSub: ZaloClient.antiPeeking ? "" : (modelData.lastMessage || (modelData.isGroup ? I18n.t("Nhóm", "Group") : I18n.t("Cá nhân", "Direct")))
+                        rowId: id || ""
+                        rowName: name || (isGroup ? I18n.t("Nhóm", "Group") : I18n.t("Người dùng Zalo", "Zalo user"))
+                        rowAvatar: avatarUrl || ""
+                        rowIsGroup: !!isGroup
+                        rowMemberCount: memberCount || 0
+                        rowMembers: memberAvatars || []
+                        rowSub: ZaloClient.antiPeeking ? "" : (lastMessage || (isGroup ? I18n.t("Nhóm", "Group") : I18n.t("Cá nhân", "Direct")))
                     }
                 }
 
@@ -375,11 +381,13 @@ Item {
                     spacing: 4
                     ScrollBar.vertical: ScrollBar { active: true; width: 6 }
                     delegate: TargetRow {
-                        required property var modelData
+                        required property string id
+                        required property string name
+                        required property string avatar
                         width: friendList.width
-                        rowId: modelData.id
-                        rowName: modelData.name
-                        rowAvatar: modelData.avatar || ""
+                        rowId: id
+                        rowName: name
+                        rowAvatar: avatar || ""
                     }
                 }
 

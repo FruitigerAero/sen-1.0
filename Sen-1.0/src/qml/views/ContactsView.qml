@@ -248,8 +248,10 @@ Rectangle {
                                     { key: "invites", vi: "Lời mời", en: "Requests" }
                                 ]
                                 Rectangle {
-                                    required property var modelData
-                                    readonly property bool selected: root.activeCategory === modelData.key
+                                    required property string key
+                                    required property string vi
+                                    required property string en
+                                    readonly property bool selected: root.activeCategory === key
                                     width: chipText.implicitWidth + 20
                                     height: 28
                                     radius: Theme.shapeLarge
@@ -257,7 +259,7 @@ Rectangle {
                                     Text {
                                         id: chipText
                                         anchors.centerIn: parent
-                                        text: I18n.t(modelData.vi, modelData.en)
+                                        text: I18n.t(vi, en)
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 12
                                         color: parent.selected ? "#FFFFFF" : Theme.surfaceText
@@ -265,7 +267,7 @@ Rectangle {
                                     MouseArea {
                                         anchors.fill: parent
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: ZaloClient.contactModel.setCategoryFilter(modelData.key)
+                                        onClicked: ZaloClient.contactModel.setCategoryFilter(key)
                                     }
                                 }
                             }
@@ -397,7 +399,11 @@ Rectangle {
                         ScrollBar.vertical: ScrollBar {}
                         delegate: Rectangle {
                             id: sentRow
-                            required property var modelData
+                            required property string uid
+                            required property string id
+                            required property string name
+                            required property string avatar
+                            required property string message
                             width: sentList.width
                             height: 60
                             radius: Theme.shapeMedium
@@ -408,8 +414,8 @@ Rectangle {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    if ((sentRow.modelData.uid || "").length > 0)
-                                        ZaloClient.viewProfile(sentRow.modelData.uid);
+                                    if ((sentRow.uid || "").length > 0)
+                                        ZaloClient.viewProfile(sentRow.uid);
                                 }
                             }
                             RowLayout {
@@ -421,19 +427,19 @@ Rectangle {
                                     Layout.preferredWidth: 40
                                     Layout.preferredHeight: 40
                                     size: 40
-                                    avatarUrl: sentRow.modelData.avatar
-                                    name: sentRow.modelData.name
-                                    isOnline: ZaloClient.presenceRevision >= 0 && ZaloClient.isUserOnline(sentRow.modelData.id || "")
-                                    isInactive: ZaloClient.presenceRevision >= 0 && ZaloClient.isUserInactive(sentRow.modelData.id || "")
-                                    presencePlatform: ZaloClient.presenceRevision >= 0 ? ZaloClient.onlinePlatform(sentRow.modelData.id || "") : ""
-                                    showStatusDot: (sentRow.modelData.id || "").length > 0
+                                    avatarUrl: sentRow.avatar
+                                    name: sentRow.name
+                                    isOnline: ZaloClient.presenceRevision >= 0 && ZaloClient.isUserOnline(sentRow.id || "")
+                                    isInactive: ZaloClient.presenceRevision >= 0 && ZaloClient.isUserInactive(sentRow.id || "")
+                                    presencePlatform: ZaloClient.presenceRevision >= 0 ? ZaloClient.onlinePlatform(sentRow.id || "") : ""
+                                    showStatusDot: (sentRow.id || "").length > 0
                                 }
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 2
                                     Text {
                                         Layout.fillWidth: true
-                                        text: sentRow.modelData.name
+                                        text: sentRow.name
                                         textFormat: Text.PlainText
                                         elide: Text.ElideRight
                                         font.family: Theme.fontFamily
@@ -443,9 +449,9 @@ Rectangle {
                                     }
                                     Text {
                                         Layout.fillWidth: true
-                                        visible: sentRow.modelData.message.length > 0
+                                        visible: sentRow.message.length > 0
                                         id: sentMsgText
-                                        text: ZaloClient.antiPeeking ? "" : ZaloClient.linkifyText(sentRow.modelData.message)
+                                        text: ZaloClient.antiPeeking ? "" : ZaloClient.linkifyText(sentRow.message)
                                         textFormat: Text.StyledText
                                         linkColor: Theme.linkColor
                                         onLinkActivated: function(link) { ZaloClient.openLink(link); }
@@ -474,7 +480,7 @@ Rectangle {
                                     MouseArea {
                                         anchors.fill: parent
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: ZaloClient.cancelSentFriendRequest(sentRow.modelData.uid)
+                                        onClicked: ZaloClient.cancelSentFriendRequest(sentRow.uid)
                                     }
                                 }
                             }
@@ -628,27 +634,29 @@ Rectangle {
                                         model: [ { accept: false, vi: "Từ chối", en: "Decline" },
                                                  { accept: true, vi: "Đồng ý", en: "Accept" } ]
                                         Rectangle {
-                                            required property var modelData
+                                            required property bool accept
+                                            required property string vi
+                                            required property string en
                                             width: inviteLabel.implicitWidth + 24
                                             height: 30
                                             radius: Theme.shapeSmall
-                                            color: modelData.accept ? (inviteMouse.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlue)
+                                            color: accept ? (inviteMouse.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlue)
                                                                     : (inviteMouse.containsMouse ? root.hoverColor() : (Theme.stateLayer(Theme.surfaceText, Theme.stateHover)))
                                             Text {
                                                 id: inviteLabel
                                                 anchors.centerIn: parent
-                                                text: I18n.t(modelData.vi, modelData.en)
+                                                text: I18n.t(vi, en)
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: 12
                                                 font.weight: Font.DemiBold
-                                                color: modelData.accept ? "#FFFFFF" : Theme.surfaceText
+                                                color: accept ? "#FFFFFF" : Theme.surfaceText
                                             }
                                             MouseArea {
                                                 id: inviteMouse
                                                 anchors.fill: parent
                                                 hoverEnabled: true
                                                 cursorShape: Qt.PointingHandCursor
-                                                onClicked: modelData.accept ? ZaloClient.acceptFriendRequest(contactRow.id)
+                                                onClicked: accept ? ZaloClient.acceptFriendRequest(contactRow.id)
                                                                             : ZaloClient.rejectFriendRequest(contactRow.id)
                                             }
                                         }
@@ -769,12 +777,16 @@ Rectangle {
                         model: ZaloClient.groupInvites
                         delegate: Item {
                             id: grpInvRow
-                            required property var modelData
-                            readonly property string grpId: grpInvRow.modelData.groupId || ""
-                            readonly property string grpName: grpInvRow.modelData.name || grpInvRow.grpId
-                            readonly property string grpAvatar: grpInvRow.modelData.avatar || ""
-                            readonly property string inviterName: grpInvRow.modelData.inviterName || ""
-                            readonly property int memberCount: grpInvRow.modelData.memberCount || 0
+                            required property string groupId
+                            required property string name
+                            required property string avatar
+                            required property string inviterName
+                            required property int memberCount
+                            readonly property string grpId: groupId || ""
+                            readonly property string grpName: name || grpInvRow.grpId
+                            readonly property string grpAvatar: avatar || ""
+                            readonly property string inviterNameText: inviterName || ""
+                            readonly property int grpMemberCount: memberCount || 0
                             width: groupInviteList.width
                             height: 68
                             RowLayout {
@@ -803,8 +815,8 @@ Rectangle {
                                     }
                                     Text {
                                         Layout.fillWidth: true
-                                        text: (grpInvRow.inviterName.length > 0 ? I18n.t("Người mời: ", "Invited by: ") + grpInvRow.inviterName + " · " : "")
-                                              + grpInvRow.memberCount + " " + I18n.t("thành viên", "members")
+                                        text: (grpInvRow.inviterNameText.length > 0 ? I18n.t("Người mời: ", "Invited by: ") + grpInvRow.inviterNameText + " · " : "")
+                                              + grpInvRow.grpMemberCount + " " + I18n.t("thành viên", "members")
                                         textFormat: Text.PlainText
                                         elide: Text.ElideRight
                                         font.family: Theme.fontFamily
@@ -834,12 +846,16 @@ Rectangle {
                         model: ZaloClient.friendRecommendations
                         delegate: Item {
                             id: recRow
-                            required property var modelData
-                            readonly property string uid: recRow.modelData.id || ""
-                            readonly property string userName: recRow.modelData.name || recRow.uid
-                            readonly property string userAvatar: recRow.modelData.avatar || ""
-                            readonly property string recMsg: recRow.modelData.message || ""
-                            readonly property bool reqSent: !!recRow.modelData.isSent
+                            required property string id
+                            required property string name
+                            required property string avatar
+                            required property string message
+                            required property bool isSent
+                            readonly property string uid: id || ""
+                            readonly property string userName: name || recRow.uid
+                            readonly property string userAvatar: avatar || ""
+                            readonly property string recMsg: message || ""
+                            readonly property bool reqSent: !!isSent
                             width: recommList.width
                             height: 68
                             RowLayout {

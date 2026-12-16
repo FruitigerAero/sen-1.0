@@ -792,10 +792,12 @@ Item {
                             model: ZaloClient.myAvatarHistory
                             delegate: Item {
                                 id: avatarCell
-                                required property var modelData
-                                readonly property string photoThumb: avatarCell.modelData.thumb || ""
-                                readonly property string photoUrl: avatarCell.modelData.url || ""
-                                readonly property string photoIdStr: avatarCell.modelData.photoId || ""
+                                required property string thumb
+                                required property string url
+                                required property string photoId
+                                readonly property string photoThumb: avatarCell.thumb || ""
+                                readonly property string photoUrl: avatarCell.url || ""
+                                readonly property string photoIdStr: avatarCell.photoId || ""
                                 width: 60
                                 height: 60
                                 ZRoundedImage {
@@ -896,7 +898,9 @@ Item {
                                 }
                                 delegate: Rectangle {
                                     id: mutGrpRow
-                                    required property var modelData
+                                    required property string id
+                                    required property string name
+                                    required property string avatar
                                     width: mutGrpList.width - (mutualGroupsBox.mutualExpanded && mutualGroupsBox.totalCount > 3 ? 8 : 0)
                                     height: 36
                                     radius: Theme.shapeSmall
@@ -909,13 +913,13 @@ Item {
                                         spacing: 8
                                         ZAvatar {
                                             size: 24
-                                            avatarUrl: mutGrpRow.modelData.avatar || ""
-                                            name: mutGrpRow.modelData.name || ""
+                                            avatarUrl: mutGrpRow.avatar || ""
+                                            name: mutGrpRow.name || ""
                                             isGroup: true
                                         }
                                         Text {
                                             Layout.fillWidth: true
-                                            text: mutGrpRow.modelData.name || mutGrpRow.modelData.id
+                                            text: mutGrpRow.name || mutGrpRow.id
                                             elide: Text.ElideRight
                                             font.family: Theme.fontFamily
                                             font.pixelSize: 12
@@ -930,7 +934,7 @@ Item {
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
                                             ZaloClient.closeUserProfile();
-                                            ZaloClient.selectConversation(mutGrpRow.modelData.id, mutGrpRow.modelData.name || "", mutGrpRow.modelData.avatar || "");
+                                            ZaloClient.selectConversation(mutGrpRow.id, mutGrpRow.name || "", mutGrpRow.avatar || "");
                                         }
                                     }
                                 }
@@ -1376,11 +1380,14 @@ Item {
                 }
                 delegate: Rectangle {
                     id: groupRow
-                    required property var modelData
-                    readonly property string groupId: groupRow.modelData.id || ""
-                    readonly property string groupName: groupRow.modelData.name || ""
-                    readonly property string groupAvatar: groupRow.modelData.avatar || ""
-                    readonly property bool groupIsMember: !!groupRow.modelData.isMember
+                    required property string id
+                    required property string name
+                    required property string avatar
+                    required property bool isMember
+                    readonly property string groupId: groupRow.id || ""
+                    readonly property string groupName: groupRow.name || ""
+                    readonly property string groupAvatar: groupRow.avatar || ""
+                    readonly property bool groupIsMember: !!groupRow.isMember
                     readonly property bool chosen: groupPicker.picked[groupRow.groupId] === true
                     width: groupList.width
                     height: 44

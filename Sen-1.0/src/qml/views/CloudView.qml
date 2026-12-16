@@ -300,7 +300,14 @@ Rectangle {
 
                 delegate: Rectangle {
                     id: itemCard
-                    required property var modelData
+                    required property string itemType
+                    required property string url
+                    required property string title
+                    required property string thumb
+                    required property real fileSize
+                    required property real ts
+                    required property string timeStr
+                    required property bool isVideo
                     required property int index
 
                     width: cloudList.width
@@ -328,8 +335,8 @@ Rectangle {
                                 anchors.fill: parent
                                 readonly property bool shown: status === Image.Ready && source.toString().length > 0
                                 visible: shown
-                                source: itemCard.modelData.itemType === "media" && !!itemCard.modelData.thumb
-                                        ? MediaSource.toSource(itemCard.modelData.thumb) : ""
+                                source: itemCard.itemType === "media" && !!itemCard.thumb
+                                        ? MediaSource.toSource(itemCard.thumb) : ""
                                 sourceSize.width: 84
                                 sourceSize.height: 84
                                 asynchronous: true
@@ -339,8 +346,8 @@ Rectangle {
                             ZIcon {
                                 anchors.centerIn: parent
                                 visible: !cloudThumb.shown
-                                name: itemCard.modelData.itemType === "file" ? "file"
-                                      : (itemCard.modelData.itemType === "link" ? "link" : "image")
+                                name: itemCard.itemType === "file" ? "file"
+                                      : (itemCard.itemType === "link" ? "link" : "image")
                                 size: 20
                                 color: Theme.zaloBlue
                             }
@@ -351,7 +358,7 @@ Rectangle {
                                 height: 22
                                 radius: 11
                                 color: "#99000000"
-                                visible: itemCard.modelData.itemType === "media" && !!itemCard.modelData.isVideo
+                                visible: itemCard.itemType === "media" && !!itemCard.isVideo
 
                                 ZIcon {
                                     anchors.centerIn: parent
@@ -368,7 +375,7 @@ Rectangle {
 
                             Text {
                                 Layout.fillWidth: true
-                                text: itemCard.modelData.title || itemCard.modelData.url || ""
+                                text: itemCard.title || itemCard.url || ""
                                 textFormat: Text.PlainText
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 13
@@ -380,14 +387,14 @@ Rectangle {
                             RowLayout {
                                 spacing: 8
                                 Text {
-                                    text: root.formatItemTime(itemCard.modelData.ts, itemCard.modelData.timeStr)
+                                    text: root.formatItemTime(itemCard.ts, itemCard.timeStr)
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 11
                                     color: Theme.surfaceVariantText
                                 }
                                 Text {
-                                    visible: itemCard.modelData.fileSize > 0
-                                    text: "• " + root.formatFileSize(itemCard.modelData.fileSize)
+                                    visible: itemCard.fileSize > 0
+                                    text: "• " + root.formatFileSize(itemCard.fileSize)
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 11
                                     color: Theme.surfaceVariantText
@@ -403,7 +410,7 @@ Rectangle {
 
                             ZIcon {
                                 anchors.centerIn: parent
-                                name: itemCard.modelData.itemType === "link" ? "link" : "file"
+                                name: itemCard.itemType === "link" ? "link" : "file"
                                 size: 16
                                 color: Theme.surfaceVariantText
                             }
@@ -414,10 +421,10 @@ Rectangle {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    if (itemCard.modelData.itemType === "link") {
-                                        ZaloClient.openLink(itemCard.modelData.url, itemCard.modelData.title);
+                                    if (itemCard.itemType === "link") {
+                                        ZaloClient.openLink(itemCard.url, itemCard.title);
                                     } else {
-                                        ZaloClient.openFileMessage(itemCard.modelData.url, itemCard.modelData.title);
+                                        ZaloClient.openFileMessage(itemCard.url, itemCard.title);
                                     }
                                 }
                             }
@@ -430,10 +437,10 @@ Rectangle {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            if (itemCard.modelData.itemType === "link") {
-                                ZaloClient.openLink(itemCard.modelData.url, itemCard.modelData.title);
+                            if (itemCard.itemType === "link") {
+                                ZaloClient.openLink(itemCard.url, itemCard.title);
                             } else {
-                                ZaloClient.openFileMessage(itemCard.modelData.url, itemCard.modelData.title);
+                                ZaloClient.openFileMessage(itemCard.url, itemCard.title);
                             }
                         }
                     }

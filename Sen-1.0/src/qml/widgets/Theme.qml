@@ -152,11 +152,11 @@ QtObject {
     readonly property var emphasizedCurve: [0.2, 0.0, 0.0, 1.0]
     readonly property int easingExpressive: Easing.OutBack
 
-    function stateLayer(color, opacity) {
-        return Qt.rgba(color.r, color.g, color.b, opacity);
+    function stateLayer(base: color, opacity: real): color {
+        return Qt.rgba(base.r, base.g, base.b, opacity);
     }
 
-    function elevatedSurface(level) {
+    function elevatedSurface(level: int): color {
         switch (level) {
         case 1: return surfaceLow;
         case 2: return surfaceContainer;

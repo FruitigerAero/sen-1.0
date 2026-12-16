@@ -216,10 +216,12 @@ Item {
                             ]
                             Rectangle {
                                 id: modePill
-                                required property var modelData
-                                readonly property string modeKey: modePill.modelData.key || ""
-                                readonly property string modeVi: modePill.modelData.vi || ""
-                                readonly property string modeEn: modePill.modelData.en || ""
+                                required property string key
+                                required property string vi
+                                required property string en
+                                readonly property string modeKey: modePill.key || ""
+                                readonly property string modeVi: modePill.vi || ""
+                                readonly property string modeEn: modePill.en || ""
                                 readonly property bool on: root.searchMode === modePill.modeKey
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 34

@@ -378,10 +378,14 @@ Item {
                             model: root.options
                             delegate: Rectangle {
                                 id: optRow
-                                required property var modelData
-                                readonly property int optionId: Number(optRow.modelData.option_id)
-                                readonly property bool voted: optRow.modelData.voted === true
-                                readonly property real weight: Number(optRow.modelData.weight)
+                                required property int option_id
+                                required property bool voted
+                                required property real weight
+                                required property string content
+                                required property var preview
+                                required property int votes
+                                required property int percent
+                                readonly property int optionId: option_id
                                 readonly property bool chosen: root.isSelected(optRow.optionId)
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 42
@@ -417,7 +421,7 @@ Item {
                                     }
                                     Text {
                                         Layout.fillWidth: true
-                                        text: optRow.modelData.content
+                                        text: optRow.content
                                         textFormat: Text.PlainText
                                         elide: Text.ElideRight
                                         font.family: Theme.fontFamily
@@ -434,18 +438,18 @@ Item {
                                         visible: !root.hideResults && !root.anonymous
                                         spacing: -6
                                         Repeater {
-                                            model: optRow.modelData.preview || []
+                                            model: optRow.preview || []
                                             delegate: ZAvatar {
-                                                required property var modelData
+                                                required property string avatar
+                                                required property string name
                                                 size: 20
-                                                avatarUrl: modelData.avatar || ""
-                                                name: modelData.name || ""
+                                                avatarUrl: avatar || ""
                                             }
                                         }
                                     }
                                     Text {
                                         visible: !root.hideResults
-                                        text: optRow.modelData.votes + " · " + optRow.modelData.percent + "%"
+                                        text: optRow.votes + " · " + optRow.percent + "%"
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 12
                                         color: Theme.surfaceVariantText
@@ -594,18 +598,21 @@ Item {
                         }
                         delegate: Item {
                             id: voterEntry
-                            required property var modelData
-                            readonly property string kind: String(voterEntry.modelData.kind || "voter")
+                            required property string kind
+                            required property string label
+                            required property string avatar
+                            required property bool isMe
+                            readonly property string entryKind: String(kind || "voter")
                             width: votersList.width
                             height: kind === "header" ? 30 : (kind === "empty" ? 24 : 36)
 
                             Text {
-                                visible: voterEntry.kind === "header"
+                                visible: voterEntry.entryKind === "header"
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 anchors.bottom: parent.bottom
                                 anchors.bottomMargin: 4
-                                text: voterEntry.modelData.label
+                                text: voterEntry.label
                                 textFormat: Text.PlainText
                                 elide: Text.ElideRight
                                 font.family: Theme.fontFamily
@@ -614,27 +621,27 @@ Item {
                                 color: Theme.surfaceText
                             }
                             Text {
-                                visible: voterEntry.kind === "empty"
+                                visible: voterEntry.entryKind === "empty"
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: voterEntry.modelData.label
+                                text: voterEntry.label
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 12
                                 color: Theme.surfaceVariantText
                             }
                             RowLayout {
-                                visible: voterEntry.kind === "voter"
+                                visible: voterEntry.entryKind === "voter"
                                 anchors.fill: parent
                                 spacing: 10
                                 ZAvatar {
                                     size: 28
-                                    avatarUrl: voterEntry.modelData.avatar
-                                    name: voterEntry.modelData.label
+                                    avatarUrl: voterEntry.avatar
+                                    name: voterEntry.label
                                 }
                                 Text {
                                     Layout.fillWidth: true
-                                    text: voterEntry.modelData.label + (voterEntry.modelData.isMe ? I18n.t(" (Bạn)", " (You)") : "")
+                                    text: voterEntry.label + (voterEntry.isMe ? I18n.t(" (Bạn)", " (You)") : "")
                                     textFormat: Text.PlainText
                                     elide: Text.ElideRight
                                     font.family: Theme.fontFamily

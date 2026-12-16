@@ -312,10 +312,12 @@ Item {
 
                     delegate: Rectangle {
                         id: memberRow
-                        required property var modelData
-                        readonly property string memberId: modelData.id || ""
-                        readonly property string memberName: modelData.name || ""
-                        readonly property string memberAvatar: modelData.avatar || ""
+                        required property string id
+                        required property string name
+                        required property string avatar
+                        readonly property string memberId: id || ""
+                        readonly property string memberName: name || ""
+                        readonly property string memberAvatar: avatar || ""
                         readonly property bool selected: root.isMemberSelected(memberRow.memberId)
                         width: memberListView.width
                         height: 52

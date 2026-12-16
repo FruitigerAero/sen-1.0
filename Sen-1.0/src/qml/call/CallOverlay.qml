@@ -564,7 +564,9 @@ Item {
                     model: ZaloClient.calls && ZaloClient.calls.groupMembers ? ZaloClient.calls.groupMembers.slice(0, 6) : []
                     delegate: Column {
                         id: partCol
-                        required property var modelData
+                        required property string avatar
+                        required property string name
+                        required property string state
                         spacing: 4
                         Item {
                             width: 48
@@ -573,8 +575,8 @@ Item {
                             ZAvatar {
                                 anchors.fill: parent
                                 size: 48
-                                avatarUrl: partCol.modelData.avatar || ""
-                                name: partCol.modelData.name || ""
+                                avatarUrl: partCol.avatar || ""
+                                name: partCol.name || ""
                             }
                             Rectangle {
                                 width: 14
@@ -582,14 +584,14 @@ Item {
                                 radius: 7
                                 anchors.bottom: parent.bottom
                                 anchors.right: parent.right
-                                color: partCol.modelData.state === "connected" ? "#34C759" : (partCol.modelData.state === "calling" ? "#FF9500" : "#8E8E93")
+                                color: partCol.state === "connected" ? "#34C759" : (partCol.state === "calling" ? "#FF9500" : "#8E8E93")
                                 border.width: 2
                                 border.color: "#000000"
                             }
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: (partCol.modelData.name || "").split(" ").slice(-1)[0]
+                            text: (partCol.name || "").split(" ").slice(-1)[0]
                             font.pixelSize: 11
                             color: "#FFFFFF"
                             elide: Text.ElideRight
@@ -949,11 +951,12 @@ Item {
                     model: root.deviceMenuOpen && ZaloClient.calls ? ZaloClient.calls.audioInputDeviceList : []
                     delegate: DeviceOptionRow {
                         id: micOpt
-                        required property var modelData
+                        required property string id
+                        required property string name
                         Layout.fillWidth: true
-                        labelText: String(micOpt.modelData.name || "")
-                        selected: ZaloClient.calls ? ZaloClient.calls.selectedMicId === String(micOpt.modelData.id || "") : false
-                        onPicked: if (ZaloClient.calls) ZaloClient.calls.selectAudioDevice("mic", String(micOpt.modelData.id || ""))
+                        labelText: String(micOpt.name || "")
+                        selected: ZaloClient.calls ? ZaloClient.calls.selectedMicId === String(micOpt.id || "") : false
+                        onPicked: if (ZaloClient.calls) ZaloClient.calls.selectAudioDevice("mic", String(micOpt.id || ""))
                     }
                 }
 
@@ -1111,11 +1114,12 @@ Item {
                     model: root.deviceMenuOpen && ZaloClient.calls ? ZaloClient.calls.audioOutputDeviceList : []
                     delegate: DeviceOptionRow {
                         id: spkOpt
-                        required property var modelData
+                        required property string id
+                        required property string name
                         Layout.fillWidth: true
-                        labelText: String(spkOpt.modelData.name || "")
-                        selected: ZaloClient.calls ? ZaloClient.calls.selectedSpeakerId === String(spkOpt.modelData.id || "") : false
-                        onPicked: if (ZaloClient.calls) ZaloClient.calls.selectAudioDevice("speaker", String(spkOpt.modelData.id || ""))
+                        labelText: String(spkOpt.name || "")
+                        selected: ZaloClient.calls ? ZaloClient.calls.selectedSpeakerId === String(spkOpt.id || "") : false
+                        onPicked: if (ZaloClient.calls) ZaloClient.calls.selectAudioDevice("speaker", String(spkOpt.id || ""))
                     }
                 }
 
@@ -1156,11 +1160,12 @@ Item {
                            ? ZaloClient.calls.cameraDeviceList : []
                     delegate: DeviceOptionRow {
                         id: camOpt
-                        required property var modelData
+                        required property string id
+                        required property string name
                         Layout.fillWidth: true
-                        labelText: String(camOpt.modelData.name || "")
-                        selected: ZaloClient.calls ? ZaloClient.calls.selectedCameraId === String(camOpt.modelData.id || "") : false
-                        onPicked: if (ZaloClient.calls) ZaloClient.calls.selectCameraDevice(String(camOpt.modelData.id || ""))
+                        labelText: String(camOpt.name || "")
+                        selected: ZaloClient.calls ? ZaloClient.calls.selectedCameraId === String(camOpt.id || "") : false
+                        onPicked: if (ZaloClient.calls) ZaloClient.calls.selectCameraDevice(String(camOpt.id || ""))
                     }
                 }
             }

@@ -214,17 +214,18 @@ Item {
             model: root.composite ? root.memberAvatars.slice(0, root.shownMembers) : []
             delegate: Item {
                 id: memberCell
-                required property var modelData
+                required property string name
+                required property string avatar
                 required property int index
                 x: compositeBox.cellX(memberCell.index)
                 y: compositeBox.cellY(memberCell.index)
                 width: compositeBox.cell
                 height: compositeBox.cell
-                readonly property bool unnamed: (memberCell.modelData.name || "").length === 0
+                readonly property bool unnamed: (memberCell.name || "").length === 0
                 readonly property bool pending: memberImage.status === Image.Loading
                 readonly property color cellColor: memberCell.pending ? root.placeholderColor
                                                      : memberCell.unnamed ? (ThemeManager.isDarkMode ? "#4A5361" : "#B8C1CC")
-                                                                          : root.paletteColor(memberCell.modelData.name)
+                                                                          : root.paletteColor(memberCell.name)
                 Image {
                     anchors.fill: parent
                     visible: memberImage.status !== Image.Ready
@@ -245,7 +246,7 @@ Item {
                 Text {
                     anchors.centerIn: parent
                     visible: !memberCell.unnamed && memberImage.status !== Image.Ready && !memberCell.pending
-                    text: root.initials(memberCell.modelData.name).charAt(0)
+                    text: root.initials(memberCell.name).charAt(0)
                     font.family: Theme.fontFamily
                     font.weight: Font.DemiBold
                     font.pixelSize: Math.max(7, Math.floor(compositeBox.cell * 0.45))
@@ -259,8 +260,8 @@ Item {
                     smooth: true
                     sourceSize.width: Math.max(1, Math.ceil(compositeBox.cell))
                     sourceSize.height: Math.max(1, Math.ceil(compositeBox.cell))
-                    source: (memberCell.modelData.avatar || "").length > 0
-                            ? root.avatarSource(memberCell.modelData.avatar)
+                    source: (memberCell.avatar || "").length > 0
+                            ? root.avatarSource(memberCell.avatar)
                             : ""
                     visible: status === Image.Ready
                 }

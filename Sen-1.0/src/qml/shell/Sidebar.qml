@@ -486,10 +486,12 @@ Rectangle {
                             model: labelFilterMenu.opened ? ZaloClient.labels.labels : []
                             LabelMenuRow {
                                 id: labelRow
-                                required property var modelData
-                                readonly property string dotCol: labelRow.modelData.color || ""
-                                readonly property string labelTitle: labelRow.modelData.text || ""
-                                readonly property int labelId: labelRow.modelData.id || 0
+                                required property string color
+                                required property string text
+                                required property int id
+                                readonly property string dotCol: color || ""
+                                readonly property string labelTitle: text || ""
+                                readonly property int labelId: id || 0
                                 dotColor: labelRow.dotCol
                                 labelText: labelRow.labelTitle
                                 checked: ZaloClient.conversationModel.labelFilter === labelRow.labelId
@@ -1236,11 +1238,13 @@ Rectangle {
                          { vi: "Tắt đến 8 giờ sáng", en: "Mute until 8 AM", s: -2 },
                          { vi: "Tắt cho đến khi mở lại", en: "Mute until I turn it back on", s: -1 } ] : []
                 ZMenuRow {
-                    required property var modelData
+                    required property string vi
+                    required property string en
+                    required property int s
                     visible: root.menuConv.isMuted !== true
                     icon: "bell_off"
-                    label: I18n.t(modelData.vi, modelData.en)
-                    onTriggered: { ZaloClient.muteConversationFor(root.menuConv.id, modelData.s); convMenu.close(); }
+                    label: I18n.t(vi, en)
+                    onTriggered: { ZaloClient.muteConversationFor(root.menuConv.id, s); convMenu.close(); }
                 }
             }
             Rectangle {
@@ -1262,11 +1266,13 @@ Rectangle {
             Repeater {
                 model: (convMenu.opened && ZaloClient.labels.loaded) ? ZaloClient.labels.labels : []
                 LabelMenuRow {
-                    required property var modelData
-                    dotColor: modelData.color
-                    labelText: modelData.text
-                    checked: root.menuConv.labelId === modelData.id
-                    onTriggered: { ZaloClient.labels.assign(root.menuConv.id, modelData.id); convMenu.close(); }
+                    required property int id
+                    required property string color
+                    required property string text
+                    dotColor: color
+                    labelText: text
+                    checked: root.menuConv.labelId === id
+                    onTriggered: { ZaloClient.labels.assign(root.menuConv.id, id); convMenu.close(); }
                 }
             }
             ZMenuRow {

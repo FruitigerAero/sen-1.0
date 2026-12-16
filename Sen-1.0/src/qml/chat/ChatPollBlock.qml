@@ -261,8 +261,12 @@ ColumnLayout {
                 model: root.loaded ? root.options.slice(0, 3) : []
                 delegate: Rectangle {
                     id: optRow
-                    required property var modelData
-                    readonly property bool picked: root.isPicked(Number(optRow.modelData.option_id))
+                    required property int option_id
+                    required property real weight
+                    required property string content
+                    required property var preview
+                    required property int votes
+                    readonly property bool picked: root.isPicked(Number(optRow.option_id))
                     Layout.fillWidth: true
                     Layout.preferredHeight: 36
                     radius: Theme.shapeMedium
@@ -273,7 +277,7 @@ ColumnLayout {
 
                     Rectangle {
                         visible: !root.hideResults
-                        width: parent.width * Number(optRow.modelData.weight || 0)
+                        width: parent.width * Number(optRow.weight || 0)
                         height: parent.height
                         radius: Theme.shapeMedium
                         color: Theme.zaloBlueLight
@@ -287,7 +291,7 @@ ColumnLayout {
 
                         Text {
                             Layout.fillWidth: true
-                            text: optRow.modelData.content
+                            text: optRow.content
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
                             font.pixelSize: 13
@@ -303,18 +307,18 @@ ColumnLayout {
                             visible: !root.hideResults && !root.anonymous
                             spacing: -6
                             Repeater {
-                                model: optRow.modelData.preview || []
+                                model: optRow.preview || []
                                 delegate: ZAvatar {
-                                    required property var modelData
+                                    required property string avatar
+                                    required property string name
                                     size: 20
-                                    avatarUrl: modelData.avatar || ""
-                                    name: modelData.name || ""
+                                    avatarUrl: avatar || ""
                                 }
                             }
                         }
                         Text {
                             visible: !root.hideResults
-                            text: optRow.modelData.votes
+                            text: optRow.votes
                             font.family: Theme.fontFamily
                             font.pixelSize: 12
                             color: Theme.surfaceVariantText
@@ -326,7 +330,7 @@ ColumnLayout {
                         enabled: root.canPick
                         hoverEnabled: true
                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: root.pick(Number(optRow.modelData.option_id))
+                        onClicked: root.pick(Number(optRow.option_id))
                     }
                 }
             }

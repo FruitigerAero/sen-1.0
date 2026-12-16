@@ -360,11 +360,11 @@ Item {
                     }
                     delegate: ItemDelegate {
                         id: soundDel
-                        required property var modelData
+                        required property string label
                         width: soundCombo.width - 8
                         height: 32
                         contentItem: Text {
-                            text: soundDel.modelData.label
+                            text: soundDel.label
                             color: Theme.surfaceText
                             font.family: Theme.fontFamily
                             font.pixelSize: 13
@@ -553,10 +553,12 @@ Item {
 
                                 Rectangle {
                                     id: tabItem
-                                    required property var modelData
-                                    readonly property string tabKey: tabItem.modelData.key || ""
-                                    readonly property string tabIconName: tabItem.modelData.icon || ""
-                                    readonly property string tabLabel: tabItem.modelData.label || ""
+                                    required property string key
+                                    required property string icon
+                                    required property string label
+                                    readonly property string tabKey: key || ""
+                                    readonly property string tabIconName: icon || ""
+                                    readonly property string tabLabel: label || ""
                                     readonly property bool active: root.currentTab === tabItem.tabKey
 
                                     Layout.fillWidth: true
@@ -596,12 +598,12 @@ Item {
                                         anchors.fill: parent
                                         cursorShape: Qt.PointingHandCursor
                                         hoverEnabled: true
-                                        onClicked: root.currentTab = tabItem.modelData.key
+                                        onClicked: root.currentTab = tabItem.key
                                     }
 
                                     ToolTip.visible: root.compact && tabMouse.containsMouse
                                     ToolTip.delay: 400
-                                    ToolTip.text: tabItem.modelData.label
+                                    ToolTip.text: tabItem.label
                                 }
                             }
                         }
@@ -1771,11 +1773,14 @@ Item {
                                     model: storageTab.usage
                                     delegate: Rectangle {
                                         id: usageRow
-                                        required property var modelData
-                                        readonly property string itemKey: usageRow.modelData.key || ""
-                                        readonly property real itemBytes: usageRow.modelData.bytes || 0
-                                        readonly property int itemFiles: usageRow.modelData.files || 0
-                                        readonly property bool itemClearable: !!usageRow.modelData.clearable
+                                        required property string key
+                                        required property real bytes
+                                        required property int files
+                                        required property bool clearable
+                                        readonly property string itemKey: key || ""
+                                        readonly property real itemBytes: bytes || 0
+                                        readonly property int itemFiles: files || 0
+                                        readonly property bool itemClearable: !!clearable
                                         Layout.fillWidth: true
                                         Layout.preferredHeight: 52
                                         radius: Theme.shapeMedium

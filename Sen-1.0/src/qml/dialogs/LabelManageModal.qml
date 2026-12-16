@@ -148,12 +148,15 @@ Item {
                 model: root.labelList
                 delegate: Rectangle {
                     id: labelRow
-                    required property var modelData
+                    required property int id
+                    required property string color
+                    required property string text
+                    required property int count
                     required property int index
-                    readonly property int labelRowId: labelRow.modelData.id || 0
-                    readonly property string labelRowColor: labelRow.modelData.color || ""
-                    readonly property string labelRowText: labelRow.modelData.text || ""
-                    readonly property int labelRowCount: labelRow.modelData.count || 0
+                    readonly property int labelRowId: labelRow.id || 0
+                    readonly property string labelRowColor: labelRow.color || ""
+                    readonly property string labelRowText: labelRow.text || ""
+                    readonly property int labelRowCount: labelRow.count || 0
                     readonly property bool editing: root.editingId === labelRow.labelRowId
                     width: list.width
                     height: editing ? editCol.implicitHeight + 16 : 44
@@ -226,7 +229,7 @@ Item {
                         ZTextField {
                             id: editName
                             Layout.fillWidth: true
-                            text: labelRow.modelData.text
+                            text: labelRow.text
                             maximumLength: ZaloClient.labels.maxNameLength
                             onAccepted: root.saveEdit(text)
                             onVisibleChanged: if (visible) forceActiveFocus()

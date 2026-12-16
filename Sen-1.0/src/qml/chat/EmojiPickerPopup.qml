@@ -145,11 +145,11 @@ Rectangle {
 
                 delegate: Item {
                     id: rowDelegate
-                    required property var modelData
-                    readonly property bool isHeader: Boolean(rowDelegate.modelData.isHeader)
-                    readonly property string nameVi: rowDelegate.modelData.nameVi || ""
-                    readonly property string nameEn: rowDelegate.modelData.nameEn || ""
-                    readonly property var rowItems: rowDelegate.modelData.items || []
+                    required property bool isHeader
+                    required property string nameVi
+                    required property string nameEn
+                    required property var items
+                    readonly property var rowItems: items || []
                     width: ListView.view ? ListView.view.width - 8 : emojiListContainer.width - 8
                     height: isHeader ? 24 : 40
 
@@ -172,9 +172,8 @@ Rectangle {
                             model: rowDelegate.isHeader ? [] : rowDelegate.rowItems
                             delegate: Rectangle {
                                 id: emojiCell
-                                required property var modelData
-                                readonly property string glyph: emojiCell.modelData.glyph || ""
-                                readonly property string code: emojiCell.modelData.code || ""
+                                required property string glyph
+                                required property string code
                                 width: emojiListContainer.cellSize
                                 height: 40
                                 radius: Theme.shapeMedium
@@ -362,6 +361,9 @@ Rectangle {
                 delegate: Rectangle {
                     id: gifCell
                     required property var modelData
+                    required property string preview
+                    required property string url
+                    required property string title
                     width: GridView.view.cellWidth
                     height: GridView.view.cellHeight
                     radius: Theme.shapeMedium
@@ -371,7 +373,7 @@ Rectangle {
                     Image {
                         anchors.fill: parent
                         anchors.margins: 4
-                        source: gifCell.modelData.preview || gifCell.modelData.url || ""
+                        source: gifCell.preview || gifCell.url || ""
                         asynchronous: true
                         fillMode: Image.PreserveAspectCrop
                         sourceSize.width: 240
@@ -388,8 +390,8 @@ Rectangle {
                             root.gifSelected();
                         }
                     }
-                    ToolTip.visible: gifMouse.containsMouse && (gifCell.modelData.title || "").length > 0
-                    ToolTip.text: gifCell.modelData.title || ""
+                    ToolTip.visible: gifMouse.containsMouse && (gifCell.title || "").length > 0
+                    ToolTip.text: gifCell.title || ""
                 }
             }
 
@@ -503,7 +505,10 @@ Rectangle {
                         model: ZaloClient.customEmojis.items
                         delegate: Item {
                             id: customCell
-                            required property var modelData
+                            required property var id
+                            required property string name
+                            required property string staticUrl
+                            required property string webpUrl
                             required property int index
                             width: GridView.view.cellWidth
                             height: GridView.view.cellHeight
@@ -518,8 +523,8 @@ Rectangle {
                             ZSticker {
                                 anchors.fill: parent
                                 anchors.margins: 8
-                                info: ({ url: customCell.modelData.staticUrl || "",
-                                         animatedUrl: customCell.modelData.webpUrl || "" })
+                                info: ({ url: customCell.staticUrl || "",
+                                         animatedUrl: customCell.webpUrl || "" })
                                 playing: customMouse.containsMouse
                             }
                             MouseArea {
@@ -527,9 +532,9 @@ Rectangle {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: root.customEmojiSelected(customCell.modelData.id)
+                                onClicked: root.customEmojiSelected(customCell.id)
                                 ToolTip.visible: containsMouse
-                                ToolTip.text: customCell.modelData.name || ""
+                                ToolTip.text: customCell.name || ""
                             }
                             Rectangle {
                                 visible: customMouse.containsMouse
@@ -552,7 +557,7 @@ Rectangle {
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: ZaloClient.customEmojis.remove(customCell.modelData.id)
+                                    onClicked: ZaloClient.customEmojis.remove(customCell.id)
                                 }
                             }
                         }
@@ -588,10 +593,12 @@ Rectangle {
                                   : ZaloClient.stickers.categories
             delegate: Rectangle {
                 id: pack
-                required property var modelData
-                readonly property int packId: pack.modelData.id !== undefined ? pack.modelData.id : -1
-                readonly property string packIconUrl: pack.modelData.iconUrl || ""
-                readonly property string packName: pack.modelData.name || ""
+                required property var id
+                required property string iconUrl
+                required property string name
+                readonly property int packId: pack.id !== undefined ? pack.id : -1
+                readonly property string packIconUrl: pack.iconUrl || ""
+                readonly property string packName: pack.name || ""
                 readonly property bool active: ZaloClient.stickers.searchQuery.length === 0 && ZaloClient.stickers.currentCategory === pack.packId
                 width: 40
                 height: 40

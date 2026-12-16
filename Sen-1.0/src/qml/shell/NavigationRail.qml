@@ -322,10 +322,12 @@ Rectangle {
                 Repeater {
                     model: ZaloClient.labels.labels
                     LabelFolder {
-                        required property var modelData
-                        labelId: modelData.id
-                        labelName: modelData.text
-                        dot: modelData.color
+                        required property int id
+                        required property string text
+                        required property string color
+                        labelId: id
+                        labelName: text
+                        dot: color
                         active: ZaloClient.currentNavigationTab === "messages" && ZaloClient.conversationModel.labelFilter === labelId
                         onClicked: {
                             ZaloClient.setCurrentNavigationTab("messages");

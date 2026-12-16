@@ -178,9 +178,10 @@ Item {
                         model: root.previewMembers
                         ZAvatar {
                             id: previewMemberAvatar
-                            required property var modelData
-                            readonly property string mAvatar: previewMemberAvatar.modelData.avatar || ""
-                            readonly property string mName: previewMemberAvatar.modelData.name || ""
+                            required property string avatar
+                            required property string name
+                            readonly property string mAvatar: previewMemberAvatar.avatar || ""
+                            readonly property string mName: previewMemberAvatar.name || ""
                             width: 28
                             height: 28
                             size: 28

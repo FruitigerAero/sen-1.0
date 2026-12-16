@@ -52,11 +52,14 @@ Item {
 
     component SettingRow: RowLayout {
         id: settingRow
-        required property var modelData
-        readonly property string sKey: settingRow.modelData.key || ""
-        readonly property string sVi: settingRow.modelData.vi || ""
-        readonly property string sEn: settingRow.modelData.en || ""
-        readonly property bool sInverted: !!settingRow.modelData.inverted
+        required property string key
+        required property string vi
+        required property string en
+        required property bool inverted
+        readonly property string sKey: settingRow.key || ""
+        readonly property string sVi: settingRow.vi || ""
+        readonly property string sEn: settingRow.en || ""
+        readonly property bool sInverted: !!settingRow.inverted
         Layout.fillWidth: true
         spacing: 12
         readonly property bool serverValue: ZaloClient.groupAdmin.settings[settingRow.sKey] === true
@@ -77,10 +80,12 @@ Item {
 
     component PersonRow: RowLayout {
         id: personRow
-        required property var modelData
-        readonly property string pAvatar: personRow.modelData.avatar || ""
-        readonly property string pName: personRow.modelData.name || ""
-        readonly property string pId: personRow.modelData.id || ""
+        required property string avatar
+        required property string name
+        required property string id
+        readonly property string pAvatar: personRow.avatar || ""
+        readonly property string pName: personRow.name || ""
+        readonly property string pId: personRow.id || ""
         default property alias actions: actionRow.data
         Layout.fillWidth: true
         spacing: 10

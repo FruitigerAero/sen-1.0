@@ -867,11 +867,14 @@ Rectangle {
                         model: ZaloClient.reminders
                         delegate: Rectangle {
                             id: remRow
-                            required property var modelData
-                            readonly property string remEmoji: remRow.modelData.emoji || ""
-                            readonly property string remTitle: remRow.modelData.title || ""
-                            readonly property double remStartTime: remRow.modelData.startTime || 0
-                            readonly property string remId: remRow.modelData.id || ""
+                            required property string emoji
+                            required property string title
+                            required property double startTime
+                            required property string id
+                            readonly property string remEmoji: emoji || ""
+                            readonly property string remTitle: title || ""
+                            readonly property double remStartTime: startTime || 0
+                            readonly property string remId: id || ""
                             Layout.fillWidth: true
                             implicitHeight: 42
                             radius: Theme.shapeSmall
@@ -1000,12 +1003,16 @@ Rectangle {
                         ScrollBar.vertical: ScrollBar { policy: root.showAllMembers && membersList.contentHeight > membersList.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
                         delegate: Rectangle {
                             id: memberRow
-                            required property var modelData
-                            readonly property string memberId: memberRow.modelData.id || ""
-                            readonly property string memberName: memberRow.modelData.name || ""
-                            readonly property string memberAvatar: memberRow.modelData.avatar || ""
-                            readonly property string memberRole: memberRow.modelData.role || "member"
-                            readonly property bool memberIsMe: !!memberRow.modelData.isMe
+                            required property string id
+                            required property string name
+                            required property string avatar
+                            required property string role
+                            required property bool isMe
+                            readonly property string memberId: id || ""
+                            readonly property string memberName: name || ""
+                            readonly property string memberAvatar: avatar || ""
+                            readonly property string memberRole: role || "member"
+                            readonly property bool memberIsMe: !!isMe
                             readonly property bool canManage: !memberRow.memberIsMe
                                 && (root.myRole === "owner" || (root.myRole === "admin" && memberRow.memberRole === "member"))
                             width: membersList.width
@@ -1140,7 +1147,8 @@ Rectangle {
                             model: root.sharedMedia.slice(0, 12)
                             delegate: Item {
                                 id: mediaCell
-                                required property var modelData
+                                required property string thumb
+                                required property bool isVideo
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: width
                                 Rectangle {
@@ -1151,7 +1159,7 @@ Rectangle {
                                         objectName: "sharedMediaGlyph"
                                         anchors.centerIn: parent
                                         visible: !(mediaThumb.status === Image.Ready && mediaThumb.source.toString().length > 0)
-                                                 && !mediaCell.modelData.isVideo
+                                                 && !mediaCell.isVideo
                                         name: "image"
                                         size: 20
                                         color: Theme.surfaceVariantText
@@ -1160,14 +1168,14 @@ Rectangle {
                                 Image {
                                     id: mediaThumb
                                     anchors.fill: parent
-                                    source: (mediaCell.modelData.thumb || "").length > 0 ? MediaSource.toSource(mediaCell.modelData.thumb) : ""
+                                    source: (mediaCell.thumb || "").length > 0 ? MediaSource.toSource(mediaCell.thumb) : ""
                                     asynchronous: true
                                     fillMode: Image.PreserveAspectCrop
                                     sourceSize.width: 160
                                     clip: true
                                 }
                                 ZIcon {
-                                    visible: mediaCell.modelData.isVideo
+                                    visible: mediaCell.isVideo
                                     anchors.centerIn: parent
                                     name: "play"
                                     size: 20
@@ -1176,7 +1184,7 @@ Rectangle {
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.openViewer(mediaCell.modelData.msgId)
+                                    onClicked: root.openViewer(mediaCell.msgId)
                                 }
                             }
                         }
@@ -1207,9 +1215,10 @@ Rectangle {
                         model: root.sharedFiles.slice(0, 5)
                         delegate: Text {
                             id: fileLine
-                            required property var modelData
+                            required property string title
+                            required property string url
                             Layout.fillWidth: true
-                            text: fileLine.modelData.title
+                            text: fileLine.title
                             elide: Text.ElideMiddle
                             font.family: Theme.fontFamily
                             font.pixelSize: 12
@@ -1217,7 +1226,7 @@ Rectangle {
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: ZaloClient.openFileMessage(fileLine.modelData.url, fileLine.modelData.title)
+                                onClicked: ZaloClient.openFileMessage(fileLine.url, fileLine.title)
                             }
                         }
                     }
@@ -1247,9 +1256,10 @@ Rectangle {
                         model: root.sharedLinks.slice(0, 5)
                         delegate: Text {
                             id: linkLine
-                            required property var modelData
+                            required property string title
+                            required property string url
                             Layout.fillWidth: true
-                            text: linkLine.modelData.title
+                            text: linkLine.title
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
                             font.pixelSize: 12
@@ -1257,7 +1267,7 @@ Rectangle {
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: ZaloClient.openLink(linkLine.modelData.url)
+                                onClicked: ZaloClient.openLink(linkLine.url)
                             }
                         }
                     }
