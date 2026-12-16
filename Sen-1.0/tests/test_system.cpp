@@ -5310,6 +5310,33 @@ private slots:
         QCOMPARE(scheduler.entriesFor("c1").size(), 0);
     }
 
+    void testMessageSchedulerSendingTimeout() {
+        using Sen::Core::Network::MessageScheduler;
+        const QString uid = "u-sched-timeout";
+        const qint64 at = QDateTime::currentMSecsSinceEpoch() + 3600000;
+        int sends = 0;
+        {
+            MessageScheduler scheduler;
+            scheduler.setAccount(uid);
+            scheduler.setReadyCheck([] { return true; });
+            scheduler.setSender([&](const QString&, bool, const QString&, std::function<void(bool, const QString&)>) { ++sends; });
+            QVERIFY(scheduler.schedule("c1", false, "later", at));
+            scheduler.runDue(at + 1);
+            QCOMPARE(sends, 1);
+            QCOMPARE(scheduler.entriesFor("c1").first().toMap().value("state").toString(), QString("sending"));
+        }
+        {
+            MessageScheduler reloaded;
+            reloaded.setAccount(uid);
+            reloaded.setSender([&](const QString&, bool, const QString&, std::function<void(bool, const QString&)>) { ++sends; });
+            QCOMPARE(reloaded.entriesFor("c1").first().toMap().value("state").toString(), QString("sending"));
+            reloaded.runDue(QDateTime::currentMSecsSinceEpoch() + 61000);
+            QCOMPARE(reloaded.entriesFor("c1").first().toMap().value("state").toString(), QString("failed"));
+            QCOMPARE(sends, 1);
+            reloaded.clear();
+        }
+    }
+
     void reactionSnapshotShapes_data() {
         QTest::addColumn<QString>("json");
         QTest::addColumn<QString>("expected");

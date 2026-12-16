@@ -229,7 +229,9 @@ ZaloClient::ZaloClient(QObject* parent)
     });
     connect(m_scheduler, &MessageScheduler::changed, this, &ZaloClient::scheduledMessagesChanged);
     connect(m_scheduler, &MessageScheduler::sendFailed, this, [this](const QString& error) {
-        emit notice(L("Tin nhắn hẹn giờ chưa gửi được: ", "A scheduled message failed: ") + friendlyError(error));
+        emit notice(error.isEmpty()
+                        ? L("Tin nhắn hẹn giờ chưa gửi được.", "A scheduled message failed.")
+                        : L("Tin nhắn hẹn giờ chưa gửi được: ", "A scheduled message failed: ") + friendlyError(error));
     });
 
     m_sound = new Platform::SoundEngine(this);

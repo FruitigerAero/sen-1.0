@@ -15,6 +15,7 @@ namespace {
 
 constexpr int kCheckIntervalMs = 15000;
 constexpr qint64 kMinLeadMs = 30000;
+constexpr qint64 kSendTimeoutMs = 60000;
 
 QString settingsKey(const QString& uid) { return QStringLiteral("scheduler/") + uid; }
 
@@ -29,7 +30,7 @@ MessageScheduler::MessageScheduler(QObject* parent) : QObject(parent) {
 void MessageScheduler::updateTimer() {
     bool hasPending = false;
     for (const auto& e : m_entries) {
-        if (e.state == QLatin1String("pending")) {
+        if (e.state == QLatin1String("pending") || e.state == QLatin1String("sending")) {
             hasPending = true;
             break;
         }
@@ -56,6 +57,7 @@ void MessageScheduler::setAccount(const QString& uid) {
             e.text = o.value("text").toString();
             e.sendAt = o.value("sendAt").toVariant().toLongLong();
             e.state = o.value("state").toString("pending");
+            if (e.state == QLatin1String("sending")) e.sendingSince = QDateTime::currentMSecsSinceEpoch();
             if (!e.id.isEmpty() && !e.convId.isEmpty() && !e.text.isEmpty()) m_entries.append(e);
         }
     }
@@ -119,7 +121,22 @@ QVariantList MessageScheduler::entriesFor(const QString& convId) const {
 }
 
 void MessageScheduler::runDue(qint64 nowMs) {
-    if (!m_sender || (m_ready && !m_ready())) return;
+    bool timedOut = false;
+    for (auto& e : m_entries) {
+        if (e.state == QLatin1String("sending") && e.sendingSince > 0 && nowMs - e.sendingSince >= kSendTimeoutMs) {
+            e.state = QStringLiteral("failed");
+            timedOut = true;
+        }
+    }
+    if (timedOut) {
+        save();
+        emit sendFailed(QString());
+        emit changed();
+    }
+    if (!m_sender || (m_ready && !m_ready())) {
+        updateTimer();
+        return;
+    }
     struct DueItem {
         QString id;
         QString convId;
@@ -130,12 +147,14 @@ void MessageScheduler::runDue(qint64 nowMs) {
     for (auto& e : m_entries) {
         if (e.state != "pending" || e.sendAt > nowMs) continue;
         e.state = QStringLiteral("sending");
+        e.sendingSince = nowMs;
         due.append({e.id, e.convId, e.isGroup, e.text});
     }
     if (due.isEmpty()) {
         updateTimer();
         return;
     }
+    save();
     QPointer<MessageScheduler> self(this);
     for (const auto& item : due) {
         if (!self) return;
@@ -168,7 +187,7 @@ void MessageScheduler::save() const {
     for (const auto& e : m_entries) {
         if (e.state == "sent" || e.state == "cancelled") continue;
         arr.append(QJsonObject{{"id", e.id}, {"convId", e.convId}, {"isGroup", e.isGroup}, {"text", e.text},
-                               {"sendAt", e.sendAt}, {"state", e.state == "sending" ? "pending" : e.state}});
+                               {"sendAt", e.sendAt}, {"state", e.state}});
     }
     QSettings settings("Sen", "SenApp");
     settings.setValue(settingsKey(m_uid), QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact)));

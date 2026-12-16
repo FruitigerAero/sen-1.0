@@ -39,6 +39,7 @@ private:
         bool isGroup{false};
         QString text;
         qint64 sendAt{0};
+        qint64 sendingSince{0};
         QString state;
     };
 
