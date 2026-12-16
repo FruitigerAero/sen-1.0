@@ -27,6 +27,7 @@
 #include <functional>
 #include <QTemporaryDir>
 #include <QTemporaryFile>
+#include <QPasswordDigestor>
 #include <QStandardPaths>
 #include <QFileInfo>
 #include <QDir>
@@ -5746,6 +5747,34 @@ private slots:
         }
         QSettings settings;
         QVERIFY(!settings.contains("lock/hash"));
+    }
+
+    void testAppLockStoredIterations() {
+        using Sen::Core::Platform::AppLock;
+        {
+            AppLock lock;
+            if (lock.hasPasscode()) QSKIP("a passcode from another run is set in this profile");
+            QVERIFY(lock.setPasscode("", "135790"));
+        }
+        // Simulate a hash stored with a different iteration count.
+        QSettings settings;
+        const QByteArray salt = QByteArray::fromBase64(settings.value("lock/salt").toByteArray());
+        const QByteArray oldHash = QPasswordDigestor::deriveKeyPbkdf2(
+            QCryptographicHash::Sha256, QByteArrayLiteral("135790"), salt, 1000, 32);
+        settings.setValue("lock/hash", oldHash.toBase64());
+        settings.setValue("lock/iterations", 1000);
+        settings.sync();
+        {
+            AppLock lock;
+            QVERIFY(lock.hasPasscode());
+            QVERIFY(lock.locked());
+            QVERIFY(!lock.unlock("0000"));
+            QVERIFY(lock.unlock("135790"));
+            QVERIFY(lock.removePasscode("135790"));
+            QVERIFY(!lock.hasPasscode());
+        }
+        QSettings after;
+        QVERIFY(!after.contains("lock/hash"));
     }
 
     void testStoragePruneAndVoiceRecorder() {

@@ -57,6 +57,7 @@ private:
 
     QByteArray m_salt;
     QByteArray m_hash;
+    int m_iterations{kIterations};
     int m_autoLockMinutes{0};
     bool m_locked{false};
     int m_failures{0};

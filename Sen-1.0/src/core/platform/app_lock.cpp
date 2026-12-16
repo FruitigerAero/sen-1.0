@@ -12,9 +12,9 @@ namespace Sen::Core::Platform {
 
 namespace {
 
-QByteArray derive(const QString& passcode, const QByteArray& salt) {
+QByteArray derive(const QString& passcode, const QByteArray& salt, int iterations) {
     return QPasswordDigestor::deriveKeyPbkdf2(QCryptographicHash::Sha256, passcode.toUtf8(), salt,
-                                              AppLock::kIterations, 32);
+                                              iterations, 32);
 }
 
 bool sameBytes(const QByteArray& a, const QByteArray& b) {
@@ -30,7 +30,8 @@ AppLock::AppLock(QObject* parent) : QObject(parent) {
     QSettings settings;
     m_salt = QByteArray::fromBase64(settings.value("lock/salt").toByteArray());
     m_hash = QByteArray::fromBase64(settings.value("lock/hash").toByteArray());
-    if (settings.value("lock/iterations").toInt() != kIterations) m_hash.clear();
+    const int stored = settings.value("lock/iterations").toInt();
+    m_iterations = stored > 0 ? stored : kIterations;
     m_autoLockMinutes = qBound(0, settings.value("lock/autoMinutes", 0).toInt(), 24 * 60);
     m_failures = qMax(0, settings.value("lock/failures", 0).toInt());
     m_blockedUntil = settings.value("lock/blockedUntil", 0).toLongLong();
@@ -71,7 +72,7 @@ int AppLock::retryAfterSeconds() const {
 }
 
 bool AppLock::verify(const QString& passcode) const {
-    return hasPasscode() && sameBytes(derive(passcode, m_salt), m_hash);
+    return hasPasscode() && sameBytes(derive(passcode, m_salt, m_iterations), m_hash);
 }
 
 void AppLock::persistFailureState() {
@@ -87,7 +88,8 @@ bool AppLock::setPasscode(const QString& current, const QString& passcode) {
     QRandomGenerator::system()->generate(reinterpret_cast<quint32*>(salt.data()),
                                          reinterpret_cast<quint32*>(salt.data() + salt.size()));
     m_salt = salt;
-    m_hash = derive(passcode, salt);
+    m_iterations = kIterations;
+    m_hash = derive(passcode, salt, m_iterations);
     QSettings settings;
     settings.setValue("lock/salt", m_salt.toBase64());
     settings.setValue("lock/hash", m_hash.toBase64());
@@ -101,6 +103,7 @@ bool AppLock::removePasscode(const QString& current) {
     if (!hasPasscode() || !verify(current)) return false;
     m_salt.clear();
     m_hash.clear();
+    m_iterations = kIterations;
     QSettings settings;
     settings.remove("lock/salt");
     settings.remove("lock/hash");
@@ -146,6 +149,12 @@ bool AppLock::unlock(const QString& passcode) {
         QSettings settings;
         settings.remove("lock/failures");
         settings.remove("lock/blockedUntil");
+        if (m_iterations != kIterations) {
+            m_hash = derive(passcode, m_salt, kIterations);
+            m_iterations = kIterations;
+            settings.setValue("lock/hash", m_hash.toBase64());
+            settings.setValue("lock/iterations", kIterations);
+        }
     }
     m_locked = false;
     restartIdle();
