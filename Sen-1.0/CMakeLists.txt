@@ -28,7 +28,8 @@ if(NOT "$ENV{SEN_EMULATED}" STREQUAL "1"
     endif()
 endif()
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS
+# Qt 6.5+ is required for QtQuick.Effects (MultiEffect).
+find_package(Qt6 6.5 REQUIRED COMPONENTS
     Core
     Gui
     Qml

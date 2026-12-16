@@ -1,5 +1,6 @@
 name: zalos
-base: core24
+# Qt 6.5+ is required for QtQuick.Effects (MultiEffect); core24 ships Qt 6.4.
+base: core26
 adopt-info: zalos
 summary: Lightweight native Qt6 desktop client for Zalo on Linux
 grade: stable
@@ -72,14 +73,14 @@ parts:
       - libopenh264-dev
     stage-packages:
       - libqt6core6t64
-      - libqt6gui6t64
+      - libqt6gui6
       - libqt6qml6
       - libqt6quick6
       - libqt6quickcontrols2-6
-      - libqt6network6t64
-      - libqt6dbus6t64
+      - libqt6network6
+      - libqt6dbus6
       - libqt6svg6
-      - libqt6sql6t64
+      - libqt6sql6
       - libqt6sql6-sqlite
       - libqt6websockets6
       - libqt6multimedia6
@@ -96,7 +97,7 @@ parts:
       - qml6-module-qtqml-workerscript
       - qml6-module-qtmultimedia
       - qml6-module-qtcore
-      - libopenh264-7
+      - libopenh264-8
       - libopus0
       - libpulse0
       - libzstd1
