@@ -57,8 +57,12 @@ jobs:
           docker pull "$image"
           docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
             -e QT_QPA_PLATFORM=offscreen "$image" bash -c '
+              # The base image has no cargo; CMake would silently skip the Rust core.
+              curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable &&
+              . "$HOME/.cargo/env" &&
               cmake -B build -S Sen-1.0 -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON &&
               cmake --build build --parallel "$(nproc)" &&
+              test -f build/libchatplus_core.so &&
               cd build &&
               ctest --output-on-failure'
 

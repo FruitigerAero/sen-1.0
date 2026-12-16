@@ -37,8 +37,19 @@ fi
 echo "==> Target arch ${WANT_ARCH} on host $(uname -m): emulated=${EMULATED}"
 
 echo "==> Running ${BUILD_SCRIPT}..."
-"${DOCKER}" run --name "${CONTAINER}" --platform "${PLATFORM}" -u 0:0 -e HOME=/tmp -e SEN_EMULATED="${EMULATED}" "${IMAGE}" \
-    bash -eo pipefail -c "cd /workspace && ${BUILD_SCRIPT}"
+# The base image has no cargo and Dockerfile.app bakes only the Sen-1.0 tree,
+# so install Rust here when missing and mount ../chatplus-rust beside
+# /workspace for CMake to build the libchatplus_core.so the AppImage ships.
+RUST_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/chatplus-rust"
+"${DOCKER}" run --name "${CONTAINER}" --platform "${PLATFORM}" -u 0:0 -e HOME=/tmp -e SEN_EMULATED="${EMULATED}" \
+    -v "${RUST_DIR}:/chatplus-rust:z" "${IMAGE}" \
+    bash -eo pipefail -c "
+        if ! command -v cargo >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+            . \"\$HOME/.cargo/env\"
+        fi
+        cd /workspace && ${BUILD_SCRIPT}
+    "
 
 echo "==> Copying /workspace/dist out of the container..."
 mkdir -p "${DIST_DIR}"
