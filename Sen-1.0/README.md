@@ -11,7 +11,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Wayland%20%7C%20X11-purple.svg)](#-features)
 [![Architecture](https://img.shields.io/badge/Arch-x86__64%20%7C%20aarch64%20%7C%20armhf%20%7C%20riscv64-teal.svg)](#-installation)
-[![Packaging](https://img.shields.io/badge/Packaging-deb%20%7C%20RPM%20%7C%20Snap%20%7C%20Flatpak%20%7C%20AppImage%20%7C%20Nix-orange.svg)](#-installation)
+[![Packaging](https://img.shields.io/badge/Packaging-Snap%20%7C%20AppImage-orange.svg)](#-installation)
 [![sen](https://snapcraft.io/sen/badge.svg)](https://snapcraft.io/sen)
 
 [English](README.md) | [Tiếng Việt](README.vi.md) | [Website](https://sen.pages.dev/)
@@ -31,7 +31,7 @@
 **Sen** is a Material 3 Expressive fork of the open-source native Linux client Sen for Zalo, built with C++17 and Qt 6 QML
 with a lean, purpose-built architecture:
 
-- **Self-contained & lightweight:** Compact packages (`~25 MB` `.deb`, `~27 MB` `.rpm`, `~27 MB` `AppImage`) bundling their own Qt 6.8.3 LTS runtime with QML AOT compilation, so no system Qt is needed on any distribution, plus minimal memory footprint (~40–65 MB RAM, saving over 90% compared to 450–1,800+ MB on Electron wrappers).
+- **Self-contained & lightweight:** Compact `~27 MB` `AppImage` bundling its own Qt 6.8.3 LTS runtime with QML AOT compilation, so no system Qt is needed on any distribution, plus minimal memory footprint (~40–65 MB RAM, saving over 90% compared to 450–1,800+ MB on Electron wrappers).
 - **High performance:** Instant startup (<0.5s), C++ AOT-compiled Qt Quick UI (`-DSEN_QML_AOT=ON`), full color emojis (bundled CBDT fallback) & `MultiEffect` rounded masks/blur, software renderer by default with optional GPU acceleration, multi-threaded C++ cryptographic decoding, and built-in slim FFmpeg 7.1.5 LGPL playback (H.264/AAC/MP3).
 - **Linux native:** Wayland & X11 support with system theme synchronization (light/dark), native desktop notifications, and Fcitx5 / IBus Vietnamese input.
 
@@ -40,7 +40,7 @@ with a lean, purpose-built architecture:
 | Metric | Sen (C++17 / Qt 6 QML) | Zalo PC / Electron Wrapper |
 |---|---|---|
 | **Runtime Memory (RAM)** | **~40 – 65 MB** (self-managed, >90% lighter) | 450 – 1,800+ MB (multiple Chromium processes) |
-| **Package / Binary Size** | **~25 MB (`.deb`) · ~27 MB (`.rpm`) · ~27 MB (AppImage, incl. Qt 6.8.3)** | > 150 – 250 MB (bundled browser runtime) |
+| **Package / Binary Size** | **~27 MB (AppImage, incl. Qt 6.8.3)** | > 150 – 250 MB (bundled browser runtime) |
 | **Cold Startup Time** | **< 0.5s** (instantaneous launch) | 3 – 8s (V8 engine & browser init) |
 | **UI Rendering** | **Native Qt Quick (software by default, optional GPU)** | Web DOM / Chromium compositor |
 | **Architecture** | **Pure Native C++17 & QML** | Electron / Node.js + Web wrapper |
@@ -68,7 +68,7 @@ with a lean, purpose-built architecture:
 - **Native file dialogs** — photos, files, avatars, backgrounds and save locations open your desktop's own file chooser through the XDG portal (`zenity`/`kdialog` as fallback).
 - **System tray** — unread-count badge, live call badge/tooltip, and in-call tray controls (mute, speaker, camera, screen share, hang up) with automatic minimize fallback on tray-less desktops.
 - **Offline history** — your conversations stay available without a connection.
-- **In-app update support** — GitHub Releases check with SHA-256 verification (atomic self-update + `gh-releases-zsync` for AppImage; `pkexec`/system installer for `.deb`/`.rpm`).
+- **In-app update support** — GitHub Releases check with SHA-256 verification (atomic self-update + `gh-releases-zsync` for AppImage).
 - **Bilingual interface** — instant switching between Vietnamese and English.
 
 > **Disclaimer:** Sen is a community fork of Sen and is an open-source project and is **not** affiliated with, endorsed, or
@@ -78,47 +78,18 @@ with a lean, purpose-built architecture:
 
 ## 📥 Installation
 
-Pick the package for your distribution. Every release is built on the **oldest** release it supports. Before a
-release, clean-install checks run locally in containers on the oldest and newest supported release, including
-minimal installs without optional packages; CI builds and publishes the packages.
+Pick the package for your distribution. Releases currently publish the portable **AppImage** and the
+**Snap**; the `.deb`, `.rpm`, Nix and Flatpak packaging is not produced from this tree yet, and you can
+also [build from source](#️-building-from-source). Before a release, clean-install checks run locally in
+containers on the oldest and newest supported release, including minimal installs without optional
+packages; CI builds and publishes the packages.
 
 ### Install Matrix
 
 | Method | Target Distributions | Arch | Auto-Update | Voice Calls | Video Calls (Camera) |
 |---|---|---|---|---|---|
-| [**APT Repository**](#ubuntu--debian--apt-repository-recommended) *(recommended)* | Ubuntu 24.04+, Mint, Pop!_OS, Zorin | `amd64` / `arm64` | ✅ `apt upgrade` | ✅ Ready | ✅ recommended (`libopenh264-7`) |
-| [**DNF Repository**](#fedora--dnf-repository-recommended) *(recommended)* | Fedora 43+ | `x86_64` / `aarch64` | ✅ `dnf upgrade` | ✅ Ready | ✅ recommended (`openh264`) |
-| [`.deb` (single file)](#ubuntu-2404-deb-single-file) | Ubuntu 24.04+, Debian/derivatives | `amd64` / `arm64` | 🔄 In-app prompt | ✅ Ready | ✅ recommended (`libopenh264-7`) |
-| [`.rpm` (single file)](#fedora-43-rpm-single-file) | Fedora 43+ | `x86_64` / `aarch64` | 🔄 In-app prompt | ✅ Ready | ✅ recommended (`openh264`) |
 | [**Snap**](#snap) | Ubuntu & distros with `snapd` | `amd64` / `arm64` / `armhf` / `riscv64` | ✅ Snap Store | ✅ Ready | ⚠️ Grant camera permission |
-| [**Flatpak (Testing)**](#flatpak-testing) | Any distro with Flatpak | `x86_64` / `aarch64` | ✅ Flatpak | ✅ Ready | ✅ Bundled (`OpenH264`) |
-| [**Nix Flake**](#nixos--nix) | NixOS / Nix | `x86_64` / `aarch64` | 🔄 `nix profile upgrade` | ✅ Ready | ✅ Bundled |
 | [**AppImage**](#appimage-portable-glibc--235) | Any modern distro (`glibc ≥ 2.35`: Ubuntu 22.04+, Debian 12+, Fedora, Arch, openSUSE) | `x86_64` / `aarch64` | ✅ `zsync` / in-app | ✅ Ready *(desktop)* | ➕ `libopenh264-7` / `openh264` |
-
-### Ubuntu / Debian — APT Repository (recommended)
-```bash
-curl -fsSL https://cpfriend1721994.github.io/sen/sen.gpg | sudo gpg --dearmor -o /usr/share/keyrings/sen.gpg
-echo "deb [signed-by=/usr/share/keyrings/sen.gpg] https://cpfriend1721994.github.io/sen/apt stable main" | sudo tee /etc/apt/sources.list.d/sen.list
-sudo apt update && sudo apt install -y sen
-```
-
-### Fedora — DNF Repository (recommended)
-```bash
-sudo curl -fsSL https://cpfriend1721994.github.io/sen/sen.repo -o /etc/yum.repos.d/sen.repo
-sudo dnf install -y sen
-```
-
-### Ubuntu 24.04+ (`.deb` single file)
-```bash
-ARCH=$(dpkg --print-architecture)
-wget "https://github.com/cpfriend1721994/sen/releases/latest/download/sen_1.3.2-1~ubuntu24.04_${ARCH}.deb"
-sudo apt install "./sen_1.3.2-1~ubuntu24.04_${ARCH}.deb"
-```
-
-### Fedora 43+ (`.rpm` single file)
-```bash
-sudo dnf install "https://github.com/cpfriend1721994/sen/releases/latest/download/sen-1.3.2-1.fc43.$(uname -m).rpm"
-```
 
 ### Snap
 Available on `amd64`, `arm64`, `armhf`, and `riscv64` ([Snap Store](https://snapcraft.io/sen)):
@@ -127,19 +98,6 @@ sudo snap install sen
 # Allow mic & camera permissions for calls if not auto-connected:
 sudo snap connect sen:camera
 sudo snap connect sen:audio-record
-```
-
-### Flatpak (Testing)
-Built for both `x86_64` and `aarch64` ([preview app listing](https://builds.flathub.org/appstream/afeb93f6-0f7e-42bb-a97f-191a935cacd4)):
-```bash
-flatpak install --user https://dl.flathub.org/build-repo/342380/io.github.cpfriend1721994.sen.flatpakref
-flatpak run io.github.cpfriend1721994.sen
-```
-
-### NixOS / Nix
-```bash
-nix run github:cpfriend1721994/sen     # run without installing
-nix profile install github:cpfriend1721994/sen
 ```
 
 ### AppImage (portable, glibc ≥ 2.35)
@@ -152,7 +110,7 @@ chmod +x "Sen-1.3.2-${ARCH}.AppImage"
 The AppImage (~27 MB) bundles its own Qt 6.8.3 LTS runtime with QML AOT compilation, color emoji fallback, and slim FFmpeg 7.1.5 LGPL playback — zero system Qt packages required (works cleanly across Ubuntu 22.04+, Debian 12+, Fedora, openSUSE, and Arch; requires `glibc ≥ 2.35`).
 
 ### Arch Linux & other distributions
-No prebuilt native package is published for Arch Linux. Use **Flatpak**, **Snap**, the portable **AppImage** above, or build from source — clone this repository and
+No prebuilt native package is published for Arch Linux. Use **Snap**, the portable **AppImage** above, or build from source — clone this repository and
 follow [Building from source](#️-building-from-source).
 
 ### Optional: calls
@@ -160,9 +118,9 @@ Voice and video calls run on the native Sen C++ call engine, which Sen reuses (`
 see `engines/zcall-cpp/LICENSE` for third-party BSD-3-Clause notices).
 Sen has no Python or Node.js dependency at all:
 
-- **Voice calls work out of the box** on `.deb`, `.rpm`, `Nix`, and the **AppImage**: Sen uses your system's `libopus` and falls back to its own private copy when the system has none, and talks to PulseAudio / PipeWire through `libpulse-simple.so.0`, which every standard desktop already has (only minimal systems need `libpulse0` on Ubuntu/Debian or `pulseaudio-libs` on Fedora).
-- **Video calls** (seeing the other person's camera) additionally need **OpenH264** from your distribution (never bundled, for patent-licensing reasons): Ubuntu `sudo apt install libopenh264-7`, Fedora `sudo dnf install openh264`. The `.deb`/`.rpm` recommend it, so `apt`/`dnf` install it by default.
-- **Playing voice messages and videos** runs on Qt Multimedia with Qt 6.8.3's bundled FFmpeg backend (works out of the box across `.deb`, `.rpm`, and AppImage; if system codecs/devices are unavailable, Sen keeps working and reports the status).
+- **Voice calls work out of the box** on the **Snap**, the **AppImage** and source builds: Sen uses your system's `libopus` and falls back to its own private copy when the system has none, and talks to PulseAudio / PipeWire through `libpulse-simple.so.0`, which every standard desktop already has (only minimal systems need `libpulse0` on Ubuntu/Debian or `pulseaudio-libs` on Fedora).
+- **Video calls** (seeing the other person's camera) additionally need **OpenH264** from your distribution (never bundled, for patent-licensing reasons): Ubuntu `sudo apt install libopenh264-7`, Fedora `sudo dnf install openh264`.
+- **Playing voice messages and videos** runs on Qt Multimedia with Qt 6.8.3's bundled FFmpeg backend (works out of the box on the AppImage and Snap; if system codecs/devices are unavailable, Sen keeps working and reports the status).
 - **Check what Sen found:** `sen --check-deps` (or `./Sen-*.AppImage --check-deps`) prints which Qt, codecs, OpenH264 and audio libraries are in use — handy for bug reports.
 
 ---
@@ -180,12 +138,9 @@ docker compose run --rm test             # unit tests
 docker compose run --rm gui-check        # headless GUI sanity check
 
 docker compose run --rm package-appimage # dist/Sen-*.AppImage
-docker compose run --rm package-deb      # dist/sen_*_amd64.deb
-docker compose run --rm package-rpm      # dist/*.deb + dist/*.x86_64.rpm (.rpm repackaged from the .deb build)
-docker compose run --rm package-nix      # dist/*-nixos.tar.gz
 ```
 
-Pushing a semantic tag (`git tag v1.3.2 && git push origin v1.3.2`) builds the full package set and publishes
+Pushing a semantic tag (`git tag v1.3.2 && git push origin v1.3.2`) builds the AppImage and publishes
 a GitHub Release.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the contributor workflow.
