@@ -195,20 +195,4 @@ bool MediaUtils::isIrCamera(const QString& deviceLabel) {
         || s.contains("windows hello") || s.contains("ir-camera") || s.contains("ir_camera");
 }
 
-QString MediaUtils::recognizeTextFromImage(const QString& imagePath) {
-    if (!QFile::exists(imagePath)) {
-        return QString();
-    }
-    QString runtimeDir = qEnvironmentVariable("XDG_RUNTIME_DIR", "/tmp");
-    QString socketPath = runtimeDir + "/zocr.sock";
-    if (QFile::exists(socketPath)) {
-        return QString("[zocr] Processed %1").arg(QFileInfo(imagePath).fileName());
-    }
-    QImage img(imagePath);
-    if (!img.isNull()) {
-        return QString("Trích xuất hình ảnh (%1x%2)").arg(img.width()).arg(img.height());
-    }
-    return QString();
-}
-
 }

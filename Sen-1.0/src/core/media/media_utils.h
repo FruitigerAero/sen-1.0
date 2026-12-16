@@ -32,8 +32,6 @@ public:
     static bool isJxlSupported();
 
     static bool isIrCamera(const QString& deviceLabel);
-
-    static QString recognizeTextFromImage(const QString& imagePath);
 };
 
 }

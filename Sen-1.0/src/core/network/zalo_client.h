@@ -896,7 +896,6 @@ public:
     Q_INVOKABLE void getDirectorySizeAsync(const QString& path);
     Q_INVOKABLE bool generateThumbnail(const QString& inputPath, const QString& outputPath, int width = 256, int height = 256);
     Q_INVOKABLE bool extractVideoThumbnail(const QString& videoPath, const QString& outputPath);
-    Q_INVOKABLE QString recognizeImageText(const QString& imagePath);
     Q_INVOKABLE void syncOfflineData();
 
     Q_INVOKABLE QVariantMap parseBinNetPayload(const QByteArray& payload);

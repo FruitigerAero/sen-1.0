@@ -3442,9 +3442,6 @@ private slots:
         QVERIFY(sizeSpy.count() >= 1);
         QVERIFY(sizeSpy.first().first().toMap().contains("totalSize"));
 
-        QString ocrResult = client.recognizeImageText("/nonexistent/file.png");
-        QVERIFY(ocrResult.isEmpty());
-
         QByteArray binNetBytes;
         binNetBytes.append(static_cast<char>(0x0b));
         binNetBytes.append(static_cast<char>(0x00));

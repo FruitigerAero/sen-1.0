@@ -1980,10 +1980,6 @@ bool ZaloClient::extractVideoThumbnail(const QString& videoPath, const QString& 
     return Media::MediaUtils::extractVideoThumbnail(videoPath, outputPath);
 }
 
-QString ZaloClient::recognizeImageText(const QString& imagePath) {
-    return Media::MediaUtils::recognizeTextFromImage(imagePath);
-}
-
 void ZaloClient::syncOfflineData() {
     m_offlineStore->startSyncRecovery();
     if (m_isLoggedIn) m_apiClient->session()->probeRealtime();
