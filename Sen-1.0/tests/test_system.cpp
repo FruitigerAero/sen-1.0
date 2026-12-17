@@ -2345,9 +2345,13 @@ private slots:
         QCOMPARE(ZaloClient::externalUrl(QStringLiteral("zalo.me/fixture")).host(), QStringLiteral("zalo.me"));
         QVERIFY(ZaloClient::externalUrl(QStringLiteral("  https://example.com/a?b=1 ")).isValid());
         QVERIFY(ZaloClient::externalUrl(QStringLiteral("mailto:fixture@example.com")).isValid());
-        QVERIFY(ZaloClient::externalUrl(QStringLiteral("file:///tmp/fixture.txt")).isLocalFile());
+        QVERIFY(ZaloClient::externalUrl(QStringLiteral("tel:+123456789")).isValid());
+        QVERIFY(!ZaloClient::externalUrl(QStringLiteral("file:///tmp/fixture.txt")).isValid());
         QVERIFY(!ZaloClient::externalUrl(QString()).isValid());
         QVERIFY(!ZaloClient::externalUrl(QStringLiteral("   ")).isValid());
+        QVERIFY(!ZaloClient::externalUrl(QStringLiteral("smb://attacker/share")).isValid());
+        QVERIFY(!ZaloClient::externalUrl(QStringLiteral("custom://host/path")).isValid());
+        QVERIFY(!ZaloClient::externalUrl(QStringLiteral("data:text/plain,hello")).isValid());
         QVERIFY(!ZaloClient::externalUrl(QStringLiteral("javascript:alert(1)")).isValid());
     }
 

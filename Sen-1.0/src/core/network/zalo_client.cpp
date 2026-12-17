@@ -1543,9 +1543,12 @@ QUrl ZaloClient::externalUrl(const QString& url) {
     const QString trimmed = url.trimmed();
     if (trimmed.isEmpty()) return QUrl();
     const QUrl u = QUrl::fromUserInput(trimmed);
-    if (!u.isValid() || u.scheme().isEmpty()) return QUrl();
-    if (u.isLocalFile()) return u;
-    if (u.host().isEmpty() && u.scheme() != QLatin1String("mailto") && u.scheme() != QLatin1String("tel")) return QUrl();
+    if (!u.isValid()) return QUrl();
+    const QString scheme = u.scheme().toLower();
+    const bool allowed = scheme == QLatin1String("http") || scheme == QLatin1String("https")
+        || scheme == QLatin1String("mailto") || scheme == QLatin1String("tel");
+    if (!allowed) return QUrl();
+    if (scheme != QLatin1String("mailto") && scheme != QLatin1String("tel") && u.host().isEmpty()) return QUrl();
     return u;
 }
 
