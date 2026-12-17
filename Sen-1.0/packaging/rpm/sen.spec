@@ -4,12 +4,12 @@
 %undefine _include_gdb_index
 %global _find_debuginfo_dwz_opts %{nil}
 
-Name:           zalos
+Name:           sen
 Version:        1.3.1
 Release:        1%{?dist}
 Summary:        Native Qt6 (C++/QML) messaging client for Zalo on Linux
 License:        MIT AND BSD-3-Clause AND OFL-1.1
-URL:            https://github.com/cpfriend1721994/zalos
+URL:            https://github.com/cpfriend1721994/sen
 Source0:        %{name}-%{version}.tar.gz
 
 %global __provides_exclude_from ^%{_libdir}/%{name}/(fallback|qt6)/.*$
@@ -53,7 +53,7 @@ Recommends:     opus
 Recommends:     openh264
 
 %description
-Zalos is an open-source, high-performance native messaging client
+Sen is an open-source, high-performance native messaging client
 for Zalo on Linux built with Qt6 (C++ and QML). It supports Wayland
 and Xorg seamlessly, integrates with GTK and Qt desktop environments, and
 includes native cryptographic verification for E2EE message synchronization.
@@ -84,15 +84,15 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 
 %files
 %{_bindir}/%{name}
-%{_libexecdir}/%{name}/zalos-call
-%{_libexecdir}/%{name}/zalos-call-audio
+%{_libexecdir}/%{name}/sen-call
+%{_libexecdir}/%{name}/sen-call-audio
 %{_libdir}/%{name}/fallback/libopus.so.0
 %{_libdir}/%{name}/qt6
 %license %{_datadir}/licenses/%{name}/zcall-cpp.LICENSE
 %{_datadir}/applications/%{name}.desktop
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
-%{_datadir}/metainfo/io.github.cpfriend1721994.zalos.metainfo.xml
-%{_datadir}/%{name}/fonts/ZalosEmoji-CBDT.ttf
+%{_datadir}/metainfo/io.github.cpfriend1721994.sen.metainfo.xml
+%{_datadir}/%{name}/fonts/SenEmoji-CBDT.ttf
 %{_datadir}/%{name}/fonts/NotoSans-VF.ttf
 %license %{_datadir}/%{name}/fonts/NotoSans-OFL.txt
 
@@ -128,7 +128,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 - Fix phone history sync failing with code -1 when the phone app goes to the background after confirming.
 - Fix poll votes replacing earlier choices, double votes when adding options, and the placeholder poll card; release viewer memory on close and stop caching full-size photos; fix Window attached-property QML warnings.
 - Default to software rendering with automatic fallback to software when a hardware renderer fails.
-- Require fewer system packages (libopus, PulseAudio and OpenH264 are recommendations; a private libopus copy is used only when the system has none), read the browser key over D-Bus, keep working without Qt Multimedia codecs, and add zalos --check-deps.
+- Require fewer system packages (libopus, PulseAudio and OpenH264 are recommendations; a private libopus copy is used only when the system has none), read the browser key over D-Bus, keep working without Qt Multimedia codecs, and add sen --check-deps.
 
 * Thu Nov 19 2026 Zalos Team <dev@zalos.local> - 1.2.8-1
 - Fix call hangup not ending remote calls (clear both incoming callbacks on accept/reject/non-incoming state, pre-UI-socket hangup cancellation, sendUi flush, >4 MiB video guard, UDP EndCall on pre-answer cancel, and omitted undefined fields on group end/cancel).
@@ -172,7 +172,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 - Chat info panel floats over the chat in narrow windows instead of hiding it.
 
 * Wed Nov 11 2026 Zalos Team <dev@zalos.local> - 1.2.0-1
-- C++ call engine (zalos-call, zalos-call-audio) is the only call engine; no Node.js or Python in calls or packages.
+- C++ call engine (sen-call, sen-call-audio) is the only call engine; no Node.js or Python in calls or packages.
 - Fix a crash when starting a call; lighter memory use (lazy QML pages and menus, image provider for chat media).
 * Tue Nov 10 2026 Zalos Team <dev@zalos.local> - 1.1.1-1
 - Native C++ browser session reader removing external Python dependency for login sessions.
@@ -219,7 +219,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 - First published release: bind-mount-free CI packaging, Nix sandbox fix for emulated aarch64.
 - Fix outgoing 1-1 video call camera state, early file_done race, attachment extensions, and mute sync.
 - Optimize build speed and binary size across x86_64 and aarch64.
-- Repoint all metadata/homepage to cpfriend1721994 and AppStream id to io.github.cpfriend1721994.zalos.
+- Repoint all metadata/homepage to cpfriend1721994 and AppStream id to io.github.cpfriend1721994.sen.
 
 * Sat Oct 31 2026 Zalos Team <dev@zalos.local> - 1.0.0-1
 - Initial Qt6 release with GTK/Qt theming, Wayland/X11 and E2EE support.

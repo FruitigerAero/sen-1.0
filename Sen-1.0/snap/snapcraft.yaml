@@ -1,7 +1,7 @@
-name: zalos
+name: sen
 # Qt 6.5+ is required for QtQuick.Effects (MultiEffect); core24 ships Qt 6.4.
 base: core26
-adopt-info: zalos
+adopt-info: sen
 summary: Lightweight native Qt6 desktop client for Zalo on Linux
 grade: stable
 confinement: strict
@@ -13,10 +13,10 @@ platforms:
   riscv64:
 
 apps:
-  zalos:
+  sen:
     command: usr/bin/sen
     extensions: [gnome]
-    common-id: io.github.cpfriend1721994.zalos
+    common-id: io.github.cpfriend1721994.sen
     desktop: usr/share/applications/sen.desktop
     environment:
       QT_PLUGIN_PATH: $SNAP/usr/lib/x86_64-linux-gnu/qt6/plugins:$SNAP/usr/lib/aarch64-linux-gnu/qt6/plugins:$SNAP/usr/lib/arm-linux-gnueabihf/qt6/plugins:$SNAP/usr/lib/riscv64-linux-gnu/qt6/plugins
@@ -39,7 +39,7 @@ apps:
       - password-manager-service
 
 parts:
-  zalos:
+  sen:
     plugin: cmake
     source: .
     override-pull: |
@@ -102,4 +102,4 @@ parts:
       - libpulse0
       - libzstd1
     parse-info:
-      - usr/share/metainfo/io.github.cpfriend1721994.zalos.metainfo.xml
+      - usr/share/metainfo/io.github.cpfriend1721994.sen.metainfo.xml

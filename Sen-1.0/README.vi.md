@@ -135,8 +135,7 @@ docker compose run --rm gui-check        # kiểm tra GUI headless
 docker compose run --rm package-appimage # dist/Sen-*.AppImage
 ```
 
-Đẩy một tag theo chuẩn semantic (`git tag v1.3.1 && git push origin v1.3.1`) sẽ build AppImage và phát hành
-một GitHub Release.
+Chạy workflow CD thủ công từ ref của tag phiên bản (hoặc dispatch với `force_release` để build gói): ref tag `v*` sẽ build AppImage và phát hành một GitHub Release.
 
 Xem [CONTRIBUTING.md](CONTRIBUTING.md) để biết quy trình đóng góp.
 

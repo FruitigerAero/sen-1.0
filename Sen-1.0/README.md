@@ -103,9 +103,9 @@ sudo snap connect sen:audio-record
 ### AppImage (portable, glibc ≥ 2.35)
 ```bash
 ARCH=$(uname -m)
-wget "https://github.com/cpfriend1721994/sen/releases/latest/download/Sen-1.3.2-${ARCH}.AppImage"
-chmod +x "Sen-1.3.2-${ARCH}.AppImage"
-"./Sen-1.3.2-${ARCH}.AppImage"
+wget "https://github.com/cpfriend1721994/sen/releases/latest/download/Sen-1.3.1-${ARCH}.AppImage"
+chmod +x "Sen-1.3.1-${ARCH}.AppImage"
+"./Sen-1.3.1-${ARCH}.AppImage"
 ```
 The AppImage (~27 MB) bundles its own Qt 6.8.3 LTS runtime with QML AOT compilation, color emoji fallback, and slim FFmpeg 7.1.5 LGPL playback — zero system Qt packages required (works cleanly across Ubuntu 22.04+, Debian 12+, Fedora, openSUSE, and Arch; requires `glibc ≥ 2.35`).
 
@@ -140,8 +140,7 @@ docker compose run --rm gui-check        # headless GUI sanity check
 docker compose run --rm package-appimage # dist/Sen-*.AppImage
 ```
 
-Pushing a semantic tag (`git tag v1.3.2 && git push origin v1.3.2`) builds the AppImage and publishes
-a GitHub Release.
+Run the CD workflow manually from a version tag ref (or dispatch it with `force_release` to build packages): a `v*` tag ref builds the AppImage and publishes a GitHub Release.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the contributor workflow.
 

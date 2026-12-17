@@ -353,7 +353,7 @@ install(FILES assets/sen.desktop
     DESTINATION ${CMAKE_INSTALL_DATADIR}/applications
 )
 
-install(FILES assets/metainfo/io.github.cpfriend1721994.zalos.metainfo.xml
+install(FILES assets/metainfo/io.github.cpfriend1721994.sen.metainfo.xml
     DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo
 )
 

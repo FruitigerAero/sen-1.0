@@ -86,4 +86,4 @@ if [ "$#" -gt 0 ]; then
     done
 fi
 
-exec "${APPDIR}/usr/bin/zalos" "$@"
+exec "${APPDIR}/usr/bin/sen" "$@"

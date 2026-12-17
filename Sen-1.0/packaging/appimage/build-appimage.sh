@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build an AppImage: Release build -> cmake --install into an AppDir ->
 # bundle Qt -> pinned appimagetool 1.9.1 (see ci.yml cross-package step).
-# Runs with no arguments, from any cwd; output is dist/Zalos-<version>-<arch>.AppImage.
+# Runs with no arguments, from any cwd; output is dist/Sen-<version>-<arch>.AppImage.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -54,8 +54,6 @@ test -x "$APPDIR/usr/bin/sen" || { echo "❌ sen not installed into AppDir" >&2;
 test -x "$APPDIR/usr/libexec/sen/sen-call" || { echo "❌ sen-call not installed into AppDir" >&2; exit 1; }
 test -x "$APPDIR/usr/libexec/sen/sen-call-audio" || { echo "❌ sen-call-audio not installed into AppDir" >&2; exit 1; }
 
-# AppRun (unmodified) execs usr/bin/zalos and the desktop file says Exec=zalos.
-ln -sfn sen "$APPDIR/usr/bin/zalos"
 cp packaging/appimage/AppRun "$APPDIR/AppRun"
 chmod +x "$APPDIR/AppRun"
 cp assets/sen.desktop "$APPDIR/sen.desktop"
@@ -105,7 +103,7 @@ echo "$TOOL_SHA256  $TOOL" | sha256sum -c -
 chmod +x "$TOOL"
 
 mkdir -p dist
-OUT="$ROOT/dist/Zalos-$VERSION-$TOOL_ARCH.AppImage"
+OUT="$ROOT/dist/Sen-$VERSION-$TOOL_ARCH.AppImage"
 echo "==> Packaging $OUT..."
 ARCH="$TOOL_ARCH" "$TOOL" --appimage-extract-and-run "$APPDIR" "$OUT"
 ls -lh "$OUT"
