@@ -6,6 +6,7 @@ services:
       dockerfile: Dockerfile
     volumes:
       - .:/workspace:z
+      - ../chatplus-rust:/chatplus-rust:z
     working_dir: /workspace
     command: >
       bash -c "
@@ -42,6 +43,7 @@ services:
       dockerfile: Dockerfile.ubuntu
     volumes:
       - .:/workspace:z
+      - ../chatplus-rust:/chatplus-rust:z
     working_dir: /workspace
     environment:
       - HOME=/tmp
@@ -54,17 +56,18 @@ services:
       dockerfile: Dockerfile
     volumes:
       - .:/workspace:z
+      - ../chatplus-rust:/chatplus-rust:z
     working_dir: /workspace
     environment:
       - DISPLAY=:99
       - QT_QPA_PLATFORM=offscreen
     command: >
       bash -c "
-        if [ ! -f /workspace/build/zalos ]; then
+        if [ ! -f /workspace/build/sen ]; then
           cmake -B /workspace/build -S /workspace -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF &&
           cmake --build /workspace/build --parallel $$(nproc)
         fi &&
-        xvfb-run -a /workspace/build/zalos --test-gui &&
+        xvfb-run -a /workspace/build/sen --test-gui &&
         echo '✅ Headless GUI execution sanity check passed.'
       "
 
@@ -95,6 +98,7 @@ services:
       dockerfile: Dockerfile
     volumes:
       - .:/workspace:z
+      - ../chatplus-rust:/chatplus-rust:z
       - /tmp/.X11-unix:/tmp/.X11-unix:ro
       - ${XDG_RUNTIME_DIR:-/run/user/1000}/bus:/run/host-session-bus:ro
     environment:
@@ -106,11 +110,11 @@ services:
       - XMODIFIERS=${XMODIFIERS:-@im=ibus}
     command: >
       bash -c "
-        if [ ! -f /workspace/build/zalos ]; then
+        if [ ! -f /workspace/build/sen ]; then
           cmake -B /workspace/build -S /workspace -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF &&
           cmake --build /workspace/build --parallel $$(nproc)
         fi &&
-        /workspace/build/zalos
+        /workspace/build/sen
       "
 
   test-appimage:
@@ -130,6 +134,7 @@ services:
       dockerfile: Dockerfile
     volumes:
       - .:/workspace:z
+      - ../chatplus-rust:/chatplus-rust:z
       - /tmp/.X11-unix:/tmp/.X11-unix:ro
       - ${XDG_RUNTIME_DIR:-/run/user/1000}/bus:/run/host-session-bus:ro
     environment:
@@ -141,10 +146,10 @@ services:
       - XMODIFIERS=${XMODIFIERS:-@im=ibus}
     command: >
       bash -c "
-        APPIMAGE_FILE=$$(ls /workspace/dist/Zalos-*.AppImage 2>/dev/null | head -n 1)
+        APPIMAGE_FILE=$$(ls /workspace/dist/Sen-*.AppImage 2>/dev/null | head -n 1)
         if [ -z \"$${APPIMAGE_FILE}\" ]; then
           bash /workspace/packaging/appimage/build-appimage.sh
-          APPIMAGE_FILE=$$(ls /workspace/dist/Zalos-*.AppImage 2>/dev/null | head -n 1)
+          APPIMAGE_FILE=$$(ls /workspace/dist/Sen-*.AppImage 2>/dev/null | head -n 1)
         fi
         \"$${APPIMAGE_FILE}\" --appimage-extract-and-run
       "
@@ -174,6 +179,7 @@ services:
       dockerfile: Dockerfile.ubuntu
     volumes:
       - .:/workspace:z
+      - ../chatplus-rust:/chatplus-rust:z
     working_dir: /workspace
     environment:
       - HOME=/tmp
@@ -266,9 +272,8 @@ services:
         - linux/arm64
     volumes:
       - .:/workspace:z
+      - ../chatplus-rust:/chatplus-rust:z
     working_dir: /workspace
     environment:
       - HOME=/tmp
     command: bash /workspace/packaging/appimage/build-appimage.sh
-
-
