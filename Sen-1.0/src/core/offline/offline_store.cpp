@@ -192,9 +192,37 @@ void ensureColumn(QSqlDatabase& db, const QString& table, const QString& column,
     alter.exec(QStringLiteral("ALTER TABLE %1 ADD COLUMN %2 %3;").arg(table, column, type));
 }
 
+// Savepoints work both standalone and inside beginBatch()'s transaction.
+struct SqlSavepoint {
+    QSqlDatabase& db;
+    QString name;
+    bool active{false};
+
+    SqlSavepoint(QSqlDatabase& database, const QString& savepoint)
+        : db(database), name(savepoint) {
+        QSqlQuery q(db);
+        active = q.exec(QStringLiteral("SAVEPOINT %1;").arg(name));
+    }
+    bool release() {
+        if (!active) return false;
+        QSqlQuery q(db);
+        active = false;
+        return q.exec(QStringLiteral("RELEASE SAVEPOINT %1;").arg(name));
+    }
+    void rollback() {
+        if (!active) return;
+        QSqlQuery q(db);
+        q.exec(QStringLiteral("ROLLBACK TO SAVEPOINT %1;").arg(name));
+        q.exec(QStringLiteral("RELEASE SAVEPOINT %1;").arg(name));
+        active = false;
+    }
+    ~SqlSavepoint() { rollback(); }
+};
+
 }
 
 bool ZaloOfflineStore::initializeDatabase(const QString& customPath) {
+    const bool wasDegraded = isDegraded();
     QString dbPath = customPath;
     if (dbPath.isEmpty()) {
         QString baseDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
@@ -214,10 +242,16 @@ bool ZaloOfflineStore::initializeDatabase(const QString& customPath) {
     m_db.setDatabaseName(dbPath);
 
     if (!m_db.open()) {
+        m_databaseError = m_db.lastError().text();
+        if (m_databaseError.isEmpty()) m_databaseError = QStringLiteral("Cannot open offline database: %1").arg(dbPath);
+        qWarning() << "[offline] database open failed:" << m_databaseError;
+        resetCachedQueries();
+        emit databaseStateChanged();
         return false;
     }
     m_ownerUid.clear();
     m_ownerUidLoaded = false;
+    resetCachedQueries();
     QFile::setPermissions(dbPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
 
     QSqlQuery q(m_db);
@@ -304,6 +338,8 @@ bool ZaloOfflineStore::initializeDatabase(const QString& customPath) {
     }
 
     migrateStorage();
+    m_databaseError.clear();
+    if (wasDegraded) emit databaseStateChanged();
     return true;
 }
 
@@ -945,19 +981,26 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
 
 bool ZaloOfflineStore::deleteConversation(const QString& convId) {
     if (!m_db.isOpen()) return false;
+    SqlSavepoint tx(m_db, QStringLiteral("delete_conversation"));
+    if (!tx.active) return false;
     QSqlQuery q(m_db);
-    q.prepare("DELETE FROM reaction_events WHERE msg_id IN (SELECT id FROM messages WHERE conv_id = :conv_id);");
-    q.bindValue(":conv_id", convId);
-    q.exec();
-    q.prepare("DELETE FROM unread_reactions WHERE conv_id = :conv_id;");
-    q.bindValue(":conv_id", convId);
-    q.exec();
-    q.prepare("DELETE FROM messages WHERE conv_id = :conv_id;");
-    q.bindValue(":conv_id", convId);
-    bool ok = q.exec();
-    q.prepare("DELETE FROM conversations WHERE id = :id;");
-    q.bindValue(":id", convId);
-    return q.exec() && ok;
+    const auto execWithConv = [&](const char* sql) {
+        if (!q.prepare(QString::fromLatin1(sql))) return false;
+        q.bindValue(":conv_id", convId);
+        return q.exec();
+    };
+    bool ok = execWithConv("DELETE FROM reaction_events WHERE msg_id IN (SELECT id FROM messages WHERE conv_id = :conv_id);")
+              && execWithConv("DELETE FROM unread_reactions WHERE conv_id = :conv_id;")
+              && execWithConv("DELETE FROM messages WHERE conv_id = :conv_id;")
+              && execWithConv("DELETE FROM conversations WHERE id = :conv_id;");
+    if (!ok) {
+        m_databaseError = q.lastError().text();
+        tx.rollback();
+        emit databaseStateChanged();
+        return false;
+    }
+    if (!tx.release()) return false;
+    return true;
 }
 
 bool ZaloOfflineStore::recordGroupSeen(const QString& msgId, const QString& userId) {
@@ -1229,15 +1272,23 @@ QVector<QPair<QString, QString>> ZaloOfflineStore::purgeExpired(qint64 now) {
         while (q.next()) gone.append({q.value(0).toString(), q.value(1).toString()});
     }
     if (gone.isEmpty()) return gone;
-    q.prepare("DELETE FROM reaction_events WHERE msg_id IN (SELECT id FROM messages WHERE expire_on > 0 AND expire_on <= :now);");
-    q.bindValue(":now", now);
-    q.exec();
-    q.prepare("DELETE FROM unread_reactions WHERE msg_id IN (SELECT id FROM messages WHERE expire_on > 0 AND expire_on <= :now);");
-    q.bindValue(":now", now);
-    q.exec();
-    q.prepare("DELETE FROM messages WHERE expire_on > 0 AND expire_on <= :now;");
-    q.bindValue(":now", now);
-    q.exec();
+    SqlSavepoint tx(m_db, QStringLiteral("purge_expired"));
+    if (!tx.active) return {};
+    const auto execPurge = [&](const char* sql) {
+        if (!q.prepare(QString::fromLatin1(sql))) return false;
+        q.bindValue(":now", now);
+        return q.exec();
+    };
+    bool ok = execPurge("DELETE FROM reaction_events WHERE msg_id IN (SELECT id FROM messages WHERE expire_on > 0 AND expire_on <= :now);")
+              && execPurge("DELETE FROM unread_reactions WHERE msg_id IN (SELECT id FROM messages WHERE expire_on > 0 AND expire_on <= :now);")
+              && execPurge("DELETE FROM messages WHERE expire_on > 0 AND expire_on <= :now;");
+    if (!ok) {
+        m_databaseError = q.lastError().text();
+        tx.rollback();
+        emit databaseStateChanged();
+        return {};
+    }
+    if (!tx.release()) return {};
     return gone;
 }
 
@@ -1267,14 +1318,25 @@ bool ZaloOfflineStore::markRecalled(const QString& msgId, const QString& placeho
 
 bool ZaloOfflineStore::deleteMessage(const QString& msgId) {
     if (!m_db.isOpen() || msgId.isEmpty()) return false;
+    SqlSavepoint tx(m_db, QStringLiteral("delete_message"));
+    if (!tx.active) return false;
     QSqlQuery q(m_db);
-    q.prepare("DELETE FROM reaction_events WHERE msg_id = :id;");
-    q.bindValue(":id", msgId);
-    q.exec();
-    removeUnreadReactions(msgId);
-    q.prepare("DELETE FROM messages WHERE id = :id;");
-    q.bindValue(":id", msgId);
-    return q.exec();
+    const auto execWithId = [&](const char* sql) {
+        if (!q.prepare(QString::fromLatin1(sql))) return false;
+        q.bindValue(":id", msgId);
+        return q.exec();
+    };
+    bool ok = execWithId("DELETE FROM reaction_events WHERE msg_id = :id;")
+              && execWithId("DELETE FROM unread_reactions WHERE msg_id = :id;")
+              && execWithId("DELETE FROM messages WHERE id = :id;");
+    if (!ok) {
+        m_databaseError = q.lastError().text();
+        tx.rollback();
+        emit databaseStateChanged();
+        return false;
+    }
+    if (!tx.release()) return false;
+    return true;
 }
 
 bool ZaloOfflineStore::deleteMessagesUpTo(const QString& convId, const QString& lastMsgId) {
@@ -1282,24 +1344,31 @@ bool ZaloOfflineStore::deleteMessagesUpTo(const QString& convId, const QString& 
     bool numeric = false;
     lastMsgId.toLongLong(&numeric);
     if (!numeric) return false;
+    SqlSavepoint tx(m_db, QStringLiteral("delete_messages_up_to"));
+    if (!tx.active) return false;
     QSqlQuery q(m_db);
-    q.prepare("DELETE FROM reaction_events WHERE msg_id IN "
-              "(SELECT id FROM messages WHERE conv_id = :conv AND id GLOB '[0-9]*' AND length(id) > 0 "
-              "AND CAST(id AS INTEGER) <= CAST(:last AS INTEGER));");
-    q.bindValue(":conv", convId);
-    q.bindValue(":last", lastMsgId);
-    q.exec();
-    q.prepare("DELETE FROM unread_reactions WHERE conv_id = :conv AND msg_id IN "
-              "(SELECT id FROM messages WHERE conv_id = :conv AND id GLOB '[0-9]*' AND length(id) > 0 "
-              "AND CAST(id AS INTEGER) <= CAST(:last AS INTEGER));");
-    q.bindValue(":conv", convId);
-    q.bindValue(":last", lastMsgId);
-    q.exec();
-    q.prepare("DELETE FROM messages WHERE conv_id = :conv AND id GLOB '[0-9]*' AND length(id) > 0 "
-              "AND CAST(id AS INTEGER) <= CAST(:last AS INTEGER);");
-    q.bindValue(":conv", convId);
-    q.bindValue(":last", lastMsgId);
-    return q.exec();
+    const auto execWithRange = [&](const char* sql) {
+        if (!q.prepare(QString::fromLatin1(sql))) return false;
+        q.bindValue(":conv", convId);
+        q.bindValue(":last", lastMsgId);
+        return q.exec();
+    };
+    bool ok = execWithRange("DELETE FROM reaction_events WHERE msg_id IN "
+                            "(SELECT id FROM messages WHERE conv_id = :conv AND id GLOB '[0-9]*' AND length(id) > 0 "
+                            "AND CAST(id AS INTEGER) <= CAST(:last AS INTEGER));")
+              && execWithRange("DELETE FROM unread_reactions WHERE conv_id = :conv AND msg_id IN "
+                               "(SELECT id FROM messages WHERE conv_id = :conv AND id GLOB '[0-9]*' AND length(id) > 0 "
+                               "AND CAST(id AS INTEGER) <= CAST(:last AS INTEGER));")
+              && execWithRange("DELETE FROM messages WHERE conv_id = :conv AND id GLOB '[0-9]*' AND length(id) > 0 "
+                               "AND CAST(id AS INTEGER) <= CAST(:last AS INTEGER);");
+    if (!ok) {
+        m_databaseError = q.lastError().text();
+        tx.rollback();
+        emit databaseStateChanged();
+        return false;
+    }
+    if (!tx.release()) return false;
+    return true;
 }
 
 bool ZaloOfflineStore::saveProfile(const CachedProfile& p) {

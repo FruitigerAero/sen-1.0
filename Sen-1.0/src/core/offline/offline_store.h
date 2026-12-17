@@ -27,6 +27,8 @@ class ZaloOfflineStore : public QObject {
 
     Q_PROPERTY(bool isOfflineActive READ isOfflineActive NOTIFY offlineStateChanged FINAL)
     Q_PROPERTY(QString syncState READ syncState NOTIFY syncStateChanged FINAL)
+    Q_PROPERTY(bool isDegraded READ isDegraded NOTIFY databaseStateChanged FINAL)
+    Q_PROPERTY(QString databaseError READ databaseError NOTIFY databaseStateChanged FINAL)
 
 public:
     explicit ZaloOfflineStore(QObject* parent = nullptr);
@@ -34,6 +36,8 @@ public:
 
     bool isOfflineActive() const { return m_isOfflineActive; }
     QString syncState() const { return m_syncState; }
+    bool isDegraded() const { return !m_db.isOpen() && !m_databaseError.isEmpty(); }
+    QString databaseError() const { return m_databaseError; }
 
     static QByteArray deriveSessionKey(const QString& zpwSekCookie);
 
@@ -51,7 +55,7 @@ public:
         bool isOfficial{false};
     };
 
-    bool initializeDatabase(const QString& customPath = QString());
+    Q_INVOKABLE bool initializeDatabase(const QString& customPath = QString());
     void migrateStorage();
     bool isDatabaseOpen() const { return m_db.isOpen(); }
     QString connectionNameForTesting() const { return m_db.connectionName(); }
@@ -167,11 +171,13 @@ public:
 signals:
     void offlineStateChanged(bool active);
     void syncStateChanged(const QString& state);
+    void databaseStateChanged();
     void recoveryCompleted(bool success);
 
 private:
     bool m_isOfflineActive{false};
     QString m_syncState{"CONNECTED"};
+    QString m_databaseError;
     QSqlDatabase m_db;
     std::unique_ptr<QSqlQuery> m_saveMessageQuery;
     std::unique_ptr<QSqlQuery> m_messageExistsQuery;
