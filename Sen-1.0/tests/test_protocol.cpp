@@ -22,6 +22,12 @@ private slots:
         QVERIFY(!ApiConfig::instance().value(QStringLiteral("crypto.zcidKey")).isEmpty());
     }
 
+    void apiStartupValuesAreNonEmpty() {
+        QVERIFY(!apiUrl("host.klipy").isEmpty());
+        QVERIFY(!apiUrl("url.id.referer.pc").isEmpty());
+        QVERIFY(!apiUrl("url.id.referer.chat").isEmpty());
+    }
+
     void paramsEncryptorMatchesZcaJs() {
         const ZaloCrypto::ParamsEncryptor enc(30, "test-imei", 1700000000000LL, "a1b2c3d4e5");
         QCOMPARE(enc.zcid(), QString("D030581B24D15348598F1FC1D1CE6BDF7786AACE1A11883E6084878E9DC9FEED"));

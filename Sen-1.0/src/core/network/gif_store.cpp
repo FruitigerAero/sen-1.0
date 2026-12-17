@@ -15,7 +15,6 @@ namespace Sen::Core::Network {
 
 namespace {
 
-const QString kApiBase = apiUrl("host.klipy");
 constexpr auto kUserAgent = "Sen/1.0 (Linux)";
 
 // KLIPY returns each item as file.{hd,md,sm,xs}.gif|webp|mp4|webm|jpg.
@@ -105,7 +104,7 @@ void GifStore::request(const QString& path, const QString& query) {
     const quint64 seq = ++m_seq;
     setLoading(true);
 
-    QUrl url(kApiBase + QString::fromLatin1(QUrl::toPercentEncoding(m_apiKey))
+    QUrl url(apiUrl("host.klipy") + QString::fromLatin1(QUrl::toPercentEncoding(m_apiKey))
              + QStringLiteral("/gifs/") + path);
     QUrlQuery q;
     q.addQueryItem(QStringLiteral("page"), QStringLiteral("1"));
@@ -173,7 +172,7 @@ void GifStore::request(const QString& path, const QString& query) {
 
 void GifStore::triggerShare(const QString& slug) {
     if (m_apiKey.isEmpty() || slug.isEmpty()) return;
-    QUrl url(kApiBase + QString::fromLatin1(QUrl::toPercentEncoding(m_apiKey))
+    QUrl url(apiUrl("host.klipy") + QString::fromLatin1(QUrl::toPercentEncoding(m_apiKey))
              + QStringLiteral("/gifs/share/") + QString::fromLatin1(QUrl::toPercentEncoding(slug)));
     QJsonObject body{{QStringLiteral("customer_id"), customerId()}};
     if (!m_query.isEmpty()) body.insert(QStringLiteral("q"), m_query);

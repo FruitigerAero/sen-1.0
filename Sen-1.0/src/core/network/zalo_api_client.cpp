@@ -26,9 +26,6 @@ constexpr auto kGenAttr = QNetworkRequest::Attribute(QNetworkRequest::User + 2);
 constexpr int kTransferTimeoutMs = 45000;
 constexpr int kLongPollTimeoutMs = 180000;
 
-const QString kRefererPc = apiUrl("url.id.referer.pc");
-const QString kRefererChat = apiUrl("url.id.referer.chat");
-
 void applyIdHeaders(QNetworkRequest& req, const QString& referer, bool navigate = false) {
     req.setHeader(QNetworkRequest::UserAgentHeader, ZaloSession::kDefaultUserAgent);
     req.setRawHeader("Accept", navigate ? "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" : "*/*");
@@ -124,7 +121,7 @@ void ZaloApiClient::pollWaitingScan() {
     if (!m_isPollingScan || m_qrCode.isEmpty()) return;
     postIdForm(apiUrl("url.id.qr.waitingScan"),
                {{"code", m_qrCode}, {"continue", apiUrl("host.chat")}, {"v", m_qrVersion}},
-               "qr_step5_waiting_scan", kRefererChat);
+               "qr_step5_waiting_scan", apiUrl("url.id.referer.chat"));
 }
 
 void ZaloApiClient::pollWaitingConfirm() {
@@ -132,12 +129,12 @@ void ZaloApiClient::pollWaitingConfirm() {
     postIdForm(apiUrl("url.id.qr.waitingConfirm"),
                {{"code", m_qrCode}, {"gToken", ""}, {"gAction", "CONFIRM_QR"},
                 {"continue", apiUrl("host.chat")}, {"v", m_qrVersion}},
-               "qr_step6_waiting_confirm", kRefererChat);
+               "qr_step6_waiting_confirm", apiUrl("url.id.referer.chat"));
 }
 
 void ZaloApiClient::checkSession() {
     QNetworkRequest req(QUrl(apiUrl("url.id.checkSession")));
-    applyIdHeaders(req, kRefererChat, true);
+    applyIdHeaders(req, apiUrl("url.id.referer.chat"), true);
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     req.setAttribute(kTagAttr, "qr_step7_check_session");
     req.setAttribute(kGenAttr, m_qrGeneration);
@@ -252,20 +249,20 @@ void ZaloApiClient::onReplyFinished(QNetworkReply* reply) {
         }
         m_qrVersion = match.captured(1);
         postIdForm(apiUrl("url.id.loginInfo"),
-                   {{"continue", apiUrl("url.zalo.pc")}, {"v", m_qrVersion}}, "qr_step2_login_info", kRefererPc);
+                   {{"continue", apiUrl("url.zalo.pc")}, {"v", m_qrVersion}}, "qr_step2_login_info", apiUrl("url.id.referer.pc"));
         return;
     }
 
     if (tag == "qr_step2_login_info") {
         postIdForm(apiUrl("url.id.verifyClient"),
                    {{"type", "device"}, {"continue", apiUrl("url.zalo.pc")}, {"v", m_qrVersion}},
-                   "qr_step3_verify_client", kRefererPc);
+                   "qr_step3_verify_client", apiUrl("url.id.referer.pc"));
         return;
     }
 
     if (tag == "qr_step3_verify_client") {
         postIdForm(apiUrl("url.id.qr.generate"),
-                   {{"continue", apiUrl("url.zalo.pc")}, {"v", m_qrVersion}}, "qr_step4_generate", kRefererPc);
+                   {{"continue", apiUrl("url.zalo.pc")}, {"v", m_qrVersion}}, "qr_step4_generate", apiUrl("url.id.referer.pc"));
         return;
     }
 
