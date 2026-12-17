@@ -19,20 +19,19 @@ namespace {
 
 constexpr int kDbusTimeoutMs = 1500;
 constexpr auto kApplication = "Sen";
-constexpr auto kPurpose = "sync_v2_identity";
 const QString kKWalletFolder = QStringLiteral("Sen");
 
 bool serviceRegistered(const QDBusConnection& bus, const QString& service) {
     return bus.isConnected() && bus.interface() && bus.interface()->isServiceRegistered(service).value();
 }
 
-QMap<QString, QString> secretAttributes(const QString& account) {
+QMap<QString, QString> secretAttributes(const QString& account, const QString& purpose) {
     return {{QStringLiteral("application"), QString::fromLatin1(kApplication)},
-            {QStringLiteral("purpose"), QString::fromLatin1(kPurpose)},
+            {QStringLiteral("purpose"), purpose},
             {QStringLiteral("account"), account}};
 }
 
-QByteArray secretServiceRead(const QString& account) {
+QByteArray secretServiceRead(const QString& account, const QString& purpose) {
     const QString service = QStringLiteral("org.freedesktop.secrets");
     const QDBusConnection bus = QDBusConnection::sessionBus();
     if (!serviceRegistered(bus, service)) return {};
@@ -45,7 +44,7 @@ QByteArray secretServiceRead(const QString& account) {
     if (opened.type() != QDBusMessage::ReplyMessage || opened.arguments().size() < 2) return {};
     const QDBusObjectPath session = qdbus_cast<QDBusObjectPath>(opened.arguments().at(1));
     QByteArray value;
-    const QMap<QString, QString> attributes = secretAttributes(account);
+    const QMap<QString, QString> attributes = secretAttributes(account, purpose);
     const QDBusMessage found = secrets.call(QStringLiteral("SearchItems"), QVariant::fromValue(attributes));
     if (found.type() == QDBusMessage::ReplyMessage && !found.arguments().isEmpty()) {
         const auto unlocked = qdbus_cast<QList<QDBusObjectPath>>(found.arguments().at(0));
@@ -75,7 +74,7 @@ QByteArray secretServiceRead(const QString& account) {
     return value;
 }
 
-bool secretServiceWrite(const QString& account, const QByteArray& value) {
+bool secretServiceWrite(const QString& account, const QByteArray& value, const QString& purpose) {
     const QString service = QStringLiteral("org.freedesktop.secrets");
     const QDBusConnection bus = QDBusConnection::sessionBus();
     if (!serviceRegistered(bus, service)) return false;
@@ -97,9 +96,9 @@ bool secretServiceWrite(const QString& account, const QByteArray& value) {
     QDBusInterface collection(service, collectionPath, QStringLiteral("org.freedesktop.Secret.Collection"), bus);
     collection.setTimeout(kDbusTimeoutMs);
     QVariantMap properties;
-    properties.insert(QStringLiteral("org.freedesktop.Secret.Item.Label"), QStringLiteral("Sen sync identity"));
+    properties.insert(QStringLiteral("org.freedesktop.Secret.Item.Label"), QStringLiteral("Sen secret"));
     properties.insert(QStringLiteral("org.freedesktop.Secret.Item.Attributes"),
-                      QVariant::fromValue(secretAttributes(account)));
+                      QVariant::fromValue(secretAttributes(account, purpose)));
     QDBusArgument secret;
     secret.beginStructure();
     secret << session << QByteArray() << value << QStringLiteral("text/plain");
@@ -118,11 +117,11 @@ bool secretServiceWrite(const QString& account, const QByteArray& value) {
     return ok;
 }
 
-QString kwalletKey(const QString& account) {
-    return QStringLiteral("sync_v2_identity/") + account;
+QString kwalletKey(const QString& account, const QString& purpose) {
+    return purpose + QLatin1Char('/') + account;
 }
 
-QByteArray kwalletRead(const QString& account) {
+QByteArray kwalletRead(const QString& account, const QString& purpose) {
     const QDBusConnection bus = QDBusConnection::sessionBus();
     const QString appId = QString::fromLatin1(kApplication);
     for (const auto& [service, path] : {std::pair{"org.kde.kwalletd6", "/modules/kwalletd6"},
@@ -138,14 +137,14 @@ QByteArray kwalletRead(const QString& account) {
                                                    qlonglong(0), appId);
         if (!handle.isValid() || handle.value() < 0) continue;
         const QDBusReply<QString> password = wallet.call(QStringLiteral("readPassword"), handle.value(),
-                                                         kKWalletFolder, kwalletKey(account), appId);
+                                                         kKWalletFolder, kwalletKey(account, purpose), appId);
         wallet.call(QDBus::NoBlock, QStringLiteral("close"), handle.value(), false, appId);
         if (password.isValid() && !password.value().isEmpty()) return password.value().toUtf8();
     }
     return {};
 }
 
-bool kwalletWrite(const QString& account, const QByteArray& value) {
+bool kwalletWrite(const QString& account, const QByteArray& value, const QString& purpose) {
     const QDBusConnection bus = QDBusConnection::sessionBus();
     const QString appId = QString::fromLatin1(kApplication);
     for (const auto& [service, path] : {std::pair{"org.kde.kwalletd6", "/modules/kwalletd6"},
@@ -166,7 +165,7 @@ bool kwalletWrite(const QString& account, const QByteArray& value) {
             wallet.call(QStringLiteral("createFolder"), handle.value(), kKWalletFolder, appId);
         }
         const QDBusReply<int> wrote = wallet.call(QStringLiteral("writePassword"), handle.value(),
-                                                  kKWalletFolder, kwalletKey(account),
+                                                  kKWalletFolder, kwalletKey(account, purpose),
                                                   QString::fromLatin1(value.toHex()), appId);
         wallet.call(QDBus::NoBlock, QStringLiteral("close"), handle.value(), false, appId);
         if (wrote.isValid() && wrote.value() == 0) return true;
@@ -176,16 +175,16 @@ bool kwalletWrite(const QString& account, const QByteArray& value) {
 
 }
 
-QByteArray SecretStore::read(const QString& account) {
-    QByteArray hex = secretServiceRead(account);
-    if (hex.trimmed().isEmpty()) hex = kwalletRead(account);
+QByteArray SecretStore::read(const QString& account, const QString& purpose) {
+    QByteArray hex = secretServiceRead(account, purpose);
+    if (hex.trimmed().isEmpty()) hex = kwalletRead(account, purpose);
     return QByteArray::fromHex(hex.trimmed());
 }
 
-bool SecretStore::write(const QString& account, const QByteArray& value) {
+bool SecretStore::write(const QString& account, const QByteArray& value, const QString& purpose) {
     if (value.isEmpty()) return false;
     const QByteArray hex = value.toHex();
-    return secretServiceWrite(account, hex) || kwalletWrite(account, hex);
+    return secretServiceWrite(account, hex, purpose) || kwalletWrite(account, hex, purpose);
 }
 
 }

@@ -1,13 +1,23 @@
 #include "message_scheduler.h"
 
 #include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileDevice>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QPointer>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QTimer>
 #include <QVariantMap>
+
+#include <openssl/evp.h>
+#include <openssl/rand.h>
+
+#include "core/platform/secret_store.h"
 
 namespace Sen::Core::Network {
 
@@ -16,8 +26,100 @@ namespace {
 constexpr int kCheckIntervalMs = 15000;
 constexpr qint64 kMinLeadMs = 30000;
 constexpr qint64 kSendTimeoutMs = 60000;
+constexpr auto kEncPrefix = "enc:v1:";
 
 QString settingsKey(const QString& uid) { return QStringLiteral("scheduler/") + uid; }
+
+QByteArray fallbackKeyPath() {
+    return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+        .filePath(QStringLiteral("scheduler.key")).toUtf8();
+}
+
+QByteArray readKeyFile(const QString& path) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) return {};
+    const QByteArray key = file.readAll();
+    return key.size() == 32 ? key : QByteArray();
+}
+
+QByteArray schedulerKey() {
+    static QByteArray cached;
+    if (!cached.isEmpty()) return cached;
+    const QString purpose = QStringLiteral("scheduled_messages");
+    const QString account = QStringLiteral("settings-key");
+    cached = Platform::SecretStore::read(account, purpose);
+    if (cached.size() == 32) return cached;
+    const QString path = QString::fromUtf8(fallbackKeyPath());
+    cached = readKeyFile(path);
+    if (cached.size() == 32) return cached;
+    QByteArray key(32, Qt::Uninitialized);
+    if (RAND_bytes(reinterpret_cast<unsigned char*>(key.data()), key.size()) != 1) return {};
+    if (!Platform::SecretStore::write(account, key, purpose)) {
+        QDir().mkpath(QFileInfo(path).absolutePath());
+        QFile file(path);
+        if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) return {};
+        file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+        if (file.write(key) != key.size()) return {};
+    }
+    cached = key;
+    return cached;
+}
+
+QString encryptPayload(const QByteArray& plain) {
+    const QByteArray key = schedulerKey();
+    if (key.size() != 32) return {};
+    unsigned char iv[12];
+    if (RAND_bytes(iv, sizeof(iv)) != 1) return {};
+    EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
+    if (!ctx) return {};
+    QByteArray cipher(plain.size() + 16, Qt::Uninitialized);
+    int outLen = 0;
+    bool ok = EVP_EncryptInit_ex(ctx, EVP_aes_256_gcm(), nullptr, nullptr, nullptr) == 1
+              && EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_IVLEN, sizeof(iv), nullptr) == 1
+              && EVP_EncryptInit_ex(ctx, nullptr, nullptr,
+                                    reinterpret_cast<const unsigned char*>(key.constData()), iv) == 1
+              && EVP_EncryptUpdate(ctx, reinterpret_cast<unsigned char*>(cipher.data()), &outLen,
+                                   reinterpret_cast<const unsigned char*>(plain.constData()), plain.size()) == 1;
+    int finalLen = 0;
+    if (ok) ok = EVP_EncryptFinal_ex(ctx, reinterpret_cast<unsigned char*>(cipher.data()) + outLen, &finalLen) == 1;
+    unsigned char tag[16];
+    if (ok) ok = EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_GET_TAG, sizeof(tag), tag) == 1;
+    EVP_CIPHER_CTX_free(ctx);
+    if (!ok) return {};
+    QByteArray blob(reinterpret_cast<const char*>(iv), sizeof(iv));
+    blob.append(reinterpret_cast<const char*>(tag), sizeof(tag));
+    blob.append(cipher.constData(), outLen + finalLen);
+    return QString::fromLatin1(kEncPrefix) + QString::fromLatin1(blob.toBase64());
+}
+
+QByteArray decryptPayload(const QString& stored) {
+    QString b64 = stored;
+    if (b64.startsWith(QLatin1String(kEncPrefix))) b64 = b64.mid(int(qstrlen(kEncPrefix)));
+    const QByteArray blob = QByteArray::fromBase64(b64.toLatin1());
+    if (blob.size() < 28) return {};
+    const QByteArray key = schedulerKey();
+    if (key.size() != 32) return {};
+    const unsigned char* iv = reinterpret_cast<const unsigned char*>(blob.constData());
+    const unsigned char* tag = reinterpret_cast<const unsigned char*>(blob.constData() + 12);
+    const unsigned char* cipher = reinterpret_cast<const unsigned char*>(blob.constData() + 28);
+    const int cipherLen = blob.size() - 28;
+    EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
+    if (!ctx) return {};
+    QByteArray plain(cipherLen + 16, Qt::Uninitialized);
+    int outLen = 0;
+    bool ok = EVP_DecryptInit_ex(ctx, EVP_aes_256_gcm(), nullptr, nullptr, nullptr) == 1
+              && EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_IVLEN, 12, nullptr) == 1
+              && EVP_DecryptInit_ex(ctx, nullptr, nullptr,
+                                    reinterpret_cast<const unsigned char*>(key.constData()), iv) == 1
+              && EVP_DecryptUpdate(ctx, reinterpret_cast<unsigned char*>(plain.data()), &outLen, cipher, cipherLen) == 1;
+    if (ok) ok = EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_TAG, 16, const_cast<unsigned char*>(tag)) == 1;
+    int finalLen = 0;
+    if (ok) ok = EVP_DecryptFinal_ex(ctx, reinterpret_cast<unsigned char*>(plain.data()) + outLen, &finalLen) == 1;
+    EVP_CIPHER_CTX_free(ctx);
+    if (!ok) return {};
+    plain.resize(outLen + finalLen);
+    return plain;
+}
 
 }
 
@@ -46,8 +148,11 @@ void MessageScheduler::setAccount(const QString& uid) {
     m_uid = uid;
     m_entries.clear();
     if (!m_uid.isEmpty()) {
-        QSettings settings("Sen", "SenApp");
-        const QJsonArray arr = QJsonDocument::fromJson(settings.value(settingsKey(m_uid)).toString().toUtf8()).array();
+        QSettings settings;
+        const QString stored = settings.value(settingsKey(m_uid)).toString();
+        const bool legacyPlaintext = !stored.isEmpty() && !stored.startsWith(QLatin1String(kEncPrefix));
+        const QByteArray json = legacyPlaintext ? stored.toUtf8() : decryptPayload(stored);
+        const QJsonArray arr = QJsonDocument::fromJson(json).array();
         for (const QJsonValue& v : arr) {
             const QJsonObject o = v.toObject();
             Entry e;
@@ -60,6 +165,7 @@ void MessageScheduler::setAccount(const QString& uid) {
             if (e.state == QLatin1String("sending")) e.sendingSince = QDateTime::currentMSecsSinceEpoch();
             if (!e.id.isEmpty() && !e.convId.isEmpty() && !e.text.isEmpty()) m_entries.append(e);
         }
+        if (legacyPlaintext) save();
     }
     updateTimer();
     emit changed();
@@ -189,8 +295,9 @@ void MessageScheduler::save() const {
         arr.append(QJsonObject{{"id", e.id}, {"convId", e.convId}, {"isGroup", e.isGroup}, {"text", e.text},
                                {"sendAt", e.sendAt}, {"state", e.state}});
     }
-    QSettings settings("Sen", "SenApp");
-    settings.setValue(settingsKey(m_uid), QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact)));
+    QSettings settings;
+    const QString payload = encryptPayload(QJsonDocument(arr).toJson(QJsonDocument::Compact));
+    if (!payload.isEmpty()) settings.setValue(settingsKey(m_uid), payload);
 }
 
 }
