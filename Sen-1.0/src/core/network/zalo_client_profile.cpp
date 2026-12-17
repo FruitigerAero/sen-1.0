@@ -1,6 +1,8 @@
 #include "api_config.h"
 #include "zalo_client_internal.h"
 
+#include <QTemporaryFile>
+
 namespace Sen::Core::Network {
 
 using namespace Detail;
@@ -1582,7 +1584,10 @@ void ZaloClient::installAvailableUpdate() {
     QString downloadDir = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
     if (downloadDir.isEmpty()) downloadDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
     QDir().mkpath(downloadDir);
-    const QString destPath = downloadDir + QLatin1Char('/') + QFileInfo(m_updateAssetName).fileName();
+    const QFileInfo assetInfo(m_updateAssetName);
+    const QString tempTemplate = downloadDir + QLatin1Char('/') + assetInfo.completeBaseName()
+        + QStringLiteral(".XXXXXX")
+        + (assetInfo.suffix().isEmpty() ? QString() : QLatin1Char('.') + assetInfo.suffix());
 
     m_updatingApp = true;
     m_updateInstalledRestartRequired = false;
@@ -1592,14 +1597,16 @@ void ZaloClient::installAvailableUpdate() {
     emit updateCheckChanged();
 
     QNetworkAccessManager* nam = ensureUpdateNam();
-    auto* outFile = new QFile(destPath + QStringLiteral(".part"), this);
-    if (!outFile->open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+    auto* outFile = new QTemporaryFile(tempTemplate, this);
+    outFile->setAutoRemove(false);
+    if (!outFile->open()) {
         outFile->deleteLater();
         m_updatingApp = false;
         m_updateState = UpdateCheckState::DownloadFailed;
         emit updateCheckChanged();
         return;
     }
+    const QString destPath = outFile->fileName();
 
     QNetworkRequest req((QUrl(m_updateAssetUrl)));
     req.setTransferTimeout(120000);
@@ -1648,15 +1655,6 @@ void ZaloClient::installAvailableUpdate() {
             return;
         }
 
-        QFile::remove(destPath);
-        if (!outFile->rename(destPath)) {
-            outFile->remove();
-            outFile->deleteLater();
-            guard->m_updatingApp = false;
-            guard->m_updateState = UpdateCheckState::DownloadFailed;
-            emit guard->updateCheckChanged();
-            return;
-        }
         outFile->deleteLater();
 
         auto applyPackage = [guard, destPath, kind, appImageTarget](const QString& expectedHash) {
@@ -1673,9 +1671,9 @@ void ZaloClient::installAvailableUpdate() {
                 }
                 guard->m_updateState = UpdateCheckState::Installing;
                 emit guard->updateCheckChanged();
-                QThreadPool::globalInstance()->start([guard, appImageTarget, destPath]() {
+                QThreadPool::globalInstance()->start([guard, appImageTarget, destPath, expectedHash]() {
                     QString replaceErr;
-                    const bool replaced = Platform::replaceAppImageFile(appImageTarget, destPath, &replaceErr);
+                    const bool replaced = Platform::replaceAppImageFile(appImageTarget, destPath, expectedHash, &replaceErr);
                     if (replaced) QFile::remove(destPath);
                     if (!guard) return;
                     QMetaObject::invokeMethod(guard, [guard, replaced, destPath]() {

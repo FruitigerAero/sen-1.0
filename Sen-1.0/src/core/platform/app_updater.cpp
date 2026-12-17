@@ -15,7 +15,10 @@
 
 #include <cerrno>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace Sen::Core::Platform {
 
@@ -194,47 +197,52 @@ bool verifyFileSha256(const QString& filePath, const QString& expectedHex) {
     return QString::fromLatin1(hash.result().toHex()).compare(expectedHex, Qt::CaseInsensitive) == 0;
 }
 
-bool replaceAppImageFile(const QString& targetPath, const QString& downloadedPath, QString* errorOut) {
+bool replaceAppImageFile(const QString& targetPath, const QString& downloadedPath,
+                         const QString& expectedHash, QString* errorOut) {
+    if (expectedHash.size() != 64) {
+        if (errorOut) *errorOut = QStringLiteral("invalid expected hash");
+        return false;
+    }
     const QFileInfo targetInfo(targetPath);
-    const QString stagedPath = targetPath + QStringLiteral(".new");
-    QFile::remove(stagedPath);
+    QByteArray stagedBytes = QFile::encodeName(targetPath + QStringLiteral(".XXXXXX"));
+    int fd = ::mkstemp(stagedBytes.data());
+    if (fd < 0) {
+        if (errorOut) *errorOut = QString::fromLocal8Bit(std::strerror(errno));
+        return false;
+    }
+    auto cleanup = [&](const QString& message) {
+        if (fd >= 0) ::close(fd);
+        ::unlink(stagedBytes.constData());
+        if (errorOut) *errorOut = message;
+        return false;
+    };
 
     QFile src(downloadedPath);
-    if (!src.open(QIODevice::ReadOnly)) {
-        if (errorOut) *errorOut = src.errorString();
-        return false;
-    }
-    QFile dst(stagedPath);
-    if (!dst.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        if (errorOut) *errorOut = dst.errorString();
-        return false;
-    }
+    if (!src.open(QIODevice::ReadOnly)) return cleanup(src.errorString());
 
+    QCryptographicHash hash(QCryptographicHash::Sha256);
     QByteArray buf;
     buf.resize(65536);
     while (!src.atEnd()) {
         const qint64 n = src.read(buf.data(), buf.size());
-        if (n < 0) {
-            if (errorOut) *errorOut = src.errorString();
-            dst.close();
-            QFile::remove(stagedPath);
-            return false;
-        }
-        if (n > 0 && dst.write(buf.constData(), n) != n) {
-            if (errorOut) *errorOut = dst.errorString();
-            dst.close();
-            QFile::remove(stagedPath);
-            return false;
+        if (n < 0) return cleanup(src.errorString());
+        if (n == 0) continue;
+        hash.addData(QByteArrayView(buf.constData(), n));
+        qint64 written = 0;
+        while (written < n) {
+            const ssize_t w = ::write(fd, buf.constData() + written, size_t(n - written));
+            if (w < 0) {
+                if (errno == EINTR) continue;
+                return cleanup(QString::fromLocal8Bit(std::strerror(errno)));
+            }
+            written += w;
         }
     }
-    if (!dst.flush() || dst.error() != QFileDevice::NoError) {
-        if (errorOut) *errorOut = dst.errorString();
-        dst.close();
-        QFile::remove(stagedPath);
-        return false;
-    }
-    dst.close();
     src.close();
+
+    const QString actualHash = QString::fromLatin1(hash.result().toHex());
+    if (actualHash.compare(expectedHash, Qt::CaseInsensitive) != 0)
+        return cleanup(QStringLiteral("hash mismatch"));
 
     QFileDevice::Permissions perms = targetInfo.exists()
         ? targetInfo.permissions()
@@ -242,14 +250,28 @@ bool replaceAppImageFile(const QString& targetPath, const QString& downloadedPat
            | QFileDevice::ReadGroup | QFileDevice::ExeGroup
            | QFileDevice::ReadOther | QFileDevice::ExeOther);
     perms |= QFileDevice::ExeOwner | QFileDevice::ReadOwner | QFileDevice::WriteOwner;
-    QFile::setPermissions(stagedPath, perms);
-
-    if (std::rename(QFile::encodeName(stagedPath).constData(),
-                    QFile::encodeName(targetPath).constData()) != 0) {
-        if (errorOut) *errorOut = QString::fromLocal8Bit(std::strerror(errno));
-        QFile::remove(stagedPath);
-        return false;
+    mode_t mode = 0;
+    if (perms & QFileDevice::ReadOwner) mode |= S_IRUSR;
+    if (perms & QFileDevice::WriteOwner) mode |= S_IWUSR;
+    if (perms & QFileDevice::ExeOwner) mode |= S_IXUSR;
+    if (perms & QFileDevice::ReadGroup) mode |= S_IRGRP;
+    if (perms & QFileDevice::WriteGroup) mode |= S_IWGRP;
+    if (perms & QFileDevice::ExeGroup) mode |= S_IXGRP;
+    if (perms & QFileDevice::ReadOther) mode |= S_IROTH;
+    if (perms & QFileDevice::WriteOther) mode |= S_IWOTH;
+    if (perms & QFileDevice::ExeOther) mode |= S_IXOTH;
+    if (::fchmod(fd, mode) != 0)
+        return cleanup(QString::fromLocal8Bit(std::strerror(errno)));
+    if (::fsync(fd) != 0)
+        return cleanup(QString::fromLocal8Bit(std::strerror(errno)));
+    if (::close(fd) != 0) {
+        fd = -1;
+        return cleanup(QString::fromLocal8Bit(std::strerror(errno)));
     }
+    fd = -1;
+
+    if (::rename(stagedBytes.constData(), QFile::encodeName(targetPath).constData()) != 0)
+        return cleanup(QString::fromLocal8Bit(std::strerror(errno)));
     return true;
 }
 

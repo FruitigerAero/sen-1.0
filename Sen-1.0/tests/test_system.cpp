@@ -6703,11 +6703,30 @@ private slots:
         QCOMPARE(parseSha256ForFile(sums, QStringLiteral("Sen-1.2.5-x86_64.AppImage")), expectedHex);
         QVERIFY(verifyFileSha256(newPath, expectedHex));
         QVERIFY(!verifyFileSha256(newPath, QString(64, QLatin1Char('0'))));
-        QVERIFY(replaceAppImageFile(targetPath, newPath));
+        QVERIFY(!replaceAppImageFile(targetPath, newPath, QString(64, QLatin1Char('0'))));
+        {
+            QFile f(targetPath);
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            QCOMPARE(f.readAll(), QByteArray("old"));
+        }
+        const QString victimPath = dir.filePath(QStringLiteral("victim"));
+        {
+            QFile f(victimPath);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("victim");
+        }
+        const QString predictableStage = targetPath + QStringLiteral(".new");
+        QVERIFY(QFile::link(victimPath, predictableStage));
+        QVERIFY(replaceAppImageFile(targetPath, newPath, expectedHex));
         {
             QFile f(targetPath);
             QVERIFY(f.open(QIODevice::ReadOnly));
             QCOMPARE(f.readAll(), newBytes);
+        }
+        {
+            QFile f(victimPath);
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            QCOMPARE(f.readAll(), QByteArray("victim"));
         }
     }
 
