@@ -34,7 +34,7 @@ ThemeManager::ThemeManager(QObject* parent)
     QObject::connect(this, &QObject::destroyed, [](QObject* gone) {
         if (static_cast<QObject*>(s_instance) == gone) s_instance = nullptr;
     });
-    QSettings settings("Sen", "SenApp");
+    QSettings settings;
     m_themeMode = settings.value("appearance/themeMode", 2).toInt();
     m_materialIcons = settings.value("appearance/materialIcons", true).toBool();
     m_materialShapes = settings.value("appearance/materialShapes", true).toBool();
@@ -70,7 +70,7 @@ ThemeManager::ThemeManager(QObject* parent)
 void ThemeManager::setThemeMode(int mode) {
     m_themeMode = mode;
     m_m3CacheValid = false;
-    QSettings settings("Sen", "SenApp");
+    QSettings settings;
     settings.setValue("appearance/themeMode", m_themeMode);
     emit themeModeChanged(m_themeMode);
 
@@ -101,14 +101,14 @@ void ThemeManager::setDarkMode(bool dark) {
 void ThemeManager::setMaterialIcons(bool on) {
     if (m_materialIcons == on) return;
     m_materialIcons = on;
-    QSettings("Sen", "SenApp").setValue("appearance/materialIcons", on);
+    QSettings().setValue("appearance/materialIcons", on);
     emit materialStyleChanged();
 }
 
 void ThemeManager::setMaterialShapes(bool on) {
     if (m_materialShapes == on) return;
     m_materialShapes = on;
-    QSettings("Sen", "SenApp").setValue("appearance/materialShapes", on);
+    QSettings().setValue("appearance/materialShapes", on);
     emit materialStyleChanged();
 }
 
@@ -148,7 +148,7 @@ QStringList ThemeManager::availableFontFamilies() const {
 void ThemeManager::setUserFontFamily(const QString& family) {
     const QString name = installedFamilyName(family);
     if (name.isEmpty()) return;
-    QSettings("Sen", "SenApp").setValue("appearance/fontFamily", name);
+    QSettings().setValue("appearance/fontFamily", name);
     applyDetectedFont(name);
     resetUiFontFamilyCache();
     emit uiFontFamilyChanged();
@@ -284,7 +284,7 @@ QString ThemeManager::uiFontFamily() {
     if (!family.isEmpty()) return family;
     // A user-chosen system font wins; Google Sans is the default.
     const QString chosen = installedFamilyName(
-        QSettings("Sen", "SenApp").value("appearance/fontFamily").toString());
+        QSettings().value("appearance/fontFamily").toString());
     if (!chosen.isEmpty() && isUsableUiFamily(chosen)) {
         family = chosen;
         return family;
@@ -970,7 +970,7 @@ void ThemeManager::detectSystemAccentColor() {
             detectedAccent = portalAccentFromVariant(reply.value().variant());
         }
         if (detectedAccent.isValid()) {
-            QSettings("Sen", "SenApp").setValue("appearance/cachedAccentColor", detectedAccent.name());
+            QSettings().setValue("appearance/cachedAccentColor", detectedAccent.name());
             self->applySystemAccentColor(detectedAccent);
         } else {
             self->applySystemAccentColor(QColor());
@@ -996,7 +996,7 @@ void ThemeManager::detectKdeTheme() {
     if (viewMuted.isValid()) m_systemPalette.setColor(QPalette::PlaceholderText, viewMuted);
     if (known) {
         m_systemIsDark = dark;
-        QSettings("Sen", "SenApp").setValue("appearance/cachedSystemDark", m_systemIsDark);
+        QSettings().setValue("appearance/cachedSystemDark", m_systemIsDark);
         if (m_themeMode >= 2) setDarkMode(m_systemIsDark);
     }
     if (m_themeMode >= 2) {
@@ -1007,7 +1007,7 @@ void ThemeManager::detectKdeTheme() {
 
 void ThemeManager::applyPortalDarkMode(bool dark) {
     m_systemIsDark = dark;
-    QSettings("Sen", "SenApp").setValue("appearance/cachedSystemDark", m_systemIsDark);
+    QSettings().setValue("appearance/cachedSystemDark", m_systemIsDark);
     if (m_themeMode >= 2) setDarkMode(m_systemIsDark);
 }
 
@@ -1130,7 +1130,7 @@ QString readKdeFontSpec() {
 }
 
 QString userFontChoice() {
-    return QSettings("Sen", "SenApp").value("appearance/fontFamily").toString();
+    return QSettings().value("appearance/fontFamily").toString();
 }
 
 QString pickUiFont(const QStringList& specs) {
@@ -1150,7 +1150,7 @@ QString ThemeManager::resolveFontSpecForTesting(const QString& spec) {
 
 void ThemeManager::applyDetectedFont(const QString& family) {
     if (family.isEmpty()) return;
-    QSettings settings("Sen", "SenApp");
+    QSettings settings;
     if (isUsableUiFamily(family)) settings.setValue("appearance/cachedDesktopFont", family);
     else settings.remove("appearance/cachedDesktopFont");
     setSystemFontFamily(family);
@@ -1208,7 +1208,7 @@ void ThemeManager::onPortalSettingChanged(const QString& ns, const QString& key,
         if (raw.isValid()) {
             const QColor detectedAccent = portalAccentFromVariant(raw);
             if (detectedAccent.isValid()) {
-                QSettings("Sen", "SenApp").setValue("appearance/cachedAccentColor", detectedAccent.name());
+                QSettings().setValue("appearance/cachedAccentColor", detectedAccent.name());
                 applySystemAccentColor(detectedAccent);
                 return;
             }

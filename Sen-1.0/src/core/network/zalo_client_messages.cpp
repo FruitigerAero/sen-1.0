@@ -1889,7 +1889,7 @@ void ZaloClient::markThreadReadOnly(const QString& id, const QString& reason, qi
 void ZaloClient::loadReadOnlyThreads() {
     m_readOnlyThreads.clear();
     if (m_myUid.isEmpty()) return;
-    QSettings settings("Sen", "SenApp");
+    QSettings settings;
     const QVariantMap map = settings.value(QStringLiteral("readonlyThreads/") + m_myUid).toMap();
     for (auto it = map.cbegin(); it != map.cend(); ++it) m_readOnlyThreads.insert(it.key(), it.value().toString());
     m_strangerLocks.clear();
@@ -1903,7 +1903,7 @@ void ZaloClient::saveReadOnlyThreads() const {
     if (m_myUid.isEmpty()) return;
     QVariantMap map;
     for (auto it = m_readOnlyThreads.cbegin(); it != m_readOnlyThreads.cend(); ++it) map.insert(it.key(), it.value());
-    QSettings settings("Sen", "SenApp");
+    QSettings settings;
     settings.setValue(QStringLiteral("readonlyThreads/") + m_myUid, map);
 }
 
@@ -1928,7 +1928,7 @@ void ZaloClient::saveStrangerLocks() const {
     if (m_myUid.isEmpty()) return;
     QVariantMap map;
     for (auto it = m_strangerLocks.cbegin(); it != m_strangerLocks.cend(); ++it) map.insert(it.key(), it.value());
-    QSettings settings("Sen", "SenApp");
+    QSettings settings;
     settings.setValue(QStringLiteral("strangerLocks/") + m_myUid, map);
 }
 

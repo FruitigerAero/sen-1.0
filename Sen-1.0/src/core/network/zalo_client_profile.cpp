@@ -2702,7 +2702,7 @@ void ZaloClient::printMedia(const QString& url) {
 }
 
 QVariantMap ZaloClient::windowGeometry() const {
-    QSettings settings("Sen", "SenApp");
+    QSettings settings;
     const bool hasPos = settings.contains(QStringLiteral("window/x"))
                         && settings.contains(QStringLiteral("window/y"));
     int x = settings.value(QStringLiteral("window/x"), -1).toInt();
@@ -2749,7 +2749,7 @@ QVariantMap ZaloClient::windowGeometry() const {
 }
 
 void ZaloClient::saveWindowGeometry(int x, int y, int width, int height, bool maximized) {
-    QSettings settings("Sen", "SenApp");
+    QSettings settings;
     if (!maximized && width > 0 && height > 0) {
         settings.setValue(QStringLiteral("window/x"), x);
         settings.setValue(QStringLiteral("window/y"), y);

@@ -22,15 +22,15 @@ class TestE2E : public QObject {
 private slots:
     void initTestCase() {
         QCoreApplication::setOrganizationName("Sen");
-        QCoreApplication::setApplicationName("SenApp");
-        QSettings settings("Sen", "SenApp");
+        QCoreApplication::setApplicationName("Sen");
+        QSettings settings;
         settings.setValue("auth/isLoggedIn", false);
         settings.setValue("auth/userName", "");
         settings.setValue("auth/userPhone", "");
     }
 
     void cleanupTestCase() {
-        QSettings settings("Sen", "SenApp");
+        QSettings settings;
         settings.setValue("auth/isLoggedIn", false);
         settings.setValue("auth/userName", "");
         settings.setValue("auth/userPhone", "");

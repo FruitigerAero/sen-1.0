@@ -112,8 +112,8 @@ class TestSystem : public QObject {
 private slots:
     void initTestCase() {
         QCoreApplication::setOrganizationName("Sen");
-        QCoreApplication::setApplicationName("SenApp");
-        QSettings settings("Sen", "SenApp");
+        QCoreApplication::setApplicationName("Sen");
+        QSettings settings;
         settings.setValue("auth/isLoggedIn", false);
         settings.setValue("auth/userName", "");
         settings.setValue("auth/userPhone", "");
@@ -298,7 +298,7 @@ private slots:
         QCOMPARE(resolved, fallback);
         QVERIFY(!ThemeManager::isEmojiOrSymbolFamily(resolved));
 
-        QSettings settings("Sen", "SenApp");
+        QSettings settings;
         const QVariant savedDesktop = settings.value("appearance/cachedDesktopFont");
         settings.setValue("appearance/cachedSystemFont", emojiFamily.isEmpty() ? QStringLiteral("Sen Color Emoji") : emojiFamily);
         settings.setValue("appearance/cachedDesktopFont", emojiFamily.isEmpty() ? QStringLiteral("Sen Color Emoji") : emojiFamily);
@@ -413,7 +413,7 @@ private slots:
     }
 
     void cleanupTestCase() {
-        QSettings settings("Sen", "SenApp");
+        QSettings settings;
         settings.setValue("auth/isLoggedIn", false);
         settings.setValue("auth/userName", "");
         settings.setValue("auth/userPhone", "");
@@ -488,7 +488,7 @@ private slots:
         QCOMPARE(window->close(), true);
         zaloClient->setTrayAvailableForTesting(-1);
         zaloClient->setCloseToTray(prevCloseToTray);
-        QSettings("Sen", "SenApp").remove(QStringLiteral("settings/closeToTray"));
+        QSettings().remove(QStringLiteral("settings/closeToTray"));
     }
 
     void testConversationSearchFeature() {
@@ -2186,7 +2186,7 @@ private slots:
     void testRenderGuardRemembersVulkanFailure() {
         namespace RG = Sen::Core::Platform::RenderGuard;
         using RP = Sen::Core::Platform::RenderProfile;
-        QSettings s("Sen", "SenApp");
+        QSettings s;
         s.remove("render/vulkanBroken");
         RG::markAttempt(RP::Backend::Vulkan);
         RG::markFirstFrame();
@@ -2209,7 +2209,7 @@ private slots:
     void testRenderGuardFallsBackToSoftware() {
         namespace RG = Sen::Core::Platform::RenderGuard;
         using RP = Sen::Core::Platform::RenderProfile;
-        QSettings s("Sen", "SenApp");
+        QSettings s;
         for (const char* k : {"render/guardVersion", "render/hardwareAcceleration", "render/hardwareFailed",
                               "render/vulkanBroken", "render/pending"}) s.remove(k);
         s.setValue("render/guardVersion", 2);
@@ -4743,7 +4743,7 @@ private slots:
 
     void testChatBackgroundModes() {
         {
-            QSettings settings("Sen", "SenApp");
+            QSettings settings;
             settings.remove("settings/chatBackgroundMode");
             settings.remove("settings/chatBackgroundImage");
             settings.remove("settings/useAvatarAsChatBackground");
@@ -4809,18 +4809,18 @@ private slots:
         QCOMPARE(client.currentConversationBackground(), QString());
 
         {
-            QSettings legacySettings("Sen", "SenApp");
+            QSettings legacySettings;
             legacySettings.setValue("settings/useAvatarAsChatBackground", true);
             legacySettings.setValue("settings/chatBackgroundMode", "none");
         }
         {
             ZaloClient clientNone;
             QCOMPARE(clientNone.chatBackgroundMode(), QString("none"));
-            QSettings legacySettings("Sen", "SenApp");
+            QSettings legacySettings;
             QVERIFY(!legacySettings.contains("settings/useAvatarAsChatBackground"));
         }
 
-        QSettings settings("Sen", "SenApp");
+        QSettings settings;
         settings.remove("settings/chatBackgroundMode");
         settings.remove("settings/chatBackgroundImage");
         settings.remove("settings/useAvatarAsChatBackground");
@@ -6575,7 +6575,7 @@ private slots:
     }
 
     void testUiFeatureSettingsAndKikiFallback() {
-        QSettings settings("Sen", "SenApp");
+        QSettings settings;
         settings.remove("settings/showBusinessButton");
         settings.remove("settings/showKikiButton");
         settings.remove("render/hardwareAcceleration");
@@ -6731,7 +6731,7 @@ private slots:
     }
 
     void testSettingsRoundTripAndUrlPolicy() {
-        QSettings settings(QStringLiteral("Sen"), QStringLiteral("SenApp"));
+        QSettings settings;
         settings.remove(QStringLiteral("settings/showBusinessButton"));
         settings.remove(QStringLiteral("settings/showKikiButton"));
         settings.remove(QStringLiteral("settings/showLabelFolders"));
@@ -7250,7 +7250,7 @@ private slots:
         calls->hangup();
         client.setTrayAvailableForTesting(-1);
         client.setCloseToTray(prevCloseToTray);
-        QSettings("Sen", "SenApp").remove(QStringLiteral("settings/closeToTray"));
+        QSettings().remove(QStringLiteral("settings/closeToTray"));
         calls->selectAudioDevice(QStringLiteral("mic"), QString());
         calls->selectAudioDevice(QStringLiteral("speaker"), QString());
 
@@ -7997,7 +7997,7 @@ private slots:
         }
 
         {
-            QSettings s(QStringLiteral("Sen"), QStringLiteral("SenApp"));
+            QSettings s;
             s.setValue(QStringLiteral("window/x"), -50000);
             s.setValue(QStringLiteral("window/y"), -50000);
             s.setValue(QStringLiteral("window/width"), 99999);

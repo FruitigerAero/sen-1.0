@@ -50,7 +50,7 @@ QString randomToken() {
 
 CallBridge::CallBridge(Network::ZaloSession* session, QObject* parent)
     : QObject(parent), m_session(session) {
-    QSettings settings(QStringLiteral("Sen"), QStringLiteral("SenApp"));
+    QSettings settings;
     m_selectedMicId = settings.value(QStringLiteral("call/micDevice")).toString();
     m_selectedSpeakerId = settings.value(QStringLiteral("call/speakerDevice")).toString();
     m_selectedCameraId = settings.value(QStringLiteral("call/cameraDevice")).toString();
@@ -1190,7 +1190,7 @@ QVariantList CallBridge::cameraDevices() const {
 
 void CallBridge::selectAudioDevice(const QString& kind, const QString& id) {
     if (kind != QLatin1String("mic") && kind != QLatin1String("speaker")) return;
-    QSettings settings(QStringLiteral("Sen"), QStringLiteral("SenApp"));
+    QSettings settings;
     if (kind == QLatin1String("mic")) {
         m_selectedMicId = id;
         settings.setValue(QStringLiteral("call/micDevice"), id);
@@ -1204,7 +1204,7 @@ void CallBridge::selectAudioDevice(const QString& kind, const QString& id) {
 
 void CallBridge::selectCameraDevice(const QString& id) {
     m_selectedCameraId = id;
-    QSettings settings(QStringLiteral("Sen"), QStringLiteral("SenApp"));
+    QSettings settings;
     settings.setValue(QStringLiteral("call/cameraDevice"), id);
     emit devicesChanged();
     if (m_cameraSender) m_cameraSender->setPreferredCameraId(id);

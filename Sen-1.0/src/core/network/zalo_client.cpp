@@ -617,7 +617,7 @@ void ZaloClient::setSyncing(bool syncing) {
 }
 
 void ZaloClient::loadSession() {
-    QSettings settings("Sen", "SenApp");
+    QSettings settings;
     m_userName = settings.value("auth/userName", "").toString();
     m_userPhone = settings.value("auth/userPhone", "").toString();
     m_userAvatar = settings.value("auth/userAvatar", "").toString();
@@ -675,7 +675,7 @@ void ZaloClient::loadSession() {
 }
 
 void ZaloClient::saveSession() {
-    QSettings settings("Sen", "SenApp");
+    QSettings settings;
     settings.setValue("auth/isLoggedIn", m_isLoggedIn);
     settings.setValue("auth/userName", m_userName);
     settings.setValue("auth/userPhone", m_userPhone);

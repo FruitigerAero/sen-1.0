@@ -1267,7 +1267,7 @@ void ZaloClient::markHiddenUnread(qint64 ts) {
 
 void ZaloClient::dismissHiddenUnread() {
     m_hiddenDismissedAt = QDateTime::currentMSecsSinceEpoch();
-    QSettings settings("Sen", "SenApp");
+    QSettings settings;
     settings.setValue("settings/hiddenUnreadDismissedAt", m_hiddenDismissedAt);
     if (!m_hiddenUnread) return;
     m_hiddenUnread = false;

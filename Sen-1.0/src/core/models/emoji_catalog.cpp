@@ -1126,14 +1126,14 @@ QString EmojiCatalog::currentCategoryNameEn() const {
 void EmojiCatalog::ensureRecentLoaded() const {
     if (m_recentLoaded) return;
     m_recentLoaded = true;
-    m_recent = QSettings(QStringLiteral("Sen"), QStringLiteral("SenApp"))
+    m_recent = QSettings()
                    .value(QStringLiteral("emoji/recent"))
                    .toStringList();
     if (m_recent.size() > kMaxRecent) m_recent = m_recent.mid(0, kMaxRecent);
 }
 
 void EmojiCatalog::saveRecent() const {
-    QSettings settings(QStringLiteral("Sen"), QStringLiteral("SenApp"));
+    QSettings settings;
     settings.setValue(QStringLiteral("emoji/recent"), m_recent);
     settings.sync();
 }

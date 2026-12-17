@@ -224,7 +224,7 @@ SystemTrayController::SystemTrayController(QObject* parent)
         if (static_cast<QObject*>(s_instance) == gone) s_instance = nullptr;
     });
     setupMenu();
-    m_enabled = QSettings("Sen", "SenApp").value("settings/trayEnabled", true).toBool();
+    m_enabled = QSettings().value("settings/trayEnabled", true).toBool();
     m_badgeImage = createBadgeImage(0, false);
     retranslate();
     if (m_enabled) setupDbus();
@@ -260,7 +260,7 @@ void SystemTrayController::shutdown() {
 void SystemTrayController::setEnabled(bool on) {
     if (m_enabled == on) return;
     m_enabled = on;
-    QSettings("Sen", "SenApp").setValue("settings/trayEnabled", on);
+    QSettings().setValue("settings/trayEnabled", on);
     if (on) setupDbus();
     else shutdown();
     emit enabledChanged();

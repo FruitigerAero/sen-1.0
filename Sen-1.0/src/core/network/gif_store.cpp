@@ -33,14 +33,14 @@ QString pickGifUrl(const QJsonObject& file, const QStringList& sizes) {
 } // namespace
 
 GifStore::GifStore(QObject* parent) : QObject(parent) {
-    m_apiKey = QSettings("Sen", "SenApp").value("integrations/klipyApiKey").toString().trimmed();
+    m_apiKey = QSettings().value("integrations/klipyApiKey").toString().trimmed();
 }
 
 void GifStore::setApiKey(const QString& key) {
     const QString trimmed = key.trimmed();
     if (m_apiKey == trimmed) return;
     m_apiKey = trimmed;
-    QSettings("Sen", "SenApp").setValue("integrations/klipyApiKey", trimmed);
+    QSettings().setValue("integrations/klipyApiKey", trimmed);
     emit apiKeyChanged();
     if (trimmed.isEmpty()) {
         m_results.clear();
@@ -65,7 +65,7 @@ void GifStore::fail(const QString& message) {
 }
 
 QString GifStore::customerId() {
-    QSettings settings("Sen", "SenApp");
+    QSettings settings;
     QString id = settings.value("integrations/klipyCustomerId").toString().trimmed();
     if (id.isEmpty()) {
         id = QUuid::createUuid().toString(QUuid::WithoutBraces);

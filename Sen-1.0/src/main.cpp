@@ -17,6 +17,7 @@
 #include <QImageReader>
 #include <QProcess>
 #include <QStandardPaths>
+#include <QSettings>
 #include <QSet>
 #include <iostream>
 #include <cstdlib>
@@ -348,6 +349,21 @@ void configureBundledQtEnv() {
     }
 }
 
+void migrateLegacySettings() {
+    QSettings legacy(QStringLiteral("Sen"), QStringLiteral("SenApp"));
+    if (!QFileInfo::exists(legacy.fileName())) return;
+    QSettings current;
+    if (current.fileName() == legacy.fileName()) return;
+    const QStringList keys = legacy.allKeys();
+    for (const QString& key : keys) {
+        if (!current.contains(key)) current.setValue(key, legacy.value(key));
+    }
+    current.sync();
+    legacy.clear();
+    legacy.sync();
+    QFile::remove(legacy.fileName());
+}
+
 int main(int argc, char* argv[]) {
 #ifdef __GLIBC__
     mallopt(M_ARENA_MAX, 2);
@@ -362,6 +378,7 @@ int main(int argc, char* argv[]) {
     configureBundledQtEnv();
     QCoreApplication::setOrganizationName("Sen");
     QCoreApplication::setApplicationName("Sen");
+    migrateLegacySettings();
 
     // The app was renamed from "Sen" to "Sen"; carry the old data folder
     // over once so sessions, messages and caches keep working.
@@ -444,8 +461,6 @@ int main(int argc, char* argv[]) {
                   << " QT_IM_MODULE: " << qEnvironmentVariable("QT_IM_MODULE").toStdString()
                   << " XMODIFIERS: " << qEnvironmentVariable("XMODIFIERS").toStdString() << std::endl;
     }
-    app.setApplicationName("Sen");
-    app.setOrganizationName("Sen");
     app.setApplicationVersion(QStringLiteral(SEN_APP_VERSION));
     app.setFont(QFont(Sen::Core::Platform::ThemeManager::uiFontFamily()));
     app.setDesktopFileName(QFile::exists(QStringLiteral("/.flatpak-info"))

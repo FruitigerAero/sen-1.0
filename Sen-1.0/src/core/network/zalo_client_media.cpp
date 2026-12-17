@@ -178,7 +178,7 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
     }
     const QString key = QStringLiteral("downloadIndex/")
                         + QString::fromLatin1(QCryptographicHash::hash(url.toUtf8(), QCryptographicHash::Md5).toHex());
-    const QString known = QSettings("Sen", "SenApp").value(key).toString();
+    const QString known = QSettings().value(key).toString();
     if (!known.isEmpty() && QFileInfo::exists(known)) {
         openLocalFile(known);
         return;
@@ -204,7 +204,7 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
             emit notice(L("Tải tệp thất bại", "Download failed") + " (" + friendlyError(error) + ")");
             return;
         }
-        QSettings("Sen", "SenApp").setValue(key, path);
+        QSettings().setValue(key, path);
         emit notice(L("Đã tải về ", "Downloaded to ") + path);
         openLocalFile(path);
     });
