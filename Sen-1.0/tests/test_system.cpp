@@ -1687,6 +1687,53 @@ private slots:
         QCOMPARE(store.isOfflineActive(), false);
     }
 
+    void testOfflineStoreFailureInjection() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        {
+            ZaloOfflineStore store;
+            QSignalSpy stateSpy(&store, &ZaloOfflineStore::databaseStateChanged);
+            QVERIFY(!store.initializeDatabase(dir.path()));
+            QVERIFY(store.isDegraded());
+            QVERIFY(!store.databaseError().isEmpty());
+            QVERIFY(store.initializeDatabase(dir.filePath(QStringLiteral("recovered.db"))));
+            QVERIFY(!store.isDegraded());
+            QVERIFY(store.databaseError().isEmpty());
+            QCOMPARE(stateSpy.count(), 2);
+        }
+        const QString dbPath = dir.filePath(QStringLiteral("rollback.db"));
+        ZaloOfflineStore store;
+        QVERIFY(store.initializeDatabase(dbPath));
+        ConversationItem conv;
+        conv.id = QStringLiteral("c-rollback");
+        conv.name = QStringLiteral("Rollback Fixture");
+        QVERIFY(store.saveConversation(conv));
+        MessageItem msg;
+        msg.id = QStringLiteral("m-rollback");
+        msg.senderName = QStringLiteral("Fixture");
+        msg.text = QStringLiteral("keep me");
+        msg.messageType = QStringLiteral("text");
+        QVERIFY(store.saveMessage(conv.id, msg));
+        {
+            QSqlDatabase raw = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"),
+                                                         QStringLiteral("offline_failure_inject"));
+            raw.setDatabaseName(dbPath);
+            QVERIFY(raw.open());
+            QSqlQuery q(raw);
+            QVERIFY(q.exec(QStringLiteral("DROP TABLE reaction_events;")));
+            raw.close();
+        }
+        QSqlDatabase::removeDatabase(QStringLiteral("offline_failure_inject"));
+        QSignalSpy stateSpy(&store, &ZaloOfflineStore::databaseStateChanged);
+        QVERIFY(!store.deleteConversation(conv.id));
+        QVERIFY(stateSpy.count() >= 1);
+        QVERIFY(!store.databaseError().isEmpty());
+        QCOMPARE(store.loadMessages(conv.id).size(), 1);
+        QVERIFY(!store.loadConversations().isEmpty());
+        QVERIFY(!store.deleteMessage(QStringLiteral("m-rollback")));
+        QCOMPARE(store.loadMessages(conv.id).size(), 1);
+    }
+
     void testOfflineCacheTimelineAndOwner() {
         {
             ZaloOfflineStore store;
@@ -5339,6 +5386,97 @@ private slots:
         }
     }
 
+    void testMessageSchedulerOverdueBatchSequencing() {
+        using Sen::Core::Network::MessageScheduler;
+        const QString uid = QStringLiteral("u-sched-batch");
+        QSettings settings;
+        settings.remove(QStringLiteral("scheduler/") + uid);
+        MessageScheduler scheduler;
+        scheduler.setAccount(uid);
+        scheduler.setReadyCheck([] { return true; });
+        QStringList sent;
+        std::function<void(bool, const QString&)> pendingDone;
+        scheduler.setSender([&](const QString& convId, bool, const QString& text,
+                                std::function<void(bool, const QString&)> done) {
+            sent << convId + QLatin1Char(':') + text;
+            pendingDone = std::move(done);
+        });
+        const qint64 base = QDateTime::currentMSecsSinceEpoch() + 600000;
+        QVERIFY(scheduler.schedule(QStringLiteral("c1"), false, QStringLiteral("third"), base + 2000));
+        QVERIFY(scheduler.schedule(QStringLiteral("c2"), false, QStringLiteral("first"), base));
+        QVERIFY(scheduler.schedule(QStringLiteral("c1"), false, QStringLiteral("second"), base + 1000));
+        const qint64 wake = base + 5000;
+        scheduler.runDue(wake);
+        QCOMPARE(sent, QStringList{QStringLiteral("c2:first")});
+        scheduler.runDue(wake);
+        QCOMPARE(sent.size(), 1);
+        QVERIFY(pendingDone);
+        pendingDone(true, QString());
+        pendingDone = {};
+        scheduler.runDue(wake);
+        QCOMPARE(sent, (QStringList{QStringLiteral("c2:first"), QStringLiteral("c1:second")}));
+        QVERIFY(pendingDone);
+        pendingDone(true, QString());
+        pendingDone = {};
+        scheduler.runDue(wake);
+        QCOMPARE(sent, (QStringList{QStringLiteral("c2:first"), QStringLiteral("c1:second"),
+                                    QStringLiteral("c1:third")}));
+        QVERIFY(pendingDone);
+        pendingDone(true, QString());
+        QCOMPARE(scheduler.entriesFor(QStringLiteral("c1")).size(), 0);
+        QCOMPARE(scheduler.entriesFor(QStringLiteral("c2")).size(), 0);
+        settings.remove(QStringLiteral("scheduler/") + uid);
+    }
+
+    void testMessageSchedulerEncryptsPayloadAndMigratesPlaintext() {
+        using Sen::Core::Network::MessageScheduler;
+        const QString uid = QStringLiteral("u-sched-enc");
+        const QString secret = QStringLiteral("private scheduled body 42");
+        QSettings settings;
+        settings.remove(QStringLiteral("scheduler/") + uid);
+        const qint64 at = QDateTime::currentMSecsSinceEpoch() + 600000;
+        {
+            MessageScheduler scheduler;
+            scheduler.setAccount(uid);
+            QVERIFY(scheduler.schedule(QStringLiteral("c-secret"), false, secret, at));
+            settings.sync();
+            const QString stored = settings.value(QStringLiteral("scheduler/") + uid).toString();
+            QVERIFY(stored.startsWith(QStringLiteral("enc:v1:")));
+            QVERIFY(!stored.contains(secret));
+            QFile conf(settings.fileName());
+            if (conf.open(QIODevice::ReadOnly)) {
+                const QByteArray bytes = conf.readAll();
+                QVERIFY(!bytes.contains(secret.toUtf8()));
+            }
+        }
+        {
+            MessageScheduler reloaded;
+            reloaded.setAccount(uid);
+            QCOMPARE(reloaded.entriesFor(QStringLiteral("c-secret")).first().toMap().value(QStringLiteral("text")).toString(),
+                     secret);
+            reloaded.clear();
+        }
+        // Older plaintext entries are encrypted in place on load.
+        const QByteArray legacy = QJsonDocument(QJsonArray{QJsonObject{
+            {QStringLiteral("id"), QStringLiteral("legacy-1")},
+            {QStringLiteral("convId"), QStringLiteral("c-legacy")},
+            {QStringLiteral("isGroup"), false},
+            {QStringLiteral("text"), QStringLiteral("legacy secret")},
+            {QStringLiteral("sendAt"), at},
+            {QStringLiteral("state"), QStringLiteral("pending")}}}).toJson(QJsonDocument::Compact);
+        settings.setValue(QStringLiteral("scheduler/") + uid, QString::fromUtf8(legacy));
+        settings.sync();
+        MessageScheduler migrated;
+        migrated.setAccount(uid);
+        const QString stored = settings.value(QStringLiteral("scheduler/") + uid).toString();
+        QVERIFY(stored.startsWith(QStringLiteral("enc:v1:")));
+        QVERIFY(!stored.contains(QStringLiteral("legacy secret")));
+        QCOMPARE(migrated.entriesFor(QStringLiteral("c-legacy")).first().toMap().value(QStringLiteral("text")).toString(),
+                 QStringLiteral("legacy secret"));
+        migrated.clear();
+        settings.remove(QStringLiteral("scheduler/") + uid);
+    }
+
     void reactionSnapshotShapes_data() {
         QTest::addColumn<QString>("json");
         QTest::addColumn<QString>("expected");
@@ -6760,6 +6898,105 @@ private slots:
             reader.openExternalUrl(QStringLiteral("javascript:alert(1)"));
             reader.openExternalUrl(QStringLiteral("file:///etc/passwd"));
             QCOMPARE(noticeSpy.count(), 2);
+        }
+    }
+
+    void testProductionSettingsFileAndRoundTrip() {
+        QCOMPARE(QCoreApplication::organizationName(), QStringLiteral("Sen"));
+        QCOMPARE(QCoreApplication::applicationName(), QStringLiteral("Sen"));
+        QSettings settings;
+        const QFileInfo info(settings.fileName());
+        QCOMPARE(info.fileName(), QStringLiteral("Sen.conf"));
+        QCOMPARE(info.dir().dirName(), QStringLiteral("Sen"));
+        settings.remove(QStringLiteral("settings/showBusinessButton"));
+        {
+            Sen::Core::Network::ZaloClient writer;
+            writer.setShowBusinessButton(true);
+        }
+        settings.sync();
+        QVERIFY(settings.contains(QStringLiteral("settings/showBusinessButton")));
+        QCOMPARE(settings.value(QStringLiteral("settings/showBusinessButton")).toBool(), true);
+    }
+
+    void testLinkScanRoutingSpy() {
+        Sen::Core::Network::ZaloClient client;
+        QStringList scanned;
+        client.setScanUrlForTesting([&scanned](const QString& url) { scanned << url; });
+        QSignalSpy appLink(&client, &Sen::Core::Network::ZaloClient::appOnlyLinkRequested);
+        client.openLink(QStringLiteral("https://example.com/fixture?a=1"), QString(), QString());
+        client.openLink(QStringLiteral("https://zalo.me/v/video/1000000000000000001"), QStringLiteral("Fixture"), QString());
+        QCOMPARE(scanned, QStringList{QStringLiteral("https://example.com/fixture?a=1")});
+        QCOMPARE(appLink.count(), 1);
+    }
+
+    void testReleasePackagingNamesConsistent() {
+        const QString root = QStringLiteral(SEN_SOURCE_DIR);
+        auto readText = [&](const QString& relative) {
+            QFile file(QDir(root).filePath(relative));
+            if (!file.open(QIODevice::ReadOnly)) return QByteArray();
+            return file.readAll();
+        };
+        const QByteArray cmake = readText(QStringLiteral("CMakeLists.txt"));
+        QVERIFY(!cmake.isEmpty());
+        const QRegularExpression versionRe(QStringLiteral("project\\(sen VERSION ([0-9.]+)"));
+        const QRegularExpressionMatch match = versionRe.match(QString::fromUtf8(cmake));
+        QVERIFY(match.hasMatch());
+        const QString version = match.captured(1);
+        QCOMPARE(version, QString::fromLatin1(SEN_APP_VERSION));
+
+        const QString readme = QString::fromUtf8(readText(QStringLiteral("README.md")));
+        QVERIFY(readme.contains(QStringLiteral("Sen-") + version + QStringLiteral("-${ARCH}.AppImage")));
+        QVERIFY(!readme.contains(QStringLiteral("1.3.2")));
+        const QString appimageScript = QString::fromUtf8(readText(QStringLiteral("packaging/appimage/build-appimage.sh")));
+        QVERIFY(appimageScript.contains(QStringLiteral("dist/Sen-$VERSION-$TOOL_ARCH.AppImage")));
+        QVERIFY(QString::fromUtf8(readText(QStringLiteral("scripts/install-user.sh")))
+                    .contains(QStringLiteral("dist/Sen-*-x86_64.AppImage")));
+
+        const QString ci = QString::fromUtf8(readText(QStringLiteral("../.github/workflows/ci.yml")));
+        QVERIFY(ci.contains(QStringLiteral("gh-releases-zsync|cpfriend1721994|sen|latest|Sen-*-${TARGET_ARCH}.AppImage.zsync")));
+        QVERIFY(!ci.contains(QStringLiteral("cpfriend1721994|zalos")));
+        QVERIFY(ci.contains(QStringLiteral("Sen-*-AppDir.tar.gz")));
+        QVERIFY(ci.contains(QStringLiteral("Sen-*.AppImage")));
+
+        const QString snap = QString::fromUtf8(readText(QStringLiteral("snap/snapcraft.yaml")));
+        QVERIFY(snap.contains(QStringLiteral("name: sen")));
+        QVERIFY(snap.contains(QStringLiteral("common-id: io.github.cpfriend1721994.sen")));
+        QVERIFY(!snap.contains(QStringLiteral("zalos")));
+
+        const QJsonObject api = QJsonDocument::fromJson(readText(QStringLiteral("assets/config/api.json"))).object();
+        QCOMPARE(api.value(QStringLiteral("values")).toObject().value(QStringLiteral("host.github")).toString(),
+                 QStringLiteral("https://api.github.com/repos/cpfriend1721994/sen/"));
+        const QString meta = QString::fromUtf8(readText(QStringLiteral("assets/metainfo/io.github.cpfriend1721994.sen.metainfo.xml")));
+        QVERIFY(meta.contains(QStringLiteral("<id>io.github.cpfriend1721994.sen</id>")));
+        QVERIFY(meta.contains(QStringLiteral("<release version=\"") + version + QStringLiteral("\"")));
+        QVERIFY(QString::fromUtf8(readText(QStringLiteral("assets/sen.desktop")))
+                    .contains(QStringLiteral("Exec=sen %u")));
+    }
+
+    void testComposeGuiPathsAndMounts() {
+        QFile file(QDir(QStringLiteral(SEN_SOURCE_DIR)).filePath(QStringLiteral("docker-compose.yml")));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const QString compose = QString::fromUtf8(file.readAll());
+        QVERIFY(!compose.contains(QStringLiteral("/workspace/build/zalos")));
+        QVERIFY(compose.contains(QStringLiteral("/workspace/build/sen --test-gui")));
+        QVERIFY(!compose.contains(QStringLiteral("dist/Zalos-")));
+        QVERIFY(compose.contains(QStringLiteral("dist/Sen-*.AppImage")));
+        const QRegularExpression serviceRe(QStringLiteral("(?m)^  ([a-z0-9-]+):\\s*$"));
+        QRegularExpressionMatchIterator it = serviceRe.globalMatch(compose);
+        QVector<QPair<QString, int>> services;
+        while (it.hasNext()) {
+            const auto m = it.next();
+            services.append({m.captured(1), int(m.capturedStart())});
+        }
+        QVERIFY(!services.isEmpty());
+        for (int i = 0; i < services.size(); ++i) {
+            const int start = services[i].second;
+            const int end = i + 1 < services.size() ? services[i + 1].second : compose.size();
+            const QString block = compose.mid(start, end - start);
+            if (!block.contains(QStringLiteral("cmake")) && !block.contains(QStringLiteral("build-appimage.sh")))
+                continue;
+            QVERIFY2(block.contains(QStringLiteral("../chatplus-rust:/chatplus-rust:z")),
+                     qPrintable(QStringLiteral("compose service missing Rust mount: ") + services[i].first));
         }
     }
 

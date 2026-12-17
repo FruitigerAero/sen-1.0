@@ -1869,6 +1869,12 @@ void ZaloClient::refreshLinkedDevices() {
 void ZaloClient::scanAndOpenUrl(const QString& url) {
     const QString trimmed = url.trimmed();
     if (trimmed.isEmpty()) return;
+#ifdef SEN_TESTING
+    if (m_scanUrlForTesting) {
+        m_scanUrlForTesting(trimmed);
+        return;
+    }
+#endif
     if (!m_isLoggedIn || !m_apiClient->session()) {
         openExternalUrl(trimmed);
         return;

@@ -609,6 +609,7 @@ public:
 
 #ifdef SEN_TESTING
     bool openLocalFileForTesting(const QString& path) { return openLocalFile(path); }
+    void setScanUrlForTesting(std::function<void(const QString&)> cb) { m_scanUrlForTesting = std::move(cb); }
     void applyAliasesForTesting(const QHash<QString, QString>& aliases) { applyAliases(aliases); }
     void applyGroupInfoForTesting(const QJsonObject& gridInfoMap) { applyGroupInfo(gridInfoMap); }
     Models::MessageItem toMessageItemForTesting(const QJsonObject& msg, bool isGroup) const {
@@ -1362,6 +1363,9 @@ private:
     QTimer* m_userLookupTimer{nullptr};
 
     bool m_isLoggedIn{false};
+#ifdef SEN_TESTING
+    std::function<void(const QString&)> m_scanUrlForTesting;
+#endif
     bool m_isLoggingIn{false};
     bool m_hasLoginError{false};
     bool m_isOfflineMode{false};
