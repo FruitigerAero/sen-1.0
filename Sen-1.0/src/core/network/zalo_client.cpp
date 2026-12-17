@@ -1532,7 +1532,7 @@ void ZaloClient::openLink(const QString& url, const QString& title, const QStrin
         emit appOnlyLinkRequested(url, title, thumb);
         return;
     }
-    openExternalUrl(url);
+    scanAndOpenUrl(url);
 }
 
 QString ZaloClient::linkifyText(const QString& text) const {

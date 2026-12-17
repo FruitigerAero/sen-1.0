@@ -1385,7 +1385,7 @@ Item {
                                 }
 
                                 TapHandler {
-                                    onTapped: if (msgRow.href.length > 0) ZaloClient.openExternalUrl(msgRow.href)
+                                    onTapped: if (msgRow.href.length > 0) ZaloClient.openLink(msgRow.href)
                                 }
                                 HoverHandler { cursorShape: msgRow.href.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
                             }
@@ -1515,7 +1515,7 @@ Item {
                                     const uid = link.substring(14);
                                     if (uid !== "-1") ZaloClient.viewProfile(uid);
                                 } else {
-                                    ZaloClient.scanAndOpenUrl(link);
+                                    ZaloClient.openLink(link);
                                 }
                             }
                             HoverHandler { cursorShape: msgText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.IBeamCursor }

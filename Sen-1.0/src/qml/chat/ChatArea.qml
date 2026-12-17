@@ -2987,7 +2987,7 @@ Rectangle {
                             cursorShape: pinDetailImage.status === Image.Loading ? Qt.BusyCursor : Qt.PointingHandCursor
                             onClicked: {
                                 if (pinDetailPopup.imageShown)
-                                    ZaloClient.openExternalUrl(pinDetailPopup.href.length > 0 ? pinDetailPopup.href : pinDetailPopup.image);
+                                    ZaloClient.openLink(pinDetailPopup.href.length > 0 ? pinDetailPopup.href : pinDetailPopup.image);
                                 else if (pinDetailImage.status !== Image.Loading)
                                     for (let i = 0; i < pinDetailPopup.images.length; ++i) ZaloClient.retryMedia(pinDetailPopup.images[i]);
                             }
@@ -3036,7 +3036,7 @@ Rectangle {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: ZaloClient.openExternalUrl(pinDetailPopup.href)
+                            onClicked: ZaloClient.openLink(pinDetailPopup.href)
                         }
                     }
                     Text {
