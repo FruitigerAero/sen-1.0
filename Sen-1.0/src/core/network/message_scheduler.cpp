@@ -227,45 +227,57 @@ QVariantList MessageScheduler::entriesFor(const QString& convId) const {
 }
 
 void MessageScheduler::runDue(qint64 nowMs) {
-    bool timedOut = false;
-    for (auto& e : m_entries) {
-        if (e.state == QLatin1String("sending") && e.sendingSince > 0 && nowMs - e.sendingSince >= kSendTimeoutMs) {
-            e.state = QStringLiteral("failed");
-            timedOut = true;
+    if (m_runningDue) {
+        m_runDueAgain = true;
+        return;
+    }
+    m_runningDue = true;
+    do {
+        m_runDueAgain = false;
+        bool timedOut = false;
+        for (auto& e : m_entries) {
+            if (e.state == QLatin1String("sending") && e.sendingSince > 0 && nowMs - e.sendingSince >= kSendTimeoutMs) {
+                e.state = QStringLiteral("failed");
+                timedOut = true;
+            }
         }
-    }
-    if (timedOut) {
+        if (timedOut) {
+            save();
+            emit sendFailed(QString());
+            emit changed();
+        }
+        bool sendingInFlight = false;
+        for (const auto& e : m_entries) {
+            if (e.state == QLatin1String("sending")) {
+                sendingInFlight = true;
+                break;
+            }
+        }
+        if (sendingInFlight || !m_sender || (m_ready && !m_ready())) {
+            updateTimer();
+            break;
+        }
+        int dueIndex = -1;
+        for (int i = 0; i < m_entries.size(); ++i) {
+            const auto& e = m_entries[i];
+            if (e.state != QLatin1String("pending") || e.sendAt > nowMs) continue;
+            if (dueIndex < 0 || e.sendAt < m_entries[dueIndex].sendAt) dueIndex = i;
+        }
+        if (dueIndex < 0) {
+            updateTimer();
+            break;
+        }
+        auto& entry = m_entries[dueIndex];
+        entry.state = QStringLiteral("sending");
+        entry.sendingSince = nowMs;
+        const QString id = entry.id;
+        const QString convId = entry.convId;
+        const bool isGroup = entry.isGroup;
+        const QString text = entry.text;
         save();
-        emit sendFailed(QString());
         emit changed();
-    }
-    if (!m_sender || (m_ready && !m_ready())) {
-        updateTimer();
-        return;
-    }
-    struct DueItem {
-        QString id;
-        QString convId;
-        bool isGroup{false};
-        QString text;
-    };
-    QVector<DueItem> due;
-    for (auto& e : m_entries) {
-        if (e.state != "pending" || e.sendAt > nowMs) continue;
-        e.state = QStringLiteral("sending");
-        e.sendingSince = nowMs;
-        due.append({e.id, e.convId, e.isGroup, e.text});
-    }
-    if (due.isEmpty()) {
-        updateTimer();
-        return;
-    }
-    save();
-    QPointer<MessageScheduler> self(this);
-    for (const auto& item : due) {
-        if (!self) return;
-        const QString id = item.id;
-        m_sender(item.convId, item.isGroup, item.text, [self, id](bool ok, const QString& error) {
+        QPointer<MessageScheduler> self(this);
+        m_sender(convId, isGroup, text, [self, id](bool ok, const QString& error) {
             if (!self) return;
             for (auto& entry : self->m_entries) {
                 if (entry.id != id) continue;
@@ -280,11 +292,10 @@ void MessageScheduler::runDue(qint64 nowMs) {
             }
             self->updateTimer();
             emit self->changed();
+            self->runDue(QDateTime::currentMSecsSinceEpoch());
         });
-    }
-    if (!self) return;
-    updateTimer();
-    emit changed();
+    } while (m_runDueAgain);
+    m_runningDue = false;
 }
 
 void MessageScheduler::save() const {

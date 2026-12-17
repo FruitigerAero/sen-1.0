@@ -52,6 +52,8 @@ private:
     QTimer* m_timer{nullptr};
     std::function<bool()> m_ready;
     int m_seq{0};
+    bool m_runningDue{false};
+    bool m_runDueAgain{false};
 };
 
 }
