@@ -79,14 +79,24 @@ void ZaloSession::sendAttachment(const QString& threadId, bool isGroup, const QS
     }
     const UploadKind kind = isImage ? UploadKind::Photo : (isVideo ? UploadKind::Video : UploadKind::File);
     if (isVideo) {
-        int vw = 0, vh = 0;
-        qint64 durationMs = 0;
-        Sen::Core::Media::MediaUtils::videoInfo(filePath, &vw, &vh, &durationMs);
+        const QString fileName = info.fileName();
         const QString thumbPath = QDir(QDir::tempPath()).filePath(
             QStringLiteral("chatplus-vthumb-%1.png").arg(QDateTime::currentMSecsSinceEpoch()));
-        Sen::Core::Media::MediaUtils::extractVideoThumbnail(filePath, thumbPath, 1000);
-        uploadChunks(threadId, isGroup, filePath, info.fileName(), kind,
-                     vw > 0 ? vw : 1280, vh > 0 ? vh : 720, caption, cb, sendClientId, ttl, durationMs, thumbPath);
+        QPointer<ZaloSession> self(this);
+        Sen::Core::Media::MediaUtils::videoInfoAsync(
+            filePath, [self, threadId, isGroup, filePath, fileName, caption, cb, sendClientId, ttl, thumbPath](
+                          bool, int vw, int vh, qint64 durationMs) {
+                if (!self) return;
+                Sen::Core::Media::MediaUtils::extractVideoThumbnailAsync(
+                    filePath, thumbPath, 1000,
+                    [self, threadId, isGroup, filePath, fileName, caption, cb, sendClientId, ttl, vw, vh,
+                     durationMs, thumbPath](bool) {
+                        if (!self) return;
+                        self->uploadChunks(threadId, isGroup, filePath, fileName, UploadKind::Video,
+                                           vw > 0 ? vw : 1280, vh > 0 ? vh : 720, caption, cb, sendClientId,
+                                           ttl, durationMs, thumbPath);
+                    });
+            });
         return;
     }
     uploadChunks(threadId, isGroup, filePath, info.fileName(), kind,

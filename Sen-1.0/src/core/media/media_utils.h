@@ -3,6 +3,7 @@
 #include <QString>
 #include <QStringList>
 #include <QByteArray>
+#include <functional>
 
 namespace Sen::Core::Media {
 
@@ -13,10 +14,14 @@ public:
     static QByteArray generateThumbnailBuffer(const QByteArray& inputBuffer, int width, int height, int quality = 85);
 
     static bool extractVideoThumbnail(const QString& videoPath, const QString& outputPath, qint64 timeOffsetMs = 1000);
+    static void extractVideoThumbnailAsync(const QString& videoPath, const QString& outputPath,
+                                           qint64 timeOffsetMs, std::function<void(bool ok)> done);
 
     // Reads width/height/duration (ms) with ffprobe.  Returns false when the
     // probe fails, leaving the outputs untouched so callers can fall back.
     static bool videoInfo(const QString& videoPath, int* width, int* height, qint64* durationMs);
+    static void videoInfoAsync(const QString& videoPath,
+                               std::function<void(bool ok, int width, int height, qint64 durationMs)> done);
 
     // Re-encode/copy a video with playback settings baked in.  tempo changes
     // both streams; pitchRatio (2^(semitones/12)) shifts audio using rubberband.

@@ -26,7 +26,7 @@ public:
     QString directory() const;
 
     Q_INVOKABLE void refresh();
-    Q_INVOKABLE bool addFromFile(const QString& filePath, const QString& name = QString());
+    Q_INVOKABLE void addFromFile(const QString& filePath, const QString& name = QString());
     Q_INVOKABLE bool remove(const QString& id);
 
     // Used by ZaloClient when sending; returns an empty map when unknown.
@@ -34,13 +34,13 @@ public:
 
 signals:
     void changed();
+    void imported();
     void importFailed(const QString& reason);
 
 private:
     void load();
     void save() const;
     QString indexFile() const;
-    static QString makeId();
 
     QVariantList m_items;
     int m_revision{0};

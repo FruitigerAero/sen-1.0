@@ -91,11 +91,7 @@ void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) 
     local.messageType = isImage ? QStringLiteral("image") : (isVideo ? QStringLiteral("video") : QStringLiteral("file"));
     local.mediaUrl = isImage ? QUrl::fromLocalFile(path).toString() : QString();
     if (isVideo) {
-        // Show a real frame while the video uploads, and keep the file for the viewer.
-        const QString thumbPath = QDir(QDir::tempPath()).filePath(
-            QStringLiteral("chatplus-vthumb-%1.jpg").arg(now));
-        if (Sen::Core::Media::MediaUtils::extractVideoThumbnail(path, thumbPath, 1000))
-            local.mediaUrl = QUrl::fromLocalFile(thumbPath).toString();
+        // Show a real frame once extracted; keep upload and UI responsive meanwhile.
         local.href = QUrl::fromLocalFile(path).toString();
     }
     if (isGif) local.extra.insert(QStringLiteral("animatedUrl"), local.mediaUrl);
@@ -103,6 +99,16 @@ void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) 
     m_messageModel->mergeMessages(convId, {local});
     m_conversationModel->recordMessage(convId, isImage ? L("[Hình ảnh]", "[Photo]") : (isVideo ? L("[Video] ", "[Video] ") + info.fileName() : L("[Tệp] ", "[File] ") + info.fileName()),
                                        L("Bạn: ", "You: "), now, false);
+    if (isVideo) {
+        const QString thumbPath = QDir(QDir::tempPath()).filePath(
+            QStringLiteral("chatplus-vthumb-%1.jpg").arg(now));
+        const QString localId = local.id;
+        QPointer<ZaloClient> self(this);
+        Sen::Core::Media::MediaUtils::extractVideoThumbnailAsync(
+            path, thumbPath, 1000, [self, convId, localId, thumbPath](bool ok) {
+                if (self && ok) self->m_messageModel->setMedia(convId, localId, QUrl::fromLocalFile(thumbPath).toString());
+            });
+    }
 
     m_pendingAttachments++;
     emit attachmentStateChanged();

@@ -12,10 +12,30 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QDebug>
+#include <QFutureWatcher>
+#include <QObject>
+#include <QtConcurrent>
 #include <cstdio>
+#include <tuple>
 #include <QDir>
 
 namespace Sen::Core::Media {
+
+namespace {
+
+template <typename T, typename Fn>
+void runBackground(Fn fn, std::function<void(const T&)> done) {
+    auto* watcher = new QFutureWatcher<T>();
+    QObject::connect(watcher, &QFutureWatcher<T>::finished, watcher,
+                     [watcher, done = std::move(done)]() {
+                         const T result = watcher->result();
+                         watcher->deleteLater();
+                         if (done) done(result);
+                     });
+    watcher->setFuture(QtConcurrent::run(std::move(fn)));
+}
+
+}
 
 bool MediaUtils::generateThumbnailFs(const QString& inputPath, const QString& outputPath, int width, int height, int quality) {
     if (inputPath.isEmpty() || outputPath.isEmpty() || width <= 0 || height <= 0) {
@@ -93,6 +113,13 @@ bool MediaUtils::extractVideoThumbnail(const QString& videoPath, const QString& 
     return placeholder.save(outputPath, "JPG");
 }
 
+void MediaUtils::extractVideoThumbnailAsync(const QString& videoPath, const QString& outputPath,
+                                           qint64 timeOffsetMs, std::function<void(bool)> done) {
+    runBackground<bool>([videoPath, outputPath, timeOffsetMs]() {
+        return extractVideoThumbnail(videoPath, outputPath, timeOffsetMs);
+    }, std::move(done));
+}
+
 bool MediaUtils::videoInfo(const QString& videoPath, int* width, int* height, qint64* durationMs) {
     if (!QFile::exists(videoPath)) return false;
     QStringList args;
@@ -121,6 +148,19 @@ bool MediaUtils::videoInfo(const QString& videoPath, int* width, int* height, qi
     if (height) *height = h;
     if (durationMs) *durationMs = qMax<qint64>(0, dur);
     return true;
+}
+
+void MediaUtils::videoInfoAsync(const QString& videoPath,
+                               std::function<void(bool, int, int, qint64)> done) {
+    runBackground<std::tuple<bool, int, int, qint64>>([videoPath]() {
+        int w = 0;
+        int h = 0;
+        qint64 dur = 0;
+        const bool ok = videoInfo(videoPath, &w, &h, &dur);
+        return std::tuple<bool, int, int, qint64>{ok, w, h, dur};
+    }, [done = std::move(done)](const std::tuple<bool, int, int, qint64>& r) {
+        if (done) done(std::get<0>(r), std::get<1>(r), std::get<2>(r), std::get<3>(r));
+    });
 }
 
 QStringList MediaUtils::transformArguments(const QString& inputPath, const QString& outputPath,

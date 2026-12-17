@@ -41,6 +41,7 @@ find_package(Qt6 6.5 REQUIRED COMPONENTS
     Sql
     WebSockets
     Multimedia
+    Concurrent
 )
 qt_standard_project_setup()
 
@@ -313,6 +314,7 @@ target_link_libraries(sen PRIVATE
     Qt6::Sql
     Qt6::WebSockets
     Qt6::Multimedia
+    Qt6::Concurrent
     OpenSSL::Crypto
     ZLIB::ZLIB
     SQLite::SQLite3
@@ -542,6 +544,7 @@ if(BUILD_TESTING)
         Qt6::Test
         Qt6::WebSockets
         Qt6::Multimedia
+        Qt6::Concurrent
         Qt6::Svg
         OpenSSL::Crypto
         ZLIB::ZLIB

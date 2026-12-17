@@ -421,14 +421,22 @@ void CallBridge::shutdown() {
         QProcess* p = m_process;
         m_process = nullptr;
         p->disconnect(this);
-        if (p->state() != QProcess::NotRunning) {
+        p->setParent(nullptr);
+        if (p->state() == QProcess::NotRunning) {
+            p->deleteLater();
+        } else {
+            QObject::connect(p, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+                             p, &QObject::deleteLater);
             p->terminate();
-            if (!p->waitForFinished(1500)) {
+            QTimer::singleShot(1500, p, [p]() {
+                if (p->state() == QProcess::NotRunning) {
+                    p->deleteLater();
+                    return;
+                }
                 p->kill();
-                p->waitForFinished(500);
-            }
+                QTimer::singleShot(500, p, &QObject::deleteLater);
+            });
         }
-        p->deleteLater();
     }
     for (QPointer<QTcpSocket>* sock : {&m_recvSocket, &m_sendSocket, &m_uiSocket}) {
         if (*sock) {

@@ -4187,17 +4187,18 @@ Rectangle {
                       "Tất cả các tệp (*.*)"]
         onAccepted: {
             if (selectedFiles.length === 0) return;
-            const ok = ZaloClient.customEmojis.addFromFile(selectedFiles[0].toString());
-            if (ok)
-                ZaloClient.notice(I18n.t("Đã thêm emoji vào trang Tự tạo.",
-                                         "Emoji added to the Custom tab."));
-            root.openEmojiPicker(4);
+            ZaloClient.customEmojis.addFromFile(selectedFiles[0].toString());
         }
         onRejected: root.openEmojiPicker(4)
     }
 
     Connections {
         target: ZaloClient.customEmojis
+        function onImported(): void {
+            ZaloClient.notice(I18n.t("Đã thêm emoji vào trang Tự tạo.",
+                                     "Emoji added to the Custom tab."));
+            root.openEmojiPicker(4);
+        }
         function onImportFailed(reason: string): void {
             ZaloClient.notice(reason);
             root.openEmojiPicker(4);
