@@ -364,6 +364,8 @@ install(FILES assets/icons/sen.svg
 install(FILES assets/fonts/SenEmoji-CBDT.ttf assets/fonts/NotoSans-VF.ttf assets/fonts/NotoSans-OFL.txt
               assets/fonts/Roboto-VF.ttf assets/fonts/Roboto-Italic-VF.ttf assets/fonts/Roboto-OFL.txt
               assets/fonts/GoogleSans-VF.ttf assets/fonts/GoogleSans-OFL.txt
+              assets/fonts/BeVietnamPro-Regular.ttf assets/fonts/BeVietnamPro-Medium.ttf
+              assets/fonts/BeVietnamPro-SemiBold.ttf assets/fonts/BeVietnamPro-OFL.txt
     DESTINATION ${CMAKE_INSTALL_DATADIR}/sen/fonts
 )
 

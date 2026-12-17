@@ -129,19 +129,19 @@ void ThemeManager::setSystemFontFamily(const QString& family) {
 QStringList ThemeManager::availableFontFamilies() const {
     QStringList families;
     const QStringList all = QFontDatabase::families();
-    const QString preferred = QStringLiteral("Google Sans");
-    QString google;
+    const QString preferred = uiFontFamily();
+    QString preferredName;
     for (const QString& entry : all) {
         QString name = entry;
         const int bracket = name.indexOf(QLatin1String(" ["));
         if (bracket > 0) name.truncate(bracket);
-        if (name.compare(preferred, Qt::CaseInsensitive) == 0) google = name;
+        if (name.compare(preferred, Qt::CaseInsensitive) == 0) preferredName = name;
         if (!name.isEmpty() && !families.contains(name, Qt::CaseInsensitive) && !isEmojiOrSymbolFamily(name))
             families << name;
     }
     families.sort(Qt::CaseInsensitive);
-    if (!google.isEmpty()) families.removeAll(google);
-    families.prepend(google.isEmpty() ? preferred : google);
+    if (!preferredName.isEmpty()) families.removeAll(preferredName);
+    families.prepend(preferredName.isEmpty() ? preferred : preferredName);
     return families;
 }
 
@@ -282,14 +282,26 @@ void ThemeManager::resetUiFontFamilyCache() {
 QString ThemeManager::uiFontFamily() {
     QString& family = s_cachedUiFontFamily;
     if (!family.isEmpty()) return family;
-    // A user-chosen system font wins; Google Sans is the default.
+    // A user-chosen system font wins; bundled Be Vietnam Pro is the default.
     const QString chosen = installedFamilyName(
         QSettings().value("appearance/fontFamily").toString());
     if (!chosen.isEmpty() && isUsableUiFamily(chosen)) {
         family = chosen;
         return family;
     }
-    // Material You's typography: Google Sans when available, Roboto fallback.
+    QString bundledFamily;
+    for (const char* file : {"BeVietnamPro-Regular.ttf", "BeVietnamPro-Medium.ttf", "BeVietnamPro-SemiBold.ttf"}) {
+        const QString path = findBundledFontPath(QString::fromLatin1(file));
+        if (path.isEmpty()) continue;
+        const int id = QFontDatabase::addApplicationFont(path);
+        if (id < 0 || !bundledFamily.isEmpty()) continue;
+        const QStringList fams = QFontDatabase::applicationFontFamilies(id);
+        if (!fams.isEmpty()) bundledFamily = fams.first();
+    }
+    if (!bundledFamily.isEmpty()) {
+        family = bundledFamily;
+        return family;
+    }
     for (const QString& preferred : {QStringLiteral("Google Sans"), QStringLiteral("Roboto")}) {
         const QString installed = installedFamilyName(preferred);
         if (!installed.isEmpty()) {
@@ -360,15 +372,15 @@ void ThemeManager::syncApplicationPalette() {
     pal.setColor(QPalette::PlaceholderText, placeholder);
     pal.setColor(QPalette::Highlight, accent);
     pal.setColor(QPalette::HighlightedText, Qt::white);
-    pal.setColor(QPalette::ToolTipBase, m_isDarkMode ? QColor("#2B2E33") : QColor("#FFFFFF"));
+    pal.setColor(QPalette::ToolTipBase, m_isDarkMode ? QColor("#25272A") : QColor("#FFFFFF"));
     pal.setColor(QPalette::ToolTipText, txt);
     pal.setColor(QPalette::Mid, borderColor());
 
-    const QColor disabledTxt = m_isDarkMode ? QColor("#666D77") : QColor("#9AA4B2");
+    const QColor disabledTxt = m_isDarkMode ? QColor("#6E7176") : QColor("#9A9CA0");
     pal.setColor(QPalette::Disabled, QPalette::WindowText, disabledTxt);
     pal.setColor(QPalette::Disabled, QPalette::Text, disabledTxt);
     pal.setColor(QPalette::Disabled, QPalette::ButtonText, disabledTxt);
-    pal.setColor(QPalette::Disabled, QPalette::Highlight, m_isDarkMode ? QColor("#2A3E59") : QColor("#BDD7FF"));
+    pal.setColor(QPalette::Disabled, QPalette::Highlight, m_isDarkMode ? QColor("#2A313A") : QColor("#DCE8FF"));
 
     QGuiApplication::setPalette(pal);
 }
@@ -426,80 +438,79 @@ QColor ThemeManager::seedColor() const {
 
 namespace {
 
-// Zalo's own palette expressed through Material 3 roles. Used for the
-// "Zalo Light", "Zalo Dark" and "System" modes so they keep the familiar
-// Zalo blue instead of a Material You tonal scheme.
+// Sen's paper-and-ink palette: warm paper neutrals with Zalo blue kept as a stamp.
+// Used for the Zalo Light, Zalo Dark and System modes.
 Material::Scheme zaloScheme(bool dark) {
     Material::Scheme s;
     if (!dark) {
         s.primary = QColor("#0068FF");
         s.onPrimary = QColor("#FFFFFF");
-        s.primaryContainer = QColor("#DCEBFF");
-        s.onPrimaryContainer = QColor("#003A8C");
-        s.secondary = QColor("#4F6B8F");
+        s.primaryContainer = QColor("#DCE8FF");
+        s.onPrimaryContainer = QColor("#0B2E66");
+        s.secondary = QColor("#4E5A6B");
         s.onSecondary = QColor("#FFFFFF");
-        s.secondaryContainer = QColor("#D6E3FF");
-        s.onSecondaryContainer = QColor("#0A2E5C");
-        s.tertiary = QColor("#7A5AF8");
+        s.secondaryContainer = QColor("#E7EAEE");
+        s.onSecondaryContainer = QColor("#242C36");
+        s.tertiary = QColor("#5B6770");
         s.onTertiary = QColor("#FFFFFF");
-        s.tertiaryContainer = QColor("#E9DDFF");
-        s.onTertiaryContainer = QColor("#24005E");
-        s.error = QColor("#D93025");
+        s.tertiaryContainer = QColor("#E9E7E1");
+        s.onTertiaryContainer = QColor("#2B2F2E");
+        s.error = QColor("#B3261E");
         s.onError = QColor("#FFFFFF");
-        s.errorContainer = QColor("#FFDAD6");
-        s.onErrorContainer = QColor("#410002");
-        s.background = QColor("#FFFFFF");
-        s.onBackground = QColor("#081B33");
-        s.surface = QColor("#FFFFFF");
-        s.onSurface = QColor("#081B33");
-        s.surfaceVariant = QColor("#EEF1F5");
-        s.onSurfaceVariant = QColor("#5A6B85");
-        s.outline = QColor("#8A97A8");
-        s.outlineVariant = QColor("#DCE2EA");
-        s.surfaceDim = QColor("#DDE2E8");
+        s.errorContainer = QColor("#F9DEDC");
+        s.onErrorContainer = QColor("#410E0B");
+        s.background = QColor("#FBFAF8");
+        s.onBackground = QColor("#1F2328");
+        s.surface = QColor("#FBFAF8");
+        s.onSurface = QColor("#1F2328");
+        s.surfaceVariant = QColor("#EFEDE8");
+        s.onSurfaceVariant = QColor("#5D636B");
+        s.outline = QColor("#8B8F96");
+        s.outlineVariant = QColor("#D8D5CF");
+        s.surfaceDim = QColor("#DCD9D3");
         s.surfaceBright = QColor("#FFFFFF");
         s.surfaceContainerLowest = QColor("#FFFFFF");
-        s.surfaceContainerLow = QColor("#F7F9FC");
-        s.surfaceContainer = QColor("#F1F4F8");
-        s.surfaceContainerHigh = QColor("#EBEFF5");
-        s.surfaceContainerHighest = QColor("#E4EAF2");
-        s.inverseSurface = QColor("#2B3440");
-        s.inverseOnSurface = QColor("#F1F4F8");
-        s.inversePrimary = QColor("#9FC3FF");
+        s.surfaceContainerLow = QColor("#F5F3EF");
+        s.surfaceContainer = QColor("#F0EEEA");
+        s.surfaceContainerHigh = QColor("#E9E6E1");
+        s.surfaceContainerHighest = QColor("#E2DFD9");
+        s.inverseSurface = QColor("#2F3338");
+        s.inverseOnSurface = QColor("#F3F1EC");
+        s.inversePrimary = QColor("#A9C7FF");
     } else {
-        s.primary = QColor("#6FA8FF");
-        s.onPrimary = QColor("#00214D");
-        s.primaryContainer = QColor("#003A8C");
-        s.onPrimaryContainer = QColor("#DCEBFF");
-        s.secondary = QColor("#A9C4E8");
-        s.onSecondary = QColor("#10233B");
-        s.secondaryContainer = QColor("#24384F");
-        s.onSecondaryContainer = QColor("#D6E3FF");
-        s.tertiary = QColor("#CBBEFF");
-        s.onTertiary = QColor("#2C1166");
-        s.tertiaryContainer = QColor("#442A8C");
-        s.onTertiaryContainer = QColor("#E9DDFF");
+        s.primary = QColor("#9EC3FF");
+        s.onPrimary = QColor("#002E66");
+        s.primaryContainer = QColor("#163B6B");
+        s.onPrimaryContainer = QColor("#D8E6FF");
+        s.secondary = QColor("#BCC4CF");
+        s.onSecondary = QColor("#17202B");
+        s.secondaryContainer = QColor("#2A313A");
+        s.onSecondaryContainer = QColor("#DEE3EA");
+        s.tertiary = QColor("#C3C8C4");
+        s.onTertiary = QColor("#2D3230");
+        s.tertiaryContainer = QColor("#353A37");
+        s.onTertiaryContainer = QColor("#E3E7E3");
         s.error = QColor("#FFB4AB");
         s.onError = QColor("#690005");
         s.errorContainer = QColor("#93000A");
         s.onErrorContainer = QColor("#FFDAD6");
-        s.background = QColor("#121417");
-        s.onBackground = QColor("#E6EAF0");
-        s.surface = QColor("#121417");
-        s.onSurface = QColor("#E6EAF0");
-        s.surfaceVariant = QColor("#232830");
-        s.onSurfaceVariant = QColor("#A9B4C4");
-        s.outline = QColor("#74808F");
-        s.outlineVariant = QColor("#2C333D");
-        s.surfaceDim = QColor("#0D0F12");
-        s.surfaceBright = QColor("#333A44");
-        s.surfaceContainerLowest = QColor("#0B0D10");
-        s.surfaceContainerLow = QColor("#171A1F");
-        s.surfaceContainer = QColor("#1C2027");
-        s.surfaceContainerHigh = QColor("#232830");
-        s.surfaceContainerHighest = QColor("#2B323C");
-        s.inverseSurface = QColor("#E6EAF0");
-        s.inverseOnSurface = QColor("#1A1D22");
+        s.background = QColor("#151618");
+        s.onBackground = QColor("#E9E7E2");
+        s.surface = QColor("#151618");
+        s.onSurface = QColor("#E9E7E2");
+        s.surfaceVariant = QColor("#26282C");
+        s.onSurfaceVariant = QColor("#B1B5BC");
+        s.outline = QColor("#8B9097");
+        s.outlineVariant = QColor("#33363A");
+        s.surfaceDim = QColor("#101112");
+        s.surfaceBright = QColor("#3B3D41");
+        s.surfaceContainerLowest = QColor("#0F1011");
+        s.surfaceContainerLow = QColor("#1A1B1D");
+        s.surfaceContainer = QColor("#1E2022");
+        s.surfaceContainerHigh = QColor("#25272A");
+        s.surfaceContainerHighest = QColor("#2C2E32");
+        s.inverseSurface = QColor("#E9E7E2");
+        s.inverseOnSurface = QColor("#2B2E32");
         s.inversePrimary = QColor("#0068FF");
     }
     s.scrim = QColor("#000000");

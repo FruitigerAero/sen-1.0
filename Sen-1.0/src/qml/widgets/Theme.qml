@@ -2,12 +2,11 @@ pragma Singleton
 import QtQuick
 import Sen
 
-// Material 3 Expressive design tokens.
+// Paper-and-ink design tokens for Sen.
 //
-// Colours come from ThemeManager's generated M3 role scheme (dynamic colour
-// seeded from the system accent, i.e. Material You). Shape, type, elevation
-// and motion follow the Material 3 Expressive spec so every component can
-// share one visual language.
+// Colours come from ThemeManager's role scheme (paper neutrals, Zalo blue as
+// the single accent; Material You mode still generates from the system seed).
+// Shape, type, elevation and motion share one quiet desktop language.
 QtObject {
     id: root
 
@@ -85,19 +84,19 @@ QtObject {
     readonly property string fontFamily: ThemeManager.uiFontFamily
     readonly property string displayFamily: fontFamily
 
-    readonly property int typeDisplayLarge: 57
-    readonly property int typeDisplayMedium: 45
-    readonly property int typeDisplaySmall: 36
-    readonly property int typeHeadlineLarge: 32
-    readonly property int typeHeadlineMedium: 28
-    readonly property int typeHeadlineSmall: 24
-    readonly property int typeTitleLarge: 22
+    readonly property int typeDisplayLarge: 28
+    readonly property int typeDisplayMedium: 28
+    readonly property int typeDisplaySmall: 28
+    readonly property int typeHeadlineLarge: 20
+    readonly property int typeHeadlineMedium: 20
+    readonly property int typeHeadlineSmall: 20
+    readonly property int typeTitleLarge: 20
     readonly property int typeTitleMedium: 16
     readonly property int typeTitleSmall: 14
-    readonly property int typeBodyLarge: 16
-    readonly property int typeBodyMedium: 14
+    readonly property int typeBodyLarge: 14
+    readonly property int typeBodyMedium: 13
     readonly property int typeBodySmall: 12
-    readonly property int typeLabelLarge: 14
+    readonly property int typeLabelLarge: 13
     readonly property int typeLabelMedium: 12
     readonly property int typeLabelSmall: 11
 
@@ -105,16 +104,17 @@ QtObject {
     readonly property int shapeNone: 0
     readonly property int shapeExtraSmall: 4
     readonly property int shapeSmall: 8
+    readonly property int shapeControl: 10
     readonly property int shapeMedium: 12
     readonly property int shapeLarge: 16
-    readonly property int shapeExtraLarge: 28
+    readonly property int shapeExtraLarge: 20
     readonly property int shapeFull: 999
 
     // Legacy shape names.
     readonly property int radiusSmall: shapeSmall
     readonly property int radiusMedium: shapeMedium
     readonly property int radiusLarge: shapeLarge
-    readonly property int radiusRound: shapeFull
+    readonly property int radiusRound: shapeSmall
 
     // ------------------------------------------------------------ elevation
     // Tonal elevation: surfaces instead of drop shadows (M3).
@@ -127,7 +127,7 @@ QtObject {
 
     // --------------------------------------------------------------- layout
     readonly property int railWidth: 80
-    readonly property int sidebarWidth: 380
+    readonly property int sidebarWidth: 300
     readonly property int titleBarHeight: 40
 
     readonly property int spacingTiny: 4
@@ -138,7 +138,7 @@ QtObject {
     readonly property int spacingHuge: 32
 
     // --------------------------------------------------------------- motion
-    // M3 Expressive uses springy, slightly overshooting motion.
+    // One ease-out curve, short durations; no overshoot.
     readonly property int motionShort1: 50
     readonly property int motionShort2: 100
     readonly property int motionShort3: 150
@@ -148,9 +148,7 @@ QtObject {
     readonly property int motionLong1: 450
     readonly property int motionLong2: 500
 
-    readonly property int easingEmphasized: Easing.Bezier
-    readonly property var emphasizedCurve: [0.2, 0.0, 0.0, 1.0]
-    readonly property int easingExpressive: Easing.OutBack
+    readonly property int easingExpressive: Easing.OutCubic
 
     function stateLayer(base: color, opacity: real): color {
         return Qt.rgba(base.r, base.g, base.b, opacity);
