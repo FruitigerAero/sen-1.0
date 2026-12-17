@@ -122,7 +122,7 @@ ColumnLayout {
         Layout.alignment: Qt.AlignHCenter
         Layout.fillWidth: false
         Layout.maximumWidth: root.availableWidth - 48
-        spacing: 6
+        spacing: 8
 
         ZIcon {
             Layout.alignment: Qt.AlignTop
@@ -141,7 +141,7 @@ ColumnLayout {
             textFormat: Text.PlainText
             font.family: Theme.fontFamily
             font.pixelSize: 12
-            font.weight: Font.DemiBold
+            font.weight: Font.Medium
             color: Theme.surfaceText
         }
 
@@ -161,7 +161,7 @@ ColumnLayout {
             text: I18n.t("Xem", "View")
             font.family: Theme.fontFamily
             font.pixelSize: 12
-            font.weight: Font.DemiBold
+            font.weight: Font.Medium
             font.underline: viewInfoMouse.containsMouse
             color: Theme.zaloBlue
 
@@ -211,8 +211,8 @@ ColumnLayout {
                 maximumLineCount: 4
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
-                font.pixelSize: 15
-                font.weight: Font.DemiBold
+                font.pixelSize: 14
+                font.weight: Font.Medium
                 color: Theme.surfaceText
             }
 
@@ -285,9 +285,9 @@ ColumnLayout {
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
-                        spacing: 6
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
+                        spacing: 8
 
                         Text {
                             Layout.fillWidth: true
@@ -349,7 +349,7 @@ ColumnLayout {
                                                          : I18n.t("Bình chọn đã hết hạn", "Poll ended")
                 font.family: Theme.fontFamily
                 font.pixelSize: 12
-                font.weight: Font.DemiBold
+                font.weight: Font.Medium
                 color: Theme.surfaceVariantText
             }
 

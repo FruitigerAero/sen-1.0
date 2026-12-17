@@ -17,8 +17,8 @@ ComboBox {
         border.width: 1
     }
     contentItem: Text {
-        leftPadding: 10
-        rightPadding: 26
+        leftPadding: 12
+        rightPadding: 28
         text: control.displayText
         font: control.font
         color: Theme.surfaceText

@@ -35,10 +35,10 @@ Item {
 
     component SectionTitle: Text {
         Layout.fillWidth: true
-        Layout.topMargin: 6
+        Layout.topMargin: 8
         font.family: Theme.fontFamily
         font.pixelSize: 14
-        font.weight: Font.DemiBold
+        font.weight: Font.Medium
         color: Theme.surfaceText
     }
 
@@ -88,7 +88,7 @@ Item {
         readonly property string pId: personRow.id || ""
         default property alias actions: actionRow.data
         Layout.fillWidth: true
-        spacing: 10
+        spacing: 8
         ZAvatar {
             Layout.preferredWidth: 32
             Layout.preferredHeight: 32
@@ -113,7 +113,7 @@ Item {
                 onClicked: ZaloClient.viewProfile(personRow.pId)
             }
         }
-        Row { id: actionRow; spacing: 6 }
+        Row { id: actionRow; spacing: 8 }
     }
 
     Rectangle {
@@ -142,7 +142,7 @@ Item {
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
                     font.pixelSize: 16
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
                     color: Theme.surfaceText
                 }
                 Rectangle {
@@ -186,7 +186,7 @@ Item {
 
                 ColumnLayout {
                     width: scroll.availableWidth
-                    spacing: 10
+                    spacing: 8
 
                     SectionTitle { text: I18n.t("Link tham gia nhóm", "Group invite link") }
                     Hint {

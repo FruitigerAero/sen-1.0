@@ -72,9 +72,9 @@ Item {
         anchors.centerIn: parent
         width: Math.min(root.width - 32, 480)
         height: Math.min(root.height - 40, 560)
-        scale: root.visible ? 1.0 : 0.94
+        scale: root.visible ? 1.0 : 0.96
         opacity: root.visible ? 1.0 : 0.0
-        Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
+        Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
         Behavior on opacity { NumberAnimation { duration: 150 } }
         radius: Theme.shapeLarge
         color: Theme.surface
@@ -99,7 +99,7 @@ Item {
                           : I18n.t("Chuyển tiếp tin nhắn", "Forward message")
                     font.family: Theme.fontFamily
                     font.pixelSize: 16
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
                     color: Theme.surfaceText
                     elide: Text.ElideRight
                 }
@@ -187,8 +187,8 @@ Item {
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 10
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
                     spacing: 8
 
                     ZIcon {
@@ -255,7 +255,7 @@ Item {
                 text: root.mode === "pickContact" ? I18n.t("Bạn bè", "Friends") : I18n.t("Gần đây", "Recent")
                 font.family: Theme.fontFamily
                 font.pixelSize: 12
-                font.weight: Font.DemiBold
+                font.weight: Font.Medium
                 color: Theme.surfaceVariantText
                 Layout.topMargin: 4
             }
@@ -280,7 +280,7 @@ Item {
                     anchors.fill: parent
                     anchors.leftMargin: 8
                     anchors.rightMargin: 8
-                    spacing: 10
+                    spacing: 8
                     ZAvatar {
                         size: 38
                         avatarUrl: rowItem.rowAvatar
@@ -298,7 +298,7 @@ Item {
                             textFormat: Text.PlainText
                             font.family: Theme.fontFamily
                             font.pixelSize: 13
-                            font.weight: Font.DemiBold
+                            font.weight: Font.Medium
                             color: Theme.surfaceText
                             elide: Text.ElideRight
                         }

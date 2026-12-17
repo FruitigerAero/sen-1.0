@@ -24,7 +24,7 @@ Item {
             color: Theme.zaloBlueTonalText
             font.family: Theme.fontFamily
             font.pixelSize: 12
-            font.weight: Font.DemiBold
+            font.weight: Font.Medium
         }
     }
 }

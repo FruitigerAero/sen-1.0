@@ -18,9 +18,9 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 10
-        anchors.rightMargin: 10
-        spacing: 10
+        anchors.leftMargin: 12
+        anchors.rightMargin: 12
+        spacing: 8
 
         ZIcon {
             visible: row.icon.length > 0

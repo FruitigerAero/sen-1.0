@@ -5,8 +5,8 @@ import Sen
 TextField {
     id: control
     implicitHeight: 36
-    leftPadding: 10
-    rightPadding: 10
+    leftPadding: 12
+    rightPadding: 12
     color: Theme.surfaceText
     placeholderTextColor: ThemeManager.placeholderColor
     selectionColor: Theme.zaloBlue

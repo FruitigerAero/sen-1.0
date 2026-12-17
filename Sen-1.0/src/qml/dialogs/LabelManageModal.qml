@@ -39,7 +39,7 @@ Item {
         id: swatches
         property string selected: ""
         signal picked(string color)
-        spacing: 6
+        spacing: 8
         Repeater {
             model: ZaloClient.labels.palette
             Rectangle {
@@ -114,7 +114,7 @@ Item {
                     text: I18n.t("Quản lý thẻ phân loại", "Manage labels")
                     font.family: Theme.fontFamily
                     font.pixelSize: 16
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
                     color: Theme.surfaceText
                 }
                 IconAction { icon: "close"; onTriggered: root.close() }
@@ -167,9 +167,9 @@ Item {
                     RowLayout {
                         visible: !labelRow.editing
                         anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 6
-                        spacing: 10
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 8
+                        spacing: 8
                         Rectangle { Layout.preferredWidth: 14; Layout.preferredHeight: 14; radius: 7; color: labelRow.labelRowColor }
                         Text {
                             Layout.fillWidth: true
@@ -263,7 +263,7 @@ Item {
                       + " (" + root.labelList.length + "/" + ZaloClient.labels.maxLabels + ")"
                 font.family: Theme.fontFamily
                 font.pixelSize: 13
-                font.weight: Font.DemiBold
+                font.weight: Font.Medium
                 color: Theme.surfaceText
             }
             RowLayout {

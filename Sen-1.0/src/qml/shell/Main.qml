@@ -229,49 +229,20 @@ ApplicationWindow {
                 smooth: true
                 mipmap: true
 
-                SequentialAnimation on scale {
-                    running: startupSplash.visible && mainWindow.visible && mainWindow.visibility !== Window.Minimized
-                    loops: Animation.Infinite
-                    PropertyAnimation { to: 1.05; duration: 800; easing.type: Easing.InOutQuad }
-                    PropertyAnimation { to: 1.0; duration: 800; easing.type: Easing.InOutQuad }
-                }
             }
 
             Text {
                 Layout.alignment: Qt.AlignHCenter
-                text: "Zalo"
+                text: "Sen"
                 font.family: Theme.fontFamily
-                font.pixelSize: 26
+                font.pixelSize: 24
                 font.weight: Font.DemiBold
-                color: Theme.zaloBlue
+                color: Theme.surfaceText
             }
 
             RowLayout {
                 Layout.alignment: Qt.AlignHCenter
                 spacing: 8
-
-                Row {
-                    spacing: 4
-                    Repeater {
-                        model: 3
-                        Rectangle {
-                            id: splashDot
-                            required property int index
-                            width: 6
-                            height: 6
-                            radius: 3
-                            color: Theme.zaloBlue
-                            SequentialAnimation on y {
-                                running: startupSplash.visible && mainWindow.visible && mainWindow.visibility !== Window.Minimized
-                                loops: Animation.Infinite
-                                PauseAnimation { duration: splashDot.index * 140 }
-                                PropertyAnimation { to: -5; duration: 280; easing.type: Easing.OutQuad }
-                                PropertyAnimation { to: 0; duration: 280; easing.type: Easing.InQuad }
-                                PauseAnimation { duration: (2 - splashDot.index) * 140 }
-                            }
-                        }
-                    }
-                }
 
                 Text {
                     text: ZaloClient.loginStatusMessage.length > 0 ? ZaloClient.loginStatusMessage

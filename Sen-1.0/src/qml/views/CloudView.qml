@@ -78,7 +78,7 @@ Rectangle {
                 Rectangle {
                     width: 36
                     height: 36
-                    radius: Theme.shapeExtraLarge
+                    radius: Theme.shapeControl
                     color: ThemeManager.accentTonalColor
 
                     ZIcon {
@@ -98,8 +98,8 @@ Rectangle {
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
                         font.family: Theme.fontFamily
-                        font.pixelSize: 15
-                        font.weight: Font.DemiBold
+                        font.pixelSize: 14
+                        font.weight: Font.Medium
                         color: Theme.surfaceText
                     }
                     Text {
@@ -119,26 +119,26 @@ Rectangle {
                 Rectangle {
                     height: 34
                     width: openCloudChatBtn.implicitWidth + 24
-                    radius: Theme.shapeExtraLarge
+                    radius: Theme.shapeControl
                     color: Theme.zaloBlue
 
                     RowLayout {
                         id: openCloudChatBtn
                         anchors.centerIn: parent
-                        spacing: 6
+                        spacing: 8
 
                         ZIcon {
                             name: "file_transfer"
                             size: 16
-                            color: "#FFFFFF"
+                            color: Theme.primaryText
                         }
 
                         Text {
                             text: I18n.t("Mở cuộc hội thoại Cloud", "Open Cloud Chat")
                             font.family: Theme.fontFamily
                             font.pixelSize: 12
-                            font.weight: Font.DemiBold
-                            color: "#FFFFFF"
+                            font.weight: Font.Medium
+                            color: Theme.primaryText
                         }
                     }
 
@@ -161,7 +161,7 @@ Rectangle {
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 20
-                spacing: 10
+                spacing: 8
 
                 Repeater {
                     model: root.tabs
@@ -184,7 +184,7 @@ Rectangle {
                             text: tabChip.modelData
                             font.family: Theme.fontFamily
                             font.pixelSize: 11
-                            font.weight: (root.activeTab === tabChip.index) ? Font.DemiBold : Font.Normal
+                            font.weight: (root.activeTab === tabChip.index) ? Font.Medium : Font.Normal
                             color: root.activeTab === tabChip.index
                                    ? ThemeManager.accentTonalTextColor
                                    : Theme.surfaceVariantText
@@ -217,7 +217,7 @@ Rectangle {
             RowLayout {
                 anchors.fill: parent
                 anchors.margins: 16
-                spacing: 14
+                spacing: 16
 
                 Rectangle {
                     width: 38
@@ -235,7 +235,7 @@ Rectangle {
 
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 3
+                    spacing: 4
 
                     RowLayout {
                         Layout.fillWidth: true
@@ -246,7 +246,7 @@ Rectangle {
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
                             font.pixelSize: 13
-                            font.weight: Font.DemiBold
+                            font.weight: Font.Medium
                             color: Theme.surfaceText
                         }
                     }
@@ -274,7 +274,7 @@ Rectangle {
                         text: root.cloudItems.length + " " + I18n.t("mục", "items")
                         font.family: Theme.fontFamily
                         font.pixelSize: 11
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Medium
                         color: Theme.surfaceText
                     }
                 }
@@ -320,7 +320,7 @@ Rectangle {
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.margins: 10
+                        anchors.margins: 12
                         spacing: 12
 
                         Rectangle {
@@ -371,7 +371,7 @@ Rectangle {
 
                         ColumnLayout {
                             Layout.fillWidth: true
-                            spacing: 3
+                            spacing: 4
 
                             Text {
                                 Layout.fillWidth: true
@@ -379,7 +379,7 @@ Rectangle {
                                 textFormat: Text.PlainText
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 13
-                                font.weight: Font.DemiBold
+                                font.weight: Font.Medium
                                 elide: Text.ElideMiddle
                                 color: Theme.surfaceText
                             }
@@ -476,8 +476,8 @@ Rectangle {
                         Layout.alignment: Qt.AlignHCenter
                         text: I18n.t("Chưa có dữ liệu trong My Documents", "My Documents is empty")
                         font.family: Theme.fontFamily
-                        font.pixelSize: 15
-                        font.weight: Font.DemiBold
+                        font.pixelSize: 14
+                        font.weight: Font.Medium
                         color: Theme.surfaceText
                     }
 
@@ -495,7 +495,7 @@ Rectangle {
                         Layout.topMargin: 4
                         height: 34
                         width: sendToCloudBtn.implicitWidth + 24
-                        radius: Theme.shapeExtraLarge
+                        radius: Theme.shapeControl
                         color: Theme.zaloBlue
 
                         Text {
@@ -504,8 +504,8 @@ Rectangle {
                             text: I18n.t("Mở cuộc hội thoại My Documents", "Open My Documents Chat")
                             font.family: Theme.fontFamily
                             font.pixelSize: 12
-                            font.weight: Font.DemiBold
-                            color: "#FFFFFF"
+                            font.weight: Font.Medium
+                            color: Theme.primaryText
                         }
 
                         MouseArea {

@@ -82,12 +82,11 @@ Item {
         width: Math.max(0, Math.min(parent.width - 32, 380))
         height: Math.max(0, Math.min(parent.height - 40,
                 avatarBorder.y + avatarBorder.height + 8 + bodyColumn.implicitHeight + 16))
-        Behavior on height { NumberAnimation { duration: 200; easing.type: Easing.OutQuad } }
-        scale: root.visible ? 1.0 : 0.92
+        scale: root.visible ? 1.0 : 0.96
         opacity: root.visible ? 1.0 : 0.0
-        Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
-        Behavior on opacity { NumberAnimation { duration: 150 } }
-        radius: Theme.radiusLarge
+        Behavior on scale { NumberAnimation { duration: 160; easing.type: Theme.easingExpressive } }
+        Behavior on opacity { NumberAnimation { duration: 150; easing.type: Theme.easingExpressive } }
+        radius: Theme.shapeLarge
         color: Theme.surface
         border.color: Theme.outlineVariant
         border.width: 1
@@ -105,10 +104,7 @@ Item {
 
             Rectangle {
                 anchors.fill: parent
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: ThemeManager.isDarkMode ? "#1E293B" : Theme.zaloBlue }
-                    GradientStop { position: 1.0; color: ThemeManager.isDarkMode ? "#0F172A" : Theme.zaloBlueHover }
-                }
+                color: Theme.surfaceHigh
             }
 
             Image {
@@ -120,20 +116,6 @@ Item {
                 smooth: true
             }
 
-            // Expressive M3 shape accents (can be disabled in Settings).
-            Rectangle {
-                visible: Theme.materialShapes && (ZaloClient.profileCover || "").length === 0
-                width: 92; height: 92; radius: Theme.shapeExtraLarge
-                x: parent.width - 76; y: -22
-                rotation: 18
-                color: Qt.rgba(1, 1, 1, 0.14)
-            }
-            Rectangle {
-                visible: Theme.materialShapes && (ZaloClient.profileCover || "").length === 0
-                width: 46; height: 46; radius: Theme.shapeFull
-                x: 18; y: parent.height - 30
-                color: Qt.rgba(1, 1, 1, 0.16)
-            }
 
             MouseArea {
                 anchors.fill: parent
@@ -158,19 +140,19 @@ Item {
             Rectangle {
                 anchors.top: parent.top
                 anchors.right: parent.right
-                anchors.margins: 10
+                anchors.margins: 12
                 width: 30
                 height: 30
-                radius: Theme.shapeLarge
-                color: closeMouse.containsMouse ? "#FFFFFFFF" : "#D9FFFFFF"
-                border.color: "#14000000"
+                radius: Theme.shapeControl
+                color: closeMouse.containsMouse ? Theme.surfaceHighest : Theme.surfaceHigh
+                border.color: Theme.outlineVariant
                 border.width: 1
 
                 ZIcon {
                     anchors.centerIn: parent
                     name: "close"
                     size: 14
-                    color: "#1F2937"
+                    color: Theme.surfaceText
                 }
 
                 MouseArea {
@@ -187,11 +169,11 @@ Item {
             visible: ZaloClient.profileIsSelf
             anchors.right: coverArea.right
             anchors.bottom: coverArea.bottom
-            anchors.margins: 10
+            anchors.margins: 12
             z: 3
             width: 28
             height: 28
-            radius: Theme.shapeLarge
+            radius: Theme.shapeControl
             color: Qt.rgba(0, 0, 0, coverInfoMouse.containsMouse ? 0.55 : 0.4)
             ZIcon { anchors.centerIn: parent; name: "camera"; size: 15; color: "#FFFFFF" }
             MouseArea {
@@ -265,7 +247,7 @@ Item {
                 anchors.bottom: parent.bottom
                 width: 28
                 height: 28
-                radius: Theme.shapeLarge
+                radius: Theme.shapeControl
                 color: avatarEditMouse.containsMouse ? Theme.surfaceHighest : Theme.surfaceHigh
                 border.color: Theme.surface
                 border.width: 2
@@ -323,8 +305,8 @@ Item {
                                   ? ZaloClient.profileDisplayName
                                   : I18n.t("Người dùng Zalo", "Zalo User")
                             font.family: Theme.fontFamily
-                            font.weight: Font.DemiBold
-                            font.pixelSize: 18
+                            font.weight: Font.Medium
+                            font.pixelSize: 16
                             color: Theme.surfaceText
                             selectionColor: Theme.zaloBlueLight
                             wrapMode: TextEdit.Wrap
@@ -348,7 +330,7 @@ Item {
                                          : (ZaloClient.profileIsFriend ? I18n.t("Bạn bè", "Friend") : I18n.t("Người lạ", "Stranger")))
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 11
-                                font.weight: Font.DemiBold
+                                font.weight: Font.Medium
                                 color: ZaloClient.profileIsSelf ? Theme.zaloBlueTonalText : Theme.surfaceVariantText
                             }
                         }
@@ -396,8 +378,8 @@ Item {
                         RowLayout {
                             id: statusRow
                             anchors.fill: parent
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: 6
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 8
                             anchors.topMargin: 8
                             anchors.bottomMargin: 8
                             spacing: 8
@@ -511,17 +493,17 @@ Item {
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 38
-                        radius: Theme.shapeFull
+                        radius: Theme.shapeControl
                         color: Theme.primary
 
                         RowLayout {
                             anchors.centerIn: parent
-                            spacing: 6
+                            spacing: 8
                             ZIcon { name: "chat"; size: 15; color: Theme.primaryText }
                             Text {
                                 text: I18n.t("Nhắn tin", "Message")
                                 font.family: Theme.fontFamily
-                                font.weight: Font.DemiBold
+                                font.weight: Font.Medium
                                 font.pixelSize: 13
                                 color: Theme.primaryText
                             }
@@ -541,7 +523,7 @@ Item {
                         visible: !root.isMe && !ZaloClient.profileIsOfficial && ZaloClient.profileUserId !== ZaloClient.myCloudId
                         Layout.preferredWidth: 42
                         Layout.preferredHeight: 38
-                        radius: Theme.shapeFull
+                        radius: Theme.shapeControl
                         color: compactVoiceMouse.containsMouse ? Theme.surfaceHighest : Theme.surfaceHigh
                         border.color: Theme.outlineVariant
                         border.width: 1
@@ -566,7 +548,7 @@ Item {
                         visible: !root.isMe && !ZaloClient.profileIsOfficial && ZaloClient.profileUserId !== ZaloClient.myCloudId
                         Layout.preferredWidth: 42
                         Layout.preferredHeight: 38
-                        radius: Theme.shapeFull
+                        radius: Theme.shapeControl
                         color: compactVideoMouse.containsMouse ? Theme.surfaceHighest : Theme.surfaceHigh
                         border.color: Theme.outlineVariant
                         border.width: 1
@@ -592,20 +574,20 @@ Item {
                     visible: !root.isEditing
                     Layout.fillWidth: true
                     Layout.preferredHeight: 38
-                    radius: Theme.shapeFull
+                    radius: Theme.shapeControl
                     color: readMoreMouse.containsMouse
                            ? Theme.stateLayer(Theme.primary, Theme.stateHover)
                            : Theme.surfaceHigh
 
                     RowLayout {
                         anchors.centerIn: parent
-                        spacing: 6
+                        spacing: 8
                         Text {
                             text: root.detailsExpanded
                                   ? I18n.t("Thu gọn", "Show less")
                                   : I18n.t("Xem thêm", "Read more")
                             font.family: Theme.fontFamily
-                            font.weight: Font.DemiBold
+                            font.weight: Font.Medium
                             font.pixelSize: 13
                             color: Theme.primary
                         }
@@ -640,14 +622,14 @@ Item {
                     Text {
                         text: I18n.t("Thông tin cá nhân", "Personal Information")
                         font.family: Theme.fontFamily
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Medium
                         font.pixelSize: 13
                         color: Theme.surfaceText
                     }
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 10
+                        spacing: 8
 
                         ZIcon { name: "phone"; size: 16; color: Theme.surfaceVariantText }
 
@@ -676,7 +658,7 @@ Item {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 10
+                        spacing: 8
 
                         ZIcon { name: "user"; size: 16; color: Theme.surfaceVariantText }
 
@@ -705,7 +687,7 @@ Item {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 10
+                        spacing: 8
 
                         ZIcon { name: "clock"; size: 16; color: Theme.surfaceVariantText }
 
@@ -754,7 +736,7 @@ Item {
                                 Text {
                                     text: I18n.t("Chỉnh sửa thông tin", "Edit profile")
                                     font.family: Theme.fontFamily
-                                    font.weight: Font.DemiBold
+                                    font.weight: Font.Medium
                                     font.pixelSize: 13
                                     color: Theme.zaloBlueTonalText
                                 }
@@ -840,7 +822,7 @@ Item {
                             id: mutualGroupsBox
                             visible: ZaloClient.profileRelatedGroups.length > 0 && !ZaloClient.profileIsSelf
                             Layout.fillWidth: true
-                            spacing: 6
+                            spacing: 8
                             property bool mutualExpanded: false
                             readonly property int totalCount: ZaloClient.profileRelatedGroups.length
                             readonly property var shownGroups: (mutualExpanded || totalCount <= 3)
@@ -860,7 +842,7 @@ Item {
                                     Layout.fillWidth: true
                                     text: I18n.t("Nhóm chung", "Mutual groups") + " (" + mutualGroupsBox.totalCount + ")"
                                     font.family: Theme.fontFamily
-                                    font.weight: Font.DemiBold
+                                    font.weight: Font.Medium
                                     font.pixelSize: 12
                                     color: Theme.surfaceVariantText
                                 }
@@ -870,7 +852,7 @@ Item {
                                           ? I18n.t("Thu gọn", "Collapse")
                                           : I18n.t("Xem thêm (+%1)", "Show all (+%1)").arg(mutualGroupsBox.totalCount - 3)
                                     font.family: Theme.fontFamily
-                                    font.weight: Font.DemiBold
+                                    font.weight: Font.Medium
                                     font.pixelSize: 12
                                     color: Theme.zaloBlue
                                     MouseArea {
@@ -908,8 +890,8 @@ Item {
 
                                     RowLayout {
                                         anchors.fill: parent
-                                        anchors.leftMargin: 10
-                                        anchors.rightMargin: 10
+                                        anchors.leftMargin: 12
+                                        anchors.rightMargin: 12
                                         spacing: 8
                                         ZAvatar {
                                             size: 24
@@ -953,12 +935,12 @@ Item {
 
                                 RowLayout {
                                     anchors.centerIn: parent
-                                    spacing: 6
+                                    spacing: 8
                                     ZIcon { name: "chat"; size: 15; color: "#FFFFFF" }
                                     Text {
                                         text: I18n.t("Nhắn tin", "Chat")
                                         font.family: Theme.fontFamily
-                                        font.weight: Font.DemiBold
+                                        font.weight: Font.Medium
                                         font.pixelSize: 13
                                         color: "#FFFFFF"
                                     }
@@ -1125,12 +1107,12 @@ Item {
                 ColumnLayout {
                     visible: root.isEditing
                     Layout.fillWidth: true
-                    spacing: 10
+                    spacing: 8
 
                     Text {
                         text: I18n.t("Chỉnh sửa thông tin tài khoản", "Edit Profile")
                         font.family: Theme.fontFamily
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Medium
                         font.pixelSize: 13
                         color: Theme.surfaceText
                     }
@@ -1185,7 +1167,7 @@ Item {
                                     anchors.centerIn: parent
                                     text: I18n.t("Nam", "Male")
                                     font.family: Theme.fontFamily
-                                    font.weight: (root.editGender === 0) ? Font.DemiBold : Font.Normal
+                                    font.weight: (root.editGender === 0) ? Font.Medium : Font.Normal
                                     font.pixelSize: 13
                                     color: root.editGender === 0 ? Theme.zaloBlue : Theme.surfaceText
                                 }
@@ -1208,7 +1190,7 @@ Item {
                                     anchors.centerIn: parent
                                     text: I18n.t("Nữ", "Female")
                                     font.family: Theme.fontFamily
-                                    font.weight: (root.editGender === 1) ? Font.DemiBold : Font.Normal
+                                    font.weight: (root.editGender === 1) ? Font.Medium : Font.Normal
                                     font.pixelSize: 13
                                     color: root.editGender === 1 ? Theme.zaloBlue : Theme.surfaceText
                                 }
@@ -1277,7 +1259,7 @@ Item {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 10
+                        spacing: 8
 
                         Rectangle {
                             Layout.fillWidth: true
@@ -1309,7 +1291,7 @@ Item {
                                 anchors.centerIn: parent
                                 text: I18n.t("Lưu thay đổi", "Save")
                                 font.family: Theme.fontFamily
-                                font.weight: Font.DemiBold
+                                font.weight: Font.Medium
                                 font.pixelSize: 13
                                 color: "#FFFFFF"
                             }
@@ -1352,14 +1334,14 @@ Item {
             border.color: Theme.outlineVariant
         }
         contentItem: ColumnLayout {
-            spacing: 10
+            spacing: 8
             Text {
                 Layout.fillWidth: true
                 text: I18n.t("Thêm %1 vào nhóm", "Add %1 to groups").arg(ZaloClient.profileDisplayName)
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
-                font.pixelSize: 15
-                font.weight: Font.DemiBold
+                font.pixelSize: 14
+                font.weight: Font.Medium
                 color: Theme.surfaceText
             }
             ZTextField {
@@ -1411,9 +1393,9 @@ Item {
                     }
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 6
-                        anchors.rightMargin: 6
-                        spacing: 10
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        spacing: 8
                         ZCheckBox {
                             round: true
                             enabled: !groupRow.groupIsMember

@@ -40,12 +40,12 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 10
+        anchors.margins: 12
         spacing: 8
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 10
+            spacing: 8
 
             Repeater {
                 model: [I18n.t("Emoji", "Emoji"), I18n.t("Sticker", "Sticker"),
@@ -64,7 +64,7 @@ Rectangle {
                         text: tabItem.modelData
                         font.family: Theme.fontFamily
                         font.pixelSize: 12
-                        font.weight: tabItem.current ? Font.DemiBold : Font.Normal
+                        font.weight: tabItem.current ? Font.Medium : Font.Normal
                         color: tabItem.current ? Theme.zaloBlue : Theme.surfaceVariantText
                     }
                     Rectangle {
@@ -159,7 +159,7 @@ Rectangle {
                         text: I18n.t(rowDelegate.nameVi, rowDelegate.nameEn)
                         font.family: Theme.fontFamily
                         font.pixelSize: 11
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Medium
                         color: Theme.surfaceVariantText
                         elide: Text.ElideRight
                     }
@@ -182,7 +182,7 @@ Rectangle {
                                 Text {
                                     anchors.centerIn: parent
                                     text: emojiCell.glyph
-                                    font.pixelSize: 22
+                                    font.pixelSize: 20
                                 }
                                 MouseArea {
                                     id: emojiMouse
@@ -256,7 +256,7 @@ Rectangle {
                         : ZaloClient.stickers.currentCategoryName
                 font.family: Theme.fontFamily
                 font.pixelSize: 12
-                font.weight: Font.DemiBold
+                font.weight: Font.Medium
                 color: Theme.surfaceVariantText
                 elide: Text.ElideRight
             }
@@ -284,7 +284,7 @@ Rectangle {
                     color: stickerMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
                     ZSticker {
                         anchors.fill: parent
-                        anchors.margins: 6
+                        anchors.margins: 8
                         info: cell.modelData
                         playing: stickerMouse.containsMouse
                     }
@@ -404,7 +404,7 @@ Rectangle {
             Rectangle {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                anchors.margins: 6
+                anchors.margins: 8
                 width: klipyCredit.implicitWidth + 12
                 height: klipyCredit.implicitHeight + 5
                 radius: height / 2
@@ -419,8 +419,8 @@ Rectangle {
                     anchors.centerIn: parent
                     text: "Powered by KLIPY"
                     font.family: Theme.fontFamily
-                    font.pixelSize: 9
-                    font.weight: Font.DemiBold
+                    font.pixelSize: 11
+                    font.weight: Font.Medium
                     color: Theme.surfaceVariantText
                 }
             }
@@ -428,7 +428,7 @@ Rectangle {
             ColumnLayout {
                 anchors.centerIn: parent
                 width: parent.width - 32
-                spacing: 10
+                spacing: 8
                 visible: !ZaloClient.gifs.loading && ZaloClient.gifs.results.length === 0
                 Text {
                     Layout.fillWidth: true
@@ -470,7 +470,7 @@ Rectangle {
 
             ColumnLayout {
                 anchors.fill: parent
-                spacing: 6
+                spacing: 8
 
                 ZButton {
                     Layout.fillWidth: true
@@ -486,7 +486,7 @@ Rectangle {
                     text: I18n.t("Emoji tự tạo sẽ được gửi dưới dạng sticker thật cho cả người dùng Zalo thường.",
                                  "Custom emojis are sent as real stickers to normal Zalo users too.")
                     font.family: Theme.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                     color: Theme.surfaceVariantText
                     wrapMode: Text.Wrap
                 }
@@ -548,10 +548,10 @@ Rectangle {
                                 border.color: Theme.outlineVariant
                                 border.width: 1
                                 z: 2
-                                Text {
+                                ZIcon {
                                     anchors.centerIn: parent
-                                    text: "×"
-                                    font.pixelSize: 12
+                                    name: "close"
+                                    size: 10
                                     color: Theme.surfaceVariantText
                                 }
                                 MouseArea {
@@ -614,7 +614,7 @@ Rectangle {
                 Image {
                     visible: pack.packId !== -1
                     anchors.fill: parent
-                    anchors.margins: 5
+                    anchors.margins: 4
                     source: MediaSource.toSource(pack.packIconUrl)
                     asynchronous: true
                     fillMode: Image.PreserveAspectFit

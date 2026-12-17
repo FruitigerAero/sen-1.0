@@ -40,7 +40,7 @@ Popup {
     }
 
     contentItem: ColumnLayout {
-        spacing: 14
+        spacing: 16
 
         Text {
             Layout.fillWidth: true
@@ -50,19 +50,19 @@ Popup {
             color: Theme.surfaceText
             font.family: Theme.fontFamily
             font.pixelSize: 16
-            font.weight: Font.DemiBold
+            font.weight: Font.Medium
         }
 
         ColumnLayout {
             id: body
             Layout.fillWidth: true
-            spacing: 10
+            spacing: 8
         }
 
         RowLayout {
             Layout.fillWidth: true
             Layout.topMargin: 4
-            spacing: 10
+            spacing: 8
             Item { Layout.fillWidth: true }
             ZButton {
                 variant: "secondary"

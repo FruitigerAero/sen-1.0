@@ -28,9 +28,19 @@ Rectangle {
 
         Layout.fillWidth: true
         Layout.preferredHeight: 48
-        radius: Theme.shapeMedium
-        color: selected ? (Theme.secondaryContainer) : (catMouse.containsMouse ? root.hoverColor() : ThemeManager.hoverClearColor)
+        radius: Theme.shapeControl
+        color: selected ? Theme.surfaceHigh : (catMouse.containsMouse ? root.hoverColor() : ThemeManager.hoverClearColor)
         Behavior on color { ColorAnimation { duration: 140 } }
+
+        Rectangle {
+            visible: cat.selected
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            width: 3
+            height: 22
+            radius: 1.5
+            color: Theme.zaloBlue
+        }
 
         RowLayout {
             anchors.fill: parent
@@ -41,7 +51,7 @@ Rectangle {
             ZIcon {
                 name: cat.icon
                 size: 20
-                color: cat.selected ? Theme.zaloBlue : Theme.surfaceVariantText
+                color: cat.selected ? Theme.surfaceText : Theme.surfaceVariantText
             }
             Text {
                 Layout.fillWidth: true
@@ -49,8 +59,8 @@ Rectangle {
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
                 font.pixelSize: 14
-                font.weight: cat.selected ? Font.DemiBold : Font.Normal
-                color: cat.selected ? Theme.zaloBlue : Theme.surfaceText
+                font.weight: cat.selected ? Font.Medium : Font.Normal
+                color: Theme.surfaceText
             }
             Text {
                 text: cat.count
@@ -109,9 +119,9 @@ Rectangle {
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: 10
-                            spacing: 6
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 12
+                            spacing: 8
 
                             ZIcon { name: "search"; size: 14; color: Theme.surfaceVariantText }
 
@@ -219,7 +229,7 @@ Rectangle {
                         anchors.fill: parent
                         anchors.leftMargin: 20
                         anchors.rightMargin: 12
-                        spacing: 10
+                        spacing: 8
 
                         ZIcon {
                             name: root.activeCategory === "groups" ? "contacts" : "user"
@@ -234,7 +244,7 @@ Rectangle {
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
                             font.pixelSize: 16
-                            font.weight: Font.DemiBold
+                            font.weight: Font.Medium
                             color: Theme.surfaceText
                         }
 
@@ -254,15 +264,16 @@ Rectangle {
                                     readonly property bool selected: root.activeCategory === key
                                     width: chipText.implicitWidth + 20
                                     height: 28
-                                    radius: Theme.shapeLarge
-                                    color: selected ? Theme.zaloBlue : root.hoverColor()
+                                    radius: Theme.shapeSmall
+                                    color: selected ? Theme.surfaceHigh : root.hoverColor()
                                     Text {
                                         id: chipText
                                         anchors.centerIn: parent
                                         text: I18n.t(vi, en)
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 12
-                                        color: parent.selected ? "#FFFFFF" : Theme.surfaceText
+                                        font.weight: selected ? Font.Medium : Font.Normal
+                                        color: Theme.surfaceText
                                     }
                                     MouseArea {
                                         anchors.fill: parent
@@ -290,7 +301,7 @@ Rectangle {
                               + " (" + (root.showingSentRequests ? ZaloClient.sentFriendRequests.length : ZaloClient.contactModel.count) + ")"
                         font.family: Theme.fontFamily
                         font.pixelSize: 13
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Medium
                         color: Theme.surfaceText
                     }
 
@@ -309,7 +320,7 @@ Rectangle {
                             id: subTabsRow
                             height: 28
                             anchors.verticalCenter: parent.verticalCenter
-                            spacing: 6
+                            spacing: 8
                             Repeater {
                                 model: ListModel {
                                     ListElement { k: "received"; vi: "Đã nhận"; en: "Received" }
@@ -325,16 +336,16 @@ Rectangle {
                                     readonly property bool on: root.invitesTab === subTabChip.k
                                     height: 28
                                     width: subTabText.implicitWidth + 20
-                                    radius: Theme.shapeLarge
-                                    color: subTabChip.on ? Theme.zaloBlueLight : Theme.stateLayer(Theme.surfaceText, Theme.stateHover)
+                                    radius: Theme.shapeSmall
+                                    color: subTabChip.on ? Theme.surfaceHigh : Theme.stateLayer(Theme.surfaceText, Theme.stateHover)
                                     Text {
                                         id: subTabText
                                         anchors.centerIn: parent
                                         text: I18n.t(subTabChip.vi, subTabChip.en)
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 12
-                                        font.weight: subTabChip.on ? Font.DemiBold : Font.Normal
-                                        color: subTabChip.on ? Theme.zaloBlueTonalText : Theme.surfaceText
+                                        font.weight: subTabChip.on ? Font.Medium : Font.Normal
+                                        color: Theme.surfaceText
                                     }
                                     MouseArea {
                                         anchors.fill: parent
@@ -420,9 +431,9 @@ Rectangle {
                             }
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 10
-                                spacing: 10
+                                anchors.leftMargin: 12
+                                anchors.rightMargin: 12
+                                spacing: 8
                                 ZAvatar {
                                     Layout.preferredWidth: 40
                                     Layout.preferredHeight: 40
@@ -444,7 +455,7 @@ Rectangle {
                                         elide: Text.ElideRight
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 13
-                                        font.weight: Font.DemiBold
+                                        font.weight: Font.Medium
                                         color: Theme.surfaceText
                                     }
                                     Text {
@@ -523,7 +534,7 @@ Rectangle {
                             text: section.toUpperCase()
                             font.family: Theme.fontFamily
                             font.pixelSize: 13
-                            font.weight: Font.DemiBold
+                            font.weight: Font.Medium
                             color: Theme.surfaceText
                         }
 
@@ -629,7 +640,7 @@ Rectangle {
 
                                 Row {
                                     visible: contactRow.isInvite
-                                    spacing: 6
+                                    spacing: 8
                                     Repeater {
                                         model: [ { accept: false, vi: "Từ chối", en: "Decline" },
                                                  { accept: true, vi: "Đồng ý", en: "Accept" } ]
@@ -638,8 +649,8 @@ Rectangle {
                                             required property string vi
                                             required property string en
                                             width: inviteLabel.implicitWidth + 24
-                                            height: 30
-                                            radius: Theme.shapeSmall
+                                            height: 32
+                                            radius: Theme.shapeControl
                                             color: accept ? (inviteMouse.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlue)
                                                                     : (inviteMouse.containsMouse ? root.hoverColor() : (Theme.stateLayer(Theme.surfaceText, Theme.stateHover)))
                                             Text {
@@ -648,7 +659,7 @@ Rectangle {
                                                 text: I18n.t(vi, en)
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: 12
-                                                font.weight: Font.DemiBold
+                                                font.weight: Font.Medium
                                                 color: accept ? "#FFFFFF" : Theme.surfaceText
                                             }
                                             MouseArea {
@@ -671,10 +682,10 @@ Rectangle {
                                         visible: contactRow.id !== ZaloClient.myCloudId
                                         width: 32
                                         height: 32
-                                        radius: Theme.shapeLarge
+                                        radius: Theme.shapeControl
                                         color: actVoiceMouse.pressed ? Theme.secondaryContainer :
                                                (actVoiceMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor)
-                                        scale: actVoiceMouse.pressed ? 0.92 : 1.0
+                                        scale: actVoiceMouse.pressed ? 0.96 : 1.0
                                         Behavior on scale { NumberAnimation { duration: 100 } }
 
                                         ZIcon {
@@ -706,10 +717,10 @@ Rectangle {
                                         visible: contactRow.id !== ZaloClient.myCloudId
                                         width: 32
                                         height: 32
-                                        radius: Theme.shapeLarge
+                                        radius: Theme.shapeControl
                                         color: actVideoMouse.pressed ? Theme.secondaryContainer :
                                                (actVideoMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor)
-                                        scale: actVideoMouse.pressed ? 0.92 : 1.0
+                                        scale: actVideoMouse.pressed ? 0.96 : 1.0
                                         Behavior on scale { NumberAnimation { duration: 100 } }
 
                                         ZIcon {
@@ -740,10 +751,10 @@ Rectangle {
                                     Rectangle {
                                         width: 32
                                         height: 32
-                                        radius: Theme.shapeLarge
+                                        radius: Theme.shapeControl
                                         color: actChatMouse.pressed ? Theme.secondaryContainer :
                                                (actChatMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor)
-                                        scale: actChatMouse.pressed ? 0.92 : 1.0
+                                        scale: actChatMouse.pressed ? 0.96 : 1.0
                                         Behavior on scale { NumberAnimation { duration: 100 } }
 
                                         ZIcon {
@@ -809,7 +820,7 @@ Rectangle {
                                         textFormat: Text.PlainText
                                         elide: Text.ElideRight
                                         font.family: Theme.fontFamily
-                                        font.weight: Font.DemiBold
+                                        font.weight: Font.Medium
                                         font.pixelSize: 13
                                         color: Theme.surfaceText
                                     }
@@ -877,7 +888,7 @@ Rectangle {
                                         textFormat: Text.PlainText
                                         elide: Text.ElideRight
                                         font.family: Theme.fontFamily
-                                        font.weight: Font.DemiBold
+                                        font.weight: Font.Medium
                                         font.pixelSize: 13
                                         color: Theme.surfaceText
                                     }
@@ -900,7 +911,7 @@ Rectangle {
                                     variant: "primary"
                                     enabled: !recRow.reqSent
                                     text: recRow.reqSent ? I18n.t("Đã gửi", "Sent") : I18n.t("Kết bạn", "Add friend")
-                                    onClicked: ZaloClient.sendFriendRequest(recRow.uid, I18n.t("Xin chào, kết bạn với mình nhé!", "Hi, let's connect on Zalo!"))
+                                    onClicked: ZaloClient.sendFriendRequest(recRow.uid, I18n.t("Xin chào, kết bạn với mình nhé.", "Hi, let's connect on Zalo."))
                                 }
                             }
                         }
@@ -910,7 +921,7 @@ Rectangle {
                         anchors.centerIn: parent
                         width: Math.min(parent.width - 48, 360)
                         visible: !root.showingSentRequests && contactsList.count === 0 && !(root.activeCategory === "invites" && (root.invitesTab === "group_invites" || root.invitesTab === "recommended"))
-                        spacing: 10
+                        spacing: 8
 
                         BusyIndicator {
                             Layout.alignment: Qt.AlignHCenter
@@ -946,7 +957,7 @@ Rectangle {
                                 color: "#FFFFFF"
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 13
-                                font.weight: Font.DemiBold
+                                font.weight: Font.Medium
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
                             }

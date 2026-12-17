@@ -55,15 +55,15 @@ Popup {
             text: I18n.t("Nội dung chỉ mở được trong ứng dụng Zalo", "This content opens only in the Zalo app")
             wrapMode: Text.Wrap
             font.family: Theme.fontFamily
-            font.pixelSize: 15
-            font.weight: Font.DemiBold
+            font.pixelSize: 14
+            font.weight: Font.Medium
             color: Theme.surfaceText
         }
 
         RowLayout {
             visible: root.title.length > 0 || root.thumb.length > 0
             Layout.fillWidth: true
-            spacing: 10
+            spacing: 8
 
             Image {
                 visible: root.thumb.length > 0

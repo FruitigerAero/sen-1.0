@@ -36,7 +36,7 @@ Rectangle {
     readonly property int composerLineHeight: Math.ceil(composerMetrics.height)
     readonly property real composerMinTextHeight: composerLineHeight * 3 + 16
     readonly property real composerMaxTextHeight: composerLineHeight * 8 + 16
-    FontMetrics { id: composerMetrics; font.family: Theme.fontFamily; font.pixelSize: 15 }
+    FontMetrics { id: composerMetrics; font.family: Theme.fontFamily; font.pixelSize: 14 }
     property list<string> searchHits: []
     property int searchCursor: -1
     readonly property string searchFocusId: root.searchCursor >= 0 && root.searchCursor < root.searchHits.length
@@ -616,7 +616,7 @@ Rectangle {
                     anchors.fill: parent
                     anchors.leftMargin: 12
                     anchors.rightMargin: 16
-                    spacing: 10
+                    spacing: 8
 
                     Rectangle {
                         visible: mainWindow.isCompactMode
@@ -625,7 +625,7 @@ Rectangle {
                         radius: Theme.shapeLarge
                         color: btnBackMouse.pressed ? Theme.secondaryContainer :
                                (btnBackMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor)
-                        scale: btnBackMouse.pressed ? 0.92 : 1.0
+                        scale: btnBackMouse.pressed ? 0.96 : 1.0
                         Behavior on scale { NumberAnimation { duration: 100 } }
 
                         ZIcon {
@@ -682,8 +682,8 @@ Rectangle {
                                   : I18n.t("Người dùng Zalo", "Zalo user")
                             textFormat: Text.PlainText
                             font.family: Theme.fontFamily
-                            font.weight: Font.DemiBold
-                            font.pixelSize: 15
+                            font.weight: Font.Medium
+                            font.pixelSize: 14
                             color: Theme.surfaceText
                             font.underline: headerNameMouse.containsMouse
                             elide: Text.ElideRight
@@ -701,7 +701,7 @@ Rectangle {
 
                         RowLayout {
                             Layout.fillWidth: true
-                            spacing: 5
+                            spacing: 4
                             visible: !ZaloClient.currentConversationIsCloud && (ZaloClient.currentConversationIsGroup || ZaloClient.currentConversationIsOnline
                                      || ZaloClient.currentConversationStatus.length > 0 || ZaloClient.currentConversationHasPresence)
 
@@ -761,7 +761,7 @@ Rectangle {
                             radius: Theme.shapeLarge
                             color: addMemMouse.pressed ? Theme.secondaryContainer :
                                    (addMemMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor)
-                            scale: addMemMouse.pressed ? 0.92 : 1.0
+                            scale: addMemMouse.pressed ? 0.96 : 1.0
                             Behavior on scale { NumberAnimation { duration: 100 } }
 
                             ZIcon {
@@ -790,7 +790,7 @@ Rectangle {
                             height: 32
                             radius: Theme.shapeLarge
                             color: (root.showInChatSearch || searchMouse.containsMouse) ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
-                            scale: searchMouse.pressed ? 0.92 : 1.0
+                            scale: searchMouse.pressed ? 0.96 : 1.0
                             Behavior on scale { NumberAnimation { duration: 100 } }
 
                             ZIcon {
@@ -819,7 +819,7 @@ Rectangle {
                             radius: Theme.shapeLarge
                             color: voiceMouse.pressed ? Theme.secondaryContainer :
                                    (voiceMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor)
-                            scale: voiceMouse.pressed ? 0.92 : 1.0
+                            scale: voiceMouse.pressed ? 0.96 : 1.0
                             Behavior on scale { NumberAnimation { duration: 100 } }
 
                             ZIcon {
@@ -853,7 +853,7 @@ Rectangle {
                             radius: Theme.shapeLarge
                             color: videoMouse.pressed ? Theme.secondaryContainer :
                                    (videoMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor)
-                            scale: videoMouse.pressed ? 0.92 : 1.0
+                            scale: videoMouse.pressed ? 0.96 : 1.0
                             Behavior on scale { NumberAnimation { duration: 100 } }
 
                             ZIcon {
@@ -885,7 +885,7 @@ Rectangle {
                             height: 32
                             radius: Theme.shapeLarge
                             color: (ZaloClient.showConversationInfo || infoMouse.containsMouse) ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
-                            scale: infoMouse.pressed ? 0.92 : 1.0
+                            scale: infoMouse.pressed ? 0.96 : 1.0
                             Behavior on scale { NumberAnimation { duration: 100 } }
 
                             ZIcon {
@@ -922,7 +922,7 @@ Rectangle {
                     anchors.fill: parent
                     anchors.leftMargin: 16
                     anchors.rightMargin: 16
-                    spacing: 10
+                    spacing: 8
 
                     ZIcon { name: "search"; size: 16; color: Theme.zaloBlue }
 
@@ -1044,7 +1044,7 @@ Rectangle {
                     text: I18n.t("Tắt", "Turn off")
                     font.family: Theme.fontFamily
                     font.pixelSize: 12
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
                     font.underline: offMouse.containsMouse
                     color: Theme.zaloBlueTonalText
                     MouseArea {
@@ -1093,8 +1093,8 @@ Rectangle {
                         Layout.alignment: Qt.AlignHCenter
                         text: ZaloClient.currentConversationName
                         font.family: Theme.fontFamily
-                        font.weight: Font.DemiBold
-                        font.pixelSize: 17
+                        font.weight: Font.Medium
+                        font.pixelSize: 16
                         color: Theme.surfaceText
                     }
 
@@ -1110,20 +1110,16 @@ Rectangle {
                         Layout.alignment: Qt.AlignHCenter
                         width: 140
                         height: 36
-                        radius: Theme.shapeExtraLarge
+                        radius: Theme.shapeControl
                         color: helloBtnMouse.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlue
 
-                        RowLayout {
+                        Text {
                             anchors.centerIn: parent
-                            spacing: 6
-                            Text { text: "👋"; font.pixelSize: 14 }
-                            Text {
-                                text: "Gửi lời chào"
-                                font.family: Theme.fontFamily
-                                font.pixelSize: 12
-                                font.weight: Font.DemiBold
-                                color: "#FFFFFF"
-                            }
+                            text: I18n.t("Gửi lời chào", "Say hello")
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 12
+                            font.weight: Font.Medium
+                            color: Theme.primaryText
                         }
 
                         MouseArea {
@@ -1172,8 +1168,8 @@ Rectangle {
                         anchors.centerIn: parent
                         text: I18n.t("Thả tệp hoặc ảnh vào đây để gửi nhanh", "Drop files or photos here to send")
                         font.family: Theme.fontFamily
-                        font.pixelSize: 18
-                        font.weight: Font.DemiBold
+                        font.pixelSize: 16
+                        font.weight: Font.Medium
                         color: Theme.zaloBlue
                     }
                 }
@@ -1256,9 +1252,9 @@ Rectangle {
                 RowLayout {
                     id: pinBarActions
                     anchors.right: parent.right
-                    anchors.rightMargin: 10
+                    anchors.rightMargin: 12
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: 6
+                    spacing: 8
                     Rectangle {
                         visible: ZaloClient.pins.pins.length > 1
                         Layout.preferredHeight: 26
@@ -1269,7 +1265,7 @@ Rectangle {
                         Text {
                             id: pinMoreLabel
                             anchors.left: parent.left
-                            anchors.leftMargin: 10
+                            anchors.leftMargin: 12
                             anchors.verticalCenter: parent.verticalCenter
                             text: I18n.t("+%1 ghim", "+%1 pins").arg(ZaloClient.pins.pins.length - 1)
                             font.family: Theme.fontFamily
@@ -1279,7 +1275,7 @@ Rectangle {
                         }
                         ZIcon {
                             anchors.right: parent.right
-                            anchors.rightMargin: 6
+                            anchors.rightMargin: 8
                             anchors.verticalCenter: parent.verticalCenter
                             name: "chevron_down"
                             size: 16
@@ -1331,13 +1327,13 @@ Rectangle {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 44
                             Layout.leftMargin: 16
-                            Layout.rightMargin: 10
+                            Layout.rightMargin: 12
                             Text {
                                 Layout.fillWidth: true
                                 text: I18n.t("Danh sách ghim (%1)", "Pinboard (%1)").arg(ZaloClient.pins.pins.length)
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 14
-                                font.weight: Font.DemiBold
+                                font.weight: Font.Medium
                                 color: Theme.surfaceText
                             }
                             Rectangle {
@@ -1348,7 +1344,7 @@ Rectangle {
                                 Text {
                                     id: pinCollapseLabel
                                     anchors.left: parent.left
-                                    anchors.leftMargin: 10
+                                    anchors.leftMargin: 12
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: I18n.t("Thu gọn", "Collapse")
                                     font.family: Theme.fontFamily
@@ -1358,7 +1354,7 @@ Rectangle {
                                 }
                                 ZIcon {
                                     anchors.right: parent.right
-                                    anchors.rightMargin: 6
+                                    anchors.rightMargin: 8
                                     anchors.verticalCenter: parent.verticalCenter
                                     name: "chevron_down"
                                     rotation: 180
@@ -1406,9 +1402,9 @@ Rectangle {
                 model: ZaloClient.messageModel
                 reuseItems: true
                 cacheBuffer: 280
-                spacing: 14
+                spacing: 16
                 topMargin: pinBar.visible ? 16 + 56 : 16
-                bottomMargin: 19
+                bottomMargin: 20
 
                 ScrollBar.vertical: ScrollBar {
                     id: verticalScrollBar
@@ -1417,7 +1413,7 @@ Rectangle {
                 }
 
                 add: Transition {
-                    NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 150; easing.type: Easing.OutQuad }
+                    NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 150; easing.type: Easing.OutCubic }
                 }
 
                 property bool autoScrolling: false
@@ -1536,12 +1532,12 @@ Rectangle {
                 RowLayout {
                     id: typingRow
                     anchors.fill: parent
-                    anchors.leftMargin: 9
-                    anchors.rightMargin: 10
-                    spacing: 5
+                    anchors.leftMargin: 8
+                    anchors.rightMargin: 12
+                    spacing: 4
 
                     Row {
-                        spacing: 3
+                        spacing: 4
                         Layout.alignment: Qt.AlignVCenter
 
                         Repeater {
@@ -1555,14 +1551,6 @@ Rectangle {
                                 radius: 2
                                 color: Theme.zaloBlue
 
-                                SequentialAnimation on y {
-                                    running: typingIndicatorPill.isPartnerTyping && root.windowShowing
-                                    loops: Animation.Infinite
-                                    PauseAnimation { duration: dot.dotIndex * 140 }
-                                    NumberAnimation { from: 0; to: -3; duration: 240; easing.type: Easing.OutQuad }
-                                    NumberAnimation { from: -3; to: 0; duration: 240; easing.type: Easing.InQuad }
-                                    PauseAnimation { duration: (2 - dot.dotIndex) * 140 }
-                                }
                             }
                         }
                     }
@@ -1589,7 +1577,7 @@ Rectangle {
             ColumnLayout {
                 id: schedCol
                 anchors.fill: parent
-                anchors.margins: 6
+                anchors.margins: 8
                 anchors.leftMargin: 14
                 spacing: 2
                 Repeater {
@@ -1637,8 +1625,8 @@ Rectangle {
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 14
-                anchors.rightMargin: 10
-                spacing: 10
+                anchors.rightMargin: 12
+                spacing: 8
                 Rectangle { Layout.preferredWidth: 3; Layout.fillHeight: true; Layout.topMargin: 8; Layout.bottomMargin: 8; color: Theme.zaloBlue }
                 ZIcon { name: "reply"; size: 16; color: Theme.zaloBlue }
                 Item {
@@ -1654,7 +1642,7 @@ Rectangle {
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
                             font.pixelSize: 12
-                            font.weight: Font.DemiBold
+                            font.weight: Font.Medium
                             color: Theme.surfaceText
                             text: I18n.t("Trả lời ", "Replying to ") + (ZaloClient.replyTarget.senderName || "")
                         }
@@ -1706,13 +1694,13 @@ Rectangle {
                 anchors.fill: parent
                 anchors.leftMargin: 14
                 anchors.rightMargin: 14
-                spacing: 10
+                spacing: 8
 
                 Text {
                     text: I18n.t("Đính kèm:", "Attachments:") + " (" + draftAttachmentsModel.count + ")"
                     font.family: Theme.fontFamily
                     font.pixelSize: 12
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
                     color: Theme.surfaceVariantText
                 }
 
@@ -1755,7 +1743,7 @@ Rectangle {
                             anchors.fill: parent
                             anchors.leftMargin: 8
                             anchors.rightMargin: 24
-                            spacing: 6
+                            spacing: 8
                             ZIcon {
                                 name: draftChip.isVideo ? "camera" : "file"
                                 size: 18
@@ -1914,12 +1902,6 @@ Rectangle {
                         height: 12
                         radius: Theme.shapeSmall
                         color: Theme.badgeRed
-                        SequentialAnimation on opacity {
-                            running: ZaloClient.voiceRecorder.recording && root.visible && root.windowShowing
-                            loops: Animation.Infinite
-                            NumberAnimation { to: 0.25; duration: 600 }
-                            NumberAnimation { to: 1.0; duration: 600 }
-                        }
                     }
                     Text {
                         Layout.fillWidth: true
@@ -1942,10 +1924,6 @@ Rectangle {
                 }
             }
 
-            Behavior on height {
-                NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
-            }
-
             ColumnLayout {
                 anchors.fill: parent
                 spacing: 0
@@ -1959,14 +1937,14 @@ Rectangle {
                         anchors.fill: parent
                         anchors.leftMargin: 12
                         anchors.rightMargin: 12
-                        spacing: 6
+                        spacing: 8
 
                         Rectangle {
                             width: 28
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbStickerMouse.pressed ? 0.94 : 1.0
+                            scale: tbStickerMouse.pressed ? 0.96 : 1.0
                             Behavior on scale { NumberAnimation { duration: 100 } }
 
                             ZIcon {
@@ -2001,7 +1979,7 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbGifMouse.pressed ? 0.94 : 1.0
+                            scale: tbGifMouse.pressed ? 0.96 : 1.0
                             Behavior on scale { NumberAnimation { duration: 100 } }
 
                             ZIcon {
@@ -2031,7 +2009,7 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbImageMouse.pressed ? 0.94 : 1.0
+                            scale: tbImageMouse.pressed ? 0.96 : 1.0
                             Behavior on scale { NumberAnimation { duration: 100 } }
 
                             ZIcon {
@@ -2059,7 +2037,7 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbClipMouse.pressed ? 0.94 : 1.0
+                            scale: tbClipMouse.pressed ? 0.96 : 1.0
                             Behavior on scale { NumberAnimation { duration: 100 } }
 
                             ZIcon {
@@ -2087,7 +2065,7 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbSnipMouse.pressed ? 0.94 : 1.0
+                            scale: tbSnipMouse.pressed ? 0.96 : 1.0
                             Behavior on scale { NumberAnimation { duration: 100 } }
 
                             ZIcon {
@@ -2117,7 +2095,7 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbMentionMouse.pressed ? 0.94 : 1.0
+                            scale: tbMentionMouse.pressed ? 0.96 : 1.0
                             Behavior on scale { NumberAnimation { duration: 100 } }
 
                             ZIcon {
@@ -2149,7 +2127,7 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbCardMouse.pressed ? 0.94 : 1.0
+                            scale: tbCardMouse.pressed ? 0.96 : 1.0
                             Behavior on scale { NumberAnimation { duration: 100 } }
 
                             ZIcon {
@@ -2178,7 +2156,7 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbPollMouse.pressed ? 0.94 : 1.0
+                            scale: tbPollMouse.pressed ? 0.96 : 1.0
                             Behavior on scale { NumberAnimation { duration: 100 } }
 
                             ZIcon {
@@ -2206,7 +2184,7 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbReminderMouse.pressed ? 0.94 : 1.0
+                            scale: tbReminderMouse.pressed ? 0.96 : 1.0
                             Behavior on scale { NumberAnimation { duration: 100 } }
 
                             ZIcon {
@@ -2234,7 +2212,7 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbQuickMsgMouse.pressed ? 0.94 : 1.0
+                            scale: tbQuickMsgMouse.pressed ? 0.96 : 1.0
                             Behavior on scale { NumberAnimation { duration: 100 } }
 
                             ZIcon {
@@ -2262,7 +2240,7 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbVoiceMouse.pressed ? 0.94 : 1.0
+                            scale: tbVoiceMouse.pressed ? 0.96 : 1.0
                             Behavior on scale { NumberAnimation { duration: 100 } }
                             opacity: ZaloClient.voiceRecorder.available ? 1.0 : 0.45
 
@@ -2297,7 +2275,7 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbFormatMouse.pressed ? 0.94 : 1.0
+                            scale: tbFormatMouse.pressed ? 0.96 : 1.0
                             Behavior on scale { NumberAnimation { duration: 100 } }
 
                             ZIcon {
@@ -2328,7 +2306,7 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbExpandMouse.pressed ? 0.94 : 1.0
+                            scale: tbExpandMouse.pressed ? 0.96 : 1.0
                             Behavior on scale { NumberAnimation { duration: 100 } }
 
                             ZIcon {
@@ -2370,8 +2348,8 @@ Rectangle {
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
                         spacing: 4
 
                         Repeater {
@@ -2452,16 +2430,16 @@ Rectangle {
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: Theme.shapeExtraLarge
+                        radius: 14
                         color: msgInput.activeFocus ? Theme.surfaceHighest : Theme.surfaceHigh
                         Behavior on color { ColorAnimation { duration: Theme.motionShort3 } }
                     }
 
                     RowLayout {
                         anchors.right: parent.right
-                        anchors.rightMargin: 10
+                        anchors.rightMargin: 12
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 6
+                        spacing: 8
 
                         Rectangle {
                             visible: msgInput.text.trim() === "" && msgInput.preeditText.trim() === "" && draftAttachmentsModel.count === 0
@@ -2469,8 +2447,8 @@ Rectangle {
                             height: 36
                             radius: Theme.shapeFull
                             color: likeBtnMouse.containsMouse ? Theme.secondaryContainer : Theme.surfaceHigh
-                            scale: likeBtnMouse.pressed ? 0.9 : 1.0
-                            Behavior on scale { NumberAnimation { duration: Theme.motionShort2; easing.type: Easing.OutBack } }
+                            scale: likeBtnMouse.pressed ? 0.96 : 1.0
+                            Behavior on scale { NumberAnimation { duration: Theme.motionShort2; easing.type: Theme.easingExpressive } }
                             Behavior on color { ColorAnimation { duration: Theme.motionShort2 } }
 
                             ZIcon {
@@ -2497,10 +2475,9 @@ Rectangle {
                             width: 40
                             height: 40
                             radius: Theme.shapeFull
-                            color: sendBtnMouse.pressed ? Qt.darker(Theme.primary, 1.1)
-                                 : sendBtnMouse.containsMouse ? Qt.lighter(Theme.primary, 1.08) : Theme.primary
-                            scale: sendBtnMouse.pressed ? 0.92 : 1.0
-                            Behavior on scale { NumberAnimation { duration: Theme.motionShort2; easing.type: Easing.OutBack } }
+                            color: sendBtnMouse.pressed ? Qt.darker(Theme.primary, 1.08) : Theme.primary
+                            scale: sendBtnMouse.pressed ? 0.96 : 1.0
+                            Behavior on scale { NumberAnimation { duration: Theme.motionShort2; easing.type: Theme.easingExpressive } }
                             Behavior on color { ColorAnimation { duration: Theme.motionShort2 } }
 
                             ZIcon {
@@ -2528,8 +2505,8 @@ Rectangle {
                         anchors.fill: parent
                         anchors.leftMargin: 16
                         anchors.rightMargin: 64
-                        anchors.topMargin: 10
-                        anchors.bottomMargin: 10
+                        anchors.topMargin: 12
+                        anchors.bottomMargin: 12
                         contentWidth: width
                         contentHeight: msgInput.implicitHeight
                         clip: true
@@ -2540,7 +2517,7 @@ Rectangle {
                             wrapMode: TextEdit.Wrap
                             color: Theme.surfaceText
                             font.family: Theme.fontFamily
-                            font.pixelSize: 15
+                            font.pixelSize: 14
                             persistentSelection: true
                             Component.onCompleted: ZaloClient.composer.attach(msgInput.textDocument, msgInput)
                             onCursorRectangleChanged: {
@@ -2693,7 +2670,7 @@ Rectangle {
                                             textFormat: Text.PlainText
                                             font.family: Theme.fontFamily
                                             font.pixelSize: 13
-                                            font.weight: (root.suggestMode === "quick") ? Font.DemiBold : Font.Normal
+                                            font.weight: (root.suggestMode === "quick") ? Font.Medium : Font.Normal
                                             color: root.suggestMode === "quick" ? Theme.zaloBlue : Theme.surfaceText
                                             elide: Text.ElideRight
                                         }
@@ -2886,7 +2863,7 @@ Rectangle {
                     spacing: 12
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 10
+                        spacing: 8
                         ZIcon {
                             name: pinDetailPopup.detail.type === 3 ? "poll" : (pinDetailPopup.detail.type === 1 ? "file" : "chat")
                             size: 20
@@ -2899,8 +2876,8 @@ Rectangle {
                                   : (pinDetailPopup.detail.type === 1 ? I18n.t("Ghi chú đã ghim", "Pinned note")
                                                                       : I18n.t("Tin nhắn đã ghim", "Pinned message"))
                             font.family: Theme.fontFamily
-                            font.pixelSize: 15
-                            font.weight: Font.DemiBold
+                            font.pixelSize: 14
+                            font.weight: Font.Medium
                             color: Theme.surfaceText
                         }
                         Rectangle {
@@ -2950,7 +2927,7 @@ Rectangle {
                             color: Theme.mediaPlaceholder
                             Column {
                                 anchors.centerIn: parent
-                                spacing: 6
+                                spacing: 8
                                 ZIcon {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     name: "image"
@@ -3104,7 +3081,7 @@ Rectangle {
                 readonly property var topic: pinMenuHost.topic
                 readonly property int topicIndex: pinMenuHost.topicIndex
                 width: 200
-                padding: 6
+                padding: 8
                 closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
                 background: Rectangle { color: Theme.surface; radius: Theme.shapeMedium; border.color: Theme.outlineVariant }
                 contentItem: ColumnLayout {
@@ -3168,15 +3145,15 @@ Rectangle {
                     function onDataChanged() { root.reactionInfo = ZaloClient.reactionDetails(root.reactionMsgId); }
                 }
                 contentItem: ColumnLayout {
-                    spacing: 10
+                    spacing: 8
                     RowLayout {
                         Layout.fillWidth: true
                         Text {
                             Layout.fillWidth: true
                             text: I18n.t("Cảm xúc", "Reactions")
                             font.family: Theme.fontFamily
-                            font.pixelSize: 15
-                            font.weight: Font.DemiBold
+                            font.pixelSize: 14
+                            font.weight: Font.Medium
                             color: Theme.surfaceText
                         }
                         Rectangle {
@@ -3190,7 +3167,7 @@ Rectangle {
                     }
                     Flow {
                         Layout.fillWidth: true
-                        spacing: 6
+                        spacing: 8
                         visible: root.reactionInfo.known
                         Repeater {
                             model: [{ emoji: "", count: root.reactionInfo.total }].concat(root.reactionInfo.groups)
@@ -3207,7 +3184,7 @@ Rectangle {
                                     text: (parent.modelData.emoji.length > 0 ? parent.modelData.emoji : I18n.t("Tất cả", "All")) + " " + parent.modelData.count
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 12
-                                    font.weight: parent.active ? Font.DemiBold : Font.Normal
+                                    font.weight: parent.active ? Font.Medium : Font.Normal
                                     color: Theme.surfaceText
                                 }
                                 MouseArea { id: tabMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.reactionTab = parent.modelData.emoji }
@@ -3241,9 +3218,9 @@ Rectangle {
                             HoverHandler { id: personHover }
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 6
-                                anchors.rightMargin: 6
-                                spacing: 10
+                                anchors.leftMargin: 8
+                                anchors.rightMargin: 8
+                                spacing: 8
                                 ZAvatar { size: 34; avatarUrl: personRow.modelData.avatar; name: personRow.modelData.name }
                                 Text {
                                     Layout.fillWidth: true
@@ -3270,7 +3247,7 @@ Rectangle {
                                     text: root.reactionTab.length > 0
                                           ? root.reactionTab + " " + (personRow.modelData.perEmoji[root.reactionTab] || 0)
                                           : personRow.modelData.emojis + (personRow.modelData.count > 1 ? " " + personRow.modelData.count : "")
-                                    font.pixelSize: 15
+                                    font.pixelSize: 14
                                     color: Theme.surfaceVariantText
                                 }
                             }
@@ -3290,15 +3267,15 @@ Rectangle {
                 closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
                 background: Rectangle { color: Theme.surface; radius: Theme.shapeLarge; border.color: Theme.outlineVariant }
                 contentItem: ColumnLayout {
-                    spacing: 10
+                    spacing: 8
                     RowLayout {
                         Layout.fillWidth: true
                         Text {
                             Layout.fillWidth: true
                             text: I18n.t("Người đã xem (%1)", "Seen by (%1)").arg(root.seenDetailsUids.length)
                             font.family: Theme.fontFamily
-                            font.pixelSize: 15
-                            font.weight: Font.DemiBold
+                            font.pixelSize: 14
+                            font.weight: Font.Medium
                             color: Theme.surfaceText
                         }
                         Rectangle {
@@ -3330,9 +3307,9 @@ Rectangle {
                             HoverHandler { id: seenPersonHover }
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 6
-                                anchors.rightMargin: 6
-                                spacing: 10
+                                anchors.leftMargin: 8
+                                anchors.rightMargin: 8
+                                spacing: 8
                                 ZAvatar {
                                     size: 34
                                     avatarUrl: seenPersonRow.avatar
@@ -3437,7 +3414,7 @@ Rectangle {
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: 16
-            anchors.rightMargin: 10
+            anchors.rightMargin: 12
             spacing: 12
             ZIcon {
                 name: topicRow.topicType === 3 ? "poll" : (topicRow.topicType === 1 ? "file" : "chat")
@@ -3453,7 +3430,7 @@ Rectangle {
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
                     font.pixelSize: 13
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
                     color: Theme.surfaceText
                 }
                 RowLayout {
@@ -3523,7 +3500,7 @@ Rectangle {
 
     component FormatPopup: Popup {
         margins: 8
-        padding: 6
+        padding: 8
         modal: false
         focus: false
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
@@ -3627,19 +3604,19 @@ Rectangle {
                     ColumnLayout {
                         id: quickMsgCol
                         width: parent.width
-                        spacing: 6
+                        spacing: 8
 
                     RowLayout {
                         Layout.fillWidth: true
                         Layout.leftMargin: 4
                         Layout.topMargin: 2
-                        spacing: 6
+                        spacing: 8
                         Text {
                             Layout.fillWidth: true
                             text: I18n.t("Tin nhắn nhanh", "Quick messages")
                             font.family: Theme.fontFamily
                             font.pixelSize: 13
-                            font.weight: Font.DemiBold
+                            font.weight: Font.Medium
                             color: Theme.surfaceText
                         }
                         Rectangle {
@@ -3676,7 +3653,7 @@ Rectangle {
                         Layout.fillWidth: true
                         Layout.leftMargin: 4
                         Layout.rightMargin: 4
-                        spacing: 6
+                        spacing: 8
                         ZTextField {
                             id: qmKeywordField
                             Layout.fillWidth: true
@@ -3769,7 +3746,7 @@ Rectangle {
                                         textFormat: Text.PlainText
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 12
-                                        font.weight: Font.DemiBold
+                                        font.weight: Font.Medium
                                         color: Theme.zaloBlue
                                         elide: Text.ElideRight
                                     }
@@ -3871,7 +3848,7 @@ Rectangle {
                         text: I18n.t("Hẹn giờ gửi tin nhắn", "Schedule message")
                         font.family: Theme.fontFamily
                         font.pixelSize: 13
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Medium
                         color: Theme.surfaceText
                     }
 
@@ -3959,7 +3936,7 @@ Rectangle {
                 id: messageMenu
                 margins: 8
                 width: Math.max(230, implicitContentWidth + leftPadding + rightPadding)
-                padding: 6
+                padding: 8
                 closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
                 background: Rectangle {
                     color: Theme.surface
@@ -4021,7 +3998,7 @@ Rectangle {
                                 height: 32
                                 radius: Theme.shapeLarge
                                 color: reactMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
-                                Text { anchors.centerIn: parent; text: reactItem.modelData.emoji; font.pixelSize: 17 }
+                                Text { anchors.centerIn: parent; text: reactItem.modelData.emoji; font.pixelSize: 16 }
                                 MouseArea {
                                     id: reactMouse
                                     anchors.fill: parent

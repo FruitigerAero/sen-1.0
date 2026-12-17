@@ -69,7 +69,7 @@ Item {
                     text: I18n.t("Tham gia nhóm bằng link", "Join a group by link")
                     font.family: Theme.fontFamily
                     font.pixelSize: 16
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
                     color: Theme.surfaceText
                 }
                 Rectangle {
@@ -143,7 +143,7 @@ Item {
                     textFormat: Text.PlainText
                     font.family: Theme.fontFamily
                     font.pixelSize: 16
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
                     color: Theme.surfaceText
                 }
                 Text {

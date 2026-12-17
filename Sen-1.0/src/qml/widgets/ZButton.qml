@@ -2,11 +2,10 @@ import QtQuick
 import QtQuick.Controls.Basic
 import Sen
 
-// Material 3 Expressive button.
+// Quiet paper-and-ink button.
 //
-// Variants: primary (filled), tonal (filled tonal), secondary (outlined),
-// text, danger (error filled). All variants are pill-shaped per the M3
-// expressive shape scale, with state layers instead of flat hover colours.
+// Variants: primary (filled), tonal (neutral fill), secondary (outlined),
+// text, danger (error filled). Rounded controls with state layers, no scale.
 Button {
     id: control
     property string variant: "primary"
@@ -21,7 +20,7 @@ Button {
     hoverEnabled: true
     font.family: Theme.fontFamily
     font.pixelSize: small ? Theme.typeLabelMedium : Theme.typeLabelLarge
-    font.weight: Font.DemiBold
+    font.weight: Font.Medium
     opacity: enabled ? 1.0 : 0.38
 
     readonly property color _container: {
@@ -44,15 +43,13 @@ Button {
     }
 
     background: Rectangle {
-        radius: Theme.shapeFull
+        radius: Theme.shapeControl
         color: {
             if (control.variant === "secondary" || control.variant === "text") {
                 if (control.pressed) return Theme.stateLayer(control._foreground, Theme.statePressed)
                 if (control.hovered) return Theme.stateLayer(control._foreground, Theme.stateHover)
                 return "transparent"
             }
-            if (control.pressed) return Qt.darker(control._container, 1.08)
-            if (control.hovered) return Qt.lighter(control._container, control._darkenHover ? 1.0 : 1.06)
             return control._container
         }
         border.width: control.variant === "secondary" ? 1 : 0
@@ -69,7 +66,6 @@ Button {
         }
     }
 
-    readonly property bool _darkenHover: true
 
     contentItem: Item {
         implicitWidth: row.implicitWidth

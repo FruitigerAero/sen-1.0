@@ -131,9 +131,9 @@ Item {
         anchors.centerIn: parent
         width: Math.min(root.width - 32, 440)
         height: Math.min(root.height - 32, cardLayout.implicitHeight + 40)
-        scale: root.visible ? 1.0 : 0.94
+        scale: root.visible ? 1.0 : 0.96
         opacity: root.visible ? 1.0 : 0.0
-        Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
+        Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
         Behavior on opacity { NumberAnimation { duration: 150 } }
         radius: Theme.shapeLarge
         color: Theme.surface
@@ -146,7 +146,7 @@ Item {
             id: cardLayout
             anchors.fill: parent
             anchors.margins: 20
-            spacing: 14
+            spacing: 16
 
             RowLayout {
                 Layout.fillWidth: true
@@ -157,7 +157,7 @@ Item {
                     text: I18n.t("Thêm bạn", "Add friend")
                     font.family: Theme.fontFamily
                     font.pixelSize: 16
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
                     color: Theme.surfaceText
                     elide: Text.ElideRight
                 }
@@ -203,7 +203,7 @@ Item {
                 ColumnLayout {
                     id: bodyLayout
                     width: bodyScroll.availableWidth
-                    spacing: 14
+                    spacing: 16
 
                     RowLayout {
                         Layout.fillWidth: true
@@ -234,7 +234,7 @@ Item {
                                     text: I18n.t(modePill.modeVi, modePill.modeEn)
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 13
-                                    font.weight: modePill.on ? Font.DemiBold : Font.Normal
+                                    font.weight: modePill.on ? Font.Medium : Font.Normal
                                     color: modePill.on ? Theme.zaloBlueTonalText : Theme.surfaceText
                                 }
                                 MouseArea {
@@ -270,7 +270,7 @@ Item {
                                 text: "+84"
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 13
-                                font.weight: Font.DemiBold
+                                font.weight: Font.Medium
                                 color: Theme.surfaceText
                             }
                         }
@@ -287,8 +287,8 @@ Item {
                             TextInput {
                                 id: phoneInput
                                 anchors.fill: parent
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 10
+                                anchors.leftMargin: 12
+                                anchors.rightMargin: 12
                                 color: Theme.surfaceText
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 13
@@ -329,7 +329,7 @@ Item {
                                                      : I18n.t("Tìm kiếm", "Search")
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 13
-                                font.weight: Font.DemiBold
+                                font.weight: Font.Medium
                                 color: "#FFFFFF"
                             }
 
@@ -420,8 +420,8 @@ Item {
                                         Layout.fillWidth: true
                                         text: root.foundName
                                         font.family: Theme.fontFamily
-                                        font.pixelSize: 15
-                                        font.weight: Font.DemiBold
+                                        font.pixelSize: 14
+                                        font.weight: Font.Medium
                                         color: foundProfileMouse.containsMouse ? Theme.zaloBlue : Theme.surfaceText
                                         elide: Text.ElideRight
                                     }
@@ -449,8 +449,8 @@ Item {
                                 TextInput {
                                     id: greetingInput
                                     anchors.fill: parent
-                                    anchors.leftMargin: 10
-                                    anchors.rightMargin: 10
+                                    anchors.leftMargin: 12
+                                    anchors.rightMargin: 12
                                     color: Theme.surfaceText
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 12
@@ -530,7 +530,7 @@ Item {
                                                                 : I18n.t("Kết bạn", "Add friend"))
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 13
-                                        font.weight: Font.DemiBold
+                                        font.weight: Font.Medium
                                         color: "#FFFFFF"
                                     }
 

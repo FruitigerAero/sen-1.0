@@ -120,9 +120,9 @@ Item {
         anchors.centerIn: parent
         width: Math.min(root.width - 32, 480)
         height: Math.min(root.height - 32, 560)
-        scale: root.visible ? 1.0 : 0.94
+        scale: root.visible ? 1.0 : 0.96
         opacity: root.visible ? 1.0 : 0.0
-        Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
+        Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
         Behavior on opacity { NumberAnimation { duration: 150 } }
         radius: Theme.shapeLarge
         color: Theme.surface
@@ -145,7 +145,7 @@ Item {
                     text: I18n.t("Tạo nhóm", "Create group")
                     font.family: Theme.fontFamily
                     font.pixelSize: 16
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
                     color: Theme.surfaceText
                     elide: Text.ElideRight
                 }
@@ -187,7 +187,7 @@ Item {
                 Rectangle {
                     Layout.preferredWidth: 40
                     Layout.preferredHeight: 40
-                    radius: Theme.shapeExtraLarge
+                    radius: Theme.shapeControl
                     color: (Theme.stateLayer(Theme.surfaceText, Theme.stateHover))
                     border.color: Theme.outlineVariant
                     border.width: 1
@@ -211,8 +211,8 @@ Item {
                     TextInput {
                         id: groupNameInput
                         anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
                         color: Theme.surfaceText
                         font.family: Theme.fontFamily
                         font.pixelSize: 13
@@ -244,8 +244,8 @@ Item {
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 10
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
                     spacing: 8
 
                     ZIcon {
@@ -378,7 +378,7 @@ Item {
                     visible: memberListView.count === 0
                     anchors.centerIn: parent
                     width: Math.min(parent.width - 32, 320)
-                    spacing: 6
+                    spacing: 8
 
                     Text {
                         Layout.fillWidth: true
@@ -388,7 +388,7 @@ Item {
                               : I18n.t("Không tìm thấy bạn bè phù hợp", "No matching friends")
                         font.family: Theme.fontFamily
                         font.pixelSize: 13
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Medium
                         color: Theme.surfaceText
                         wrapMode: Text.WordWrap
                     }
@@ -476,8 +476,8 @@ Item {
                         text: root.creating ? I18n.t("Đang tạo...", "Creating...") : I18n.t("Tạo nhóm", "Create group")
                         font.family: Theme.fontFamily
                         font.pixelSize: 13
-                        font.weight: Font.DemiBold
-                        color: root.canCreate ? "#FFFFFF" : "#94A3B8"
+                        font.weight: Font.Medium
+                        color: root.canCreate ? Theme.primaryText : Theme.surfaceVariantText
                     }
 
                     MouseArea {

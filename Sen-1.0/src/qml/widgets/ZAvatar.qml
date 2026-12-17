@@ -99,7 +99,7 @@ Item {
             visible: !root.imagePending && !root.isGroup && !root.isMyDocs && text.length > 0
             text: root.initials(root.name)
             font.family: Theme.fontFamily
-            font.weight: Font.DemiBold
+            font.weight: Font.Medium
             font.pixelSize: Math.max(9, Math.floor(root.size * (text.length > 1 ? 0.36 : 0.42)))
             color: "#FFFFFF"
         }
@@ -248,7 +248,7 @@ Item {
                     visible: !memberCell.unnamed && memberImage.status !== Image.Ready && !memberCell.pending
                     text: root.initials(memberCell.name).charAt(0)
                     font.family: Theme.fontFamily
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
                     font.pixelSize: Math.max(7, Math.floor(compositeBox.cell * 0.45))
                     color: "#FFFFFF"
                 }

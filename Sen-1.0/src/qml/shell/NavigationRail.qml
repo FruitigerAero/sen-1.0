@@ -30,30 +30,40 @@ Rectangle {
         Rectangle {
             id: indicator
             anchors.centerIn: parent
-            width: btn.active ? 56 : 40
-            height: 32
-            radius: Theme.shapeFull
-            color: btn.active ? Theme.secondaryContainer
+            width: 40
+            height: 36
+            radius: Theme.shapeControl
+            color: btn.active ? Theme.surfaceHigh
                               : (btnMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover)
                                                         : "transparent")
             Behavior on color { ColorAnimation { duration: Theme.motionShort3 } }
-            Behavior on width { NumberAnimation { duration: Theme.motionMedium1; easing.type: Easing.OutCubic } }
+        }
+
+        // One bookmark rule marks the current section.
+        Rectangle {
+            visible: btn.active
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            width: 3
+            height: 20
+            radius: 1.5
+            color: Theme.zaloBlue
         }
 
         ZIcon {
             anchors.centerIn: parent
             name: btn.icon
             size: root.iconSize
-            color: btn.active ? Theme.secondaryContainerText : Theme.surfaceVariantText
+            color: btn.active ? Theme.surfaceText : Theme.surfaceVariantText
         }
 
         Rectangle {
             visible: btn.badge > 0
-            scale: btn.badge > 0 ? 1.0 : 0.0
-            Behavior on scale { NumberAnimation { duration: Theme.motionMedium1; easing.type: Easing.OutBack } }
+            opacity: btn.badge > 0 ? 1.0 : 0.0
+            Behavior on opacity { NumberAnimation { duration: Theme.motionShort3; easing.type: Theme.easingExpressive } }
             anchors.top: parent.top
             anchors.right: parent.right
-            anchors.topMargin: 6
+            anchors.topMargin: 8
             anchors.rightMargin: 4
             height: 18
             width: Math.max(18, badgeText.implicitWidth + 9)
@@ -67,7 +77,7 @@ Rectangle {
                 color: Theme.errorText
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.typeLabelSmall
-                font.weight: Font.Bold
+                font.weight: Font.DemiBold
             }
         }
 
@@ -163,7 +173,7 @@ Rectangle {
 
         Layout.fillWidth: true
         Layout.preferredHeight: 40
-        radius: Theme.shapeFull
+        radius: Theme.shapeControl
         color: rowMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : "transparent"
         Behavior on color { ColorAnimation { duration: 140 } }
 
@@ -171,7 +181,7 @@ Rectangle {
             anchors.fill: parent
             anchors.leftMargin: 12
             anchors.rightMargin: 8
-            spacing: 10
+            spacing: 8
 
             ZIcon {
                 visible: row.icon.length > 0
@@ -290,7 +300,7 @@ Rectangle {
             }
         }
 
-        MenuDivider { visible: root.foldersShown; Layout.leftMargin: 10; Layout.rightMargin: 10 }
+        MenuDivider { visible: root.foldersShown; Layout.leftMargin: 12; Layout.rightMargin: 12 }
 
         Flickable {
             id: folderFlick
@@ -364,13 +374,13 @@ Rectangle {
                     Layout.fillWidth: true
                     Layout.leftMargin: 12
                     Layout.rightMargin: 12
-                    Layout.topMargin: 6
-                    Layout.bottomMargin: 6
+                    Layout.topMargin: 8
+                    Layout.bottomMargin: 8
                     text: ZaloClient.currentUserName
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.typeTitleMedium
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
                     color: Theme.surfaceText
                 }
 
@@ -435,7 +445,7 @@ Rectangle {
                     text: I18n.t("Chụp màn hình", "Capture Screenshot")
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.typeLabelLarge
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
                     color: Theme.surfaceVariantText
                 }
 

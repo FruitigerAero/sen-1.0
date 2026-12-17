@@ -22,7 +22,7 @@ Rectangle {
             id: col
             anchors.fill: parent
             anchors.margins: 24
-            spacing: 14
+            spacing: 16
 
             Rectangle {
                 Layout.alignment: Qt.AlignHCenter
@@ -39,8 +39,8 @@ Rectangle {
                 text: I18n.t("Đồng bộ tin nhắn từ điện thoại?", "Sync your messages from your phone?")
                 color: Theme.surfaceText
                 font.family: Theme.fontFamily
-                font.pixelSize: 17
-                font.weight: Font.DemiBold
+                font.pixelSize: 16
+                font.weight: Font.Medium
             }
             Text {
                 Layout.fillWidth: true
@@ -56,7 +56,7 @@ Rectangle {
             RowLayout {
                 Layout.fillWidth: true
                 Layout.topMargin: 4
-                spacing: 10
+                spacing: 8
                 ZButton {
                     Layout.fillWidth: true
                     variant: "secondary"

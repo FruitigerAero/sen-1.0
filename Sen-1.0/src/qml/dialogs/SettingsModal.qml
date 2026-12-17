@@ -38,8 +38,8 @@ Item {
     component SectionTitle: Text {
         Layout.fillWidth: true
         font.family: Theme.fontFamily
-        font.weight: Font.DemiBold
-        font.pixelSize: 15
+        font.weight: Font.Medium
+        font.pixelSize: 14
         color: Theme.surfaceText
         wrapMode: Text.WordWrap
     }
@@ -81,7 +81,7 @@ Item {
                     Layout.fillWidth: true
                     text: toggleRow.title
                     font.family: Theme.fontFamily
-                    font.weight: (toggleRow.subtitle.length > 0) ? Font.DemiBold : Font.Normal
+                    font.weight: (toggleRow.subtitle.length > 0) ? Font.Medium : Font.Normal
                     font.pixelSize: 13
                     color: Theme.surfaceText
                     wrapMode: Text.WordWrap
@@ -114,9 +114,9 @@ Item {
         signal chosen()
 
         Layout.fillWidth: true
-        implicitHeight: 34
-        radius: Theme.radiusRound
-        color: selected ? Theme.zaloBlueLight
+        implicitHeight: 36
+        radius: Theme.shapeControl
+        color: selected ? Theme.surfaceHigh
                         : (segmentMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor)
 
         Text {
@@ -124,8 +124,8 @@ Item {
             text: segmentedOption.label
             font.family: Theme.fontFamily
             font.pixelSize: 13
-            font.weight: segmentedOption.selected ? Font.DemiBold : Font.Normal
-            color: segmentedOption.selected ? Theme.zaloBlueTonalText : Theme.surfaceText
+            font.weight: segmentedOption.selected ? Font.Medium : Font.Normal
+            color: Theme.surfaceText
             elide: Text.ElideRight
         }
 
@@ -216,7 +216,7 @@ Item {
             anchors.fill: parent
             anchors.leftMargin: 8
             anchors.rightMargin: 16
-            spacing: 6
+            spacing: 8
 
             ZRadio {
                 checked: langOption.selected
@@ -228,7 +228,7 @@ Item {
                 text: langOption.label
                 font.family: Theme.fontFamily
                 font.pixelSize: 13
-                font.weight: langOption.selected ? Font.DemiBold : Font.Normal
+                font.weight: langOption.selected ? Font.Medium : Font.Normal
                 color: Theme.surfaceText
                 elide: Text.ElideRight
             }
@@ -286,7 +286,7 @@ Item {
                 Layout.fillWidth: true
                 text: soundPicker.title
                 font.family: Theme.fontFamily
-                font.weight: Font.DemiBold
+                font.weight: Font.Medium
                 font.pixelSize: 13
                 color: Theme.surfaceText
                 wrapMode: Text.WordWrap
@@ -324,7 +324,7 @@ Item {
                         border.width: 1
                     }
                     contentItem: Text {
-                        leftPadding: 10
+                        leftPadding: 12
                         rightPadding: 24
                         text: soundCombo.displayText
                         font: soundCombo.font
@@ -396,7 +396,7 @@ Item {
                         color: "#FFFFFF"
                         font.family: Theme.fontFamily
                         font.pixelSize: 13
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Medium
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -429,12 +429,11 @@ Item {
         width: Math.max(0, Math.min(parent.width - 32, 820))
         height: Math.max(0, Math.min(parent.height - 32,
                                      Math.max(520, 53 + contentContainer.implicitHeight + 8)))
-        Behavior on height { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-        scale: root.visible ? 1.0 : 0.94
+        scale: root.visible ? 1.0 : 0.96
         opacity: root.visible ? 1.0 : 0.0
-        Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
-        Behavior on opacity { NumberAnimation { duration: 150 } }
-        radius: Theme.radiusLarge
+        Behavior on scale { NumberAnimation { duration: 160; easing.type: Theme.easingExpressive } }
+        Behavior on opacity { NumberAnimation { duration: 150; easing.type: Theme.easingExpressive } }
+        radius: Theme.shapeLarge
         color: Theme.surface
         border.color: Theme.outlineVariant
         border.width: 1
@@ -462,8 +461,8 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     text: I18n.t("Cài đặt", "Settings")
                     font.family: Theme.fontFamily
-                    font.weight: Font.DemiBold
-                    font.pixelSize: 17
+                    font.weight: Font.Medium
+                    font.pixelSize: 16
                     color: Theme.surfaceText
                     elide: Text.ElideRight
                 }
@@ -475,7 +474,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 32
                     height: 32
-                    radius: Theme.shapeLarge
+                    radius: Theme.shapeControl
                     color: closeMouse.containsMouse ? (Theme.stateLayer(Theme.surfaceText, Theme.stateHover)) : ThemeManager.hoverClearColor
 
                     ZIcon {
@@ -528,7 +527,7 @@ Item {
                         anchors.topMargin: 12
                         anchors.bottomMargin: 12
                         anchors.leftMargin: 8
-                        anchors.rightMargin: 9
+                        anchors.rightMargin: 8
                         contentHeight: tabColumn.implicitHeight
                         boundsBehavior: Flickable.StopAtBounds
                         clip: true
@@ -563,9 +562,19 @@ Item {
 
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 40
-                                    radius: Theme.shapeMedium
-                                    color: active ? (Theme.secondaryContainer)
+                                    radius: Theme.shapeControl
+                                    color: active ? Theme.surfaceHigh
                                                   : (tabMouse.containsMouse ? (Theme.stateLayer(Theme.surfaceText, Theme.stateHover)) : ThemeManager.hoverClearColor)
+
+                                    Rectangle {
+                                        visible: tabItem.active
+                                        anchors.left: parent.left
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: 3
+                                        height: 18
+                                        radius: 1.5
+                                        color: Theme.zaloBlue
+                                    }
 
                                     ZIcon {
                                         id: tabIcon
@@ -575,21 +584,21 @@ Item {
                                         anchors.horizontalCenter: root.compact ? parent.horizontalCenter : undefined
                                         name: tabItem.tabIconName
                                         size: 18
-                                        color: tabItem.active ? Theme.zaloBlue : Theme.surfaceVariantText
+                                        color: tabItem.active ? Theme.surfaceText : Theme.surfaceVariantText
                                     }
 
                                     Text {
                                         visible: !root.compact
                                         anchors.left: tabIcon.right
-                                        anchors.leftMargin: 10
+                                        anchors.leftMargin: 12
                                         anchors.right: parent.right
                                         anchors.rightMargin: 8
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: tabItem.tabLabel
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 13
-                                        font.weight: tabItem.active ? Font.DemiBold : Font.Normal
-                                        color: tabItem.active ? Theme.zaloBlue : Theme.surfaceText
+                                        font.weight: tabItem.active ? Font.Medium : Font.Normal
+                                        color: tabItem.active ? Theme.surfaceText : Theme.surfaceVariantText
                                         elide: Text.ElideRight
                                     }
 
@@ -648,7 +657,7 @@ Item {
                             sourceComponent: ColumnLayout {
                                 id: generalTab
                                 width: parent.width
-                                spacing: 14
+                                spacing: 16
 
                                 SectionTitle { text: I18n.t("Cài đặt chung", "General settings") }
 
@@ -696,7 +705,7 @@ Item {
                                     Layout.fillWidth: true
                                     text: I18n.t("GIF (KLIPY)", "GIF (KLIPY)")
                                     font.family: Theme.fontFamily
-                                    font.weight: Font.DemiBold
+                                    font.weight: Font.Medium
                                     font.pixelSize: 14
                                     color: Theme.surfaceText
                                 }
@@ -778,7 +787,7 @@ Item {
                                         anchors.right: parent.right
                                         anchors.verticalCenter: parent.verticalCenter
                                         anchors.margins: 12
-                                        spacing: 10
+                                        spacing: 8
 
                                         Text {
                                             Layout.fillWidth: true
@@ -820,7 +829,7 @@ Item {
                             sourceComponent: ColumnLayout {
                                 id: languageTab
                                 width: parent.width
-                                spacing: 14
+                                spacing: 16
 
                                 ColumnLayout {
                                     Layout.fillWidth: true
@@ -846,7 +855,7 @@ Item {
                             sourceComponent: ColumnLayout {
                                 id: appearanceTab
                                 width: parent.width
-                                spacing: 18
+                                spacing: 16
 
                                 SectionTitle { text: I18n.t("Giao diện", "Appearance") }
 
@@ -865,11 +874,11 @@ Item {
                                             width: 22
                                             height: parent.height - 8
                                             radius: 4
-                                            color: "#005AE0"
+                                            color: "#F0EEEA"
 
                                             Rectangle {
-                                                width: 10; height: 10; radius: 5
-                                                color: "#FFFFFF"
+                                                width: 3; height: 14; radius: 1.5
+                                                color: "#0068FF"
                                                 anchors.top: parent.top
                                                 anchors.topMargin: 4
                                                 anchors.horizontalCenter: parent.horizontalCenter
@@ -881,11 +890,11 @@ Item {
                                             width: parent.width - 34
                                             height: parent.height - 8
                                             radius: 4
-                                            color: "#EBECF0"
+                                            color: "#F5F3EF"
 
                                             Rectangle {
-                                                width: Math.min(44, parent.width - 16); height: 18; radius: 4
-                                                color: "#E5F1FF"
+                                                width: Math.min(44, parent.width - 16); height: 18; radius: 8
+                                                color: "#DCE8FF"
                                                 anchors.bottom: parent.bottom
                                                 anchors.bottomMargin: 8
                                                 anchors.right: parent.right
@@ -905,11 +914,11 @@ Item {
                                             width: 22
                                             height: parent.height - 8
                                             radius: 4
-                                            color: "#121416"
+                                            color: "#1E2022"
 
                                             Rectangle {
-                                                width: 10; height: 10; radius: 5
-                                                color: "#64748B"
+                                                width: 3; height: 14; radius: 1.5
+                                                color: "#9EC3FF"
                                                 anchors.top: parent.top
                                                 anchors.topMargin: 4
                                                 anchors.horizontalCenter: parent.horizontalCenter
@@ -921,11 +930,11 @@ Item {
                                             width: parent.width - 34
                                             height: parent.height - 8
                                             radius: 4
-                                            color: "#16191D"
+                                            color: "#1A1B1D"
 
                                             Rectangle {
-                                                width: Math.min(44, parent.width - 16); height: 18; radius: 4
-                                                color: "#1F344D"
+                                                width: Math.min(44, parent.width - 16); height: 18; radius: 8
+                                                color: "#163B6B"
                                                 anchors.bottom: parent.bottom
                                                 anchors.bottomMargin: 8
                                                 anchors.right: parent.right
@@ -947,16 +956,16 @@ Item {
                                             Rectangle {
                                                 width: 12
                                                 height: parent.height
-                                                color: "#005AE0"
+                                                color: "#F0EEEA"
                                             }
 
                                             Rectangle {
-                                                width: Math.min(26, parent.width - 20); height: 14; radius: 3
-                                                color: "#E5F1FF"
+                                                width: Math.min(26, parent.width - 20); height: 14; radius: 6
+                                                color: "#DCE8FF"
                                                 anchors.bottom: parent.bottom
-                                                anchors.bottomMargin: 10
+                                                anchors.bottomMargin: 12
                                                 anchors.right: parent.right
-                                                anchors.rightMargin: 6
+                                                anchors.rightMargin: 8
                                             }
                                         }
 
@@ -964,15 +973,15 @@ Item {
                                             x: parent.width / 2
                                             width: parent.width / 2
                                             height: parent.height
-                                            color: "#22262B"
+                                            color: "#151618"
 
                                             Rectangle {
-                                                width: Math.min(26, parent.width - 12); height: 14; radius: 3
-                                                color: "#1F344D"
+                                                width: Math.min(26, parent.width - 12); height: 14; radius: 6
+                                                color: "#163B6B"
                                                 anchors.bottom: parent.bottom
-                                                anchors.bottomMargin: 10
+                                                anchors.bottomMargin: 12
                                                 anchors.left: parent.left
-                                                anchors.leftMargin: 6
+                                                anchors.leftMargin: 8
                                             }
                                         }
                                     }
@@ -1015,13 +1024,13 @@ Item {
                                         ? I18n.t("Đang áp dụng Material You: bảng màu sinh tự động từ màu nhấn (accent) của hệ thống.",
                                                  "Applying Material You: the palette is generated from your system accent colour.")
                                         : (ThemeManager.themeMode === 2
-                                        ? I18n.t("Đang theo chế độ sáng/tối của hệ thống, dùng bảng màu Zalo quen thuộc.",
-                                                 "Following the system light/dark preference with the familiar Zalo palette.")
+                                        ? I18n.t("Đang theo chế độ sáng/tối của hệ thống, với bảng màu giấy mực của Sen.",
+                                                 "Following the system light/dark preference with Sen's paper-and-ink palette.")
                                         : (ThemeManager.themeMode === 1
-                                           ? I18n.t("Đang áp dụng giao diện Zalo Tối chuẩn mực (độc lập với theme hệ thống).",
-                                                    "Applying standard Zalo Dark theme (independent of system theme).")
-                                           : I18n.t("Đang áp dụng giao diện Zalo Sáng chuẩn mực (độc lập với theme hệ thống).",
-                                                    "Applying standard Zalo Light theme (independent of system theme).")))
+                                           ? I18n.t("Đang áp dụng giao diện tối giấy mực của Sen (độc lập với theme hệ thống).",
+                                                    "Applying Sen's dark paper theme (independent of system theme).")
+                                           : I18n.t("Đang áp dụng giao diện sáng giấy mực của Sen (độc lập với theme hệ thống).",
+                                                    "Applying Sen's light paper theme (independent of system theme).")))
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 12
                                     color: Theme.surfaceVariantText
@@ -1038,7 +1047,7 @@ Item {
                                     Layout.fillWidth: true
                                     text: I18n.t("Biểu tượng & hình khối", "Icons & shapes")
                                     font.family: Theme.fontFamily
-                                    font.weight: Font.DemiBold
+                                    font.weight: Font.Medium
                                     font.pixelSize: 14
                                     color: Theme.surfaceText
                                 }
@@ -1053,8 +1062,8 @@ Item {
 
                                 ToggleRow {
                                     title: I18n.t("Hình khối Material", "Material shapes")
-                                    subtitle: I18n.t("Hiện các cụm hình khối biểu cảm (trang chào mừng, hồ sơ).",
-                                                     "Show expressive shape clusters (welcome screen, profiles).")
+                                    subtitle: I18n.t("Dùng hình khối biểu cảm cho ảnh đại diện.",
+                                                     "Use expressive shapes for avatars.")
                                     checked: ThemeManager.materialShapes
                                     onToggled: function(value) { ThemeManager.setMaterialShapes(value) }
                                 }
@@ -1069,15 +1078,15 @@ Item {
                                     Layout.fillWidth: true
                                     text: I18n.t("Phông chữ", "Font")
                                     font.family: Theme.fontFamily
-                                    font.weight: Font.DemiBold
+                                    font.weight: Font.Medium
                                     font.pixelSize: 14
                                     color: Theme.surfaceText
                                 }
 
                                 Text {
                                     Layout.fillWidth: true
-                                    text: I18n.t("Chọn phông chữ đã cài đặt trên máy. Google Sans là mặc định.",
-                                                 "Choose a font installed on your system. Google Sans is the default.")
+                                    text: I18n.t("Chọn phông chữ đã cài đặt trên máy. Be Vietnam Pro là mặc định.",
+                                                 "Choose a font installed on your system. Be Vietnam Pro is the default.")
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 12
                                     color: Theme.surfaceVariantText
@@ -1086,7 +1095,7 @@ Item {
 
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    spacing: 10
+                                    spacing: 8
 
                                     Text {
                                         Layout.fillWidth: true
@@ -1114,14 +1123,14 @@ Item {
                                     Layout.fillWidth: true
                                     text: I18n.t("Hình nền trò chuyện", "Chat background")
                                     font.family: Theme.fontFamily
-                                    font.weight: Font.DemiBold
+                                    font.weight: Font.Medium
                                     font.pixelSize: 14
                                     color: Theme.surfaceText
                                 }
 
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    spacing: 6
+                                    spacing: 8
 
                                     SegmentedOption {
                                         label: I18n.t("Không", "None")
@@ -1204,7 +1213,7 @@ Item {
 
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    spacing: 10
+                                    spacing: 8
                                     visible: ZaloClient.chatBackgroundMode === "custom"
 
                                     Rectangle {
@@ -1278,7 +1287,7 @@ Item {
                                     Layout.fillWidth: true
                                     text: I18n.t("Thanh điều hướng", "Navigation bar")
                                     font.family: Theme.fontFamily
-                                    font.weight: Font.DemiBold
+                                    font.weight: Font.Medium
                                     font.pixelSize: 14
                                     color: Theme.surfaceText
                                 }
@@ -1294,7 +1303,7 @@ Item {
                                     Layout.topMargin: 8
                                     text: I18n.t("Soạn tin nhắn", "Composer")
                                     font.family: Theme.fontFamily
-                                    font.weight: Font.DemiBold
+                                    font.weight: Font.Medium
                                     font.pixelSize: 14
                                     color: Theme.surfaceText
                                 }
@@ -1316,7 +1325,7 @@ Item {
                             sourceComponent: ColumnLayout {
                                 id: notificationsTab
                                 width: parent.width
-                                spacing: 18
+                                spacing: 16
 
                                 ColumnLayout {
                                     Layout.fillWidth: true
@@ -1370,7 +1379,7 @@ Item {
                                                         anchors.margins: 2
                                                         spacing: 2
                                                         Rectangle { Layout.preferredWidth: 4; Layout.preferredHeight: 4; radius: 2; color: Theme.zaloBlue }
-                                                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 2; color: "#94A3B8" }
+                                                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 2; color: Theme.outline }
                                                     }
                                                 }
                                             }
@@ -1439,7 +1448,7 @@ Item {
                                     Layout.fillWidth: true
                                     text: I18n.t("Âm thanh", "Sounds")
                                     font.family: Theme.fontFamily
-                                    font.weight: Font.DemiBold
+                                    font.weight: Font.Medium
                                     font.pixelSize: 14
                                     color: Theme.surfaceText
                                 }
@@ -1618,7 +1627,7 @@ Item {
                                         id: lockCol
                                         anchors.fill: parent
                                         anchors.margins: 16
-                                        spacing: 10
+                                        spacing: 8
 
                                         ZTextField {
                                             id: currentPasscode
@@ -1790,8 +1799,8 @@ Item {
                                         RowLayout {
                                             anchors.fill: parent
                                             anchors.leftMargin: 14
-                                            anchors.rightMargin: 10
-                                            spacing: 10
+                                            anchors.rightMargin: 12
+                                            spacing: 8
                                             ColumnLayout {
                                                 Layout.fillWidth: true
                                                 Layout.alignment: Qt.AlignVCenter
@@ -1876,7 +1885,7 @@ Item {
                             sourceComponent: ColumnLayout {
                                 id: syncTab
                                 width: parent.width
-                                spacing: 14
+                                spacing: 16
 
                                 SectionTitle { text: I18n.t("Đồng bộ tin nhắn từ điện thoại", "Sync messages from your phone") }
                                 SectionHint {
@@ -1900,21 +1909,20 @@ Item {
 
                                         RowLayout {
                                             Layout.fillWidth: true
-                                            spacing: 14
+                                            spacing: 16
 
                                             Rectangle {
-                                                width: 44
-                                                height: 44
-                                                radius: Theme.shapeExtraLarge
-                                                color: ZaloClient.mobileSyncState === 4 ? "#262BB673"
-                                                       : (ZaloClient.mobileSyncState === 5 ? "#26E5383B" : "#1F0068FF")
+                                                width: 40
+                                                height: 40
+                                                radius: Theme.shapeControl
+                                                color: Theme.surfaceHigh
 
                                                 ZIcon {
                                                     anchors.centerIn: parent
                                                     name: ZaloClient.mobileSyncState === 4 ? "check" : (ZaloClient.mobileSyncState === 5 ? "close" : "refresh")
-                                                    size: 22
-                                                    color: ZaloClient.mobileSyncState === 4 ? "#2BB673"
-                                                           : (ZaloClient.mobileSyncState === 5 ? "#E5383B" : Theme.zaloBlue)
+                                                    size: 20
+                                                    color: ZaloClient.mobileSyncState === 4 ? Theme.onlineGreen
+                                                           : (ZaloClient.mobileSyncState === 5 ? Theme.error : Theme.surfaceVariantText)
                                                 }
                                             }
 
@@ -1927,13 +1935,13 @@ Item {
                                                     text: ZaloClient.mobileSyncState === 0
                                                           ? I18n.t("Đồng bộ tin nhắn từ điện thoại", "Sync messages from phone")
                                                           : (ZaloClient.mobileSyncState === 4
-                                                             ? I18n.t("Đã đồng bộ thành công ✅", "Synced successfully ✅")
+                                                             ? I18n.t("Đã đồng bộ thành công", "Synced successfully")
                                                              : (ZaloClient.mobileSyncState === 5
                                                                 ? I18n.t("Đồng bộ chưa thành công", "Sync didn't complete")
                                                                 : I18n.t("Đang đồng bộ...", "Syncing in progress...")))
                                                     font.family: Theme.fontFamily
                                                     font.pixelSize: 14
-                                                    font.weight: Font.DemiBold
+                                                    font.weight: Font.Medium
                                                     color: Theme.surfaceText
                                                 }
 
@@ -1960,7 +1968,7 @@ Item {
 
                                         RowLayout {
                                             Layout.fillWidth: true
-                                            spacing: 10
+                                            spacing: 8
 
                                             Item { Layout.fillWidth: true }
 
@@ -2006,7 +2014,7 @@ Item {
                                                              : I18n.t("Bắt đầu đồng bộ", "Start sync"))
                                                     font.family: Theme.fontFamily
                                                     font.pixelSize: 13
-                                                    font.weight: Font.DemiBold
+                                                    font.weight: Font.Medium
                                                     color: "#FFFFFF"
                                                 }
                                                 MouseArea {
@@ -2050,7 +2058,7 @@ sourceComponent: ColumnLayout {
                                         anchors.right: parent.right
                                         anchors.verticalCenter: parent.verticalCenter
                                         anchors.margins: 14
-                                        spacing: 14
+                                        spacing: 16
 
                                         Image {
                                             Layout.preferredWidth: 48
@@ -2062,13 +2070,13 @@ sourceComponent: ColumnLayout {
 
                                         ColumnLayout {
                                             Layout.fillWidth: true
-                                            spacing: 3
+                                            spacing: 4
 
                                             Text {
                                                 text: "Sen 1.0"
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: 16
-                                                font.weight: Font.DemiBold
+                                                font.weight: Font.Medium
                                                 color: Theme.surfaceText
                                             }
 

@@ -33,7 +33,7 @@ Item {
         property bool available: true
         signal toggled(bool value)
         Layout.fillWidth: true
-        spacing: 10
+        spacing: 8
         opacity: settingRow.available ? 1.0 : 0.5
         ColumnLayout {
             Layout.fillWidth: true
@@ -131,9 +131,9 @@ Item {
         anchors.centerIn: parent
         width: Math.min(root.width - 32, 480)
         height: Math.min(root.height - 40, 660)
-        scale: root.visible ? 1.0 : 0.94
+        scale: root.visible ? 1.0 : 0.96
         opacity: root.visible ? 1.0 : 0.0
-        Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
+        Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
         Behavior on opacity { NumberAnimation { duration: 150 } }
         radius: Theme.shapeLarge
         color: Theme.surface
@@ -162,7 +162,7 @@ Item {
                     text: I18n.t("Tạo bình chọn", "Create poll")
                     font.family: Theme.fontFamily
                     font.pixelSize: 16
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
                     color: Theme.surfaceText
                     elide: Text.ElideRight
                 }
@@ -205,7 +205,7 @@ Item {
 
                 ColumnLayout {
                     width: bodyScroll.availableWidth
-                    spacing: 10
+                    spacing: 8
 
                     RowLayout {
                         Layout.fillWidth: true
@@ -214,7 +214,7 @@ Item {
                             text: I18n.t("Chủ đề bình chọn", "Poll question")
                             font.family: Theme.fontFamily
                             font.pixelSize: 13
-                            font.weight: Font.DemiBold
+                            font.weight: Font.Medium
                             color: Theme.surfaceText
                         }
                         Text {
@@ -238,7 +238,7 @@ Item {
                         text: I18n.t("Các lựa chọn", "Options")
                         font.family: Theme.fontFamily
                         font.pixelSize: 13
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Medium
                         color: Theme.surfaceText
                     }
 
@@ -305,7 +305,7 @@ Item {
 
                         RowLayout {
                             anchors.centerIn: parent
-                            spacing: 6
+                            spacing: 8
                             ZIcon {
                                 name: "plus"
                                 size: 14
@@ -333,11 +333,11 @@ Item {
                     }
 
                     Text {
-                        Layout.topMargin: 6
+                        Layout.topMargin: 8
                         text: I18n.t("Thiết lập nâng cao", "Advanced settings")
                         font.family: Theme.fontFamily
                         font.pixelSize: 13
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Medium
                         color: Theme.surfaceText
                     }
 
@@ -382,7 +382,7 @@ Item {
 
                     Flow {
                         Layout.fillWidth: true
-                        spacing: 6
+                        spacing: 8
                         Repeater {
                             model: root.deadlineMs.length
                             delegate: Rectangle {
@@ -429,7 +429,7 @@ Item {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 10
+                spacing: 8
 
                 Item { Layout.fillWidth: true }
 

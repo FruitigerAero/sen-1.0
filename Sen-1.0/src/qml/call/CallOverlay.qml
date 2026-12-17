@@ -235,8 +235,8 @@ Item {
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
+            anchors.leftMargin: 12
+            anchors.rightMargin: 12
             spacing: 8
             Text {
                 Layout.fillWidth: true
@@ -245,7 +245,7 @@ Item {
                 color: "#FFFFFF"
                 font.family: Theme.fontFamily
                 font.pixelSize: 12
-                font.weight: devRow.selected ? Font.DemiBold : Font.Normal
+                font.weight: devRow.selected ? Font.Medium : Font.Normal
             }
             ZIcon {
                 visible: devRow.selected
@@ -400,21 +400,21 @@ Item {
             Text {
                 anchors.left: parent.left
                 anchors.top: parent.top
-                anchors.leftMargin: 17
+                anchors.leftMargin: 16
                 anchors.topMargin: 8
                 visible: !root.minimized && root.phase === "connected"
                 text: root.durationText()
                 color: "#42D58C"
                 font.family: Theme.fontFamily
                 font.pixelSize: 13
-                font.weight: Font.DemiBold
+                font.weight: Font.Medium
             }
 
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 12
                 anchors.rightMargin: 12
-                spacing: 10
+                spacing: 8
                 visible: root.minimized && !root.hasAnyVideo
                 ZAvatar {
                     size: 36
@@ -431,7 +431,7 @@ Item {
                         color: "#FFFFFF"
                         font.family: Theme.fontFamily
                         font.pixelSize: 13
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Medium
                     }
                     Text {
                         Layout.fillWidth: true
@@ -449,7 +449,7 @@ Item {
                 anchors.centerIn: parent
                 visible: !root.minimized && !root.peerVideoShown
             width: Math.min(parent.width - 32, 420)
-            spacing: 10
+            spacing: 8
 
             Item {
                 id: avatarBox
@@ -481,7 +481,7 @@ Item {
                 color: "#FFFFFF"
                 font.family: Theme.fontFamily
                 font.pixelSize: 20
-                font.weight: Font.DemiBold
+                font.weight: Font.Medium
             }
             Text {
                 Layout.fillWidth: true
@@ -507,7 +507,7 @@ Item {
                 Text {
                     id: noticeText
                     anchors.fill: parent
-                    anchors.margins: 6
+                    anchors.margins: 8
                     anchors.leftMargin: 12
                     anchors.rightMargin: 12
                     text: noticeStrip.label
@@ -680,7 +680,7 @@ Item {
                 RowLayout {
                     id: layoutRow
                     anchors.centerIn: parent
-                    spacing: 6
+                    spacing: 8
                     ZIcon { name: "sidebar_panel"; size: 16; color: "#FFFFFF" }
                     Text {
                         text: root.splitView ? I18n.t("Khung chuẩn", "Standard") : I18n.t("Chia đôi", "Split")
@@ -711,7 +711,7 @@ Item {
                 RowLayout {
                     id: hideTrayRow
                     anchors.centerIn: parent
-                    spacing: 6
+                    spacing: 8
                     ZIcon { name: "arrow_down"; size: 16; color: "#FFFFFF" }
                     Text {
                         text: ZaloClient.trayAvailable ? I18n.t("Ẩn xuống khay", "To tray")
@@ -743,7 +743,7 @@ Item {
                 RowLayout {
                     id: minRow
                     anchors.centerIn: parent
-                    spacing: 6
+                    spacing: 8
                     ZIcon { name: "pip"; size: 16; color: "#FFFFFF" }
                     Text {
                         text: I18n.t("Thu nhỏ", "Minimize")
@@ -924,11 +924,11 @@ Item {
             ColumnLayout {
                 id: devCol
                 width: devFlick.width
-                spacing: 6
+                spacing: 8
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 6
+                    spacing: 8
                     ZIcon { name: "mic"; size: 15; color: "#9DB2CE" }
                     Text {
                         Layout.fillWidth: true
@@ -936,7 +936,7 @@ Item {
                         color: "#9DB2CE"
                         font.family: Theme.fontFamily
                         font.pixelSize: 12
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Medium
                     }
                 }
 
@@ -963,7 +963,7 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.topMargin: 4
-                    spacing: 6
+                    spacing: 8
                     Text {
                         Layout.fillWidth: true
                         text: I18n.t("Âm lượng micro", "Microphone volume")
@@ -997,8 +997,8 @@ Item {
                                       : I18n.t("Thủ công", "Manual")
                                 color: micModeToggle.autoGain ? "#DCEBFF" : "#CFD3D8"
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 10
-                                font.weight: Font.DemiBold
+                                font.pixelSize: 11
+                                font.weight: Font.Medium
                             }
                         }
                         MouseArea {
@@ -1012,7 +1012,7 @@ Item {
                         color: "#FFFFFF"
                         font.family: Theme.fontFamily
                         font.pixelSize: 11
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Medium
                     }
                 }
 
@@ -1091,7 +1091,7 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.topMargin: 2
-                    spacing: 6
+                    spacing: 8
                     ZIcon { name: "volume"; size: 15; color: "#9DB2CE" }
                     Text {
                         Layout.fillWidth: true
@@ -1099,7 +1099,7 @@ Item {
                         color: "#9DB2CE"
                         font.family: Theme.fontFamily
                         font.pixelSize: 12
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Medium
                     }
                 }
 
@@ -1134,7 +1134,7 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.topMargin: 2
-                    spacing: 6
+                    spacing: 8
                     visible: !!(ZaloClient.calls && ZaloClient.calls.isVideo && !ZaloClient.calls.screenShareOn)
                     ZIcon { name: "camera"; size: 15; color: "#9DB2CE" }
                     Text {
@@ -1143,7 +1143,7 @@ Item {
                         color: "#9DB2CE"
                         font.family: Theme.fontFamily
                         font.pixelSize: 12
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Medium
                     }
                 }
 
@@ -1184,7 +1184,7 @@ Item {
 
         Row {
             anchors.centerIn: parent
-            spacing: 10
+            spacing: 8
             baselineOffset: 0
 
             MiniButton {

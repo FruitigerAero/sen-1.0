@@ -234,7 +234,7 @@ Rectangle {
         property bool actionEnabled: true
         signal triggered()
 
-        spacing: 6
+        spacing: 8
         Layout.preferredWidth: 76
         Layout.alignment: Qt.AlignTop
 
@@ -242,7 +242,7 @@ Rectangle {
             Layout.alignment: Qt.AlignHCenter
             Layout.preferredWidth: 36
             Layout.preferredHeight: 36
-            radius: Theme.shapeExtraLarge
+            radius: Theme.shapeControl
             opacity: qa.actionEnabled ? 1.0 : 0.5
             color: qa.active ? ThemeManager.accentTonalColor
                              : (qaMouse.containsMouse ? Theme.surfaceHighest : Theme.surfaceHigh)
@@ -296,8 +296,8 @@ Rectangle {
                     Layout.fillWidth: true
                     text: I18n.t("Thông tin hội thoại", "Conversation info")
                     font.family: Theme.fontFamily
-                    font.pixelSize: 15
-                    font.weight: Font.DemiBold
+                    font.pixelSize: 14
+                    font.weight: Font.Medium
                     color: Theme.surfaceText
                     elide: Text.ElideRight
                 }
@@ -430,7 +430,7 @@ Rectangle {
                         id: nameEditRow
                         Layout.alignment: Qt.AlignHCenter
                         Layout.fillWidth: true
-                        spacing: 6
+                        spacing: 8
 
                         property bool isEditingName: false
                         property string editingConvId: ""
@@ -464,7 +464,7 @@ Rectangle {
                             text: ZaloClient.currentConversationName
                             textFormat: Text.PlainText
                             font.family: Theme.fontFamily
-                            font.weight: Font.DemiBold
+                            font.weight: Font.Medium
                             font.pixelSize: 16
                             color: Theme.surfaceText
                             wrapMode: Text.WordWrap
@@ -590,7 +590,7 @@ Rectangle {
                         text: I18n.t("Cài đặt nhóm", "Group settings")
                         font.family: Theme.fontFamily
                         font.pixelSize: 13
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Medium
                         color: Theme.surfaceText
                     }
 
@@ -731,14 +731,14 @@ Rectangle {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 6
+                        spacing: 8
                         ZIcon { name: "clock"; size: 16; color: ThemeManager.accentTonalTextColor }
                         Text {
                             Layout.fillWidth: true
                             text: I18n.t("Tin nhắn tự xóa", "Disappearing messages")
                             font.family: Theme.fontFamily
                             font.pixelSize: 13
-                            font.weight: Font.DemiBold
+                            font.weight: Font.Medium
                             color: Theme.surfaceText
                             elide: Text.ElideRight
                         }
@@ -821,7 +821,7 @@ Rectangle {
                     Layout.fillWidth: true
                     Layout.leftMargin: 16
                     Layout.rightMargin: 16
-                    spacing: 6
+                    spacing: 8
 
                     RowLayout {
                         Layout.fillWidth: true
@@ -832,7 +832,7 @@ Rectangle {
                             text: I18n.t("Nhắc hẹn", "Reminders")
                             font.family: Theme.fontFamily
                             font.pixelSize: 13
-                            font.weight: Font.DemiBold
+                            font.weight: Font.Medium
                             color: Theme.surfaceText
                         }
                         Rectangle {
@@ -962,7 +962,7 @@ Rectangle {
                             }
                             font.family: Theme.fontFamily
                             font.pixelSize: 13
-                            font.weight: Font.DemiBold
+                            font.weight: Font.Medium
                             color: Theme.surfaceText
                         }
                         Text {
@@ -1133,7 +1133,7 @@ Rectangle {
                             text: I18n.t("Ảnh/Video", "Photos/Videos") + (root.sharedMedia.length > 0 ? " (" + root.sharedMedia.length + ")" : "")
                             font.family: Theme.fontFamily
                             font.pixelSize: 13
-                            font.weight: Font.DemiBold
+                            font.weight: Font.Medium
                             color: Theme.surfaceText
                         }
                     }
@@ -1207,7 +1207,7 @@ Rectangle {
                             text: I18n.t("File", "Files") + (root.sharedFiles.length > 0 ? " (" + root.sharedFiles.length + ")" : "")
                             font.family: Theme.fontFamily
                             font.pixelSize: 13
-                            font.weight: Font.DemiBold
+                            font.weight: Font.Medium
                             color: Theme.surfaceText
                         }
                     }
@@ -1248,7 +1248,7 @@ Rectangle {
                             text: I18n.t("Link", "Links") + (root.sharedLinks.length > 0 ? " (" + root.sharedLinks.length + ")" : "")
                             font.family: Theme.fontFamily
                             font.pixelSize: 13
-                            font.weight: Font.DemiBold
+                            font.weight: Font.Medium
                             color: Theme.surfaceText
                         }
                     }

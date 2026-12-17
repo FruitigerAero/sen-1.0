@@ -11,15 +11,15 @@ Rectangle {
 
     width: content.implicitWidth + 20
     height: 38
-    radius: 19
+    radius: Theme.shapeControl
     color: Theme.surface
     border.color: Theme.outlineVariant
     border.width: 1
     visible: opacity > 0
     opacity: shown ? 1.0 : 0.0
-    scale: shown ? (mouse.pressed ? 0.92 : (mouse.containsMouse ? 1.06 : 1.0)) : 0.6
-    Behavior on opacity { NumberAnimation { duration: 160 } }
-    Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack } }
+    scale: shown ? (mouse.pressed ? 0.96 : 1.0) : 0.96
+    Behavior on opacity { NumberAnimation { duration: 160; easing.type: Theme.easingExpressive } }
+    Behavior on scale { NumberAnimation { duration: 160; easing.type: Theme.easingExpressive } }
 
     Row {
         id: content
@@ -66,7 +66,7 @@ Rectangle {
             color: "#FFFFFF"
             font.family: Theme.fontFamily
             font.pixelSize: 11
-            font.weight: Font.DemiBold
+            font.weight: Font.Medium
         }
     }
 

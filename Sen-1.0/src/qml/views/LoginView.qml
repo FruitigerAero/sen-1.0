@@ -129,9 +129,9 @@ Rectangle {
             var innerOffset = 2 * cellSize;
             var innerSize = 3 * cellSize;
             var radius = cellSize * 2.2;
-            fillRoundedRect(ex, ey, outerSize, outerSize, radius, "#0068FF");
+            fillRoundedRect(ex, ey, outerSize, outerSize, radius, "#1F2328");
             fillRoundedRect(ex + middleOffset, ey + middleOffset, middleSize, middleSize, radius * 0.7, "#FFFFFF");
-            fillRoundedRect(ex + innerOffset, ey + innerOffset, innerSize, innerSize, radius * 0.45, "#0068FF");
+            fillRoundedRect(ex + innerOffset, ey + innerOffset, innerSize, innerSize, radius * 0.45, "#1F2328");
         }
         drawZaloEye(0, 0);
         drawZaloEye(size - 7, 0);
@@ -145,7 +145,7 @@ Rectangle {
         wrapMode: Text.WordWrap
         font.family: Theme.fontFamily
         font.pixelSize: 12
-        font.weight: Font.DemiBold
+        font.weight: Font.Medium
         font.underline: linkMouse.containsMouse
         color: Theme.zaloBlue
 
@@ -185,10 +185,10 @@ Rectangle {
 
                     Text {
                         text: "Sen"
-                        color: Theme.zaloBlue
+                        color: Theme.surfaceText
                         font.family: Theme.fontFamily
                         font.weight: Font.DemiBold
-                        font.pixelSize: 28
+                        font.pixelSize: 24
                     }
 
                     Item { Layout.fillWidth: true }
@@ -200,7 +200,7 @@ Rectangle {
                             text: "Tiếng Việt"
                             font.family: Theme.fontFamily
                             font.pixelSize: 12
-                            font.weight: (I18n.currentLanguage === "vi") ? Font.DemiBold : Font.Normal
+                            font.weight: (I18n.currentLanguage === "vi") ? Font.Medium : Font.Normal
                             color: I18n.currentLanguage === "vi" ? Theme.zaloBlue : Theme.surfaceVariantText
 
                             MouseArea {
@@ -214,7 +214,7 @@ Rectangle {
                             text: "English"
                             font.family: Theme.fontFamily
                             font.pixelSize: 12
-                            font.weight: (I18n.currentLanguage === "en") ? Font.DemiBold : Font.Normal
+                            font.weight: (I18n.currentLanguage === "en") ? Font.Medium : Font.Normal
                             color: I18n.currentLanguage === "en" ? Theme.zaloBlue : Theme.surfaceVariantText
 
                             MouseArea {
@@ -229,8 +229,8 @@ Rectangle {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: cardContent.implicitHeight + 40
-                    radius: Theme.shapeLarge
-                    color: Theme.surface
+                    radius: Theme.shapeMedium
+                    color: Theme.surfaceLowest
                     border.color: Theme.outlineVariant
                     border.width: 1
 
@@ -249,17 +249,27 @@ Rectangle {
 
                             Rectangle {
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 34
-                                radius: Theme.shapeMedium
-                                color: root.activeTab === 0 ? Theme.zaloBlue : Theme.stateLayer(Theme.surfaceText, Theme.stateHover)
+                                Layout.preferredHeight: 36
+                                radius: Theme.shapeControl
+                                color: root.activeTab === 0 ? Theme.surfaceHigh : Theme.stateLayer(Theme.surfaceText, Theme.stateHover)
+
+                                Rectangle {
+                                    visible: root.activeTab === 0
+                                    anchors.bottom: parent.bottom
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    width: parent.width - 20
+                                    height: 3
+                                    radius: 1.5
+                                    color: Theme.zaloBlue
+                                }
 
                                 Text {
                                     anchors.centerIn: parent
                                     text: I18n.t("Mã QR", "QR Code")
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 12
-                                    font.weight: Font.DemiBold
-                                    color: root.activeTab === 0 ? "#FFFFFF" : Theme.surfaceText
+                                    font.weight: root.activeTab === 0 ? Font.Medium : Font.Normal
+                                    color: Theme.surfaceText
                                 }
 
                                 MouseArea {
@@ -271,17 +281,27 @@ Rectangle {
 
                             Rectangle {
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 34
-                                radius: Theme.shapeMedium
-                                color: root.activeTab === 1 ? Theme.zaloBlue : Theme.stateLayer(Theme.surfaceText, Theme.stateHover)
+                                Layout.preferredHeight: 36
+                                radius: Theme.shapeControl
+                                color: root.activeTab === 1 ? Theme.surfaceHigh : Theme.stateLayer(Theme.surfaceText, Theme.stateHover)
+
+                                Rectangle {
+                                    visible: root.activeTab === 1
+                                    anchors.bottom: parent.bottom
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    width: parent.width - 20
+                                    height: 3
+                                    radius: 1.5
+                                    color: Theme.zaloBlue
+                                }
 
                                 Text {
                                     anchors.centerIn: parent
                                     text: I18n.t("Số điện thoại", "Phone number")
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 12
-                                    font.weight: Font.DemiBold
-                                    color: root.activeTab === 1 ? "#FFFFFF" : Theme.surfaceText
+                                    font.weight: root.activeTab === 1 ? Font.Medium : Font.Normal
+                                    color: Theme.surfaceText
                                 }
 
                                 MouseArea {
@@ -311,23 +331,23 @@ Rectangle {
                                     horizontalAlignment: Text.AlignHCenter
                                     text: I18n.t("Đăng nhập qua mã QR", "Sign in with QR code")
                                     font.family: Theme.fontFamily
-                                    font.weight: Font.DemiBold
-                                    font.pixelSize: 15
+                                    font.weight: Font.Medium
+                                    font.pixelSize: 14
                                     color: Theme.surfaceText
                                 }
 
                                 ColumnLayout {
                                     visible: ZaloClient.qrLoginStep === 0
                                     Layout.fillWidth: true
-                                    spacing: 10
+                                    spacing: 8
 
                                     Rectangle {
                                         Layout.alignment: Qt.AlignHCenter
                                         Layout.preferredWidth: 224
                                         Layout.preferredHeight: qrCardColumn.implicitHeight + 20
-                                        radius: Theme.shapeLarge
+                                        radius: Theme.shapeMedium
                                         color: "#FFFFFF"
-                                        border.color: qrHoverArea.containsMouse ? Theme.zaloBlue : "#E2E8F0"
+                                        border.color: qrHoverArea.containsMouse ? Theme.zaloBlue : Theme.outlineVariant
                                         border.width: qrHoverArea.containsMouse ? 2 : 1
 
                                         ColumnLayout {
@@ -335,8 +355,8 @@ Rectangle {
                                             anchors.top: parent.top
                                             anchors.left: parent.left
                                             anchors.right: parent.right
-                                            anchors.margins: 10
-                                            spacing: 6
+                                            anchors.margins: 12
+                                            spacing: 8
 
                                             Item {
                                                 Layout.alignment: Qt.AlignHCenter
@@ -378,7 +398,7 @@ Rectangle {
                                                     text: I18n.t("Đang tải mã QR...", "Loading QR code...")
                                                     font.family: Theme.fontFamily
                                                     font.pixelSize: 12
-                                                    color: "#64748B"
+                                                    color: Theme.surfaceVariantText
                                                 }
 
                                                 MouseArea {
@@ -397,7 +417,7 @@ Rectangle {
                                                 Rectangle {
                                                     anchors.fill: parent
                                                     visible: ZaloClient.qrSecondsRemaining <= 0
-                                                    color: "#E5FFFFFF"
+                                                    color: Theme.surface
                                                     radius: Theme.shapeMedium
 
                                                     ColumnLayout {
@@ -418,7 +438,7 @@ Rectangle {
                                                             text: I18n.t("Mã QR đã hết hạn", "QR code expired")
                                                             font.family: Theme.fontFamily
                                                             font.pixelSize: 12
-                                                            font.weight: Font.DemiBold
+                                                            font.weight: Font.Medium
                                                             color: Theme.badgeRed
                                                         }
 
@@ -436,7 +456,7 @@ Rectangle {
                                                                 color: "#FFFFFF"
                                                                 font.family: Theme.fontFamily
                                                                 font.pixelSize: 11
-                                                                font.weight: Font.DemiBold
+                                                                font.weight: Font.Medium
                                                             }
 
                                                             MouseArea {
@@ -458,8 +478,8 @@ Rectangle {
                                                 text: I18n.t("Bấm để phóng to mã QR", "Click to zoom QR code")
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: 12
-                                                font.weight: Font.DemiBold
-                                                color: "#0068FF"
+                                                font.weight: Font.Medium
+                                                color: Theme.zaloBlue
 
                                                 MouseArea {
                                                     anchors.fill: parent
@@ -479,7 +499,7 @@ Rectangle {
                                               : I18n.t("Mã đã hết hạn, vui lòng bấm \"Lấy mã mới\"", "The code has expired. Please click \"Get new code\"")
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 11
-                                        font.weight: (ZaloClient.qrSecondsRemaining <= 0) ? Font.DemiBold : Font.Normal
+                                        font.weight: (ZaloClient.qrSecondsRemaining <= 0) ? Font.Medium : Font.Normal
                                         color: ZaloClient.qrSecondsRemaining > 0 ? Theme.surfaceVariantText : Theme.badgeRed
                                     }
                                 }
@@ -493,7 +513,7 @@ Rectangle {
                                         Layout.alignment: Qt.AlignHCenter
                                         Layout.preferredWidth: 224
                                         Layout.preferredHeight: scannedColumn.implicitHeight + 36
-                                        radius: Theme.shapeLarge
+                                        radius: Theme.shapeMedium
                                         color: Theme.surface
                                         border.color: Theme.zaloBlue
                                         border.width: 1
@@ -502,7 +522,7 @@ Rectangle {
                                             id: scannedColumn
                                             anchors.centerIn: parent
                                             width: parent.width - 28
-                                            spacing: 10
+                                            spacing: 8
 
                                             ZAvatar {
                                                 Layout.alignment: Qt.AlignHCenter
@@ -521,7 +541,7 @@ Rectangle {
                                                 text: ZaloClient.scannedUserName
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: 14
-                                                font.weight: Font.DemiBold
+                                                font.weight: Font.Medium
                                                 color: Theme.surfaceText
                                             }
 
@@ -556,14 +576,14 @@ Rectangle {
                                 visible: root.isWide || root.activeTab === 1
                                 Layout.fillWidth: true
                                 Layout.alignment: Qt.AlignTop
-                                spacing: 14
+                                spacing: 16
 
                                 Text {
                                     Layout.fillWidth: true
                                     text: I18n.t("Phương thức khác", "Other sign-in methods")
                                     font.family: Theme.fontFamily
-                                    font.weight: Font.DemiBold
-                                    font.pixelSize: 15
+                                    font.weight: Font.Medium
+                                    font.pixelSize: 14
                                     color: Theme.surfaceText
                                 }
 
@@ -580,7 +600,7 @@ Rectangle {
 
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    spacing: 10
+                                    spacing: 8
 
                                     Rectangle {
                                         Layout.fillWidth: true
@@ -604,7 +624,7 @@ Rectangle {
 
                                 ColumnLayout {
                                     Layout.fillWidth: true
-                                    spacing: 10
+                                    spacing: 8
 
                                     Rectangle {
                                         Layout.fillWidth: true
@@ -625,7 +645,7 @@ Rectangle {
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: 13
                                                 color: Theme.surfaceText
-                                                font.weight: Font.DemiBold
+                                                font.weight: Font.Medium
                                             }
 
                                             Rectangle {
@@ -756,8 +776,8 @@ Rectangle {
         height: statusRow.implicitHeight + 16
         radius: Theme.shapeMedium
         z: 50
-        color: ZaloClient.hasLoginError ? ThemeManager.errorBackgroundColor : Theme.zaloBlueLight
-        border.color: ZaloClient.hasLoginError ? Theme.badgeRed : Theme.zaloBlue
+        color: ZaloClient.hasLoginError ? ThemeManager.errorBackgroundColor : Theme.surfaceHigh
+        border.color: ZaloClient.hasLoginError ? Theme.badgeRed : Theme.outlineVariant
         border.width: 1
 
         RowLayout {
@@ -769,10 +789,11 @@ Rectangle {
             anchors.rightMargin: 14
             spacing: 8
 
-            Text {
+            ZIcon {
                 Layout.alignment: Qt.AlignTop
-                text: ZaloClient.hasLoginError ? "⚠️" : "🔄"
-                font.pixelSize: 13
+                name: ZaloClient.hasLoginError ? "info" : "refresh"
+                size: 14
+                color: ZaloClient.hasLoginError ? Theme.error : Theme.surfaceVariantText
             }
 
             Text {
@@ -783,7 +804,7 @@ Rectangle {
                       : I18n.t("Đang xác thực tài khoản...", "Verifying your account...")
                 font.family: Theme.fontFamily
                 font.pixelSize: 12
-                font.weight: Font.DemiBold
+                font.weight: Font.Medium
                 color: ZaloClient.hasLoginError ? Theme.badgeRed : Theme.zaloBlueTonalText
             }
         }
@@ -814,21 +835,21 @@ Rectangle {
                         Layout.fillWidth: true
                         text: I18n.t("Quét mã QR để đăng nhập", "Scan QR code to sign in")
                         font.family: Theme.fontFamily
-                        font.pixelSize: 15
-                        font.weight: Font.DemiBold
+                        font.pixelSize: 14
+                        font.weight: Font.Medium
                         color: Theme.surfaceText
                     }
 
                     Rectangle {
                         width: 28
                         height: 28
-                        radius: Theme.shapeLarge
+                        radius: Theme.shapeControl
                         color: qrCloseMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
 
-                        Text {
+                        ZIcon {
                             anchors.centerIn: parent
-                            text: "✕"
-                            font.pixelSize: 14
+                            name: "close"
+                            size: 14
                             color: Theme.surfaceVariantText
                         }
 
@@ -847,9 +868,10 @@ Rectangle {
                     Layout.alignment: Qt.AlignHCenter
                     Layout.preferredWidth: qrBoxSize + 24
                     Layout.preferredHeight: qrBoxSize + 24
-                    radius: Theme.shapeLarge
+                    radius: Theme.shapeMedium
+                    // The QR code needs a white quiet zone in both light and dark themes.
                     color: "#FFFFFF"
-                    border.color: "#E2E8F0"
+                    border.color: Theme.outlineVariant
                     border.width: 1
 
                     Image {

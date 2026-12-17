@@ -190,7 +190,7 @@ Item {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: 18
+            anchors.margins: 20
             spacing: 12
 
             RowLayout {
@@ -232,7 +232,7 @@ Item {
                           : I18n.t("Bình chọn", "Poll")
                     font.family: Theme.fontFamily
                     font.pixelSize: 16
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
                     color: Theme.surfaceText
                     elide: Text.ElideRight
                 }
@@ -289,7 +289,7 @@ Item {
 
                     ColumnLayout {
                         width: voteScroll.availableWidth
-                        spacing: 10
+                        spacing: 8
 
                         Text {
                             id: pollQuestionText
@@ -302,7 +302,7 @@ Item {
                             wrapMode: Text.Wrap
                             font.family: Theme.fontFamily
                             font.pixelSize: 16
-                            font.weight: Font.DemiBold
+                            font.weight: Font.Medium
                             color: Theme.surfaceText
                         }
 
@@ -365,7 +365,7 @@ Item {
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
-                                anchors.margins: 10
+                                anchors.margins: 12
                                 text: reasonBox.message
                                 wrapMode: Text.Wrap
                                 font.family: Theme.fontFamily
@@ -405,8 +405,8 @@ Item {
 
                                 RowLayout {
                                     anchors.fill: parent
-                                    anchors.leftMargin: 10
-                                    anchors.rightMargin: 10
+                                    anchors.leftMargin: 12
+                                    anchors.rightMargin: 12
                                     spacing: 8
 
                                     ZCheckBox {
@@ -482,8 +482,8 @@ Item {
 
                                 RowLayout {
                                     anchors.fill: parent
-                                    anchors.leftMargin: 10
-                                    anchors.rightMargin: 6
+                                    anchors.leftMargin: 12
+                                    anchors.rightMargin: 8
                                     spacing: 8
                                     ZCheckBox {
                                         visible: root.multi
@@ -617,7 +617,7 @@ Item {
                                 elide: Text.ElideRight
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 13
-                                font.weight: Font.DemiBold
+                                font.weight: Font.Medium
                                 color: Theme.surfaceText
                             }
                             Text {
@@ -633,7 +633,7 @@ Item {
                             RowLayout {
                                 visible: voterEntry.entryKind === "voter"
                                 anchors.fill: parent
-                                spacing: 10
+                                spacing: 8
                                 ZAvatar {
                                     size: 28
                                     avatarUrl: voterEntry.avatar

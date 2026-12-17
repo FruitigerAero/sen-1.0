@@ -467,7 +467,7 @@ Rectangle {
         ColumnLayout {
             anchors.centerIn: parent
             visible: (!root.isVideo && photo.status === Image.Error) || (root.isVideo && root.videoFailed)
-            spacing: 10
+            spacing: 8
             Text {
                 Layout.alignment: Qt.AlignHCenter
                 text: root.isVideo ? (ZaloClient.multimediaAvailable
@@ -529,7 +529,7 @@ Rectangle {
             anchors.fill: parent
             anchors.leftMargin: 12
             anchors.rightMargin: 14
-            spacing: 10
+            spacing: 8
 
             Rectangle {
                 Layout.preferredWidth: 32
@@ -646,7 +646,7 @@ Rectangle {
                 color: Theme.zaloBlue
                 font.family: Theme.fontFamily
                 font.pixelSize: 12
-                font.weight: Font.DemiBold
+                font.weight: Font.Medium
                 horizontalAlignment: Text.AlignHCenter
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.downloadVideo() }
             }
@@ -686,7 +686,7 @@ Rectangle {
             anchors.fill: parent
             anchors.leftMargin: 20
             anchors.rightMargin: 12
-            spacing: 6
+            spacing: 8
 
             ColumnLayout {
                 spacing: 0
@@ -697,7 +697,7 @@ Rectangle {
                     color: "#FFFFFF"
                     font.family: Theme.fontFamily
                     font.pixelSize: 14
-                    font.weight: Font.DemiBold
+                    font.weight: Font.Medium
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }

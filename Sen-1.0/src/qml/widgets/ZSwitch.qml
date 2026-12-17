@@ -42,7 +42,6 @@ Item {
             color: "#FFFFFF"
             border.width: 1
             border.color: Qt.rgba(0, 0, 0, 0.08)
-            Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
         }
     }
 

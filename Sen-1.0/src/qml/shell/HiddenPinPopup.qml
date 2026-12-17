@@ -12,7 +12,7 @@ Popup {
     anchors.centerIn: parent
     width: Math.min(380, parent ? parent.width - 32 : 380)
     modal: true
-    padding: 22
+    padding: 24
     closePolicy: root.busy ? Popup.NoAutoClose : (Popup.CloseOnEscape | Popup.CloseOnPressOutside)
 
     property string flow: ""
@@ -200,7 +200,7 @@ Popup {
     }
 
     contentItem: ColumnLayout {
-        spacing: 14
+        spacing: 16
 
         Text {
             Layout.fillWidth: true
@@ -209,7 +209,7 @@ Popup {
             horizontalAlignment: Text.AlignHCenter
             font.family: Theme.fontFamily
             font.pixelSize: 16
-            font.weight: Font.DemiBold
+            font.weight: Font.Medium
             color: Theme.surfaceText
         }
 
@@ -259,7 +259,7 @@ Popup {
                         Text {
                             anchors.centerIn: parent
                             text: index < pinInput.text.length ? "●" : ""
-                            font.pixelSize: 18
+                            font.pixelSize: 16
                             color: Theme.surfaceText
                         }
                     }
@@ -309,7 +309,7 @@ Popup {
         RowLayout {
             visible: !root.pinStep || !root.busy
             Layout.fillWidth: true
-            spacing: 10
+            spacing: 8
 
             Item { Layout.fillWidth: true }
 

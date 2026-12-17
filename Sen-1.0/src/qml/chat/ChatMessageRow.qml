@@ -173,7 +173,7 @@ Item {
             active: msgRow.dateSeparator
             visible: active
             Layout.fillWidth: true
-            Layout.topMargin: 6
+            Layout.topMargin: 8
             sourceComponent: Item {
                 id: datePill
                 implicitHeight: 30
@@ -285,7 +285,7 @@ Item {
                         textFormat: Text.PlainText
                         font.family: Theme.fontFamily
                         font.pixelSize: 14
-                        font.weight: Font.DemiBold
+                        font.weight: Font.Medium
                         color: Theme.surfaceText
                     }
 
@@ -311,7 +311,7 @@ Item {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 64
                         orientation: ListView.Horizontal
-                        spacing: 6
+                        spacing: 8
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
                         model: ecardCard.stickers
@@ -347,8 +347,8 @@ Item {
             active: msgRow.isPoll && !msgRow.isRecalled
             visible: active
             Layout.fillWidth: true
-            Layout.topMargin: 6
-            Layout.bottomMargin: 6
+            Layout.topMargin: 8
+            Layout.bottomMargin: 8
             sourceComponent: ChatPollBlock {
                 isMine: msgRow.isMine
                 senderName: msgRow.senderName
@@ -471,7 +471,7 @@ Item {
                             objectName: "mediaExpiredHint"
                             visible: mediaImg.status === Image.Error
                             anchors.centerIn: parent
-                            spacing: 6
+                            spacing: 8
                             ZIcon {
                                 Layout.alignment: Qt.AlignHCenter
                                 name: msgRow.messageType === "video" ? "video" : "image"
@@ -500,7 +500,7 @@ Item {
                             anchors.centerIn: parent
                             width: 44
                             height: 44
-                            radius: Theme.shapeExtraLarge
+                            radius: Theme.shapeFull
                             color: "#8C000000"
                             ZIcon { anchors.centerIn: parent; name: "play"; size: 26; color: "#FFFFFF" }
                         }
@@ -548,7 +548,7 @@ Item {
                             color: Theme.mediaPlaceholder
                             Column {
                                 anchors.centerIn: parent
-                                spacing: 6
+                                spacing: 8
                                 ZIcon { anchors.horizontalCenter: parent.horizontalCenter; name: "sticker"; size: 32; color: Theme.surfaceVariantText }
                                 Text {
                                     anchors.horizontalCenter: parent.horizontalCenter
@@ -620,7 +620,7 @@ Item {
                                     objectName: "mediaRunExpiredHint"
                                     visible: !tile.sticker && tileImage.status === Image.Error
                                     anchors.centerIn: parent
-                                    spacing: 6
+                                    spacing: 8
                                     ZIcon {
                                         Layout.alignment: Qt.AlignHCenter
                                         name: tile.modelData.messageType === "video" ? "video" : "image"
@@ -693,11 +693,11 @@ Item {
                     Layout.preferredWidth: implicitWidth
                     Layout.preferredHeight: implicitHeight
                     Layout.alignment: msgRow.mine ? Qt.AlignRight : Qt.AlignLeft
-                    radius: 20
-                    topLeftRadius: 20
-                    topRightRadius: 20
-                    bottomLeftRadius: msgRow.mine ? 20 : 6
-                    bottomRightRadius: msgRow.mine ? 6 : 20
+                    radius: 16
+                    topLeftRadius: 16
+                    topRightRadius: 16
+                    bottomLeftRadius: msgRow.mine ? 16 : 6
+                    bottomRightRadius: msgRow.mine ? 6 : 16
                     color: msgRow.mine ? Theme.primaryContainer : Theme.surfaceHigh
                     border.color: msgRow.isSearchHit ? Theme.primary : "transparent"
                     border.width: msgRow.isSearchHit ? 2 : 0
@@ -737,10 +737,10 @@ Item {
                                 ColumnLayout {
                                     id: quoteCol
                                     anchors.fill: parent
-                                    anchors.leftMargin: 10
+                                    anchors.leftMargin: 12
                                     anchors.rightMargin: 8
-                                    anchors.topMargin: 5
-                                    anchors.bottomMargin: 5
+                                    anchors.topMargin: 4
+                                    anchors.bottomMargin: 4
                                     spacing: 1
                                     Text {
                                         Layout.fillWidth: true
@@ -749,7 +749,7 @@ Item {
                                         elide: Text.ElideRight
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 12
-                                        font.weight: Font.DemiBold
+                                        font.weight: Font.Medium
                                         color: Theme.surfaceText
                                     }
                                     Text {
@@ -804,8 +804,8 @@ Item {
                                         text: (fileCard.ext || "file").toUpperCase().substring(0, 4)
                                         color: "#FFFFFF"
                                         font.family: Theme.fontFamily
-                                        font.pixelSize: 10
-                                        font.weight: Font.DemiBold
+                                        font.pixelSize: 11
+                                        font.weight: Font.Medium
                                         elide: Text.ElideRight
                                     }
                                 }
@@ -820,7 +820,7 @@ Item {
                                         elide: Text.ElideMiddle
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 14
-                                        font.weight: Font.DemiBold
+                                        font.weight: Font.Medium
                                         color: Theme.surfaceText
                                     }
                                     Text {
@@ -898,7 +898,7 @@ Item {
                                     RowLayout {
                                         id: contactHeaderRow
                                         anchors.fill: parent
-                                        spacing: 10
+                                        spacing: 8
                                         ZAvatar {
                                             size: 48
                                             avatarUrl: msgRow.mediaUrl
@@ -913,8 +913,8 @@ Item {
                                                 textFormat: Text.PlainText
                                                 elide: Text.ElideRight
                                                 font.family: Theme.fontFamily
-                                                font.pixelSize: 15
-                                                font.weight: Font.DemiBold
+                                                font.pixelSize: 14
+                                                font.weight: Font.Medium
                                                 color: contactHeaderMouse.containsMouse && contactCard.uid.length > 0
                                                        ? Theme.zaloBlue : Theme.surfaceText
                                             }
@@ -952,7 +952,7 @@ Item {
                                                   ? I18n.t("Thu gọn", "Show less")
                                                   : I18n.t("Xem thêm", "Read more")
                                             font.family: Theme.fontFamily
-                                            font.weight: Font.DemiBold
+                                            font.weight: Font.Medium
                                             font.pixelSize: 12
                                             color: Theme.primary
                                         }
@@ -1025,7 +1025,7 @@ Item {
                                     elide: Text.ElideRight
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 14
-                                    font.weight: Font.DemiBold
+                                    font.weight: Font.Medium
                                     color: Theme.surfaceText
                                 }
                                 Text {
@@ -1077,11 +1077,11 @@ Item {
 
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    spacing: 10
+                                    spacing: 8
                                     Rectangle {
                                         Layout.preferredWidth: 40
                                         Layout.preferredHeight: 40
-                                        radius: Theme.shapeExtraLarge
+                                        radius: Theme.shapeControl
                                         color: Theme.zaloBlueLight
                                         ZIcon { anchors.centerIn: parent; name: "bank"; size: 20; color: Theme.zaloBlueTonalText }
                                     }
@@ -1090,7 +1090,7 @@ Item {
                                         spacing: 2
                                         RowLayout {
                                             Layout.fillWidth: true
-                                            spacing: 6
+                                            spacing: 8
                                             Text {
                                                 Layout.fillWidth: true
                                                 text: bankCardBox.bankName.length > 0 ? bankCardBox.bankName
@@ -1098,7 +1098,7 @@ Item {
                                                 elide: Text.ElideRight
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: 14
-                                                font.weight: Font.DemiBold
+                                                font.weight: Font.Medium
                                                 color: Theme.surfaceText
                                             }
                                             Rectangle {
@@ -1112,7 +1112,7 @@ Item {
                                                     anchors.centerIn: parent
                                                     text: "BIN " + bankCardBox.binBank
                                                     font.family: Theme.fontFamily
-                                                    font.pixelSize: 10
+                                                    font.pixelSize: 11
                                                     color: Theme.surfaceVariantText
                                                 }
                                             }
@@ -1131,8 +1131,8 @@ Item {
                                             Layout.fillWidth: true
                                             text: bankCardBox.accNum
                                             font.family: Theme.fontFamily
-                                            font.pixelSize: 15
-                                            font.weight: Font.Bold
+                                            font.pixelSize: 14
+                                            font.weight: Font.DemiBold
                                             color: Theme.zaloBlueTonalText
                                             elide: Text.ElideRight
                                         }
@@ -1167,7 +1167,7 @@ Item {
                                     color: copyBankMouse.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlueLight
                                     RowLayout {
                                         anchors.centerIn: parent
-                                        spacing: 6
+                                        spacing: 8
                                         ZIcon {
                                             name: "copy"
                                             size: 14
@@ -1177,7 +1177,7 @@ Item {
                                             text: I18n.t("Sao chép số tài khoản", "Copy account number")
                                             font.family: Theme.fontFamily
                                             font.pixelSize: 12
-                                            font.weight: Font.DemiBold
+                                            font.weight: Font.Medium
                                             color: copyBankMouse.containsMouse ? "#FFFFFF" : Theme.zaloBlueTonalText
                                         }
                                     }
@@ -1286,7 +1286,7 @@ Item {
                                             anchors.horizontalCenter: parent.horizontalCenter
                                             width: 36
                                             height: 36
-                                            radius: Theme.shapeExtraLarge
+                                            radius: Theme.shapeFull
                                             color: Theme.zaloBlue
                                             border.color: "#FFFFFF"
                                             border.width: 2
@@ -1330,7 +1330,7 @@ Item {
                                             anchors.centerIn: parent
                                             text: "© OSM"
                                             font.family: Theme.fontFamily
-                                            font.pixelSize: 9
+                                            font.pixelSize: 11
                                             color: "#FFFFFF"
                                         }
                                     }
@@ -1338,7 +1338,7 @@ Item {
 
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    spacing: 10
+                                    spacing: 8
                                     Rectangle {
                                         visible: !locCard.hasMap
                                         Layout.preferredWidth: 40
@@ -1359,7 +1359,7 @@ Item {
                                             elide: Text.ElideRight
                                             font.family: Theme.fontFamily
                                             font.pixelSize: 14
-                                            font.weight: Font.DemiBold
+                                            font.weight: Font.Medium
                                             color: Theme.surfaceText
                                         }
                                         Text {
@@ -1396,7 +1396,7 @@ Item {
                             visible: active
                             sourceComponent: RowLayout {
                                 id: voiceRow
-                                spacing: 10
+                                spacing: 8
                                 readonly property bool playing: ZaloClient.playingVoiceId === msgRow.msgId
                                 Rectangle {
                                     Layout.preferredWidth: 32
@@ -1435,7 +1435,7 @@ Item {
                             active: msgRow.isCall
                             visible: active
                             sourceComponent: RowLayout {
-                                spacing: 10
+                                spacing: 8
                                 Rectangle {
                                     Layout.preferredWidth: 32
                                     Layout.preferredHeight: 32
@@ -1454,7 +1454,7 @@ Item {
                                         text: msgRow.text
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 14
-                                        font.weight: Font.DemiBold
+                                        font.weight: Font.Medium
                                         color: msgRow.isCall && msgRow.extra.missed ? Theme.badgeRed : Theme.surfaceText
                                     }
                                     Text {
@@ -1467,7 +1467,7 @@ Item {
                                 }
                                 Rectangle {
                                     visible: !ZaloClient.currentConversationIsGroup
-                                    Layout.leftMargin: 6
+                                    Layout.leftMargin: 8
                                     Layout.preferredHeight: 28
                                     Layout.preferredWidth: callBackText.implicitWidth + 20
                                     radius: Theme.shapeLarge
@@ -1618,7 +1618,7 @@ Item {
                     Layout.alignment: msgRow.mine ? Qt.AlignRight : Qt.AlignLeft
                     Layout.topMargin: 4
                     sourceComponent: RowLayout {
-                        spacing: 6
+                        spacing: 8
                         Text {
                             id: messageTimeLabel
                             visible: msgRow.lastInGroup
@@ -1693,8 +1693,8 @@ Item {
                                 Text {
                                     anchors.centerIn: parent
                                     text: "+" + Math.max(0, groupSeenRow.uids.length - 4)
-                                    font.pixelSize: 8
-                                    font.weight: Font.DemiBold
+                                    font.pixelSize: 11
+                                    font.weight: Font.Medium
                                     color: Theme.surfaceText
                                 }
                             }

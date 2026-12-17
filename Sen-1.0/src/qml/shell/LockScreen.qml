@@ -21,7 +21,7 @@ Rectangle {
     ColumnLayout {
         anchors.centerIn: parent
         width: Math.min(parent.width - 48, 320)
-        spacing: 14
+        spacing: 16
 
         Image {
             Layout.alignment: Qt.AlignHCenter
@@ -37,7 +37,7 @@ Rectangle {
             color: Theme.surfaceText
             font.family: Theme.fontFamily
             font.pixelSize: 20
-            font.weight: Font.DemiBold
+            font.weight: Font.Medium
         }
         Text {
             Layout.fillWidth: true
@@ -55,7 +55,7 @@ Rectangle {
             enabled: ZaloClient.appLock.retryAfterSeconds === 0
             placeholderText: I18n.t("Mã khóa", "Passcode")
             font.family: Theme.fontFamily
-            font.pixelSize: 15
+            font.pixelSize: 14
             onAccepted: root.submit()
         }
         Text {
