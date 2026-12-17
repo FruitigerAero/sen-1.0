@@ -177,6 +177,8 @@ set(SEN_SOURCES
     src/core/platform/file_picker.cpp
     src/core/platform/browser_session_reader.h
     src/core/platform/browser_session_reader.cpp
+    src/core/platform/secret_store.h
+    src/core/platform/secret_store.cpp
     src/core/platform/qml_singletons.h
     src/core/platform/sound_engine.h
     src/core/platform/sound_engine.cpp
@@ -509,6 +511,7 @@ if(BUILD_TESTING)
         src/core/models/contact_model.cpp
         src/core/platform/theme_manager.cpp
         src/core/platform/browser_session_reader.cpp
+        src/core/platform/secret_store.cpp
         src/core/platform/system_tray.cpp
         src/core/platform/sound_engine.cpp
         src/core/platform/render_profile.cpp

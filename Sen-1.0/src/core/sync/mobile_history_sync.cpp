@@ -3,6 +3,7 @@
 #include "crypto/db_cross.h"
 #include "network/error_catalog.h"
 #include "network/zalo_session.h"
+#include "platform/secret_store.h"
 
 #include <QElapsedTimer>
 #include "sync/v2/sync_v2_crypto.h"
@@ -678,27 +679,38 @@ void MobileHistorySync::start(const QString& myNoisedUid, const QString& pcName)
 
 V2::KeyPair MobileHistorySync::loadOrCreateV2IdentityKey() const {
     QSettings settings;
+    const QString account = m_myNoisedUid.isEmpty() ? QStringLiteral("default") : m_myNoisedUid;
     const QString scopedPrefix = m_myNoisedUid.isEmpty()
                                      ? QStringLiteral("sync_v2/")
                                      : QStringLiteral("sync_v2/%1/").arg(m_myNoisedUid);
     QByteArray pub = QByteArray::fromHex(settings.value(scopedPrefix + QLatin1String("ik_pub")).toByteArray());
-    QByteArray priv = QByteArray::fromHex(settings.value(scopedPrefix + QLatin1String("ik_priv")).toByteArray());
-    if (pub.size() == 33 && priv.size() == 32) return {pub, priv};
-    if (!m_myNoisedUid.isEmpty()) {
+    if (pub.size() != 33 && !m_myNoisedUid.isEmpty())
         pub = QByteArray::fromHex(settings.value("sync_v2/ik_pub").toByteArray());
-        priv = QByteArray::fromHex(settings.value("sync_v2/ik_priv").toByteArray());
-        if (pub.size() == 33 && priv.size() == 32) {
+
+    QByteArray priv = Platform::SecretStore::read(account);
+    const bool fromKeyring = priv.size() == 32;
+    if (!fromKeyring) {
+        priv = QByteArray::fromHex(settings.value(scopedPrefix + QLatin1String("ik_priv")).toByteArray());
+        if (priv.size() != 32 && !m_myNoisedUid.isEmpty())
+            priv = QByteArray::fromHex(settings.value("sync_v2/ik_priv").toByteArray());
+        if (priv.size() == 32 && !Platform::SecretStore::write(account, priv)) return {};
+    }
+    if (fromKeyring || priv.size() == 32) {
+        settings.remove(scopedPrefix + QLatin1String("ik_priv"));
+        if (!m_myNoisedUid.isEmpty()) settings.remove("sync_v2/ik_priv");
+    }
+    if (pub.size() == 33 && priv.size() == 32) {
+        if (!m_myNoisedUid.isEmpty()) {
             settings.setValue(scopedPrefix + QLatin1String("ik_pub"), pub.toHex());
-            settings.setValue(scopedPrefix + QLatin1String("ik_priv"), priv.toHex());
             settings.remove("sync_v2/ik_pub");
-            settings.remove("sync_v2/ik_priv");
-            return {pub, priv};
         }
+        return {pub, priv};
     }
     const V2::KeyPair kp = V2::generateKeyPair();
     if (kp.pub.size() == 33 && kp.priv.size() == 32) {
+        if (!Platform::SecretStore::write(account, kp.priv)) return {};
         settings.setValue(scopedPrefix + QLatin1String("ik_pub"), kp.pub.toHex());
-        settings.setValue(scopedPrefix + QLatin1String("ik_priv"), kp.priv.toHex());
+        if (!m_myNoisedUid.isEmpty()) settings.remove("sync_v2/ik_pub");
     }
     return kp;
 }
