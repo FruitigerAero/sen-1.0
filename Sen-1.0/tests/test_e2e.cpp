@@ -42,15 +42,15 @@ private slots:
         theme.setThemeMode(0);
         QCOMPARE(theme.themeMode(), 0);
         QCOMPARE(theme.isDarkMode(), false);
-        QCOMPARE(theme.railBackgroundColor(), QColor("#F1F4F8"));
-        QCOMPARE(theme.backgroundColor(), QColor("#FFFFFF"));
+        QCOMPARE(theme.railBackgroundColor(), QColor("#F0EEEA"));
+        QCOMPARE(theme.backgroundColor(), QColor("#FBFAF8"));
 
         theme.setThemeMode(1);
         QCOMPARE(theme.themeMode(), 1);
         QCOMPARE(theme.isDarkMode(), true);
-        QCOMPARE(theme.railBackgroundColor(), QColor("#1C2027"));
-        QCOMPARE(theme.backgroundColor(), QColor("#121417"));
-        QCOMPARE(theme.chatBubbleMine(), QColor("#003A8C"));
+        QCOMPARE(theme.railBackgroundColor(), QColor("#1E2022"));
+        QCOMPARE(theme.backgroundColor(), QColor("#151618"));
+        QCOMPARE(theme.chatBubbleMine(), QColor("#163B6B"));
 
         theme.toggleTheme();
         QCOMPARE(theme.isDarkMode(), false);

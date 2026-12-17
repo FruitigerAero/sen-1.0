@@ -400,9 +400,9 @@ private slots:
             theme.setThemeMode(ThemeManager::SystemTheme);
             theme.setDarkMode(true);
             QVERIFY(theme.isDarkMode());
-            QCOMPARE(theme.backgroundColor(), QColor("#121417"));
-            QCOMPARE(theme.chatBackgroundColor(), QColor("#121417"));
-            QCOMPARE(theme.textColor(), QColor("#E6EAF0"));
+            QCOMPARE(theme.backgroundColor(), QColor("#151618"));
+            QCOMPARE(theme.chatBackgroundColor(), QColor("#151618"));
+            QCOMPARE(theme.textColor(), QColor("#E9E7E2"));
         }
         QGuiApplication::setPalette(original);
     }
@@ -2911,11 +2911,11 @@ private slots:
             shot("chat_" + suffix);
             if (auto* ml = window->findChild<QQuickItem*>("messageList")) {
                 QVERIFY2(ml->property("atYEnd").toBool(), "the chat must open at its end, bottom margin included");
-                QCOMPARE(ml->property("bottomMargin").toDouble(), 19.0);
+                QCOMPARE(ml->property("bottomMargin").toDouble(), 20.0);
                 auto* pill = window->findChild<QQuickItem*>("typingPill");
                 QVERIFY(pill != nullptr);
                 const double pillTop = pill->height() + pill->property("anchors").value<QObject*>()->property("bottomMargin").toDouble();
-                QVERIFY2(pillTop <= 19.0 + 10.0 - 3.0, "the typing pill must fit in the gap under the last row");
+                QVERIFY2(pillTop <= 20.0 + 10.0 - 3.0, "the typing pill must fit in the gap under the last row");
             }
             if (mode == 0) {
                 QList<QQuickItem*> rows;
@@ -5066,37 +5066,37 @@ private slots:
         {
             ThemeManager theme;
             theme.setThemeMode(ThemeManager::SystemTheme);
-            QCOMPARE(theme.backgroundColor(), QColor("#121417"));
-            QCOMPARE(theme.chatBackgroundColor(), QColor("#121417"));
-            QCOMPARE(theme.cardBackgroundColor(), QColor("#171A1F"));
-            QCOMPARE(theme.textColor(), QColor("#E6EAF0"));
-            QCOMPARE(QGuiApplication::palette().color(QPalette::Window), QColor("#121417"));
+            QCOMPARE(theme.backgroundColor(), QColor("#151618"));
+            QCOMPARE(theme.chatBackgroundColor(), QColor("#151618"));
+            QCOMPARE(theme.cardBackgroundColor(), QColor("#1A1B1D"));
+            QCOMPARE(theme.textColor(), QColor("#E9E7E2"));
+            QCOMPARE(QGuiApplication::palette().color(QPalette::Window), QColor("#151618"));
             QVERIFY(QGuiApplication::palette().color(QPalette::Link) != QColor("#FF00FF"));
-            QCOMPARE(theme.linkColor(), QColor("#6FA8FF"));
-            QCOMPARE(theme.uiLinkColor(), QColor("#6FA8FF"));
-            QCOMPARE(theme.reactionSurfaceColor(), QColor("#232830"));
-            QCOMPARE(theme.inactiveSubtleColor().rgba(), QColor(230, 234, 240, 97).rgba());
+            QCOMPARE(theme.linkColor(), QColor("#9EC3FF"));
+            QCOMPARE(theme.uiLinkColor(), QColor("#9EC3FF"));
+            QCOMPARE(theme.reactionSurfaceColor(), QColor("#25272A"));
+            QCOMPARE(theme.inactiveSubtleColor().rgba(), QColor(233, 231, 226, 97).rgba());
 
             theme.setThemeMode(ThemeManager::ZaloLight);
             QCOMPARE(theme.uiAccentColor(), QColor("#0068FF"));
             QCOMPARE(theme.activenessColor(), QColor("#0068FF"));
             QCOMPARE(theme.uiLinkColor(), QColor("#0068FF"));
-            QCOMPARE(theme.cardBackgroundColor(), QColor("#F7F9FC"));
-            QCOMPARE(theme.reactionSurfaceColor(), QColor("#EBEFF5"));
-            QCOMPARE(theme.inactiveSubtleColor().rgba(), QColor(8, 27, 51, 97).rgba());
-            QCOMPARE(theme.inactiveDisabledColor().rgba(), QColor(8, 27, 51, 51).rgba());
+            QCOMPARE(theme.cardBackgroundColor(), QColor("#F5F3EF"));
+            QCOMPARE(theme.reactionSurfaceColor(), QColor("#E9E6E1"));
+            QCOMPARE(theme.inactiveSubtleColor().rgba(), QColor(31, 35, 40, 97).rgba());
+            QCOMPARE(theme.inactiveDisabledColor().rgba(), QColor(31, 35, 40, 51).rgba());
             QCOMPARE(theme.activeDisabledColor().rgba(), QColor(0, 104, 255, 140).rgba());
-            QCOMPARE(theme.dropOverlayColor().rgba(), QColor(220, 235, 255, 217).rgba());
+            QCOMPARE(theme.dropOverlayColor().rgba(), QColor(220, 232, 255, 217).rgba());
 
             theme.setThemeMode(ThemeManager::ZaloDark);
-            QCOMPARE(theme.activenessColor(), QColor("#6FA8FF"));
-            QCOMPARE(theme.uiLinkColor(), QColor("#6FA8FF"));
-            QCOMPARE(theme.cardBackgroundColor(), QColor("#171A1F"));
-            QCOMPARE(theme.reactionSurfaceColor(), QColor("#232830"));
-            QCOMPARE(theme.inactiveSubtleColor().rgba(), QColor(230, 234, 240, 97).rgba());
-            QCOMPARE(theme.inactiveDisabledColor().rgba(), QColor(230, 234, 240, 51).rgba());
-            QCOMPARE(theme.activeDisabledColor().rgba(), QColor(111, 168, 255, 140).rgba());
-            QCOMPARE(theme.dropOverlayColor().rgba(), QColor(0, 58, 140, 217).rgba());
+            QCOMPARE(theme.activenessColor(), QColor("#9EC3FF"));
+            QCOMPARE(theme.uiLinkColor(), QColor("#9EC3FF"));
+            QCOMPARE(theme.cardBackgroundColor(), QColor("#1A1B1D"));
+            QCOMPARE(theme.reactionSurfaceColor(), QColor("#25272A"));
+            QCOMPARE(theme.inactiveSubtleColor().rgba(), QColor(233, 231, 226, 97).rgba());
+            QCOMPARE(theme.inactiveDisabledColor().rgba(), QColor(233, 231, 226, 51).rgba());
+            QCOMPARE(theme.activeDisabledColor().rgba(), QColor(158, 195, 255, 140).rgba());
+            QCOMPARE(theme.dropOverlayColor().rgba(), QColor(22, 59, 107, 217).rgba());
         }
 
         QGuiApplication::setPalette(original);
@@ -6205,15 +6205,15 @@ private slots:
         ThemeManager theme;
         theme.setThemeMode(0);
         QCOMPARE(theme.isDarkMode(), false);
-        QCOMPARE(QGuiApplication::palette().color(QPalette::Window), QColor("#FFFFFF"));
-        QCOMPARE(QGuiApplication::palette().color(QPalette::Base), QColor("#EBEFF5"));
-        QCOMPARE(QGuiApplication::palette().color(QPalette::WindowText), QColor("#081B33"));
+        QCOMPARE(QGuiApplication::palette().color(QPalette::Window), QColor("#FBFAF8"));
+        QCOMPARE(QGuiApplication::palette().color(QPalette::Base), QColor("#E9E6E1"));
+        QCOMPARE(QGuiApplication::palette().color(QPalette::WindowText), QColor("#1F2328"));
 
         theme.setThemeMode(1);
         QCOMPARE(theme.isDarkMode(), true);
-        QCOMPARE(QGuiApplication::palette().color(QPalette::Window), QColor("#121417"));
-        QCOMPARE(QGuiApplication::palette().color(QPalette::Base), QColor("#232830"));
-        QCOMPARE(QGuiApplication::palette().color(QPalette::WindowText), QColor("#E6EAF0"));
+        QCOMPARE(QGuiApplication::palette().color(QPalette::Window), QColor("#151618"));
+        QCOMPARE(QGuiApplication::palette().color(QPalette::Base), QColor("#25272A"));
+        QCOMPARE(QGuiApplication::palette().color(QPalette::WindowText), QColor("#E9E7E2"));
     }
 
     void testAuthenticUserAccountSessionAndResponsiveLayout() {
