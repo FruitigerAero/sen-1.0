@@ -1620,32 +1620,8 @@ private slots:
         QVERIFY(!outputs.isEmpty());
     }
 
-    void testOfflineStoreEncryptedSessionAndSqlite() {
+    void testOfflineStoreSqlite() {
         ZaloOfflineStore store;
-        QString testDir = "/tmp/zalo_offline_test";
-        QString zpwSek = "cookie-zpw-sek-token-123456";
-
-        QJsonObject sessionRecord;
-        sessionRecord["version"] = 1;
-        sessionRecord["clientId"] = "linux-client-1";
-        QJsonObject info;
-        QJsonObject config;
-        config["uid"] = "123456789";
-        info["config"] = config;
-        info["UIN"] = "987654321";
-        info["decryptKey"] = "AES-KEY-SAMPLE";
-        sessionRecord["info"] = info;
-
-        bool written = ZaloOfflineStore::writeEncryptedSession(testDir, zpwSek, sessionRecord);
-        QVERIFY(written);
-
-        QJsonObject readBack = ZaloOfflineStore::readEncryptedSession(testDir, zpwSek);
-        QCOMPARE(readBack.value("clientId").toString(), QString("linux-client-1"));
-        QCOMPARE(readBack.value("info").toObject().value("config").toObject().value("uid").toString(), QString("123456789"));
-
-        ZaloOfflineStore::clearEncryptedSession(testDir);
-        QJsonObject emptyAfterClear = ZaloOfflineStore::readEncryptedSession(testDir, zpwSek);
-        QVERIFY(emptyAfterClear.isEmpty());
 
         Sen::Core::Models::ConversationItem item;
         item.id = "test-conv-sqlite";

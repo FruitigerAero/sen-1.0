@@ -37,7 +37,6 @@
 #include "core/platform/app_updater.h"
 #include "core/network/zalo_session.h"
 #include "core/offline/offline_store.h"
-#include "core/platform/app_updater.h"
 #include "core/platform/material_color.h"
 #include "core/models/message_model.h"
 #include "core/network/api_config.h"
@@ -379,32 +378,6 @@ int main(int argc, char* argv[]) {
     QCoreApplication::setOrganizationName("Sen");
     QCoreApplication::setApplicationName("Sen");
     migrateLegacySettings();
-
-    // The app was renamed from "Sen" to "Sen"; carry the old data folder
-    // over once so sessions, messages and caches keep working.
-    {
-        const QString newDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-        const QString oldDir = QFileInfo(newDir).absolutePath() + QStringLiteral("/Sen");
-        if (newDir != oldDir && QFileInfo(oldDir).isDir()) {
-            std::function<void(const QString&, const QString&)> copyTree =
-                [&copyTree](const QString& from, const QString& to) {
-                    QDir().mkpath(to);
-                    QDir source(from);
-                    const auto entries = source.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot);
-                    for (const QFileInfo& entry : entries) {
-                        // Never resurrect an expired login from the legacy folder.
-                        if (entry.fileName() == QStringLiteral("session.json")) continue;
-                        const QString target = QDir(to).filePath(entry.fileName());
-                        if (entry.isDir()) {
-                            copyTree(entry.absoluteFilePath(), target);
-                        } else if (!QFileInfo::exists(target)) {
-                            QFile::copy(entry.absoluteFilePath(), target);
-                        }
-                    }
-                };
-            copyTree(oldDir, newDir);
-        }
-    }
     for (int i = 1; i < argc; ++i) {
         if (QByteArray(argv[i]) != "--check-deps") continue;
         if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "offscreen");

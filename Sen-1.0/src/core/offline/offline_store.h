@@ -39,12 +39,6 @@ public:
     bool isDegraded() const { return !m_db.isOpen() && !m_databaseError.isEmpty(); }
     QString databaseError() const { return m_databaseError; }
 
-    static QByteArray deriveSessionKey(const QString& zpwSekCookie);
-
-    static bool writeEncryptedSession(const QString& directory, const QString& zpwSekCookie, const QJsonObject& record);
-    static QJsonObject readEncryptedSession(const QString& directory, const QString& zpwSekCookie);
-    static void clearEncryptedSession(const QString& directory);
-
     struct CachedProfile {
         QString id;
         QString name;

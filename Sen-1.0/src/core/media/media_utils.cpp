@@ -202,28 +202,6 @@ QStringList MediaUtils::transformArguments(const QString& inputPath, const QStri
     return args;
 }
 
-bool MediaUtils::transformVideo(const QString& inputPath, const QString& outputPath,
-                                int targetHeight, double tempo, double pitchRatio,
-                                bool copyVideo, QString* error) {
-    if (!QFile::exists(inputPath)) {
-        if (error) *error = QStringLiteral("missing_input");
-        return false;
-    }
-    if (tempo <= 0.01 || tempo > 100 || pitchRatio <= 0.01 || pitchRatio > 100) {
-        if (error) *error = QStringLiteral("invalid_settings");
-        return false;
-    }
-    QProcess proc;
-    proc.start(QStringLiteral("ffmpeg"), transformArguments(inputPath, outputPath, targetHeight,
-                                                            tempo, pitchRatio, copyVideo));
-    if (!proc.waitForFinished(10 * 60 * 1000) || proc.exitCode() != 0 || !QFile::exists(outputPath)) {
-        if (error) *error = QString::fromUtf8(proc.readAllStandardError()).trimmed().left(200);
-        QFile::remove(outputPath);
-        return false;
-    }
-    return true;
-}
-
 bool MediaUtils::isJxlSupported() {
     return QImageReader::supportedImageFormats().contains("jxl");
 }

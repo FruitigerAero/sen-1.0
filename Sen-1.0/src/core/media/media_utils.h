@@ -30,10 +30,6 @@ public:
     static QStringList transformArguments(const QString& inputPath, const QString& outputPath,
                                           int targetHeight, double tempo, double pitchRatio,
                                           bool copyVideo);
-    static bool transformVideo(const QString& inputPath, const QString& outputPath,
-                               int targetHeight, double tempo, double pitchRatio,
-                               bool copyVideo, QString* error = nullptr);
-
     static bool isJxlSupported();
 
     static bool isIrCamera(const QString& deviceLabel);

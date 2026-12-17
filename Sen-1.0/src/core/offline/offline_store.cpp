@@ -3,14 +3,10 @@
 #include "../models/text_fold.h"
 #include "core/network/rust_config.h"
 
-#include <openssl/evp.h>
-#include <openssl/rand.h>
-#include <openssl/sha.h>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
-#include <QSaveFile>
 #include <QSet>
 #include <QStandardPaths>
 #include <QSqlQuery>
@@ -63,122 +59,6 @@ QByteArray rustOfflineCall(const QString& op, const QString& value,
     return Sen::Core::Network::RustConfig::instance().callJson(
         "cp_offline_helper", QJsonDocument(request).toJson(QJsonDocument::Compact));
 }
-}
-QByteArray ZaloOfflineStore::deriveSessionKey(const QString& zpwSekCookie) {
-    if (zpwSekCookie.isEmpty()) return QByteArray();
-    const QByteArray rust = rustOfflineCall(QStringLiteral("session_key"), zpwSekCookie);
-    const QString hex = QJsonDocument::fromJson(rust).object().value(QStringLiteral("value")).toString();
-    if (hex.size() == 64) return QByteArray::fromHex(hex.toLatin1());
-
-    unsigned char hash[SHA256_DIGEST_LENGTH];
-    QByteArray cookieBytes = zpwSekCookie.toUtf8();
-    SHA256(reinterpret_cast<const unsigned char*>(cookieBytes.constData()), cookieBytes.size(), hash);
-    return QByteArray(reinterpret_cast<const char*>(hash), SHA256_DIGEST_LENGTH);
-}
-
-bool ZaloOfflineStore::writeEncryptedSession(const QString& directory, const QString& zpwSekCookie, const QJsonObject& record) {
-    QByteArray key = deriveSessionKey(zpwSekCookie);
-    if (key.size() != 32) return false;
-
-    QByteArray plain = QJsonDocument(record).toJson(QJsonDocument::Compact);
-    if (plain.isEmpty() || plain.size() > 4 * 1024 * 1024) return false;
-
-    unsigned char iv[12];
-    if (RAND_bytes(iv, sizeof(iv)) != 1) return false;
-
-    EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
-    if (!ctx) return false;
-
-    if (EVP_EncryptInit_ex(ctx, EVP_aes_256_gcm(), nullptr, nullptr, nullptr) != 1 ||
-        EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_IVLEN, sizeof(iv), nullptr) != 1 ||
-        EVP_EncryptInit_ex(ctx, nullptr, nullptr, reinterpret_cast<const unsigned char*>(key.constData()), iv) != 1) {
-        EVP_CIPHER_CTX_free(ctx);
-        return false;
-    }
-
-    QByteArray cipherText(plain.size(), Qt::Uninitialized);
-    int outLen = 0;
-    if (EVP_EncryptUpdate(ctx, reinterpret_cast<unsigned char*>(cipherText.data()), &outLen,
-                          reinterpret_cast<const unsigned char*>(plain.constData()), plain.size()) != 1) {
-        EVP_CIPHER_CTX_free(ctx);
-        return false;
-    }
-
-    int finalLen = 0;
-    EVP_EncryptFinal_ex(ctx, nullptr, &finalLen);
-
-    unsigned char tag[16];
-    if (EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_GET_TAG, sizeof(tag), tag) != 1) {
-        EVP_CIPHER_CTX_free(ctx);
-        return false;
-    }
-    EVP_CIPHER_CTX_free(ctx);
-
-    QDir().mkpath(directory);
-    QString filePath = QDir(directory).filePath("linux-offline-session.enc");
-    QSaveFile file(filePath);
-    if (!file.open(QIODevice::WriteOnly)) return false;
-    file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-
-    const bool okWrite = file.write(reinterpret_cast<const char*>(iv), sizeof(iv)) == sizeof(iv)
-                         && file.write(reinterpret_cast<const char*>(tag), sizeof(tag)) == sizeof(tag)
-                         && file.write(cipherText.constData(), outLen) == outLen;
-    if (!okWrite || !file.commit()) {
-        file.cancelWriting();
-        return false;
-    }
-    return true;
-}
-
-QJsonObject ZaloOfflineStore::readEncryptedSession(const QString& directory, const QString& zpwSekCookie) {
-    QByteArray key = deriveSessionKey(zpwSekCookie);
-    if (key.size() != 32) return QJsonObject();
-
-    QString filePath = QDir(directory).filePath("linux-offline-session.enc");
-    QFile file(filePath);
-    if (!file.open(QIODevice::ReadOnly)) return QJsonObject();
-
-    QByteArray data = file.readAll();
-    file.close();
-
-    if (data.size() < 28) return QJsonObject();
-
-    const unsigned char* iv = reinterpret_cast<const unsigned char*>(data.constData());
-    const unsigned char* tag = reinterpret_cast<const unsigned char*>(data.constData() + 12);
-    const unsigned char* cipher = reinterpret_cast<const unsigned char*>(data.constData() + 28);
-    int cipherLen = data.size() - 28;
-
-    EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
-    if (!ctx) return QJsonObject();
-
-    if (EVP_DecryptInit_ex(ctx, EVP_aes_256_gcm(), nullptr, nullptr, nullptr) != 1 ||
-        EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_IVLEN, 12, nullptr) != 1 ||
-        EVP_DecryptInit_ex(ctx, nullptr, nullptr, reinterpret_cast<const unsigned char*>(key.constData()), iv) != 1) {
-        EVP_CIPHER_CTX_free(ctx);
-        return QJsonObject();
-    }
-
-    QByteArray plain(cipherLen, Qt::Uninitialized);
-    int outLen = 0;
-    if (EVP_DecryptUpdate(ctx, reinterpret_cast<unsigned char*>(plain.data()), &outLen, cipher, cipherLen) != 1) {
-        EVP_CIPHER_CTX_free(ctx);
-        return QJsonObject();
-    }
-
-    if (EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_TAG, 16, const_cast<unsigned char*>(tag)) != 1 ||
-        EVP_DecryptFinal_ex(ctx, nullptr, &outLen) != 1) {
-        EVP_CIPHER_CTX_free(ctx);
-        return QJsonObject();
-    }
-    EVP_CIPHER_CTX_free(ctx);
-
-    QJsonDocument doc = QJsonDocument::fromJson(plain);
-    return doc.isObject() ? doc.object() : QJsonObject();
-}
-
-void ZaloOfflineStore::clearEncryptedSession(const QString& directory) {
-    QString filePath = QDir(directory).filePath("linux-offline-session.enc");
-    QFile::remove(filePath);
 }
 
 namespace {
