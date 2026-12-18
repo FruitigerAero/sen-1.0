@@ -19,6 +19,11 @@ ZaloClient::ZaloClient(QObject* parent)
     QObject::connect(this, &QObject::destroyed, [](QObject* gone) {
         if (static_cast<QObject*>(s_instance) == gone) s_instance = nullptr;
     });
+    if (QCoreApplication* app = QCoreApplication::instance()) {
+        QObject::connect(app, &QCoreApplication::aboutToQuit, this, [this]() {
+            if (!m_updatePartialPath.isEmpty()) QFile::remove(m_updatePartialPath);
+        });
+    }
     QPointer<ZaloClient> pickerOwner(this);
     Platform::FilePicker::setUnavailableHandler([pickerOwner]() {
         if (!pickerOwner) return;

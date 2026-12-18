@@ -567,6 +567,7 @@ public:
     Q_INVOKABLE void checkForUpdates();
     Q_INVOKABLE void installAvailableUpdate();
     static int compareVersions(const QString& a, const QString& b);
+    static bool updateDownloadTooLarge(qint64 received, qint64 total, qint64 maxBytes);
 
     bool startHiddenInTray() const { return m_startHiddenInTray; }
     void setStartHiddenInTray(bool val);
@@ -1456,6 +1457,7 @@ private:
     QString m_updateAssetUrl;
     QString m_updateShaSumsUrl;
     QString m_updateSavedPath;
+    QString m_updatePartialPath;
     enum class UpdateCheckState {
         Idle,
         Checking,

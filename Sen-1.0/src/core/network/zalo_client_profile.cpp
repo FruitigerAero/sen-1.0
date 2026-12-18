@@ -13,6 +13,7 @@ namespace {
 // these objects resident was the largest single heap item in a long session.
 constexpr int kRawMessageCacheMax = 1200;
 constexpr int kRawMessageCacheTarget = 900;
+constexpr qint64 kMaxUpdateDownloadBytes = 2LL * 1024 * 1024 * 1024;
 } // namespace
 
 void ZaloClient::setShowSettingsModal(bool show) {
@@ -1568,6 +1569,10 @@ void ZaloClient::checkForUpdates() {
     });
 }
 
+bool ZaloClient::updateDownloadTooLarge(qint64 received, qint64 total, qint64 maxBytes) {
+    return received > maxBytes || (total > 0 && total > maxBytes);
+}
+
 void ZaloClient::installAvailableUpdate() {
     if (m_updatingApp || m_checkingUpdate || !canInAppUpdate()) return;
 
@@ -1585,6 +1590,7 @@ void ZaloClient::installAvailableUpdate() {
     m_updateInstalledRestartRequired = false;
     m_updateProgress = 0.0;
     m_updateSavedPath.clear();
+    m_updatePartialPath.clear();
     m_updateState = UpdateCheckState::Downloading;
     emit updateCheckChanged();
 
@@ -1599,6 +1605,7 @@ void ZaloClient::installAvailableUpdate() {
         return;
     }
     const QString destPath = outFile->fileName();
+    m_updatePartialPath = destPath;
 
     QNetworkRequest req((QUrl(m_updateAssetUrl)));
     req.setTransferTimeout(120000);
@@ -1606,11 +1613,19 @@ void ZaloClient::installAvailableUpdate() {
     req.setRawHeader("User-Agent", QByteArray("Sen/") + appVersion().toUtf8());
 
     auto writeFailed = std::make_shared<bool>(false);
+    auto received = std::make_shared<qint64>(0);
     QNetworkReply* reply = nam->get(req);
     const QPointer<ZaloClient> guard(this);
-    connect(reply, &QNetworkReply::readyRead, this, [reply, outFile, writeFailed]() {
+    connect(reply, &QNetworkReply::readyRead, this, [reply, outFile, writeFailed, received]() {
         const QByteArray chunk = reply->readAll();
-        if (!chunk.isEmpty() && !*writeFailed && outFile->write(chunk) != chunk.size()) {
+        if (chunk.isEmpty() || *writeFailed) return;
+        *received += chunk.size();
+        if (updateDownloadTooLarge(*received, 0, kMaxUpdateDownloadBytes)) {
+            *writeFailed = true;
+            reply->abort();
+            return;
+        }
+        if (outFile->write(chunk) != chunk.size()) {
             *writeFailed = true;
             reply->abort();
         }
@@ -1623,10 +1638,15 @@ void ZaloClient::installAvailableUpdate() {
             emit guard->updateCheckChanged();
         }
     });
-    connect(reply, &QNetworkReply::finished, this, [guard, nam, reply, outFile, writeFailed, destPath, kind, appImageTarget]() {
+    connect(reply, &QNetworkReply::finished, this, [guard, nam, reply, outFile, writeFailed, received, destPath, kind, appImageTarget]() {
         const QByteArray tail = reply->readAll();
-        if (!tail.isEmpty() && !*writeFailed && outFile->write(tail) != tail.size()) {
-            *writeFailed = true;
+        if (!tail.isEmpty() && !*writeFailed) {
+            *received += tail.size();
+            if (updateDownloadTooLarge(*received, 0, kMaxUpdateDownloadBytes)) {
+                *writeFailed = true;
+            } else if (outFile->write(tail) != tail.size()) {
+                *writeFailed = true;
+            }
         }
         if (!outFile->flush()) *writeFailed = true;
         outFile->close();
@@ -1641,12 +1661,14 @@ void ZaloClient::installAvailableUpdate() {
         if (*writeFailed || err != QNetworkReply::NoError) {
             outFile->remove();
             outFile->deleteLater();
+            guard->m_updatePartialPath.clear();
             guard->m_updatingApp = false;
             guard->m_updateState = UpdateCheckState::DownloadFailed;
             emit guard->updateCheckChanged();
             return;
         }
 
+        guard->m_updatePartialPath.clear();
         outFile->deleteLater();
 
         auto applyPackage = [guard, destPath, kind, appImageTarget](const QString& expectedHash) {

@@ -2484,6 +2484,13 @@ private slots:
         QVERIFY(MobileHistorySync::backupDownloadTooLarge(0, 2048, 1024));
     }
 
+    void testUpdateDownloadCap() {
+        using ZC = Sen::Core::Network::ZaloClient;
+        QVERIFY(!ZC::updateDownloadTooLarge(1024, 0, 1024));
+        QVERIFY(ZC::updateDownloadTooLarge(1025, 0, 1024));
+        QVERIFY(ZC::updateDownloadTooLarge(0, 2048, 1024));
+    }
+
     void testTypedQmlSingletons() {
         ThemeManager themeMgr;
         QQmlEngine engine;
