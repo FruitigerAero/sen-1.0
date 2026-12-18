@@ -1,0 +1,45 @@
+name: Sen CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust-tests:
+    name: Rust tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Rust tests
+        run: cargo test --manifest-path chatplus-rust/Cargo.toml
+
+  tests:
+    name: C++ tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Use a job-private DOCKER_CONFIG
+        run: echo "DOCKER_CONFIG=$RUNNER_TEMP/docker" >> "$GITHUB_ENV"
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and run CTest (offscreen)
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/zalos-ubuntu:24.04"
+          docker pull "$image"
+          docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
+            -e QT_QPA_PLATFORM=offscreen "$image" bash -c '
+              # The base image has no cargo; CMake would silently skip the Rust core.
+              curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable &&
+              . "$HOME/.cargo/env" &&
+              cmake -B build -S Sen-1.0 -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON &&
+              cmake --build build --parallel "$(nproc)" &&
+              test -f build/libchatplus_core.so &&
+              cd build &&
+              ctest --output-on-failure'
