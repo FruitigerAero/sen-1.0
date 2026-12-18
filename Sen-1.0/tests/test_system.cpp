@@ -18,6 +18,7 @@
 #endif
 #include <QProcess>
 #include <QSignalSpy>
+#include <QSemaphore>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QQuickImageProvider>
@@ -27,6 +28,7 @@
 #include <functional>
 #include <QTemporaryDir>
 #include <QTemporaryFile>
+#include <QThread>
 #include <QPasswordDigestor>
 #include <QStandardPaths>
 #include <QFileInfo>
@@ -77,6 +79,7 @@
 #include "core/platform/shortcut_map.h"
 #include "core/platform/single_instance.h"
 #include "core/platform/storage_manager.h"
+#include "core/platform/secret_store.h"
 #include "core/sync/mobile_history_sync.h"
 #include "core/platform/render_profile.h"
 
@@ -5451,6 +5454,144 @@ private slots:
                  QStringLiteral("legacy secret"));
         migrated.clear();
         settings.remove(QStringLiteral("scheduler/") + uid);
+    }
+
+    void testMessageSchedulerUnavailableKeyDoesNotOverwrite() {
+        using Sen::Core::Network::MessageScheduler;
+        using Sen::Core::Platform::SecretStore;
+        const QString uid = QStringLiteral("u-sched-unavailable");
+        QSettings settings;
+        settings.remove(QStringLiteral("scheduler/") + uid);
+        const QString fallbackKey = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+                                        .filePath(QStringLiteral("scheduler.key"));
+        QFile::remove(fallbackKey);
+        SecretStore::clearCacheForTesting();
+
+        QByteArray originalKey;
+        int writes = 0;
+        SecretStore::setBackendForTesting(
+            [](const QString&, const QString&, int) {
+                return SecretStore::ReadResult{SecretStore::ReadStatus::Missing, {}};
+            },
+            [&](const QString&, const QByteArray& value, const QString&, int) {
+                ++writes;
+                originalKey = value;
+                return true;
+            });
+
+        const qint64 at = QDateTime::currentMSecsSinceEpoch() + 3600000;
+        {
+            MessageScheduler seed;
+            seed.setAccount(uid);
+            QVERIFY(seed.schedule(QStringLiteral("c-old"), false, QStringLiteral("old scheduled"), at));
+            QTRY_COMPARE(writes, 1);
+            QCOMPARE(originalKey.size(), 32);
+            QTRY_VERIFY(settings.value(QStringLiteral("scheduler/") + uid).toString()
+                            .startsWith(QStringLiteral("enc:v1:")));
+        }
+        settings.sync();
+        const QString before = settings.value(QStringLiteral("scheduler/") + uid).toString();
+        QVERIFY(before.startsWith(QStringLiteral("enc:v1:")));
+
+        SecretStore::clearCacheForTesting();
+        int reads = 0;
+        int lockedWrites = 0;
+        SecretStore::setBackendForTesting(
+            [&reads](const QString&, const QString&, int) {
+                ++reads;
+                return SecretStore::ReadResult{SecretStore::ReadStatus::Unavailable, {}};
+            },
+            [&lockedWrites](const QString&, const QByteArray&, const QString&, int) {
+                ++lockedWrites;
+                return true;
+            });
+
+        MessageScheduler locked;
+        locked.setAccount(uid);
+        QTRY_COMPARE(reads, 1);
+        QTest::qWait(100);
+        QCOMPARE(locked.entriesFor(QStringLiteral("c-old")).size(), 0);
+        QCOMPARE(settings.value(QStringLiteral("scheduler/") + uid).toString(), before);
+        QCOMPARE(lockedWrites, 0);
+
+        QVERIFY(locked.schedule(QStringLiteral("c-new"), false, QStringLiteral("new while locked"), at + 1000));
+        QTRY_VERIFY(reads >= 2);
+        QTest::qWait(100);
+        QCOMPARE(settings.value(QStringLiteral("scheduler/") + uid).toString(), before);
+        QCOMPARE(lockedWrites, 0);
+
+        SecretStore::setBackendForTesting(
+            [originalKey](const QString&, const QString&, int) {
+                return SecretStore::ReadResult{SecretStore::ReadStatus::Found, originalKey};
+            },
+            {});
+        QVERIFY(locked.schedule(QStringLiteral("c-new2"), false, QStringLiteral("after recovery"), at + 2000));
+        QTRY_COMPARE(locked.entriesFor(QStringLiteral("c-old")).size(), 1);
+        QCOMPARE(locked.entriesFor(QStringLiteral("c-new")).size(), 1);
+        QCOMPARE(locked.entriesFor(QStringLiteral("c-new2")).size(), 1);
+        QVERIFY(settings.value(QStringLiteral("scheduler/") + uid).toString().startsWith(QStringLiteral("enc:v1:")));
+
+        locked.clear();
+        settings.remove(QStringLiteral("scheduler/") + uid);
+        SecretStore::setBackendForTesting({}, {});
+        SecretStore::clearCacheForTesting();
+    }
+
+    void testSecretStoreAsyncTimeoutAndCache() {
+        using Sen::Core::Platform::SecretStore;
+        SecretStore::clearCacheForTesting();
+
+        QSemaphore backendFinished;
+        SecretStore::setBackendForTesting(
+            [&backendFinished](const QString&, const QString&, int) {
+                QThread::msleep(600);
+                backendFinished.release();
+                return SecretStore::ReadResult{SecretStore::ReadStatus::Found, QByteArray(32, 's')};
+            },
+            {});
+
+        QObject context;
+        QElapsedTimer clock;
+        clock.start();
+        bool delivered = false;
+        SecretStore::ReadResult result;
+        SecretStore::readAsync(QStringLiteral("test-timeout"), QStringLiteral("slow"), &context,
+                               [&](SecretStore::ReadResult r) {
+            delivered = true;
+            result = r;
+        }, 60);
+        QVERIFY(clock.elapsed() < 300);
+        QTRY_VERIFY_WITH_TIMEOUT(delivered, 2000);
+        QVERIFY(clock.elapsed() < 1000);
+        QCOMPARE(result.status, SecretStore::ReadStatus::Unavailable);
+        QVERIFY(backendFinished.tryAcquire(1, 2000));
+
+        SecretStore::clearCacheForTesting();
+        int backendCalls = 0;
+        SecretStore::setBackendForTesting(
+            [&backendCalls](const QString&, const QString&, int) {
+                ++backendCalls;
+                return SecretStore::ReadResult{SecretStore::ReadStatus::Found, QByteArray(32, 'c')};
+            },
+            {});
+
+        QObject cacheContext;
+        int completions = 0;
+        std::function<void(SecretStore::ReadResult)> readOnce;
+        readOnce = [&](SecretStore::ReadResult r) {
+            QCOMPARE(r.status, SecretStore::ReadStatus::Found);
+            ++completions;
+            if (completions == 1) {
+                SecretStore::readAsync(QStringLiteral("test-cache"), QStringLiteral("found"), &cacheContext,
+                                       readOnce, 500);
+            }
+        };
+        SecretStore::readAsync(QStringLiteral("test-cache"), QStringLiteral("found"), &cacheContext, readOnce, 500);
+        QTRY_COMPARE(completions, 2);
+        QCOMPARE(backendCalls, 1);
+
+        SecretStore::setBackendForTesting({}, {});
+        SecretStore::clearCacheForTesting();
     }
 
     void reactionSnapshotShapes_data() {

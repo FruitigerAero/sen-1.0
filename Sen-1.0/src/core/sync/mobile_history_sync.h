@@ -158,6 +158,7 @@ private:
     void log(const QString& line) const;
     void fail(const QString& reason);
     void startV2Fallback(const QString& why);
+    void beginV2Fallback();
     void sendV2SessionRequest(const QString& type, int priority, const QJsonArray& queries, int ussidx,
                               bool firstOfPhase);
     void releaseV2Sessions(int reason);
@@ -176,7 +177,7 @@ private:
     void processNextV2Download();
     bool handleV2BatchBytes(int batchType, const QByteArray& bytes, QString* error);
     void maybeFinishV2();
-    V2::KeyPair loadOrCreateV2IdentityKey() const;
+    void loadOrCreateV2IdentityKey(std::function<void(V2::KeyPair)> done);
     void onBackupReady(const QJsonObject& data);
     void download();
     void decryptAndRead();
@@ -231,6 +232,7 @@ private:
         QString url;
     };
     bool m_v2Active{false};
+    bool m_v2Preparing{false};
     V2Phase m_v2Phase{V2Phase::Conversation};
     QString m_v2SyncId;
     QStringList m_v2OpenSyncIds;

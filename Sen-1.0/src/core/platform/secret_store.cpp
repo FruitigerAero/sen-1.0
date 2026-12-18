@@ -2,27 +2,128 @@
 
 #include <QDBusArgument>
 #include <QDBusConnection>
-#include <QDBusConnectionInterface>
 #include <QDBusInterface>
 #include <QDBusMessage>
 #include <QDBusMetaType>
 #include <QDBusObjectPath>
 #include <QDBusReply>
 #include <QDBusVariant>
-#include <QMap>
+#include <QDeadlineTimer>
+#include <QHash>
+#include <QMetaObject>
+#include <QMutex>
+#include <QMutexLocker>
+#include <QPointer>
+#include <QScopeGuard>
+#include <QThreadPool>
+#include <QTimer>
 #include <QVariant>
 #include <QVariantMap>
+
+#include <memory>
 
 namespace Sen::Core::Platform {
 
 namespace {
 
-constexpr int kDbusTimeoutMs = 1500;
 constexpr auto kApplication = "Sen";
 const QString kKWalletFolder = QStringLiteral("Sen");
 
-bool serviceRegistered(const QDBusConnection& bus, const QString& service) {
-    return bus.isConnected() && bus.interface() && bus.interface()->isServiceRegistered(service).value();
+#ifdef SEN_TESTING
+QMutex g_hookMutex;
+SecretStore::ReadHook g_readHook;
+SecretStore::WriteHook g_writeHook;
+
+SecretStore::ReadHook readHookCopy() {
+    QMutexLocker lock(&g_hookMutex);
+    return g_readHook;
+}
+
+SecretStore::WriteHook writeHookCopy() {
+    QMutexLocker lock(&g_hookMutex);
+    return g_writeHook;
+}
+
+bool hasReadHook() {
+    QMutexLocker lock(&g_hookMutex);
+    return static_cast<bool>(g_readHook);
+}
+
+bool hasWriteHook() {
+    QMutexLocker lock(&g_hookMutex);
+    return static_cast<bool>(g_writeHook);
+}
+#endif
+
+QMutex g_cacheMutex;
+QHash<QString, SecretStore::ReadResult> g_cache;
+
+QString cacheKey(const QString& account, const QString& purpose) {
+    return account + QChar(0x1f) + purpose;
+}
+
+bool cachedRead(const QString& account, const QString& purpose, SecretStore::ReadResult* out) {
+    QMutexLocker lock(&g_cacheMutex);
+    const auto it = g_cache.constFind(cacheKey(account, purpose));
+    if (it == g_cache.cend()) return false;
+    if (out) *out = it.value();
+    return true;
+}
+
+void cacheReadResult(const QString& account, const QString& purpose,
+                     const SecretStore::ReadResult& result) {
+    if (result.status == SecretStore::ReadStatus::Unavailable) return;
+    QMutexLocker lock(&g_cacheMutex);
+    g_cache.insert(cacheKey(account, purpose), result);
+}
+
+void cacheWrittenValue(const QString& account, const QString& purpose, const QByteArray& value) {
+    QMutexLocker lock(&g_cacheMutex);
+    g_cache.insert(cacheKey(account, purpose),
+                   SecretStore::ReadResult{SecretStore::ReadStatus::Found, value});
+}
+
+int remainingMs(const QDeadlineTimer& deadline) {
+    const qint64 ms = deadline.remainingTime();
+    return ms > 0 ? int(qMin<qint64>(ms, 0x7fffffff)) : 0;
+}
+
+bool applyTimeout(QDBusInterface& iface, const QDeadlineTimer& deadline) {
+    const int ms = remainingMs(deadline);
+    if (ms <= 0) return false;
+    iface.setTimeout(ms);
+    return true;
+}
+
+enum class ServicePresence { Absent, Present, Unknown };
+
+ServicePresence servicePresence(const QDBusConnection& bus, const QString& service,
+                                const QDeadlineTimer& deadline) {
+    if (!bus.isConnected()) return ServicePresence::Absent;
+    int ms = remainingMs(deadline);
+    if (ms <= 0) return ServicePresence::Unknown;
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        QStringLiteral("org.freedesktop.DBus"), QStringLiteral("/org/freedesktop/DBus"),
+        QStringLiteral("org.freedesktop.DBus"), QStringLiteral("NameHasOwner"));
+    msg << service;
+    const QDBusMessage reply = bus.call(msg, QDBus::Block, ms);
+    if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty()) {
+        return ServicePresence::Unknown;
+    }
+    if (reply.arguments().at(0).toBool()) return ServicePresence::Present;
+    // A daemon that is installed but not started yet is activatable, not missing.
+    ms = remainingMs(deadline);
+    if (ms <= 0) return ServicePresence::Unknown;
+    const QDBusMessage activatableMsg = QDBusMessage::createMethodCall(
+        QStringLiteral("org.freedesktop.DBus"), QStringLiteral("/org/freedesktop/DBus"),
+        QStringLiteral("org.freedesktop.DBus"), QStringLiteral("ListActivatableNames"));
+    const QDBusMessage activatableReply = bus.call(activatableMsg, QDBus::Block, ms);
+    if (activatableReply.type() != QDBusMessage::ReplyMessage || activatableReply.arguments().isEmpty()) {
+        return ServicePresence::Unknown;
+    }
+    return activatableReply.arguments().at(0).toStringList().contains(service)
+               ? ServicePresence::Present
+               : ServicePresence::Absent;
 }
 
 QMap<QString, QString> secretAttributes(const QString& account, const QString& purpose) {
@@ -31,160 +132,373 @@ QMap<QString, QString> secretAttributes(const QString& account, const QString& p
             {QStringLiteral("account"), account}};
 }
 
-QByteArray secretServiceRead(const QString& account, const QString& purpose) {
-    const QString service = QStringLiteral("org.freedesktop.secrets");
-    const QDBusConnection bus = QDBusConnection::sessionBus();
-    if (!serviceRegistered(bus, service)) return {};
+SecretStore::ReadResult decodeHexSecret(const QByteArray& hex) {
+    const QByteArray raw = QByteArray::fromHex(hex.trimmed());
+    if (raw.isEmpty()) return {SecretStore::ReadStatus::Unavailable, {}};
+    return {SecretStore::ReadStatus::Found, raw};
+}
+
+SecretStore::ReadResult secretServiceRead(const QDBusConnection& bus, const QString& account,
+                                          const QString& purpose, const QDeadlineTimer& deadline) {
     qDBusRegisterMetaType<QMap<QString, QString>>();
+    qDBusRegisterMetaType<QList<QDBusObjectPath>>();
+    const QString service = QStringLiteral("org.freedesktop.secrets");
     QDBusInterface secrets(service, QStringLiteral("/org/freedesktop/secrets"),
                            QStringLiteral("org.freedesktop.Secret.Service"), bus);
-    secrets.setTimeout(kDbusTimeoutMs);
+    if (!applyTimeout(secrets, deadline)) return {};
     const QDBusMessage opened = secrets.call(QStringLiteral("OpenSession"), QStringLiteral("plain"),
                                              QVariant::fromValue(QDBusVariant(QString())));
     if (opened.type() != QDBusMessage::ReplyMessage || opened.arguments().size() < 2) return {};
     const QDBusObjectPath session = qdbus_cast<QDBusObjectPath>(opened.arguments().at(1));
-    QByteArray value;
+    auto closeSession = qScopeGuard([&]() {
+        if (!session.path().isEmpty() && session.path() != QLatin1String("/")) {
+            QDBusInterface(service, session.path(), QStringLiteral("org.freedesktop.Secret.Session"), bus)
+                .call(QDBus::NoBlock, QStringLiteral("Close"));
+        }
+    });
+
+    if (!applyTimeout(secrets, deadline)) return {};
     const QMap<QString, QString> attributes = secretAttributes(account, purpose);
     const QDBusMessage found = secrets.call(QStringLiteral("SearchItems"), QVariant::fromValue(attributes));
-    if (found.type() == QDBusMessage::ReplyMessage && !found.arguments().isEmpty()) {
-        const auto unlocked = qdbus_cast<QList<QDBusObjectPath>>(found.arguments().at(0));
-        for (const QDBusObjectPath& item : unlocked) {
-            QDBusInterface entry(service, item.path(), QStringLiteral("org.freedesktop.Secret.Item"), bus);
-            entry.setTimeout(kDbusTimeoutMs);
-            const QDBusMessage reply = entry.call(QStringLiteral("GetSecret"), QVariant::fromValue(session));
-            if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty()) continue;
-            const QDBusArgument arg = reply.arguments().at(0).value<QDBusArgument>();
-            QDBusObjectPath owner;
-            QByteArray parameters;
-            QByteArray secretValue;
-            QString contentType;
-            arg.beginStructure();
-            arg >> owner >> parameters >> secretValue >> contentType;
-            arg.endStructure();
-            if (!secretValue.isEmpty()) {
-                value = secretValue;
-                break;
-            }
+    if (found.type() != QDBusMessage::ReplyMessage || found.arguments().isEmpty()) return {};
+
+    QList<QDBusObjectPath> items = qdbus_cast<QList<QDBusObjectPath>>(found.arguments().at(0));
+    const QList<QDBusObjectPath> locked = found.arguments().size() >= 2
+        ? qdbus_cast<QList<QDBusObjectPath>>(found.arguments().at(1))
+        : QList<QDBusObjectPath>{};
+    if (items.isEmpty() && locked.isEmpty()) return {SecretStore::ReadStatus::Missing, {}};
+
+    if (!locked.isEmpty()) {
+        if (!applyTimeout(secrets, deadline)) return {};
+        const QDBusMessage unlockedReply = secrets.call(QStringLiteral("Unlock"), QVariant::fromValue(locked));
+        if (unlockedReply.type() != QDBusMessage::ReplyMessage || unlockedReply.arguments().size() < 2) {
+            return {};
+        }
+        const QList<QDBusObjectPath> nowUnlocked =
+            qdbus_cast<QList<QDBusObjectPath>>(unlockedReply.arguments().at(0));
+        const QDBusObjectPath prompt = qdbus_cast<QDBusObjectPath>(unlockedReply.arguments().at(1));
+        if (!prompt.path().isEmpty() && prompt.path() != QLatin1String("/")) return {};
+        items += nowUnlocked;
+        if (items.isEmpty()) return {};
+    }
+
+    for (const QDBusObjectPath& item : items) {
+        if (!applyTimeout(secrets, deadline)) break;
+        QDBusInterface entry(service, item.path(), QStringLiteral("org.freedesktop.Secret.Item"), bus);
+        if (!applyTimeout(entry, deadline)) break;
+        const QDBusMessage reply = entry.call(QStringLiteral("GetSecret"), QVariant::fromValue(session));
+        if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty()) continue;
+        const QDBusArgument arg = reply.arguments().at(0).value<QDBusArgument>();
+        QDBusObjectPath owner;
+        QByteArray parameters;
+        QByteArray secretValue;
+        QString contentType;
+        arg.beginStructure();
+        arg >> owner >> parameters >> secretValue >> contentType;
+        arg.endStructure();
+        if (!secretValue.isEmpty()) {
+            const auto decoded = decodeHexSecret(secretValue);
+            if (decoded.status == SecretStore::ReadStatus::Found) return decoded;
         }
     }
-    if (!session.path().isEmpty()) {
-        QDBusInterface(service, session.path(), QStringLiteral("org.freedesktop.Secret.Session"), bus)
-            .call(QDBus::NoBlock, QStringLiteral("Close"));
-    }
-    return value;
+    return {};
 }
 
-bool secretServiceWrite(const QString& account, const QByteArray& value, const QString& purpose) {
-    const QString service = QStringLiteral("org.freedesktop.secrets");
-    const QDBusConnection bus = QDBusConnection::sessionBus();
-    if (!serviceRegistered(bus, service)) return false;
+bool secretServiceWrite(const QDBusConnection& bus, const QString& account, const QByteArray& hex,
+                        const QString& purpose, const QDeadlineTimer& deadline) {
     qDBusRegisterMetaType<QMap<QString, QString>>();
+    const QString service = QStringLiteral("org.freedesktop.secrets");
     QDBusInterface secrets(service, QStringLiteral("/org/freedesktop/secrets"),
                            QStringLiteral("org.freedesktop.Secret.Service"), bus);
-    secrets.setTimeout(kDbusTimeoutMs);
+    if (!applyTimeout(secrets, deadline)) return false;
     const QDBusMessage opened = secrets.call(QStringLiteral("OpenSession"), QStringLiteral("plain"),
                                              QVariant::fromValue(QDBusVariant(QString())));
     if (opened.type() != QDBusMessage::ReplyMessage || opened.arguments().size() < 2) return false;
     const QDBusObjectPath session = qdbus_cast<QDBusObjectPath>(opened.arguments().at(1));
+    auto closeSession = qScopeGuard([&]() {
+        if (!session.path().isEmpty() && session.path() != QLatin1String("/")) {
+            QDBusInterface(service, session.path(), QStringLiteral("org.freedesktop.Secret.Session"), bus)
+                .call(QDBus::NoBlock, QStringLiteral("Close"));
+        }
+    });
 
     QString collectionPath = QStringLiteral("/org/freedesktop/secrets/aliases/default");
+    if (!applyTimeout(secrets, deadline)) return false;
     const QDBusMessage aliasReply = secrets.call(QStringLiteral("ReadAlias"), QStringLiteral("default"));
     if (aliasReply.type() == QDBusMessage::ReplyMessage && !aliasReply.arguments().isEmpty()) {
         const QDBusObjectPath alias = qdbus_cast<QDBusObjectPath>(aliasReply.arguments().at(0));
         if (!alias.path().isEmpty() && alias.path() != QLatin1String("/")) collectionPath = alias.path();
     }
     QDBusInterface collection(service, collectionPath, QStringLiteral("org.freedesktop.Secret.Collection"), bus);
-    collection.setTimeout(kDbusTimeoutMs);
+    if (!applyTimeout(collection, deadline)) return false;
     QVariantMap properties;
     properties.insert(QStringLiteral("org.freedesktop.Secret.Item.Label"), QStringLiteral("Sen secret"));
     properties.insert(QStringLiteral("org.freedesktop.Secret.Item.Attributes"),
                       QVariant::fromValue(secretAttributes(account, purpose)));
     QDBusArgument secret;
     secret.beginStructure();
-    secret << session << QByteArray() << value << QStringLiteral("text/plain");
+    secret << session << QByteArray() << hex << QStringLiteral("text/plain");
     secret.endStructure();
     const QDBusMessage created = collection.call(QStringLiteral("CreateItem"),
-        QVariant::fromValue(properties), QVariant::fromValue(secret), true);
+                                                 QVariant::fromValue(properties), QVariant::fromValue(secret), true);
     bool ok = created.type() == QDBusMessage::ReplyMessage && !created.arguments().isEmpty();
     if (ok && created.arguments().size() >= 2) {
         const QDBusObjectPath prompt = qdbus_cast<QDBusObjectPath>(created.arguments().at(1));
         if (!prompt.path().isEmpty() && prompt.path() != QLatin1String("/")) ok = false;
     }
-    if (!session.path().isEmpty()) {
-        QDBusInterface(service, session.path(), QStringLiteral("org.freedesktop.Secret.Session"), bus)
-            .call(QDBus::NoBlock, QStringLiteral("Close"));
-    }
     return ok;
 }
 
-QString kwalletKey(const QString& account, const QString& purpose) {
-    return purpose + QLatin1Char('/') + account;
+SecretStore::ReadResult kwalletRead(const QDBusConnection& bus, const QString& service,
+                                    const QString& path, const QString& account, const QString& purpose,
+                                    const QDeadlineTimer& deadline) {
+    const QString appId = QString::fromLatin1(kApplication);
+    QDBusInterface wallet(service, path, QStringLiteral("org.kde.KWallet"), bus);
+    if (!applyTimeout(wallet, deadline)) return {};
+    const QDBusMessage nameReply = wallet.call(QStringLiteral("networkWallet"));
+    if (nameReply.type() != QDBusMessage::ReplyMessage || nameReply.arguments().isEmpty()) return {};
+    const QString walletName = nameReply.arguments().at(0).toString();
+    if (!applyTimeout(wallet, deadline)) return {};
+    const QDBusMessage openReply = wallet.call(QStringLiteral("open"),
+                                               walletName.isEmpty() ? QStringLiteral("kdewallet") : walletName,
+                                               qlonglong(0), appId);
+    if (openReply.type() != QDBusMessage::ReplyMessage || openReply.arguments().isEmpty()) return {};
+    bool ok = false;
+    const int handle = openReply.arguments().at(0).toInt(&ok);
+    if (!ok || handle < 0) return {};
+    auto closeWallet = qScopeGuard([&]() {
+        wallet.call(QDBus::NoBlock, QStringLiteral("close"), handle, false, appId);
+    });
+    if (!applyTimeout(wallet, deadline)) return {};
+    const QDBusMessage passwordReply = wallet.call(QStringLiteral("readPassword"), handle, kKWalletFolder,
+                                                    purpose + QLatin1Char('/') + account, appId);
+    if (passwordReply.type() != QDBusMessage::ReplyMessage || passwordReply.arguments().isEmpty()) return {};
+    const QString password = passwordReply.arguments().at(0).toString();
+    if (password.isEmpty()) return {SecretStore::ReadStatus::Missing, {}};
+    return decodeHexSecret(password.toUtf8());
 }
 
-QByteArray kwalletRead(const QString& account, const QString& purpose) {
-    const QDBusConnection bus = QDBusConnection::sessionBus();
+bool kwalletWrite(const QDBusConnection& bus, const QString& service, const QString& path,
+                  const QString& account, const QByteArray& hex, const QString& purpose,
+                  const QDeadlineTimer& deadline) {
     const QString appId = QString::fromLatin1(kApplication);
-    for (const auto& [service, path] : {std::pair{"org.kde.kwalletd6", "/modules/kwalletd6"},
-                                        std::pair{"org.kde.kwalletd5", "/modules/kwalletd5"}}) {
-        if (!serviceRegistered(bus, QString::fromLatin1(service))) continue;
-        QDBusInterface wallet(QString::fromLatin1(service), QString::fromLatin1(path),
-                              QStringLiteral("org.kde.KWallet"), bus);
-        wallet.setTimeout(kDbusTimeoutMs);
-        const QDBusReply<QString> name = wallet.call(QStringLiteral("networkWallet"));
-        const QDBusReply<int> handle = wallet.call(QStringLiteral("open"),
-                                                   name.isValid() && !name.value().isEmpty() ? name.value()
-                                                                                             : QStringLiteral("kdewallet"),
-                                                   qlonglong(0), appId);
-        if (!handle.isValid() || handle.value() < 0) continue;
-        const QDBusReply<QString> password = wallet.call(QStringLiteral("readPassword"), handle.value(),
-                                                         kKWalletFolder, kwalletKey(account, purpose), appId);
-        wallet.call(QDBus::NoBlock, QStringLiteral("close"), handle.value(), false, appId);
-        if (password.isValid() && !password.value().isEmpty()) return password.value().toUtf8();
+    QDBusInterface wallet(service, path, QStringLiteral("org.kde.KWallet"), bus);
+    if (!applyTimeout(wallet, deadline)) return false;
+    const QDBusMessage nameReply = wallet.call(QStringLiteral("networkWallet"));
+    if (nameReply.type() != QDBusMessage::ReplyMessage || nameReply.arguments().isEmpty()) return false;
+    const QString walletName = nameReply.arguments().at(0).toString();
+    if (!applyTimeout(wallet, deadline)) return false;
+    const QDBusMessage openReply = wallet.call(QStringLiteral("open"),
+                                               walletName.isEmpty() ? QStringLiteral("kdewallet") : walletName,
+                                               qlonglong(0), appId);
+    if (openReply.type() != QDBusMessage::ReplyMessage || openReply.arguments().isEmpty()) return false;
+    bool ok = false;
+    const int handle = openReply.arguments().at(0).toInt(&ok);
+    if (!ok || handle < 0) return false;
+    auto closeWallet = qScopeGuard([&]() {
+        wallet.call(QDBus::NoBlock, QStringLiteral("close"), handle, false, appId);
+    });
+    if (!applyTimeout(wallet, deadline)) return false;
+    const QDBusMessage hasFolder = wallet.call(QStringLiteral("hasFolder"), handle, kKWalletFolder, appId);
+    if (hasFolder.type() != QDBusMessage::ReplyMessage || hasFolder.arguments().isEmpty()) return false;
+    if (!hasFolder.arguments().at(0).toBool()) {
+        if (!applyTimeout(wallet, deadline)) return false;
+        const QDBusMessage created = wallet.call(QStringLiteral("createFolder"), handle, kKWalletFolder, appId);
+        if (created.type() != QDBusMessage::ReplyMessage) return false;
     }
-    return {};
+    if (!applyTimeout(wallet, deadline)) return false;
+    const QDBusMessage wrote = wallet.call(QStringLiteral("writePassword"), handle, kKWalletFolder,
+                                           purpose + QLatin1Char('/') + account,
+                                           QString::fromLatin1(hex), appId);
+    if (wrote.type() != QDBusMessage::ReplyMessage || wrote.arguments().isEmpty()) return false;
+    return wrote.arguments().at(0).toInt() == 0;
 }
 
-bool kwalletWrite(const QString& account, const QByteArray& value, const QString& purpose) {
+SecretStore::ReadResult readFromBackends(const QString& account, const QString& purpose,
+                                         const QDeadlineTimer& deadline) {
+#ifdef SEN_TESTING
+    if (const auto hook = readHookCopy()) return hook(account, purpose, remainingMs(deadline));
+#endif
     const QDBusConnection bus = QDBusConnection::sessionBus();
-    const QString appId = QString::fromLatin1(kApplication);
-    for (const auto& [service, path] : {std::pair{"org.kde.kwalletd6", "/modules/kwalletd6"},
-                                        std::pair{"org.kde.kwalletd5", "/modules/kwalletd5"}}) {
-        if (!serviceRegistered(bus, QString::fromLatin1(service))) continue;
-        QDBusInterface wallet(QString::fromLatin1(service), QString::fromLatin1(path),
-                              QStringLiteral("org.kde.KWallet"), bus);
-        wallet.setTimeout(kDbusTimeoutMs);
-        const QDBusReply<QString> name = wallet.call(QStringLiteral("networkWallet"));
-        const QDBusReply<int> handle = wallet.call(QStringLiteral("open"),
-                                                   name.isValid() && !name.value().isEmpty() ? name.value()
-                                                                                             : QStringLiteral("kdewallet"),
-                                                   qlonglong(0), appId);
-        if (!handle.isValid() || handle.value() < 0) continue;
-        const QDBusReply<bool> hasFolder = wallet.call(QStringLiteral("hasFolder"), handle.value(),
-                                                       kKWalletFolder, appId);
-        if (!hasFolder.isValid() || !hasFolder.value()) {
-            wallet.call(QStringLiteral("createFolder"), handle.value(), kKWalletFolder, appId);
+    bool unavailable = false;
+    bool sawBackend = false;
+
+    const ServicePresence secretPresence =
+        servicePresence(bus, QStringLiteral("org.freedesktop.secrets"), deadline);
+    if (secretPresence == ServicePresence::Unknown) unavailable = true;
+    if (secretPresence == ServicePresence::Present) {
+        sawBackend = true;
+        const auto result = secretServiceRead(bus, account, purpose, deadline);
+        if (result.status == SecretStore::ReadStatus::Found) return result;
+        if (result.status == SecretStore::ReadStatus::Unavailable) unavailable = true;
+    }
+
+    const std::pair<const char*, const char*> wallets[] = {
+        {"org.kde.kwalletd6", "/modules/kwalletd6"},
+        {"org.kde.kwalletd5", "/modules/kwalletd5"},
+    };
+    for (const auto& [serviceName, path] : wallets) {
+        const QString service = QString::fromLatin1(serviceName);
+        const ServicePresence presence = servicePresence(bus, service, deadline);
+        if (presence == ServicePresence::Unknown) {
+            unavailable = true;
+            continue;
         }
-        const QDBusReply<int> wrote = wallet.call(QStringLiteral("writePassword"), handle.value(),
-                                                  kKWalletFolder, kwalletKey(account, purpose),
-                                                  QString::fromLatin1(value.toHex()), appId);
-        wallet.call(QDBus::NoBlock, QStringLiteral("close"), handle.value(), false, appId);
-        if (wrote.isValid() && wrote.value() == 0) return true;
+        if (presence == ServicePresence::Absent) continue;
+        sawBackend = true;
+        const auto result = kwalletRead(bus, service, QString::fromLatin1(path), account, purpose, deadline);
+        if (result.status == SecretStore::ReadStatus::Found) return result;
+        if (result.status == SecretStore::ReadStatus::Unavailable) unavailable = true;
+    }
+
+    if (unavailable) return {};
+    if (sawBackend) return {SecretStore::ReadStatus::Missing, {}};
+    return {SecretStore::ReadStatus::Missing, {}};
+}
+
+bool writeToBackends(const QString& account, const QByteArray& value, const QString& purpose,
+                     const QDeadlineTimer& deadline) {
+    const QByteArray hex = value.toHex();
+#ifdef SEN_TESTING
+    if (const auto hook = writeHookCopy()) return hook(account, value, purpose, remainingMs(deadline));
+#endif
+    const QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) return false;
+
+    const ServicePresence secretPresence =
+        servicePresence(bus, QStringLiteral("org.freedesktop.secrets"), deadline);
+    if (secretPresence == ServicePresence::Present &&
+        secretServiceWrite(bus, account, hex, purpose, deadline)) {
+        return true;
+    }
+
+    const std::pair<const char*, const char*> wallets[] = {
+        {"org.kde.kwalletd6", "/modules/kwalletd6"},
+        {"org.kde.kwalletd5", "/modules/kwalletd5"},
+    };
+    for (const auto& [serviceName, path] : wallets) {
+        const QString service = QString::fromLatin1(serviceName);
+        if (servicePresence(bus, service, deadline) != ServicePresence::Present) continue;
+        if (kwalletWrite(bus, service, QString::fromLatin1(path), account, hex, purpose, deadline)) {
+            return true;
+        }
     }
     return false;
 }
 
+struct AsyncState {
+    QMutex mutex;
+    bool finished{false};
+};
+
+template <typename T>
+void runAsync(QObject* context, int timeoutMs, std::function<T()> work,
+              std::function<void(const T&)> onDelivered, std::function<void(T)> onResult,
+              T timeoutValue) {
+    auto state = std::make_shared<AsyncState>();
+    QPointer<QObject> ctx(context);
+    if (context && timeoutMs > 0) {
+        QTimer::singleShot(timeoutMs, context, [state, onResult, timeoutValue]() {
+            bool deliver = false;
+            {
+                QMutexLocker lock(&state->mutex);
+                if (!state->finished) {
+                    state->finished = true;
+                    deliver = true;
+                }
+            }
+            if (deliver) onResult(timeoutValue);
+        });
+    }
+    QThreadPool::globalInstance()->start(
+        [state, work = std::move(work), onDelivered = std::move(onDelivered),
+         onResult = std::move(onResult), ctx]() mutable {
+            const T result = work();
+            bool deliver = false;
+            {
+                QMutexLocker lock(&state->mutex);
+                if (!state->finished) {
+                    state->finished = true;
+                    deliver = true;
+                }
+            }
+            if (!deliver) return;
+            if (onDelivered) onDelivered(result);
+            if (!ctx) return;
+            QMetaObject::invokeMethod(ctx.data(), [onResult = std::move(onResult), result]() {
+                onResult(result);
+            }, Qt::QueuedConnection);
+        });
 }
 
-QByteArray SecretStore::read(const QString& account, const QString& purpose) {
-    QByteArray hex = secretServiceRead(account, purpose);
-    if (hex.trimmed().isEmpty()) hex = kwalletRead(account, purpose);
-    return QByteArray::fromHex(hex.trimmed());
+} // namespace
+
+#ifdef SEN_TESTING
+void SecretStore::setBackendForTesting(ReadHook readHook, WriteHook writeHook) {
+    QMutexLocker lock(&g_hookMutex);
+    g_readHook = std::move(readHook);
+    g_writeHook = std::move(writeHook);
 }
 
-bool SecretStore::write(const QString& account, const QByteArray& value, const QString& purpose) {
-    if (value.isEmpty()) return false;
-    const QByteArray hex = value.toHex();
-    return secretServiceWrite(account, hex, purpose) || kwalletWrite(account, hex, purpose);
+void SecretStore::clearCacheForTesting() {
+    QMutexLocker lock(&g_cacheMutex);
+    g_cache.clear();
+}
+#endif
+
+void SecretStore::readAsync(const QString& account, const QString& purpose, QObject* context,
+                            std::function<void(ReadResult)> done, int timeoutMs) {
+    ReadResult cached;
+    if (cachedRead(account, purpose, &cached)) {
+        done(cached);
+        return;
+    }
+
+    bool useHook = false;
+#ifdef SEN_TESTING
+    useHook = hasReadHook();
+#endif
+    if (!useHook && !QDBusConnection::sessionBus().isConnected()) {
+        const ReadResult missing{ReadStatus::Missing, {}};
+        cacheReadResult(account, purpose, missing);
+        done(missing);
+        return;
+    }
+
+    const QDeadlineTimer deadline(timeoutMs);
+    runAsync<ReadResult>(
+        context, timeoutMs,
+        [account, purpose, deadline]() { return readFromBackends(account, purpose, deadline); },
+        [account, purpose](const ReadResult& result) { cacheReadResult(account, purpose, result); },
+        [done](ReadResult result) { done(result); },
+        ReadResult{ReadStatus::Unavailable, {}});
 }
 
+void SecretStore::writeAsync(const QString& account, const QByteArray& value, const QString& purpose,
+                             QObject* context, std::function<void(bool)> done, int timeoutMs) {
+    if (value.isEmpty()) {
+        done(false);
+        return;
+    }
+
+    bool useHook = false;
+#ifdef SEN_TESTING
+    useHook = hasWriteHook();
+#endif
+    if (!useHook && !QDBusConnection::sessionBus().isConnected()) {
+        done(false);
+        return;
+    }
+
+    const QDeadlineTimer deadline(timeoutMs);
+    runAsync<bool>(
+        context, timeoutMs,
+        [account, value, purpose, deadline]() { return writeToBackends(account, value, purpose, deadline); },
+        [account, purpose, value](const bool& ok) {
+            if (ok) cacheWrittenValue(account, purpose, value);
+        },
+        [done](bool ok) { done(ok); },
+        false);
 }
+
+} // namespace Sen::Core::Platform

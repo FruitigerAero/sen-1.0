@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QByteArray>
 #include <QObject>
 #include <QString>
 #include <QVariantList>
@@ -43,11 +44,21 @@ private:
         QString state;
     };
 
-    void save() const;
+    void save();
+    void ensureKey();
+    void createKey();
+    void finishKeyReady();
+    void loadStored();
     void updateTimer();
 
     QVector<Entry> m_entries;
     QString m_uid;
+    QByteArray m_key;
+    QString m_pendingStored;
+    bool m_pendingLegacy{false};
+    bool m_keyPending{false};
+    bool m_needLoad{false};
+    bool m_saveQueued{false};
     Sender m_sender;
     QTimer* m_timer{nullptr};
     std::function<bool()> m_ready;

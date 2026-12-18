@@ -677,46 +677,89 @@ void MobileHistorySync::start(const QString& myNoisedUid, const QString& pcName)
         }, m_mobileTempKey);
 }
 
-V2::KeyPair MobileHistorySync::loadOrCreateV2IdentityKey() const {
-    QSettings settings;
+void MobileHistorySync::loadOrCreateV2IdentityKey(std::function<void(V2::KeyPair)> done) {
     const QString account = m_myNoisedUid.isEmpty() ? QStringLiteral("default") : m_myNoisedUid;
     const QString scopedPrefix = m_myNoisedUid.isEmpty()
                                      ? QStringLiteral("sync_v2/")
                                      : QStringLiteral("sync_v2/%1/").arg(m_myNoisedUid);
+    const QString uid = m_myNoisedUid;
+    const QString purpose = QStringLiteral("sync_v2_identity");
+    QSettings settings;
     QByteArray pub = QByteArray::fromHex(settings.value(scopedPrefix + QLatin1String("ik_pub")).toByteArray());
-    if (pub.size() != 33 && !m_myNoisedUid.isEmpty())
+    if (pub.size() != 33 && !uid.isEmpty())
         pub = QByteArray::fromHex(settings.value("sync_v2/ik_pub").toByteArray());
+    QByteArray legacyPriv = QByteArray::fromHex(settings.value(scopedPrefix + QLatin1String("ik_priv")).toByteArray());
+    if (legacyPriv.size() != 32 && !uid.isEmpty())
+        legacyPriv = QByteArray::fromHex(settings.value("sync_v2/ik_priv").toByteArray());
 
-    QByteArray priv = Platform::SecretStore::read(account);
-    const bool fromKeyring = priv.size() == 32;
-    if (!fromKeyring) {
-        priv = QByteArray::fromHex(settings.value(scopedPrefix + QLatin1String("ik_priv")).toByteArray());
-        if (priv.size() != 32 && !m_myNoisedUid.isEmpty())
-            priv = QByteArray::fromHex(settings.value("sync_v2/ik_priv").toByteArray());
-        if (priv.size() == 32 && !Platform::SecretStore::write(account, priv)) return {};
-    }
-    if (fromKeyring || priv.size() == 32) {
-        settings.remove(scopedPrefix + QLatin1String("ik_priv"));
-        if (!m_myNoisedUid.isEmpty()) settings.remove("sync_v2/ik_priv");
-    }
-    if (pub.size() == 33 && priv.size() == 32) {
-        if (!m_myNoisedUid.isEmpty()) {
-            settings.setValue(scopedPrefix + QLatin1String("ik_pub"), pub.toHex());
-            settings.remove("sync_v2/ik_pub");
+    auto saveNewKey = [this, done, account, purpose, scopedPrefix, uid]() {
+        const V2::KeyPair kp = V2::generateKeyPair();
+        if (kp.pub.size() != 33 || kp.priv.size() != 32) {
+            done({});
+            return;
         }
-        return {pub, priv};
-    }
-    const V2::KeyPair kp = V2::generateKeyPair();
-    if (kp.pub.size() == 33 && kp.priv.size() == 32) {
-        if (!Platform::SecretStore::write(account, kp.priv)) return {};
-        settings.setValue(scopedPrefix + QLatin1String("ik_pub"), kp.pub.toHex());
-        if (!m_myNoisedUid.isEmpty()) settings.remove("sync_v2/ik_pub");
-    }
-    return kp;
+        Platform::SecretStore::writeAsync(
+            account, kp.priv, purpose, this,
+            [this, done, scopedPrefix, uid, kp](bool ok) {
+                if (!ok) {
+                    done({});
+                    return;
+                }
+                QSettings st;
+                st.setValue(scopedPrefix + QLatin1String("ik_pub"), kp.pub.toHex());
+                if (!uid.isEmpty()) st.remove("sync_v2/ik_pub");
+                done(kp);
+            });
+    };
+    auto usePriv = [this, done, scopedPrefix, uid, pub, saveNewKey](const QByteArray& priv,
+                                                                   bool clearLegacyAfter) {
+        if (clearLegacyAfter) {
+            QSettings st;
+            st.remove(scopedPrefix + QLatin1String("ik_priv"));
+            if (!uid.isEmpty()) st.remove("sync_v2/ik_priv");
+        }
+        if (pub.size() == 33 && priv.size() == 32) {
+            if (!uid.isEmpty()) {
+                QSettings st;
+                st.setValue(scopedPrefix + QLatin1String("ik_pub"), pub.toHex());
+                st.remove("sync_v2/ik_pub");
+            }
+            done({pub, priv});
+            return;
+        }
+        saveNewKey();
+    };
+
+    Platform::SecretStore::readAsync(
+        account, purpose, this,
+        [this, done, account, purpose, legacyPriv, usePriv, saveNewKey](
+            Platform::SecretStore::ReadResult result) {
+            if (result.status == Platform::SecretStore::ReadStatus::Found && result.value.size() == 32) {
+                usePriv(result.value, true);
+                return;
+            }
+            if (result.status != Platform::SecretStore::ReadStatus::Missing) {
+                done({});
+                return;
+            }
+            if (legacyPriv.size() == 32) {
+                Platform::SecretStore::writeAsync(
+                    account, legacyPriv, purpose, this,
+                    [this, done, legacyPriv, usePriv](bool ok) {
+                        if (!ok) {
+                            done({});
+                            return;
+                        }
+                        usePriv(legacyPriv, true);
+                    });
+                return;
+            }
+            saveNewKey();
+        });
 }
 
 void MobileHistorySync::startV2Fallback(const QString& why) {
-    if (!m_session || m_v2Active) return;
+    if (!m_session || m_v2Active || m_v2Preparing) return;
     log(QStringLiteral("starting sync v2 fallback: %1").arg(why));
 
     if (!m_keys.publicKeyBase64.isEmpty()) {
@@ -725,7 +768,25 @@ void MobileHistorySync::startV2Fallback(const QString& why) {
         m_keys = {};
     }
 
-    m_v2Ik = loadOrCreateV2IdentityKey();
+    m_v2Preparing = true;
+    const quint64 gen = m_generation;
+    QPointer<MobileHistorySync> self(this);
+    loadOrCreateV2IdentityKey([self, gen](V2::KeyPair ik) {
+        if (!self) return;
+        MobileHistorySync* that = self.data();
+        that->m_v2Preparing = false;
+        if (gen != that->m_generation || !that->m_session || that->m_v2Active) return;
+        if (ik.pub.size() != 33 || ik.priv.size() != 32) {
+            that->fail(that->L("Không chuẩn bị được kết nối an toàn với điện thoại. Vui lòng thử lại.",
+                               "Couldn't prepare a secure connection to the phone. Please try again."));
+            return;
+        }
+        that->m_v2Ik = ik;
+        that->beginV2Fallback();
+    });
+}
+
+void MobileHistorySync::beginV2Fallback() {
     m_v2Ek = V2::generateKeyPair();
     if (m_v2Ik.pub.size() != 33 || m_v2Ik.priv.size() != 32 ||
         m_v2Ek.pub.size() != 33 || m_v2Ek.priv.size() != 32) {
@@ -955,6 +1016,7 @@ void MobileHistorySync::cancel() {
     m_v2Importing = false;
     m_v2Parsing = false;
     m_v2Spooled.clear();
+    m_v2Preparing = false;
     m_v2Active = false;
     m_v2Phase = V2Phase::Conversation;
     m_v2SyncId.clear();

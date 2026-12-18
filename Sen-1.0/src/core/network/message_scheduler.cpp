@@ -17,6 +17,8 @@
 #include <openssl/evp.h>
 #include <openssl/rand.h>
 
+#include <algorithm>
+
 #include "core/platform/secret_store.h"
 
 namespace Sen::Core::Network {
@@ -42,31 +44,15 @@ QByteArray readKeyFile(const QString& path) {
     return key.size() == 32 ? key : QByteArray();
 }
 
-QByteArray schedulerKey() {
-    static QByteArray cached;
-    if (!cached.isEmpty()) return cached;
-    const QString purpose = QStringLiteral("scheduled_messages");
-    const QString account = QStringLiteral("settings-key");
-    cached = Platform::SecretStore::read(account, purpose);
-    if (cached.size() == 32) return cached;
-    const QString path = QString::fromUtf8(fallbackKeyPath());
-    cached = readKeyFile(path);
-    if (cached.size() == 32) return cached;
-    QByteArray key(32, Qt::Uninitialized);
-    if (RAND_bytes(reinterpret_cast<unsigned char*>(key.data()), key.size()) != 1) return {};
-    if (!Platform::SecretStore::write(account, key, purpose)) {
-        QDir().mkpath(QFileInfo(path).absolutePath());
-        QFile file(path);
-        if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) return {};
-        file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-        if (file.write(key) != key.size()) return {};
-    }
-    cached = key;
-    return cached;
+bool writeKeyFile(const QString& path, const QByteArray& key) {
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) return false;
+    file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    return file.write(key) == key.size();
 }
 
-QString encryptPayload(const QByteArray& plain) {
-    const QByteArray key = schedulerKey();
+QString encryptPayload(const QByteArray& plain, const QByteArray& key) {
     if (key.size() != 32) return {};
     unsigned char iv[12];
     if (RAND_bytes(iv, sizeof(iv)) != 1) return {};
@@ -92,13 +78,11 @@ QString encryptPayload(const QByteArray& plain) {
     return QString::fromLatin1(kEncPrefix) + QString::fromLatin1(blob.toBase64());
 }
 
-QByteArray decryptPayload(const QString& stored) {
+QByteArray decryptPayload(const QString& stored, const QByteArray& key) {
     QString b64 = stored;
     if (b64.startsWith(QLatin1String(kEncPrefix))) b64 = b64.mid(int(qstrlen(kEncPrefix)));
     const QByteArray blob = QByteArray::fromBase64(b64.toLatin1());
-    if (blob.size() < 28) return {};
-    const QByteArray key = schedulerKey();
-    if (key.size() != 32) return {};
+    if (blob.size() < 28 || key.size() != 32) return {};
     const unsigned char* iv = reinterpret_cast<const unsigned char*>(blob.constData());
     const unsigned char* tag = reinterpret_cast<const unsigned char*>(blob.constData() + 12);
     const unsigned char* cipher = reinterpret_cast<const unsigned char*>(blob.constData() + 28);
@@ -147,25 +131,109 @@ void MessageScheduler::updateTimer() {
 void MessageScheduler::setAccount(const QString& uid) {
     m_uid = uid;
     m_entries.clear();
+    m_needLoad = false;
+    m_pendingStored.clear();
+    m_pendingLegacy = false;
     if (!m_uid.isEmpty()) {
         QSettings settings;
         const QString stored = settings.value(settingsKey(m_uid)).toString();
-        const bool legacyPlaintext = !stored.isEmpty() && !stored.startsWith(QLatin1String(kEncPrefix));
-        const QByteArray json = legacyPlaintext ? stored.toUtf8() : decryptPayload(stored);
-        const QJsonArray arr = QJsonDocument::fromJson(json).array();
-        for (const QJsonValue& v : arr) {
-            const QJsonObject o = v.toObject();
-            Entry e;
-            e.id = o.value("id").toString();
-            e.convId = o.value("convId").toString();
-            e.isGroup = o.value("isGroup").toBool();
-            e.text = o.value("text").toString();
-            e.sendAt = o.value("sendAt").toVariant().toLongLong();
-            e.state = o.value("state").toString("pending");
-            if (e.state == QLatin1String("sending")) e.sendingSince = QDateTime::currentMSecsSinceEpoch();
-            if (!e.id.isEmpty() && !e.convId.isEmpty() && !e.text.isEmpty()) m_entries.append(e);
+        if (!stored.isEmpty()) {
+            m_pendingStored = stored;
+            m_pendingLegacy = !stored.startsWith(QLatin1String(kEncPrefix));
+            m_needLoad = true;
         }
-        if (legacyPlaintext) save();
+    }
+    if (m_needLoad) {
+        if (m_key.size() == 32) loadStored();
+        else ensureKey();
+    }
+    updateTimer();
+    emit changed();
+}
+
+void MessageScheduler::loadStored() {
+    if (!m_needLoad || m_uid.isEmpty() || m_key.size() != 32) return;
+    m_needLoad = false;
+    const QString stored = m_pendingStored;
+    const bool legacyPlaintext = m_pendingLegacy;
+    m_pendingStored.clear();
+    m_pendingLegacy = false;
+    const QVector<Entry> pending = m_entries;
+    m_entries.clear();
+    const QByteArray json = legacyPlaintext ? stored.toUtf8() : decryptPayload(stored, m_key);
+    const QJsonArray arr = QJsonDocument::fromJson(json).array();
+    for (const QJsonValue& v : arr) {
+        const QJsonObject o = v.toObject();
+        Entry e;
+        e.id = o.value("id").toString();
+        e.convId = o.value("convId").toString();
+        e.isGroup = o.value("isGroup").toBool();
+        e.text = o.value("text").toString();
+        e.sendAt = o.value("sendAt").toVariant().toLongLong();
+        e.state = o.value("state").toString("pending");
+        if (e.state == QLatin1String("sending")) e.sendingSince = QDateTime::currentMSecsSinceEpoch();
+        if (!e.id.isEmpty() && !e.convId.isEmpty() && !e.text.isEmpty()) m_entries.append(e);
+    }
+    for (const Entry& e : pending) {
+        const bool duplicate = std::any_of(m_entries.cbegin(), m_entries.cend(),
+                                           [&](const Entry& loaded) { return loaded.id == e.id; });
+        if (!duplicate) m_entries.append(e);
+    }
+    if (legacyPlaintext) save();
+}
+
+void MessageScheduler::ensureKey() {
+    if (m_key.size() == 32 || m_keyPending) return;
+    m_keyPending = true;
+    const QString account = QStringLiteral("settings-key");
+    const QString purpose = QStringLiteral("scheduled_messages");
+    Platform::SecretStore::readAsync(
+        account, purpose, this,
+        [this](Platform::SecretStore::ReadResult result) {
+            m_keyPending = false;
+            if (result.status == Platform::SecretStore::ReadStatus::Found && result.value.size() == 32) {
+                m_key = result.value;
+                finishKeyReady();
+                return;
+            }
+            if (result.status != Platform::SecretStore::ReadStatus::Missing) return;
+            const QByteArray fallback = readKeyFile(QString::fromUtf8(fallbackKeyPath()));
+            if (fallback.size() == 32) {
+                m_key = fallback;
+                finishKeyReady();
+                return;
+            }
+            createKey();
+        });
+}
+
+void MessageScheduler::createKey() {
+    if (m_key.size() == 32 || m_keyPending) return;
+    m_keyPending = true;
+    QByteArray key(32, Qt::Uninitialized);
+    if (RAND_bytes(reinterpret_cast<unsigned char*>(key.data()), key.size()) != 1) {
+        m_keyPending = false;
+        return;
+    }
+    const QString account = QStringLiteral("settings-key");
+    const QString purpose = QStringLiteral("scheduled_messages");
+    const QString path = QString::fromUtf8(fallbackKeyPath());
+    Platform::SecretStore::writeAsync(
+        account, key, purpose, this,
+        [this, key, path](bool ok) {
+            m_keyPending = false;
+            if (!ok && !writeKeyFile(path, key)) return;
+            m_key = key;
+            finishKeyReady();
+        });
+}
+
+void MessageScheduler::finishKeyReady() {
+    if (m_key.size() != 32) return;
+    if (m_needLoad) loadStored();
+    if (m_saveQueued) {
+        m_saveQueued = false;
+        save();
     }
     updateTimer();
     emit changed();
@@ -298,8 +366,13 @@ void MessageScheduler::runDue(qint64 nowMs) {
     m_runningDue = false;
 }
 
-void MessageScheduler::save() const {
+void MessageScheduler::save() {
     if (m_uid.isEmpty()) return;
+    if (m_key.size() != 32) {
+        m_saveQueued = true;
+        ensureKey();
+        return;
+    }
     QJsonArray arr;
     for (const auto& e : m_entries) {
         if (e.state == "sent" || e.state == "cancelled") continue;
@@ -307,7 +380,7 @@ void MessageScheduler::save() const {
                                {"sendAt", e.sendAt}, {"state", e.state}});
     }
     QSettings settings;
-    const QString payload = encryptPayload(QJsonDocument(arr).toJson(QJsonDocument::Compact));
+    const QString payload = encryptPayload(QJsonDocument(arr).toJson(QJsonDocument::Compact), m_key);
     if (!payload.isEmpty()) settings.setValue(settingsKey(m_uid), payload);
 }
 
