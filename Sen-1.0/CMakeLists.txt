@@ -104,6 +104,8 @@ set(SEN_SOURCES
     src/core/platform/app_lock.cpp
     src/core/platform/storage_manager.h
     src/core/platform/storage_manager.cpp
+    src/core/platform/private_temp.h
+    src/core/platform/private_temp.cpp
     src/core/network/group_admin.h
     src/core/network/error_catalog.h
     src/core/network/error_catalog.cpp
@@ -482,6 +484,7 @@ if(BUILD_TESTING)
         src/core/platform/middle_autoscroll.cpp
         src/core/platform/app_lock.cpp
         src/core/platform/storage_manager.cpp
+        src/core/platform/private_temp.cpp
         src/core/network/error_catalog.h
         src/core/network/error_catalog.cpp
         src/core/network/group_admin.cpp

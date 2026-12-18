@@ -79,6 +79,7 @@
 #include "core/platform/shortcut_map.h"
 #include "core/platform/single_instance.h"
 #include "core/platform/storage_manager.h"
+#include "core/platform/private_temp.h"
 #include "core/platform/secret_store.h"
 #include "core/sync/mobile_history_sync.h"
 #include "core/platform/render_profile.h"
@@ -5592,6 +5593,59 @@ private slots:
 
         SecretStore::setBackendForTesting({}, {});
         SecretStore::clearCacheForTesting();
+    }
+
+    void testPrivateTempFilesAreOwnerOnlyAndCleaned() {
+        using Sen::Core::Platform::StorageManager;
+        using namespace Sen::Core::Platform;
+        const QFileDevice::Permissions otherAccess =
+            QFileDevice::ReadGroup | QFileDevice::WriteGroup | QFileDevice::ExeGroup
+            | QFileDevice::ReadOther | QFileDevice::WriteOther | QFileDevice::ExeOther;
+        const QByteArray savedRuntime = qgetenv("XDG_RUNTIME_DIR");
+        QTemporaryDir runtime;
+        QVERIFY(runtime.isValid());
+        QVERIFY(QFile::setPermissions(runtime.path(),
+                                      QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+        qputenv("XDG_RUNTIME_DIR", runtime.path().toUtf8());
+
+        const QString path = privateTempFilePath(QStringLiteral("sen_shot"), QStringLiteral(".png"));
+        QVERIFY(!path.isEmpty());
+        QCOMPARE(QFileInfo(path).absolutePath(), QFileInfo(runtime.path()).absoluteFilePath());
+        QVERIFY(privateTempFilePath(QStringLiteral("sen_shot"), QStringLiteral(".png")) != path);
+        QVERIFY(isPrivateTempPath(path));
+        QVERIFY(!isPrivateTempPath(QDir::tempPath() + QStringLiteral("/sen_shot_user.png")));
+        QCOMPARE(QFileInfo(runtime.path()).permissions() & otherAccess, QFileDevice::Permissions());
+
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("private");
+        file.close();
+        QFile aged(path);
+        QVERIFY(aged.open(QIODevice::ReadWrite));
+        QVERIFY(aged.setFileTime(QDateTime::currentDateTime().addSecs(-3600), QFileDevice::FileModificationTime));
+        aged.close();
+        StorageManager::cleanTemporaryFiles();
+        QVERIFY(!QFile::exists(path));
+
+        const QString abandoned = privateTempFilePath(QStringLiteral("sen_paste"), QStringLiteral(".png"));
+        QFile paste(abandoned);
+        QVERIFY(paste.open(QIODevice::WriteOnly));
+        paste.write("private");
+        paste.close();
+        ZaloClient client;
+        client.sendFile(abandoned);
+        QVERIFY(!QFile::exists(abandoned));
+
+        qunsetenv("XDG_RUNTIME_DIR");
+        const QString fallback = privateTempFilePath(QStringLiteral("sen_screen"), QStringLiteral(".png"));
+        QVERIFY(!fallback.isEmpty());
+        const QFileInfo fallbackInfo(fallback);
+        QVERIFY(fallbackInfo.absolutePath().startsWith(QDir::tempPath()));
+        QCOMPARE(QFileInfo(fallbackInfo.absolutePath()).permissions() & otherAccess, QFileDevice::Permissions());
+        QVERIFY(isPrivateTempPath(fallback));
+
+        if (savedRuntime.isEmpty()) qunsetenv("XDG_RUNTIME_DIR");
+        else qputenv("XDG_RUNTIME_DIR", savedRuntime);
     }
 
     void reactionSnapshotShapes_data() {

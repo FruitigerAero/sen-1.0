@@ -1,5 +1,6 @@
 #include "storage_manager.h"
 #include "fs/file_utils.h"
+#include "private_temp.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -191,18 +192,29 @@ void StorageManager::pruneAsync() {
 }
 
 void StorageManager::cleanTemporaryFiles() {
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    constexpr qint64 kMaxAgeMs = 15 * 60 * 1000;
+    const QStringList filters = {"sen_paste_*", "sen_annotated_*", "sen_print_*", "sen_shot_*",
+                                 "sen_screen_*", "chatplus-vthumb-*"};
+
+    auto cleanDir = [&](const QString& path) {
+        if (path.isEmpty()) return;
+        QDir dir(path);
+        const QFileInfoList list = dir.entryInfoList(filters, QDir::Files | QDir::NoSymLinks);
+        for (const QFileInfo& fi : list) {
+            if (now - fi.lastModified().toMSecsSinceEpoch() > kMaxAgeMs) {
+                QFile::remove(fi.absoluteFilePath());
+            }
+        }
+    };
+
+    cleanDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation));
+    const QString privateDir = privateTempDir();
+    if (privateDir != QStandardPaths::writableLocation(QStandardPaths::TempLocation)) cleanDir(privateDir);
+
     const QString tempDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
     if (tempDir.isEmpty()) return;
     QDir dir(tempDir);
-    const QStringList filters = {"sen_paste_*", "sen_annotated_*", "sen_print_*", "chatplus-vthumb-*"};
-    const QFileInfoList list = dir.entryInfoList(filters, QDir::Files | QDir::NoSymLinks);
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    constexpr qint64 kMaxAgeMs = 15 * 60 * 1000;
-    for (const QFileInfo& fi : list) {
-        if (now - fi.lastModified().toMSecsSinceEpoch() > kMaxAgeMs) {
-            QFile::remove(fi.absoluteFilePath());
-        }
-    }
     const QFileInfoList dirs = dir.entryInfoList({QStringLiteral("sen_fwd_*")},
                                                  QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks);
     for (const QFileInfo& fi : dirs) {

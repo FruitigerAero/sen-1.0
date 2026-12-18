@@ -1,5 +1,6 @@
 #include "api_config.h"
 #include "zalo_client_internal.h"
+#include "platform/private_temp.h"
 
 #include <QTemporaryFile>
 
@@ -783,11 +784,8 @@ QVariantList ZaloClient::getClipboardAttachments() {
     if (mime->hasImage()) {
         QImage img = qvariant_cast<QImage>(mime->imageData());
         if (!img.isNull()) {
-            const QString tempDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
-            const QString tempPath = QString("%1/sen_paste_%2_%3.png")
-                                         .arg(tempDir)
-                                         .arg(QDateTime::currentMSecsSinceEpoch())
-                                         .arg(++m_localSeq);
+            const QString tempPath = Platform::privateTempFilePath(QStringLiteral("sen_paste"),
+                                                                   QStringLiteral(".png"));
             if (img.save(tempPath, "PNG")) {
                 list.append(fileInfoForUrl(tempPath));
                 return list;
@@ -814,11 +812,8 @@ bool ZaloClient::pasteClipboardToDraft() {
     if (mime->hasImage()) {
         const QImage img = qvariant_cast<QImage>(mime->imageData());
         if (!img.isNull()) {
-            const QString tempDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
-            const QString tempPath = QString("%1/sen_paste_%2_%3.png")
-                                         .arg(tempDir)
-                                         .arg(QDateTime::currentMSecsSinceEpoch())
-                                         .arg(++m_localSeq);
+            const QString tempPath = Platform::privateTempFilePath(QStringLiteral("sen_paste"),
+                                                                   QStringLiteral(".png"));
             QPointer<ZaloClient> self(this);
             const QString convId = m_currentConvId;
             QThreadPool::globalInstance()->start([self, img, tempPath, convId]() {
@@ -867,11 +862,8 @@ bool ZaloClient::tryPasteClipboardImage() {
     if (mime->hasImage()) {
         const QImage img = qvariant_cast<QImage>(mime->imageData());
         if (!img.isNull()) {
-            const QString tempDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
-            const QString tempPath = QString("%1/sen_paste_%2_%3.png")
-                                         .arg(tempDir)
-                                         .arg(QDateTime::currentMSecsSinceEpoch())
-                                         .arg(++m_localSeq);
+            const QString tempPath = Platform::privateTempFilePath(QStringLiteral("sen_paste"),
+                                                                   QStringLiteral(".png"));
             QPointer<ZaloClient> self(this);
             const QString convId = m_currentConvId;
             QThreadPool::globalInstance()->start([self, img, tempPath, convId]() {
@@ -2078,7 +2070,7 @@ void ZaloClient::requestScreenshot(bool hideWindow) {
 }
 
 void ZaloClient::executeScreenshotCapture() {
-    const QString tempPath = QDir::tempPath() + QStringLiteral("/sen_shot_%1.png").arg(QDateTime::currentMSecsSinceEpoch());
+    const QString tempPath = Platform::privateTempFilePath(QStringLiteral("sen_shot"), QStringLiteral(".png"));
 
     auto onFinishedCapture = [this, tempPath](bool ok) {
         emit requestRestoreAfterScreenshot();
@@ -2230,7 +2222,7 @@ void ZaloClient::onScreenshotResponse(uint response, const QVariantMap& results)
     m_screenshotRequest.clear();
     emit requestRestoreAfterScreenshot();
     if (response != 0) {
-        const QString tempPath = QDir::tempPath() + QStringLiteral("/sen_shot_%1.png").arg(QDateTime::currentMSecsSinceEpoch());
+        const QString tempPath = Platform::privateTempFilePath(QStringLiteral("sen_shot"), QStringLiteral(".png"));
         QScreen* screen = QGuiApplication::primaryScreen();
         if (screen) {
             QPixmap pix = screen->grabWindow(0);
@@ -2688,14 +2680,27 @@ void ZaloClient::printMedia(const QString& url) {
             emit notice(L("Không tải được hình ảnh để in.", "Couldn't load picture for printing."));
             return;
         }
-        const QString tempPath = QDir::tempPath() + QStringLiteral("/sen_print_%1.png").arg(QDateTime::currentMSecsSinceEpoch());
+        const QString tempPath = Platform::privateTempFilePath(QStringLiteral("sen_print"), QStringLiteral(".png"));
         QFile f(tempPath);
         if (f.open(QIODevice::WriteOnly)) {
+            f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
             f.write(data);
             f.close();
-            if (!QProcess::startDetached("lpr", {tempPath})) {
-                Fs::FileUtils::openLocalPath(tempPath);
-            }
+            auto* proc = new QProcess(this);
+            connect(proc, &QProcess::errorOccurred, this, [proc, tempPath](QProcess::ProcessError error) {
+                proc->deleteLater();
+                if (error == QProcess::FailedToStart) {
+                    Fs::FileUtils::openLocalPath(tempPath);
+                } else {
+                    QFile::remove(tempPath);
+                }
+            });
+            connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
+                    [proc, tempPath](int, QProcess::ExitStatus) {
+                proc->deleteLater();
+                QFile::remove(tempPath);
+            });
+            proc->start(QStringLiteral("lpr"), {tempPath});
             emit notice(L("Đã gửi lệnh in.", "Sent to printer."));
         }
     });

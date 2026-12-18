@@ -1,5 +1,6 @@
 #include "camera_sender.h"
 #include "platform/multimedia_support.h"
+#include "platform/private_temp.h"
 #include "core/media/media_utils.h"
 
 #include <QCamera>
@@ -254,9 +255,8 @@ void CameraSender::startWaylandGrab() {
         args << QStringLiteral("-t") << QStringLiteral("ppm") << QStringLiteral("-");
     } else {
         if (m_grabTempFile.isEmpty()) {
-            const QString rt = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
-            const QString base = rt.isEmpty() ? QDir::tempPath() : rt;
-            m_grabTempFile = base + QStringLiteral("/sen_screen_%1.png").arg(qint64(QCoreApplication::applicationPid()));
+            m_grabTempFile = Platform::privateTempFilePath(QStringLiteral("sen_screen"), QStringLiteral(".png"));
+            if (m_grabTempFile.isEmpty()) return;
         }
         outFile = m_grabTempFile;
         QFile::remove(outFile);

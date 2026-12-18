@@ -1,4 +1,7 @@
 #include "zalo_client_internal.h"
+#include "platform/private_temp.h"
+
+#include <QScopeGuard>
 
 namespace Sen::Core::Network {
 
@@ -59,9 +62,14 @@ bool ZaloClient::isGroupThread(const QString& threadId) const {
 }
 
 void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) {
-    if (m_currentConvId.isEmpty() || !m_isLoggedIn) return;
     const QUrl url(fileUrlOrPath);
     const QString path = url.isLocalFile() ? url.toLocalFile() : fileUrlOrPath;
+    const bool ephemeral = Platform::isPrivateTempPath(path);
+    bool handedOff = false;
+    auto cleanup = qScopeGuard([&]() {
+        if (ephemeral && !handedOff) QFile::remove(path);
+    });
+    if (m_currentConvId.isEmpty() || !m_isLoggedIn) return;
     const QFileInfo info(path);
     if (!info.isFile()) {
         emit notice(L("Không đọc được tệp đã chọn.", "Couldn't read the selected file."));
@@ -116,7 +124,8 @@ void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) 
     const QString cliMsgId = local.cliMsgId;
     const qint64 ttl = m_autoDeleteTtl.value(convId, 0);
     m_apiClient->session()->sendAttachment(convId, isGroup, path, (isImage || isVideo) ? caption.trimmed() : QString(),
-        [this, convId, localId](bool ok, const QJsonValue& data, const QString& error, int code) {
+        [this, convId, localId, ephemeral, path](bool ok, const QJsonValue& data, const QString& error, int code) {
+            if (ephemeral) QFile::remove(path);
             m_pendingAttachments = qMax(0, m_pendingAttachments - 1);
             emit attachmentStateChanged();
             if (!ok) {
@@ -131,6 +140,7 @@ void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) 
             m_messageModel->setStatus(convId, localId, QStringLiteral("sent"));
             if (!serverId.isEmpty()) m_messageModel->confirmMessage(convId, localId, serverId);
         }, cliMsgId, ttl);
+    handedOff = true;
 }
 
 void ZaloClient::sendGifFromUrl(const QString& url, const QString& title) {
