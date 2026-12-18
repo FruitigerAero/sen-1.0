@@ -114,6 +114,7 @@ public:
     static int downloadRetryDelayMs(int httpStatus, int networkError, int attempt, const QByteArray& retryAfter,
                                     const QDateTime& now);
     static bool backupIntegrityOk(qint64 fileSize, qint64 expectedSize, const QString& md5, const QString& checksum);
+    static bool backupDownloadTooLarge(qint64 received, qint64 total, qint64 maxBytes);
     static int drainedQueueTimeoutMs(bool v2Active, bool fulfilled, bool startedNextSession, bool seenAnyBatch);
     static bool v2SessionFulfilled(bool sawLastBatch, int expectedBatches, int seenBatches);
     static bool spoolV2Batch(const QString& path, const QByteArray& bytes);

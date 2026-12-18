@@ -50,6 +50,7 @@ constexpr int kConfirmTimeoutMs = 3 * 60 * 1000;
 constexpr int kBackupTimeoutMs = 30 * 60 * 1000;
 constexpr int kNoiseBatch = 100;
 constexpr int kDownloadStallMs = 2 * 60 * 1000;
+constexpr qint64 kMaxBackupBytes = 2LL * 1024 * 1024 * 1024;
 constexpr int kReleaseAckMs = 2000;
 constexpr int kBatchIdleMs = 20 * 1000;
 constexpr int kFirstBatchMs = 60 * 1000;
@@ -1199,11 +1200,20 @@ void MobileHistorySync::download() {
         fail(L("URL bản sao lưu không hợp lệ.", "Invalid backup URL."));
         return;
     }
-    connect(reply, &QNetworkReply::readyRead, this, [this, reply, file, md5Hasher, gen]() {
+    auto tooLarge = std::make_shared<bool>(false);
+    auto received = std::make_shared<qint64>(0);
+    connect(reply, &QNetworkReply::readyRead, this, [this, reply, file, md5Hasher, gen, tooLarge, received]() {
         if (!reply || gen != m_generation) return;
         m_timeout.start(kDownloadStallMs);
         const QByteArray chunk = reply->readAll();
-        if (!m_writeFailed && !chunk.isEmpty()) {
+        if (*tooLarge || chunk.isEmpty()) return;
+        *received += chunk.size();
+        if (backupDownloadTooLarge(*received, 0, kMaxBackupBytes)) {
+            *tooLarge = true;
+            reply->abort();
+            return;
+        }
+        if (!m_writeFailed) {
             if (file->write(chunk) != chunk.size()) {
                 m_writeFailed = true;
                 reply->abort();
@@ -1212,30 +1222,44 @@ void MobileHistorySync::download() {
             }
         }
     });
-    connect(reply, &QNetworkReply::downloadProgress, this, [this, reply, gen](qint64 got, qint64 total) {
+    connect(reply, &QNetworkReply::downloadProgress, this, [this, reply, gen, tooLarge](qint64 got, qint64 total) {
         if (!reply || gen != m_generation || total <= 0) return;
+        if (!*tooLarge && backupDownloadTooLarge(got, total, kMaxBackupBytes)) {
+            *tooLarge = true;
+            reply->abort();
+            return;
+        }
         m_timeout.start(kDownloadStallMs);
         setState(Importing, L("Đang tải bản sao lưu từ máy chủ Zalo...", "Downloading the backup from Zalo..."),
                  20 + int(30.0 * double(got) / double(total)));
     });
-    connect(reply, &QNetworkReply::finished, this, [this, reply, file, md5Hasher, gen]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, file, md5Hasher, gen, tooLarge, received]() {
         m_timeout.stop();
         if (!reply) return;
         reply->deleteLater();
         if (m_download == reply) m_download.clear();
         if (gen != m_generation) return;
         const QByteArray tail = reply->readAll();
-        if (!m_writeFailed && !tail.isEmpty()) {
-            if (file->write(tail) != tail.size()) {
-                m_writeFailed = true;
-            } else {
-                md5Hasher->addData(tail);
+        if (!*tooLarge && !tail.isEmpty()) {
+            *received += tail.size();
+            if (backupDownloadTooLarge(*received, 0, kMaxBackupBytes)) {
+                *tooLarge = true;
+            } else if (!m_writeFailed) {
+                if (file->write(tail) != tail.size()) {
+                    m_writeFailed = true;
+                } else {
+                    md5Hasher->addData(tail);
+                }
             }
         }
         file->close();
         const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         log(QStringLiteral("download attempt=%1 http=%2 err=%3 bytes=%4")
                 .arg(m_downloadAttempt).arg(http).arg(int(reply->error())).arg(file->size()));
+        if (*tooLarge) {
+            fail(L("Bản sao lưu vượt quá dung lượng cho phép.", "The backup exceeds the allowed size."));
+            return;
+        }
         if (m_writeFailed) {
             fail(L("Không ghi được bản sao lưu vào máy (ổ đĩa đầy hoặc không có quyền ghi).",
                    "Couldn't write the backup to disk (disk full or not writable)."));
@@ -1280,6 +1304,10 @@ void MobileHistorySync::download() {
         }
         decryptAndRead();
     });
+}
+
+bool MobileHistorySync::backupDownloadTooLarge(qint64 received, qint64 total, qint64 maxBytes) {
+    return received > maxBytes || (total > 0 && total > maxBytes);
 }
 
 bool MobileHistorySync::backupIntegrityOk(qint64 fileSize, qint64 expectedSize, const QString& md5,

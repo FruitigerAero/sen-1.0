@@ -2477,6 +2477,13 @@ private slots:
         QVERIFY(MobileHistorySync::backupIntegrityOk(100, 0, QString(), QString()));
     }
 
+    void testMobileSyncBackupDownloadCap() {
+        using Sen::Core::Sync::MobileHistorySync;
+        QVERIFY(!MobileHistorySync::backupDownloadTooLarge(1024, 0, 1024));
+        QVERIFY(MobileHistorySync::backupDownloadTooLarge(1025, 0, 1024));
+        QVERIFY(MobileHistorySync::backupDownloadTooLarge(0, 2048, 1024));
+    }
+
     void testTypedQmlSingletons() {
         ThemeManager themeMgr;
         QQmlEngine engine;
