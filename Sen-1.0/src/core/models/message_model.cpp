@@ -671,6 +671,11 @@ void MessageModel::setMedia(const QString& convId, const QString& msgId, const Q
                [&](MessageItem& m) { m.mediaUrl = mediaUrl; }, this, {MediaUrlRole});
 }
 
+void MessageModel::setHref(const QString& convId, const QString& msgId, const QString& href) {
+    updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId,
+               [&](MessageItem& m) { m.href = href; }, this, {HrefRole});
+}
+
 void MessageModel::setSticker(const QString& convId, const QString& msgId, const QVariantMap& info) {
     updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId, [&](MessageItem& m) {
         m.mediaUrl = info.value("url").toString();

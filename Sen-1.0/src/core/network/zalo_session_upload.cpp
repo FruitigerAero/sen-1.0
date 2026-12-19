@@ -25,6 +25,7 @@
 #include <QUrl>
 #include <QUrlQuery>
 
+#include <initializer_list>
 #include <memory>
 
 namespace Sen::Core::Network {
@@ -34,6 +35,26 @@ using namespace Detail;
 namespace {
 
 constexpr qint64 kMaxGifBytes = 20LL * 1024 * 1024;
+
+// First non-empty string among keys, in order.
+QString pickUploadString(const QJsonObject& obj, std::initializer_list<const char*> keys) {
+    for (const char* key : keys) {
+        const QString value = obj.value(QLatin1String(key)).toString();
+        if (!value.isEmpty()) return value;
+    }
+    return {};
+}
+
+// Copies the uploaded file's server URLs into the final send response so the
+// caller can point its local (optimistic) message at them instead of at the
+// local file it is about to delete.
+QJsonValue withUploadUrls(const QJsonValue& data, const QJsonObject& urls) {
+    QJsonObject out = data.toObject();
+    for (auto it = urls.constBegin(); it != urls.constEnd(); ++it) {
+        if (!it.value().toString().isEmpty()) out.insert(it.key(), it.value());
+    }
+    return out;
+}
 
 }
 
@@ -213,13 +234,16 @@ void ZaloSession::sendGif(const QString& threadId, bool isGroup, const QString& 
             multi->append(part);
             QNetworkReply* reply = m_nam->post(req, multi);
             multi->setParent(reply);
-            connect(reply, &QNetworkReply::finished, this, [this, reply, cb, gen]() {
+            connect(reply, &QNetworkReply::finished, this, [this, reply, cb, gen, thumbUrl]() {
                 if (gen != m_sessionGen) {
                     reply->deleteLater();
                     cb(false, {}, QStringLiteral("not_logged_in"), -1);
                     return;
                 }
-                handleApiReply(reply, cb);
+                handleApiReply(reply, [cb, thumbUrl](bool ok, const QJsonValue& data, const QString& err, int code) {
+                    const QJsonObject uploadUrls{{QStringLiteral("thumbUrl"), thumbUrl}};
+                    cb(ok, ok ? withUploadUrls(data, uploadUrls) : data, err, code);
+                });
             });
         });
     });
@@ -362,8 +386,17 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
                         send["toid"] = threadId;
                         send["normalUrl"] = res.value("normalUrl");
                     }
+                    const QString mediaUrl = pickUploadString(res, {"normalUrl", "hdUrl", "url"});
+                    const QJsonObject uploadUrls{{QStringLiteral("mediaUrl"), mediaUrl},
+                                                 {QStringLiteral("normalUrl"), res.value("normalUrl")},
+                                                 {QStringLiteral("hdUrl"), res.value("hdUrl")},
+                                                 {QStringLiteral("thumbUrl"), res.value("thumbUrl")}};
                     apiPost("file", apiUrl("template.photoOriginalSend").arg(isGroup ? "group" : "message"),
-                            send, cb, {{"nretry", "0"}});
+                            send,
+                            [cb, uploadUrls](bool ok, const QJsonValue& data, const QString& error, int code) {
+                                cb(ok, ok ? withUploadUrls(data, uploadUrls) : data, error, code);
+                            },
+                            {{"nretry", "0"}});
                     return;
                 }
                 const QString fileId = res.value("fileId").toVariant().toString();
@@ -456,8 +489,14 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
                         {"ttl", ttl},
                     };
                     send[isGroup ? "grid" : "toid"] = threadId;
+                    const QJsonObject uploadUrls{{QStringLiteral("fileUrl"), fileUrl},
+                                                 {QStringLiteral("mediaUrl"), fileUrl}};
                     apiPost("file", apiUrl("template.asyncfileMsg").arg(isGroup ? "group" : "message"),
-                            send, cb, {{"nretry", "0"}});
+                            send,
+                            [cb, uploadUrls](bool ok, const QJsonValue& data, const QString& error, int code) {
+                                cb(ok, ok ? withUploadUrls(data, uploadUrls) : data, error, code);
+                            },
+                            {{"nretry", "0"}});
                 });
             });
         });
@@ -555,8 +594,14 @@ void ZaloSession::sendVideoForward(const QString& threadId, bool isGroup, const 
             } else {
                 send["toId"] = threadId;
             }
+            const QJsonObject uploadUrls{{QStringLiteral("videoUrl"), videoUrl},
+                                         {QStringLiteral("thumbUrl"), thumbUrl}};
             apiPost("file", apiUrl("template.forward").arg(isGroup ? QStringLiteral("group") : QStringLiteral("message")),
-                    send, cb, {{"nretry", "0"}});
+                    send,
+                    [cb, uploadUrls](bool ok, const QJsonValue& data, const QString& error, int code) {
+                        cb(ok, ok ? withUploadUrls(data, uploadUrls) : data, error, code);
+                    },
+                    {{"nretry", "0"}});
         });
     });
 }

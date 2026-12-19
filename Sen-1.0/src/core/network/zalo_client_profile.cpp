@@ -1071,12 +1071,31 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
 
     const QString localId = local.id;
     QPointer<ZaloClient> guard(this);
-    auto finish = [guard, targetThreadId, localId, notifySuccess](bool ok, const QJsonValue& res, const QString& err) {
+    auto finish = [guard, targetThreadId, localId, notifySuccess, msgType](bool ok, const QJsonValue& res, const QString& err) {
         if (!guard) return;
         guard->m_messageModel->setStatus(targetThreadId, localId, ok ? QStringLiteral("sent") : QStringLiteral("failed"));
         if (ok) {
-            const QString serverId = idOf(res.toObject().value("msgId"));
-            if (!serverId.isEmpty()) guard->m_messageModel->confirmMessage(targetThreadId, localId, serverId);
+            // Same swap as sendFile: replace any local-file URL with the
+            // uploaded server URL before temp copies are cleaned up.
+            const QJsonObject out = res.toObject();
+            const QString serverUrl = pickString(out, {"mediaUrl", "normalUrl", "hdUrl", "fileUrl", "url"});
+            const QString thumbUrl = out.value(QStringLiteral("thumbUrl")).toString();
+            if (msgType == QLatin1String("video")) {
+                const QString videoUrl = pickString(out, {"videoUrl", "mediaUrl", "fileUrl", "url"});
+                if (!videoUrl.isEmpty()) guard->m_messageModel->setHref(targetThreadId, localId, videoUrl);
+                if (!thumbUrl.isEmpty()) guard->m_messageModel->setMedia(targetThreadId, localId, thumbUrl);
+            } else if (msgType == QLatin1String("file")) {
+                if (!serverUrl.isEmpty()) guard->m_messageModel->setHref(targetThreadId, localId, serverUrl);
+            } else if (!serverUrl.isEmpty()) {
+                guard->m_messageModel->setMedia(targetThreadId, localId, serverUrl);
+            } else if (!thumbUrl.isEmpty()) {
+                guard->m_messageModel->setMedia(targetThreadId, localId, thumbUrl);
+            }
+            const QString serverId = idOf(out.value("msgId"));
+            if (!serverId.isEmpty()) {
+                guard->m_messageModel->confirmMessage(targetThreadId, localId, serverId);
+                guard->persistMessage(targetThreadId, serverId);
+            }
             if (notifySuccess) emit guard->notice(guard->L("Đã chuyển tiếp tin nhắn thành công", "Message forwarded successfully"));
         } else {
             emit guard->notice(guard->L("Không chuyển tiếp được tin nhắn: ", "Couldn't forward message: ") + guard->friendlyError(err));

@@ -5752,6 +5752,57 @@ private slots:
         else qputenv("XDG_RUNTIME_DIR", savedRuntime);
     }
 
+    // Bug 2 regression (model/store level; the upload itself needs a live
+    // session): a sent image whose optimistic row points at an ephemeral
+    // local file must end up pointing at the uploaded server URL, and that
+    // must survive persistence + reload after the temp file is deleted.
+    void testSentMediaUsesServerUrlAfterUpload() {
+        using Sen::Core::Models::MessageItem;
+        using Sen::Core::Models::MessageModel;
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        // Ephemeral source file, deleted below like the private-temp cleanup.
+        const QString tempPath = dir.filePath(QStringLiteral("sen_paste_deadbeef.png"));
+        {
+            QFile f(tempPath);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("fake-png");
+        }
+
+        MessageModel model;
+        MessageItem local;
+        local.id = QStringLiteral("local-1-1");
+        local.cliMsgId = QStringLiteral("4242");
+        local.messageType = QStringLiteral("image");
+        local.mediaUrl = QUrl::fromLocalFile(tempPath).toString();
+        local.ts = 1700000000000LL;
+        local.isMine = true;
+        local.status = QStringLiteral("sending");
+        model.mergeMessages(QStringLiteral("c-sent"), {local});
+
+        // What the fixed sendFile callback does on upload success.
+        model.setMedia(QStringLiteral("c-sent"), QStringLiteral("local-1-1"),
+                       QStringLiteral("https://cdn.example.test/photo.jpg"));
+        model.setHref(QStringLiteral("c-sent"), QStringLiteral("local-1-1"),
+                      QStringLiteral("https://cdn.example.test/photo.jpg"));
+        QVERIFY(QFile::remove(tempPath));
+        model.confirmMessage(QStringLiteral("c-sent"), QStringLiteral("local-1-1"),
+                             QStringLiteral("srv-1"));
+
+        const MessageItem sent = model.message(QStringLiteral("c-sent"), QStringLiteral("srv-1"));
+        QVERIFY(!sent.id.isEmpty());
+        QCOMPARE(sent.mediaUrl, QStringLiteral("https://cdn.example.test/photo.jpg"));
+        QCOMPARE(sent.href, QStringLiteral("https://cdn.example.test/photo.jpg"));
+
+        ZaloOfflineStore store;
+        QVERIFY(store.initializeDatabase(dir.filePath(QStringLiteral("sent.db"))));
+        QVERIFY(store.saveMessage(QStringLiteral("c-sent"), sent));
+        const auto loaded = store.loadMessages(QStringLiteral("c-sent"));
+        QCOMPARE(loaded.size(), 1);
+        QCOMPARE(loaded.first().mediaUrl, QStringLiteral("https://cdn.example.test/photo.jpg"));
+        QCOMPARE(loaded.first().href, QStringLiteral("https://cdn.example.test/photo.jpg"));
+    }
+
     void reactionSnapshotShapes_data() {
         QTest::addColumn<QString>("json");
         QTest::addColumn<QString>("expected");

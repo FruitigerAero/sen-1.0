@@ -124,11 +124,11 @@ void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) 
     const QString cliMsgId = local.cliMsgId;
     const qint64 ttl = m_autoDeleteTtl.value(convId, 0);
     m_apiClient->session()->sendAttachment(convId, isGroup, path, (isImage || isVideo) ? caption.trimmed() : QString(),
-        [this, convId, localId, ephemeral, path](bool ok, const QJsonValue& data, const QString& error, int code) {
-            if (ephemeral) QFile::remove(path);
+        [this, convId, localId, ephemeral, path, isImage, isVideo, isGif](bool ok, const QJsonValue& data, const QString& error, int code) {
             m_pendingAttachments = qMax(0, m_pendingAttachments - 1);
             emit attachmentStateChanged();
             if (!ok) {
+                if (ephemeral) QFile::remove(path);
                 m_messageModel->setStatus(convId, localId, QStringLiteral("failed"));
                 QString reason = friendlyError(error, code);
                 if (code == -2) reason = L("tệp quá lớn", "the file is too large");
@@ -136,9 +136,35 @@ void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) 
                 emit notice(L("Không gửi được tệp: ", "Couldn't send the file: ") + reason);
                 return;
             }
-            const QString serverId = idOf(data.toObject().value("msgId"));
+            // Point the message at the uploaded server URLs before the local
+            // (possibly ephemeral) file is deleted; otherwise the row keeps a
+            // dead file:// URL and shows as expired after a chat switch/restart.
+            const QJsonObject out = data.toObject();
+            const QString serverUrl = pickString(out, {"mediaUrl", "normalUrl", "hdUrl", "fileUrl", "url"});
+            const QString thumbUrl = out.value(QStringLiteral("thumbUrl")).toString();
+            if (!serverUrl.isEmpty()) {
+                m_messageModel->setMedia(convId, localId, serverUrl);
+                if (isGif) {
+                    m_messageModel->setMessageExtra(convId, localId, QString(),
+                                                    {{QStringLiteral("animatedUrl"), serverUrl}});
+                }
+            } else if (isImage && !thumbUrl.isEmpty()) {
+                m_messageModel->setMedia(convId, localId, thumbUrl);
+            }
+            if (isVideo) {
+                const QString videoUrl = pickString(out, {"videoUrl", "mediaUrl", "fileUrl", "url"});
+                if (!videoUrl.isEmpty()) m_messageModel->setHref(convId, localId, videoUrl);
+                if (!thumbUrl.isEmpty()) m_messageModel->setMedia(convId, localId, thumbUrl);
+            } else if (!isImage && !serverUrl.isEmpty()) {
+                m_messageModel->setHref(convId, localId, serverUrl);
+            }
+            if (ephemeral) QFile::remove(path);
+            const QString serverId = idOf(out.value("msgId"));
             m_messageModel->setStatus(convId, localId, QStringLiteral("sent"));
-            if (!serverId.isEmpty()) m_messageModel->confirmMessage(convId, localId, serverId);
+            if (!serverId.isEmpty()) {
+                m_messageModel->confirmMessage(convId, localId, serverId);
+                persistMessage(convId, serverId);
+            }
         }, cliMsgId, ttl);
     handedOff = true;
 }
