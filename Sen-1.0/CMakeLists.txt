@@ -280,7 +280,6 @@ qt_add_qml_module(sen
         assets/icons/presence-mobile-light.svg
         assets/icons/presence-web-dark.svg
         assets/icons/presence-web-light.svg
-        assets/icons/zalo-source.png
         assets/icons/pacman.png
 )
 
@@ -362,6 +361,12 @@ install(FILES assets/metainfo/io.github.cpfriend1721994.sen.metainfo.xml
 install(FILES assets/icons/sen.svg
     DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
 )
+
+foreach(SEN_ICON_SIZE 16 24 32 48 64 128 256 512)
+    install(FILES assets/icons/hicolor/${SEN_ICON_SIZE}x${SEN_ICON_SIZE}/apps/sen.png
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/${SEN_ICON_SIZE}x${SEN_ICON_SIZE}/apps
+    )
+endforeach()
 
 install(FILES assets/fonts/SenEmoji-CBDT.ttf assets/fonts/NotoSans-VF.ttf assets/fonts/NotoSans-OFL.txt
               assets/fonts/Roboto-VF.ttf assets/fonts/Roboto-Italic-VF.ttf assets/fonts/Roboto-OFL.txt
