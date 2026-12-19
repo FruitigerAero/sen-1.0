@@ -1714,6 +1714,96 @@ private slots:
         QCOMPARE(store.loadMessages(conv.id).size(), 1);
     }
 
+    // Probe (Bug 1 suspect, commit 34a4b26): savepoint-based deletes/purges run
+    // inside beginBatch()'s transaction during ingest. They must not lose or
+    // resurrect neighbouring saves.
+    void testOfflineBatchWithSavepointOps() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        ZaloOfflineStore store;
+        QVERIFY(store.initializeDatabase(dir.filePath(QStringLiteral("batch.db"))));
+        ConversationItem conv;
+        conv.id = QStringLiteral("c-batch");
+        conv.name = QStringLiteral("Batch Fixture");
+        QVERIFY(store.saveConversation(conv));
+        auto saveMsg = [&store](const QString& id, qint64 ts, const QJsonObject& raw = {}) {
+            MessageItem m;
+            m.id = id;
+            m.text = id;
+            m.ts = ts;
+            m.messageType = QStringLiteral("text");
+            return store.saveMessage(QStringLiteral("c-batch"), m, raw);
+        };
+        auto ids = [&store] {
+            QStringList out;
+            for (const auto& m : store.loadMessages(QStringLiteral("c-batch"))) out << m.id;
+            return out;
+        };
+        QVERIFY(saveMsg(QStringLiteral("del-1"), 1000));
+        QVERIFY(saveMsg(QStringLiteral("keep-1"), 2000));
+        // expire_on = ts + ttl = 1001 (already expired at purge time below)
+        QVERIFY(saveMsg(QStringLiteral("exp-1"), 1000, QJsonObject{{"ttl", 1}}));
+
+        QVERIFY(store.beginBatch());
+        QVERIFY(saveMsg(QStringLiteral("batch-1"), 3000));
+        QVERIFY(store.deleteMessage(QStringLiteral("del-1")));
+        QVERIFY(saveMsg(QStringLiteral("batch-2"), 4000));
+        const auto purged = store.purgeExpired(5000);
+        QVERIFY(purged.contains(qMakePair(QStringLiteral("c-batch"), QStringLiteral("exp-1"))));
+        QVERIFY(saveMsg(QStringLiteral("batch-3"), 6000));
+        store.endBatch();
+
+        QCOMPARE(ids(), QStringList({QStringLiteral("keep-1"), QStringLiteral("batch-1"),
+                                     QStringLiteral("batch-2"), QStringLiteral("batch-3")}));
+
+        // Nested batches with a savepoint op in between.
+        QVERIFY(store.beginBatch());
+        QVERIFY(store.beginBatch());
+        QVERIFY(store.deleteMessage(QStringLiteral("keep-1")));
+        store.endBatch();
+        QVERIFY(saveMsg(QStringLiteral("batch-4"), 7000));
+        store.endBatch();
+        QCOMPARE(ids(), QStringList({QStringLiteral("batch-1"), QStringLiteral("batch-2"),
+                                     QStringLiteral("batch-3"), QStringLiteral("batch-4")}));
+
+        // Standalone savepoint ops afterwards: no dangling transaction.
+        QVERIFY(store.deleteMessage(QStringLiteral("batch-4")));
+        QVERIFY(saveMsg(QStringLiteral("after-1"), 8000));
+        QCOMPARE(ids(), QStringList({QStringLiteral("batch-1"), QStringLiteral("batch-2"),
+                                     QStringLiteral("batch-3"), QStringLiteral("after-1")}));
+    }
+
+    void testGapFillContinuationDecision() {
+        // Fetched page ends after the cache begins: keep paging.
+        QVERIFY(ZaloClient::shouldContinueGapFill(5000, 1000, 1, false));
+        QVERIFY(ZaloClient::shouldContinueGapFill(5000, 1000, 20, false));
+        // Fetched page overlaps the cache: ranges are contiguous, stop.
+        QVERIFY(!ZaloClient::shouldContinueGapFill(500, 1000, 1, false));
+        QVERIFY(!ZaloClient::shouldContinueGapFill(1000, 1000, 1, false));
+        // No cache (fresh thread) or empty page: nothing to fill towards.
+        QVERIFY(!ZaloClient::shouldContinueGapFill(5000, 0, 1, false));
+        QVERIFY(!ZaloClient::shouldContinueGapFill(0, 1000, 1, false));
+        // Server says there is no more, or the page cap is reached.
+        QVERIFY(!ZaloClient::shouldContinueGapFill(5000, 1000, 1, true));
+        QVERIFY(!ZaloClient::shouldContinueGapFill(5000, 1000, 21, false));
+    }
+
+    void testFetchCursorRestoredFromOfflineMeta() {
+        ZaloClient client;
+        QVERIFY(client.offlineStore() != nullptr);
+        client.offlineStore()->bindOwner(QStringLiteral("u-cursor-owner"));
+        client.setMyUidForTesting(QStringLiteral("u-cursor-owner"));
+        client.offlineStore()->setMetaValue(QStringLiteral("last_action_id"), QStringLiteral("111"));
+        client.offlineStore()->setMetaValue(QStringLiteral("last_action_id_other"), QStringLiteral("222"));
+
+        client.restoreFetchCursor();
+
+        QVERIFY(client.apiClient() != nullptr);
+        QVERIFY(client.apiClient()->session() != nullptr);
+        QCOMPARE(client.apiClient()->session()->fetchCursor(), QStringLiteral("111"));
+        QCOMPARE(client.apiClient()->session()->fetchCursorOther(), QStringLiteral("222"));
+    }
+
     void testOfflineCacheTimelineAndOwner() {
         {
             ZaloOfflineStore store;

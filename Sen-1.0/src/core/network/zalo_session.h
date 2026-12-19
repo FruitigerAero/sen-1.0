@@ -70,6 +70,8 @@ public:
     void fetchLastMessages(const QStringList& threadIds, const QSet<QString>& groupIds, Callback cb);
     void fetchLastMessagesWithMap(const QJsonObject& map, Callback cb);
     void setFetchCursor(const QString& lastActionId, const QString& lastActionIdOther);
+    QString fetchCursor() const { return m_fetchCursor; }
+    QString fetchCursorOther() const { return m_fetchCursorOther; }
     void fetchLastSeen(const QStringList& groupIds, const QStringList& userIds, Callback cb);
     void fetchMessageById(const QString& threadId, const QString& msgId, Callback cb);
     void fetchCloudHistory(const QString& threadId, bool isMyCloud, const QString& beforeMsgId, int count,

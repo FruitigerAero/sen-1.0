@@ -840,6 +840,7 @@ void ZaloClient::onSessionLoggedIn() {
     loadArchivedChats();
     loadAutoDeleteSettings();
     m_profileRefreshTimer->start();
+    restoreFetchCursor();
     preloadRecentThreads();
     refreshPresence();
     refreshFriendRequests();

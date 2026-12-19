@@ -895,6 +895,21 @@ void ZaloClient::fetchInitialConversationHistory(const QString& id) {
     // a cold start shows messages from other people immediately, not just the
     // ones sent in this session.
     mergeCachedThread(id);
+    // Remember how new the cache is: if the first history page does not reach
+    // back to it, keep paging until the ranges overlap (see the gap-fill in
+    // fetchCloudHistoryPage) or messages received while Sen was closed stay
+    // missing between the fetched page and the cache.
+    m_gapFillPages.remove(id);
+    if (cacheUsable()) {
+        const auto cached = m_offlineStore->loadMessages(id, nullptr, 1);
+        if (!cached.isEmpty() && cached.first().ts > 0) {
+            m_gapFillTarget.insert(id, cached.first().ts);
+        } else {
+            m_gapFillTarget.remove(id);
+        }
+    } else {
+        m_gapFillTarget.remove(id);
+    }
     const bool isGroup = isGroupThread(id) || m_conversationModel->conversation(id).isGroup;
     const bool isMyCloud = (id == myCloudId());
     if (isGroup || isMyCloud) {
@@ -985,6 +1000,34 @@ void ZaloClient::fetchCloudHistoryPage(const QString& convId, bool isGroup, bool
             const bool stalledStop = !initialOpen && !hasMorePresent && after == before;
             if (exhaustedByMore || emptyStop || stalledStop) {
                 m_historyExhausted.insert(convId);
+            }
+
+            // Gap-fill: the first page holds only the newest messages. If it
+            // does not reach back to the newest cached message, everything in
+            // between (sent while Sen was closed) is still missing — fetch
+            // the next older page and repeat until the ranges overlap.
+            if (const auto gapIt = m_gapFillTarget.constFind(convId);
+                gapIt != m_gapFillTarget.constEnd()) {
+                const int pages = ++m_gapFillPages[convId];
+                qint64 oldestTs = 0;
+                QString oldestId;
+                for (const QJsonValue& v : msgs) {
+                    const QJsonObject m = v.toObject();
+                    const qint64 ts = m.value(QStringLiteral("ts")).toVariant().toLongLong();
+                    if (ts > 0 && (oldestTs == 0 || ts < oldestTs)) {
+                        oldestTs = ts;
+                        oldestId = idOf(m.value(QStringLiteral("msgId")));
+                        if (oldestId.isEmpty()) oldestId = idOf(m.value(QStringLiteral("cliMsgId")));
+                    }
+                }
+                if (!oldestId.isEmpty()
+                    && shouldContinueGapFill(oldestTs, gapIt.value(), pages,
+                                             m_historyExhausted.contains(convId))) {
+                    fetchCloudHistoryPage(convId, isGroup, isMyCloud, oldestId, true, false, false);
+                    return;
+                }
+                m_gapFillTarget.remove(convId);
+                m_gapFillPages.remove(convId);
             }
 
             const CloudPageState stAfter = m_cloudPageState.value(convId);
@@ -2139,6 +2182,19 @@ void ZaloClient::handleSyncControl(const QString& actType, const QString& act, c
     }
 }
 
+bool ZaloClient::shouldContinueGapFill(qint64 oldestFetchedTs, qint64 newestCachedTs, int pagesFetched,
+                                       bool exhausted) {
+    if (exhausted || newestCachedTs <= 0 || oldestFetchedTs <= 0) return false;
+    if (pagesFetched > 20) return false;
+    return oldestFetchedTs > newestCachedTs;
+}
+
+void ZaloClient::restoreFetchCursor() {
+    if (!cacheUsable() || !m_apiClient || !m_apiClient->session()) return;
+    m_apiClient->session()->setFetchCursor(m_offlineStore->metaValue(QStringLiteral("last_action_id")),
+                                           m_offlineStore->metaValue(QStringLiteral("last_action_id_other")));
+}
+
 void ZaloClient::preloadRecentThreads() {
     // Seed the request with the threads we know about.  An empty map makes
     // Zalo return only a snapshot, which misses messages sent while we were
@@ -2170,6 +2226,9 @@ void ZaloClient::preloadRecentThreads() {
             const QString other = obj.value(QStringLiteral("lastActionIdOther")).toString();
             if (!action.isEmpty()) m_offlineStore->setMetaValue(QStringLiteral("last_action_id"), action);
             if (!other.isEmpty()) m_offlineStore->setMetaValue(QStringLiteral("last_action_id_other"), other);
+            if ((!action.isEmpty() || !other.isEmpty()) && m_apiClient && m_apiClient->session()) {
+                m_apiClient->session()->setFetchCursor(action, other);
+            }
         }
         QJsonArray users = obj.value("msgs").toArray();
         for (const QJsonValue& v : obj.value("pageMsgs").toArray()) users.append(v);

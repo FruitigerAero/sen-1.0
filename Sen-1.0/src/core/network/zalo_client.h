@@ -391,6 +391,14 @@ public:
     Q_INVOKABLE void openConversationWithContact(const QString& id, const QString& name, const QString& avatarUrl);
     Call::ZCallEngine* callEngine() const { return m_callEngine; }
     Offline::ZaloOfflineStore* offlineStore() const { return m_offlineStore; }
+    // Feeds the persisted lastActionId replay cursor back into the session so
+    // the startup preload replays actions missed while Sen was closed
+    // instead of returning only a per-thread snapshot.
+    void restoreFetchCursor();
+    // True while an initial history fetch has not yet reached the newest
+    // cached message: another older page must be fetched to close the gap.
+    static bool shouldContinueGapFill(qint64 oldestFetchedTs, qint64 newestCachedTs, int pagesFetched,
+                                      bool exhausted);
     static constexpr int kCacheParseVersion = 7;
     ZaloApiClient* apiClient() const { return m_apiClient; }
 
@@ -1319,6 +1327,10 @@ private:
         bool initialized{false};
     };
     QHash<QString, CloudPageState> m_cloudPageState;
+    // Newest cached ts per thread at initial open, and how many follow-up
+    // pages gap-filling has already fetched for it.
+    QHash<QString, qint64> m_gapFillTarget;
+    QHash<QString, int> m_gapFillPages;
     void fetchInitialConversationHistory(const QString& id);
     void fetchCloudHistoryPage(const QString& convId, bool isGroup, bool isMyCloud, const QString& cursor,
                                bool useOld, bool initialOpen, bool allowOldFollowup);
