@@ -634,6 +634,8 @@ public:
         return deliveredCandidates(msgs, isGroup);
     }
     void setMyUidForTesting(const QString& uid) { m_myUid = uid; }
+    void captureGapFillBaselineForTesting() { captureGapFillBaseline(); }
+    void preloadRecentThreadsForTesting() { preloadRecentThreads(); }
     void setHiddenThreadsForTesting(const QSet<QString>& ids) { m_hiddenThreads = ids; m_conversationModel->setHiddenThreads(ids); }
     void setHiddenPinHashForTesting(const QString& hash) { m_hiddenPinHash = hash; emit hiddenPinChanged(); }
     void handleGroupControlForTesting(const QString& act, const QJsonObject& data) { handleGroupControl(act, data); }
@@ -1073,6 +1075,7 @@ private:
     void scheduleReconnectProbe(const QString& reason);
     void loadAccountData();
     void preloadRecentThreads();
+    void captureGapFillBaseline();
     void handleSyncControl(const QString& actType, const QString& act, const QJsonValue& data);
     void handleGroupControl(const QString& act, const QJsonObject& data);
     void markThreadReadOnly(const QString& id, const QString& reason, qint64 ts);
@@ -1332,8 +1335,9 @@ private:
         bool initialized{false};
     };
     QHash<QString, CloudPageState> m_cloudPageState;
-    // Newest cached ts per thread at initial open, and how many follow-up
-    // pages gap-filling has already fetched for it.
+    // Newest cached ts per thread captured before a startup/reconnect preload,
+    // and the target/pages used while gap-filling toward it when a thread opens.
+    QHash<QString, qint64> m_gapFillBaseline;
     QHash<QString, qint64> m_gapFillTarget;
     QHash<QString, int> m_gapFillPages;
     int m_gapFillFollowUpsTotal{0};

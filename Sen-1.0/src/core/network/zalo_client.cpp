@@ -830,6 +830,7 @@ void ZaloClient::onSessionLoggedIn() {
     m_calls->setLocalUser(m_myUid, m_userName, m_userAvatar);
     m_scheduler->setAccount(m_myUid);
     loadAccountData();
+    captureGapFillBaseline();
     loadLabels();
     loadAliases();
     loadUnreadMarks();

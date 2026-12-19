@@ -998,6 +998,18 @@ QVector<Models::MessageItem> ZaloOfflineStore::loadMessages(const QString& convI
     return list;
 }
 
+QHash<QString, qint64> ZaloOfflineStore::latestMessageTimestamps() const {
+    QHash<QString, qint64> out;
+    if (!m_db.isOpen()) return out;
+    QSqlQuery q(m_db);
+    if (!q.exec(QStringLiteral("SELECT conv_id, MAX(ts) FROM messages WHERE ts > 0 GROUP BY conv_id;"))) return out;
+    while (q.next()) {
+        const QString convId = q.value(0).toString();
+        if (!convId.isEmpty()) out.insert(convId, q.value(1).toLongLong());
+    }
+    return out;
+}
+
 QSet<QString> ZaloOfflineStore::existingMessageIds(const QStringList& ids) {
     QSet<QString> found;
     if (!m_db.isOpen()) return found;

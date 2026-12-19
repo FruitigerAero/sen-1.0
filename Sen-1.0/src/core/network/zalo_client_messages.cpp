@@ -895,18 +895,19 @@ void ZaloClient::fetchInitialConversationHistory(const QString& id) {
     // a cold start shows messages from other people immediately, not just the
     // ones sent in this session.
     mergeCachedThread(id);
-    // Remember how new the cache is: if the first history page does not reach
-    // back to it, keep paging until the ranges overlap (see the gap-fill in
-    // fetchCloudHistoryPage) or messages received while Sen was closed stay
-    // missing between the fetched page and the cache.
+    // Remember how new the cache was before the startup/reconnect sync began:
+    // if the first history page does not reach back to it, keep paging until
+    // the ranges overlap (see the gap-fill in fetchCloudHistoryPage) or
+    // messages received while Sen was closed stay missing between the fetched
+    // page and the cache.  Never use the post-preload snapshot as the target.
     m_gapFillPages.remove(id);
-    if (cacheUsable()) {
+    qint64 gapTarget = m_gapFillBaseline.value(id, 0);
+    if (gapTarget <= 0 && !m_gapFillBaseline.contains(id) && cacheUsable()) {
         const auto cached = m_offlineStore->loadMessages(id, nullptr, 1);
-        if (!cached.isEmpty() && cached.first().ts > 0) {
-            m_gapFillTarget.insert(id, cached.first().ts);
-        } else {
-            m_gapFillTarget.remove(id);
-        }
+        if (!cached.isEmpty() && cached.first().ts > 0) gapTarget = cached.first().ts;
+    }
+    if (gapTarget > 0) {
+        m_gapFillTarget.insert(id, gapTarget);
     } else {
         m_gapFillTarget.remove(id);
     }
@@ -1023,12 +1024,13 @@ void ZaloClient::fetchCloudHistoryPage(const QString& convId, bool isGroup, bool
                 if (!oldestId.isEmpty()
                     && shouldContinueGapFill(oldestTs, gapIt.value(), pages, m_gapFillFollowUpsTotal,
                                              m_historyExhausted.contains(convId))) {
+                    const bool gapUseOld = m_cloudPageState.value(convId).useOld;
                     ++m_gapFillFollowUpsTotal;
                     QTimer::singleShot(kGapFillDelayMs, this,
-                                       [this, convId, isGroup, isMyCloud, oldestId]() {
+                                       [this, convId, isGroup, isMyCloud, oldestId, gapUseOld]() {
                                            if (m_gapFillTarget.contains(convId)) {
                                                fetchCloudHistoryPage(convId, isGroup, isMyCloud, oldestId,
-                                                                     true, false, false);
+                                                                     gapUseOld, false, false);
                                            }
                                        });
                     return;
@@ -1747,6 +1749,10 @@ void ZaloClient::loadUnreadMarks() {
 
 void ZaloClient::resyncAfterReconnect() {
     if (!m_isLoggedIn) return;
+    // On a true reconnect refresh what we already had before the preload adds
+    // the newest snapshot; the initial socket connect after login keeps the
+    // baseline captured there (preload may already have added the snapshot).
+    if (m_realtimeWasUp) captureGapFillBaseline();
     loadAccountData();
     loadAliases();
     loadLabels();
@@ -2202,6 +2208,12 @@ void ZaloClient::restoreFetchCursor() {
     if (!cacheUsable() || !m_apiClient || !m_apiClient->session()) return;
     m_apiClient->session()->setFetchCursor(m_offlineStore->metaValue(QStringLiteral("last_action_id")),
                                            m_offlineStore->metaValue(QStringLiteral("last_action_id_other")));
+}
+
+void ZaloClient::captureGapFillBaseline() {
+    m_gapFillBaseline.clear();
+    if (!cacheUsable()) return;
+    m_gapFillBaseline = m_offlineStore->latestMessageTimestamps();
 }
 
 void ZaloClient::preloadRecentThreads() {

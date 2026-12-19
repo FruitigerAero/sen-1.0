@@ -85,6 +85,7 @@ public:
     QVector<Models::MessageItem> loadMessages(const QString& convId, QHash<QString, QJsonObject>* raws = nullptr,
                                               int limit = 2000, qint64 beforeTs = 0,
                                               qint64 beforeRowid = std::numeric_limits<qint64>::max());
+    QHash<QString, qint64> latestMessageTimestamps() const;
     QJsonObject rawMessage(const QString& msgId) const;
 
     struct SearchHit {

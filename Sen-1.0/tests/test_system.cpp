@@ -8448,6 +8448,251 @@ private slots:
         QVERIFY(client.historyExhausted());
     }
 
+    void testStartupSnapshotDoesNotHideMissedGap() {
+        const QString owner = QStringLiteral("u-gap-owner");
+        const QString conv = QStringLiteral("g-gap");
+        const qint64 base = 1730000000000LL;
+        const auto tsOf = [base](int n) { return QString::number(base + n); };
+
+        // Before Sen closed, only message 0 was cached.
+        {
+            ZaloOfflineStore store;
+            store.bindOwner(owner);
+            store.clearCache();
+            store.bindOwner(owner);
+            Sen::Core::Models::ConversationItem c;
+            c.id = conv;
+            c.name = QStringLiteral("Gap Group");
+            c.isGroup = true;
+            c.lastTs = base;
+            QVERIFY(store.saveConversation(c));
+            Sen::Core::Models::MessageItem old;
+            old.id = QStringLiteral("0");
+            old.cliMsgId = QStringLiteral("0");
+            old.senderId = QStringLiteral("u-peer");
+            old.senderName = QStringLiteral("Peer");
+            old.text = QStringLiteral("old cached");
+            old.messageType = QStringLiteral("text");
+            old.ts = base;
+            QJsonObject raw{{"msgId", "0"}, {"cliMsgId", "0"}, {"uidFrom", "u-peer"}, {"idTo", conv},
+                            {"msgType", "webchat"}, {"content", "old cached"}, {"ts", tsOf(0)}};
+            QVERIFY(store.saveMessage(conv, old, raw, true));
+        }
+
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+        QStringList cmPaths;
+        QStringList oldCursors;
+        int oldCalls = 0;
+        const QString keyB64 = QString::fromLatin1(QByteArray(32, 'G').toBase64());
+        const auto makeMsg = [&](int n) {
+            return QJsonObject{{"msgId", QString::number(n)},
+                               {"cliMsgId", QString::number(n)},
+                               {"uidFrom", "u-peer"},
+                               {"idTo", conv},
+                               {"msgType", "webchat"},
+                               {"content", QStringLiteral("message %1").arg(n)},
+                               {"ts", tsOf(n)}};
+        };
+
+        connect(&server, &QTcpServer::newConnection, this, [&]() {
+            while (QTcpSocket* sock = server.nextPendingConnection()) {
+                connect(sock, &QTcpSocket::readyRead, sock, [&, sock]() {
+                    const QByteArray raw = sock->readAll();
+                    const int sp1 = raw.indexOf(' ');
+                    const int sp2 = raw.indexOf(' ', sp1 + 1);
+                    const QUrl url(QString::fromUtf8(raw.mid(sp1 + 1, sp2 - sp1 - 1)));
+                    const QString path = url.path();
+                    if (path.startsWith(QLatin1String("/api/cm/"))) cmPaths.append(path);
+                    QJsonObject dataObj;
+                    if (path.contains(QLatin1String("get-last-msgs"))) {
+                        // Startup preload snapshot: only the newest message.
+                        dataObj = QJsonObject{{"groupMsgs", QJsonArray{makeMsg(100)}},
+                                              {"msgs", QJsonArray()},
+                                              {"hasMore", 0},
+                                              {"lastActionId", "cursor-after-preload"}};
+                    } else if (path == QLatin1String("/api/cm/getrecentv2")) {
+                        QJsonArray page;
+                        for (int n = 51; n <= 100; ++n) page.append(makeMsg(n));
+                        dataObj = QJsonObject{{"groupMsgs", page}, {"hasMore", 1}, {"isOld", 1},
+                                              {"lastMsgId", "51"}};
+                    } else if (path == QLatin1String("/api/cm/getoldv2")) {
+                        ++oldCalls;
+                        const QUrlQuery q(url.query(QUrl::FullyDecoded));
+                        const QString enc = QUrl::fromPercentEncoding(
+                            q.queryItemValue(QStringLiteral("params"), QUrl::FullyEncoded).toUtf8());
+                        bool decOk = false;
+                        const QByteArray dec = Sen::Core::Network::ZaloCrypto::decodeAES(keyB64, enc, &decOk);
+                        if (decOk) {
+                            oldCursors.append(QJsonDocument::fromJson(dec).object()
+                                                  .value("globalMsgId").toVariant().toString());
+                        }
+                        QJsonArray page;
+                        for (int n = 1; n <= 50; ++n) page.append(makeMsg(n));
+                        dataObj = QJsonObject{{"groupMsgs", page}, {"hasMore", 0}, {"isOld", 1},
+                                              {"lastMsgId", "1"}};
+                    }
+                    const QByteArray body = QJsonDocument(QJsonObject{{"error_code", 0}, {"data", dataObj}})
+                                                .toJson(QJsonDocument::Compact);
+                    sock->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "
+                                + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body);
+                    sock->disconnectFromHost();
+                });
+                connect(sock, &QTcpSocket::disconnected, sock, &QObject::deleteLater);
+            }
+        });
+
+        ZaloClient client;
+        client.setMyUidForTesting(owner);
+        QVERIFY(client.openOfflineCacheForTesting(owner));
+        client.setGroupForTesting(conv, QStringLiteral("Gap Group"), {});
+        const QString baseUrl = QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort());
+        client.apiClient()->session()->setLoginInfoForTesting(QJsonObject{
+            {"uid", owner},
+            {"zpw_enk", keyB64},
+            {"zpw_service_map_v3", QJsonObject{{"group_cloud_message", QJsonArray{baseUrl}},
+                                               {"conversation", QJsonArray{baseUrl}},
+                                               {"group", QJsonArray{baseUrl}},
+                                               {"profile", QJsonArray{baseUrl}}}}
+        });
+        client.setLoggedInForTesting(true);
+
+        // Startup preload gets only the newest snapshot (100) and stores it
+        // before the thread is opened.  Messages 1..50 were missed while Sen
+        // was closed and must still be gap-filled when the thread opens.
+        client.captureGapFillBaselineForTesting();
+        client.preloadRecentThreadsForTesting();
+        QTRY_VERIFY_WITH_TIMEOUT(([&]() {
+            const auto cached = client.offlineStore()->loadMessages(conv, nullptr, 1);
+            return !cached.isEmpty() && cached.first().id == QLatin1String("100");
+        }()), 3000);
+
+        client.selectConversation(conv, QStringLiteral("Gap Group"), {});
+        QTRY_VERIFY_WITH_TIMEOUT(!client.isLoadingHistory(), 4000);
+        QCOMPARE(cmPaths, (QStringList{QStringLiteral("/api/cm/getrecentv2"),
+                                       QStringLiteral("/api/cm/getoldv2")}));
+        QCOMPARE(oldCalls, 1);
+        QCOMPARE(oldCursors.value(0), QStringLiteral("51"));
+        QVERIFY2(!client.messageModel()->message(conv, QStringLiteral("1")).id.isEmpty(),
+                 "missed message 1 never got merged");
+    }
+
+    void testGapFillHonorsRecentStorageFlag() {
+        const QString owner = QStringLiteral("u-gap-recent-owner");
+        const QString conv = QStringLiteral("g-gap-recent");
+        const qint64 base = 1730000001000LL;
+        const auto tsOf = [base](int n) { return QString::number(base + n); };
+
+        {
+            ZaloOfflineStore store;
+            store.bindOwner(owner);
+            store.clearCache();
+            store.bindOwner(owner);
+            Sen::Core::Models::ConversationItem c;
+            c.id = conv;
+            c.name = QStringLiteral("Recent Gap");
+            c.isGroup = true;
+            c.lastTs = base;
+            QVERIFY(store.saveConversation(c));
+            Sen::Core::Models::MessageItem old;
+            old.id = QStringLiteral("0");
+            old.cliMsgId = QStringLiteral("0");
+            old.senderId = QStringLiteral("u-peer");
+            old.senderName = QStringLiteral("Peer");
+            old.text = QStringLiteral("old cached");
+            old.messageType = QStringLiteral("text");
+            old.ts = base;
+            QJsonObject raw{{"msgId", "0"}, {"cliMsgId", "0"}, {"uidFrom", "u-peer"}, {"idTo", conv},
+                            {"msgType", "webchat"}, {"content", "old cached"}, {"ts", tsOf(0)}};
+            QVERIFY(store.saveMessage(conv, old, raw, true));
+        }
+
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+        int recentCalls = 0;
+        int oldCalls = 0;
+        QStringList recentCursors;
+        const QString keyB64 = QString::fromLatin1(QByteArray(32, 'R').toBase64());
+        const auto makeMsg = [&](int n) {
+            return QJsonObject{{"msgId", QString::number(n)},
+                               {"cliMsgId", QString::number(n)},
+                               {"uidFrom", "u-peer"},
+                               {"idTo", conv},
+                               {"msgType", "webchat"},
+                               {"content", QStringLiteral("message %1").arg(n)},
+                               {"ts", tsOf(n)}};
+        };
+        const auto cursorOf = [&](const QUrl& url) {
+            const QUrlQuery q(url.query(QUrl::FullyDecoded));
+            const QString enc = QUrl::fromPercentEncoding(
+                q.queryItemValue(QStringLiteral("params"), QUrl::FullyEncoded).toUtf8());
+            bool decOk = false;
+            const QByteArray dec = Sen::Core::Network::ZaloCrypto::decodeAES(keyB64, enc, &decOk);
+            return decOk ? QJsonDocument::fromJson(dec).object()
+                               .value("globalMsgId").toVariant().toString()
+                         : QString();
+        };
+
+        connect(&server, &QTcpServer::newConnection, this, [&]() {
+            while (QTcpSocket* sock = server.nextPendingConnection()) {
+                connect(sock, &QTcpSocket::readyRead, sock, [&, sock]() {
+                    const QByteArray raw = sock->readAll();
+                    const int sp1 = raw.indexOf(' ');
+                    const int sp2 = raw.indexOf(' ', sp1 + 1);
+                    const QUrl url(QString::fromUtf8(raw.mid(sp1 + 1, sp2 - sp1 - 1)));
+                    const QString path = url.path();
+                    QJsonObject dataObj;
+                    if (path == QLatin1String("/api/cm/getrecentv2")) {
+                        ++recentCalls;
+                        recentCursors.append(cursorOf(url));
+                        QJsonArray page;
+                        if (recentCalls == 1) {
+                            for (int n = 51; n <= 100; ++n) page.append(makeMsg(n));
+                            dataObj = QJsonObject{{"groupMsgs", page}, {"hasMore", 1}, {"isOld", 0},
+                                                  {"lastMsgId", "51"}};
+                        } else {
+                            for (int n = 1; n <= 50; ++n) page.append(makeMsg(n));
+                            dataObj = QJsonObject{{"groupMsgs", page}, {"hasMore", 0}, {"isOld", 0},
+                                                  {"lastMsgId", "1"}};
+                        }
+                    } else if (path == QLatin1String("/api/cm/getoldv2")) {
+                        ++oldCalls;
+                    }
+                    const QByteArray body = QJsonDocument(QJsonObject{{"error_code", 0}, {"data", dataObj}})
+                                                .toJson(QJsonDocument::Compact);
+                    sock->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "
+                                + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body);
+                    sock->disconnectFromHost();
+                });
+                connect(sock, &QTcpSocket::disconnected, sock, &QObject::deleteLater);
+            }
+        });
+
+        ZaloClient client;
+        client.setMyUidForTesting(owner);
+        QVERIFY(client.openOfflineCacheForTesting(owner));
+        client.setGroupForTesting(conv, QStringLiteral("Recent Gap"), {});
+        const QString baseUrl = QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort());
+        client.apiClient()->session()->setLoginInfoForTesting(QJsonObject{
+            {"uid", owner},
+            {"zpw_enk", keyB64},
+            {"zpw_service_map_v3", QJsonObject{{"group_cloud_message", QJsonArray{baseUrl}},
+                                               {"conversation", QJsonArray{baseUrl}},
+                                               {"group", QJsonArray{baseUrl}},
+                                               {"profile", QJsonArray{baseUrl}}}}
+        });
+        client.setLoggedInForTesting(true);
+        client.captureGapFillBaselineForTesting();
+
+        client.selectConversation(conv, QStringLiteral("Recent Gap"), {});
+        QTRY_VERIFY_WITH_TIMEOUT(!client.isLoadingHistory(), 4000);
+        QCOMPARE(recentCalls, 2);
+        QCOMPARE(oldCalls, 0);
+        QCOMPARE(recentCursors.value(1), QStringLiteral("51"));
+        QVERIFY2(!client.messageModel()->message(conv, QStringLiteral("1")).id.isEmpty(),
+                 "missed message 1 never got merged from recent storage");
+    }
+
     void testCloudHistoryFallbackAndExhaustedErrorCode() {
         QTcpServer server;
         QVERIFY(server.listen(QHostAddress::LocalHost, 0));
