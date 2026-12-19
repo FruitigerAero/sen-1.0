@@ -397,8 +397,13 @@ public:
     void restoreFetchCursor();
     // True while an initial history fetch has not yet reached the newest
     // cached message: another older page must be fetched to close the gap.
+    // Bounded per chat (follow-up pages) and per startup (all chats), and
+    // follow-up requests are spaced by kGapFillDelayMs.
+    static constexpr int kGapFillMaxPagesPerChat = 20;
+    static constexpr int kGapFillMaxPagesPerStartup = 100;
+    static constexpr int kGapFillDelayMs = 300;
     static bool shouldContinueGapFill(qint64 oldestFetchedTs, qint64 newestCachedTs, int pagesFetched,
-                                      bool exhausted);
+                                      int startupFollowUps, bool exhausted);
     static constexpr int kCacheParseVersion = 7;
     ZaloApiClient* apiClient() const { return m_apiClient; }
 
@@ -1331,6 +1336,7 @@ private:
     // pages gap-filling has already fetched for it.
     QHash<QString, qint64> m_gapFillTarget;
     QHash<QString, int> m_gapFillPages;
+    int m_gapFillFollowUpsTotal{0};
     void fetchInitialConversationHistory(const QString& id);
     void fetchCloudHistoryPage(const QString& convId, bool isGroup, bool isMyCloud, const QString& cursor,
                                bool useOld, bool initialOpen, bool allowOldFollowup);

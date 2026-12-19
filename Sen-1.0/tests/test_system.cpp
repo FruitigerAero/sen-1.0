@@ -1775,17 +1775,20 @@ private slots:
 
     void testGapFillContinuationDecision() {
         // Fetched page ends after the cache begins: keep paging.
-        QVERIFY(ZaloClient::shouldContinueGapFill(5000, 1000, 1, false));
-        QVERIFY(ZaloClient::shouldContinueGapFill(5000, 1000, 20, false));
+        QVERIFY(ZaloClient::shouldContinueGapFill(5000, 1000, 1, 0, false));
+        QVERIFY(ZaloClient::shouldContinueGapFill(5000, 1000, 20, 0, false));
+        QVERIFY(ZaloClient::shouldContinueGapFill(5000, 1000, 1, 99, false));
         // Fetched page overlaps the cache: ranges are contiguous, stop.
-        QVERIFY(!ZaloClient::shouldContinueGapFill(500, 1000, 1, false));
-        QVERIFY(!ZaloClient::shouldContinueGapFill(1000, 1000, 1, false));
+        QVERIFY(!ZaloClient::shouldContinueGapFill(500, 1000, 1, 0, false));
+        QVERIFY(!ZaloClient::shouldContinueGapFill(1000, 1000, 1, 0, false));
         // No cache (fresh thread) or empty page: nothing to fill towards.
-        QVERIFY(!ZaloClient::shouldContinueGapFill(5000, 0, 1, false));
-        QVERIFY(!ZaloClient::shouldContinueGapFill(0, 1000, 1, false));
-        // Server says there is no more, or the page cap is reached.
-        QVERIFY(!ZaloClient::shouldContinueGapFill(5000, 1000, 1, true));
-        QVERIFY(!ZaloClient::shouldContinueGapFill(5000, 1000, 21, false));
+        QVERIFY(!ZaloClient::shouldContinueGapFill(5000, 0, 1, 0, false));
+        QVERIFY(!ZaloClient::shouldContinueGapFill(0, 1000, 1, 0, false));
+        // Server says there is no more, or a cap is reached: per-chat page
+        // 21, or the 100th startup follow-up already issued.
+        QVERIFY(!ZaloClient::shouldContinueGapFill(5000, 1000, 1, 0, true));
+        QVERIFY(!ZaloClient::shouldContinueGapFill(5000, 1000, 21, 0, false));
+        QVERIFY(!ZaloClient::shouldContinueGapFill(5000, 1000, 1, 100, false));
     }
 
     void testFetchCursorRestoredFromOfflineMeta() {

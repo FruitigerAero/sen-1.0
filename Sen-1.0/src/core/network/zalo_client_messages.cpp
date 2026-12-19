@@ -1021,9 +1021,16 @@ void ZaloClient::fetchCloudHistoryPage(const QString& convId, bool isGroup, bool
                     }
                 }
                 if (!oldestId.isEmpty()
-                    && shouldContinueGapFill(oldestTs, gapIt.value(), pages,
+                    && shouldContinueGapFill(oldestTs, gapIt.value(), pages, m_gapFillFollowUpsTotal,
                                              m_historyExhausted.contains(convId))) {
-                    fetchCloudHistoryPage(convId, isGroup, isMyCloud, oldestId, true, false, false);
+                    ++m_gapFillFollowUpsTotal;
+                    QTimer::singleShot(kGapFillDelayMs, this,
+                                       [this, convId, isGroup, isMyCloud, oldestId]() {
+                                           if (m_gapFillTarget.contains(convId)) {
+                                               fetchCloudHistoryPage(convId, isGroup, isMyCloud, oldestId,
+                                                                     true, false, false);
+                                           }
+                                       });
                     return;
                 }
                 m_gapFillTarget.remove(convId);
@@ -2183,13 +2190,15 @@ void ZaloClient::handleSyncControl(const QString& actType, const QString& act, c
 }
 
 bool ZaloClient::shouldContinueGapFill(qint64 oldestFetchedTs, qint64 newestCachedTs, int pagesFetched,
-                                       bool exhausted) {
+                                       int startupFollowUps, bool exhausted) {
     if (exhausted || newestCachedTs <= 0 || oldestFetchedTs <= 0) return false;
-    if (pagesFetched > 20) return false;
+    if (pagesFetched > kGapFillMaxPagesPerChat) return false;
+    if (startupFollowUps >= kGapFillMaxPagesPerStartup) return false;
     return oldestFetchedTs > newestCachedTs;
 }
 
 void ZaloClient::restoreFetchCursor() {
+    m_gapFillFollowUpsTotal = 0;
     if (!cacheUsable() || !m_apiClient || !m_apiClient->session()) return;
     m_apiClient->session()->setFetchCursor(m_offlineStore->metaValue(QStringLiteral("last_action_id")),
                                            m_offlineStore->metaValue(QStringLiteral("last_action_id_other")));
