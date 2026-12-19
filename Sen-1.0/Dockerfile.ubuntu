@@ -78,7 +78,7 @@ RUN pip3 install --break-system-packages --no-cache-dir aqtinstall==3.3.0 \
     && pip3 uninstall -y --break-system-packages aqtinstall || true
 
 RUN curl -fsSL https://ffmpeg.org/releases/ffmpeg-7.1.5.tar.xz -o /tmp/ffmpeg.tar.xz \
-    && echo "597acc9d2c575bf43f59825f0466a93f069f94140bb85a0e3abda66d1ad2f3f1  /tmp/ffmpeg.tar.xz" | sha256sum -c - \
+    && echo "de668509caf9e35e3cd162473441fdb29538c6d96ed080292b3cf9e6fc5d558f  /tmp/ffmpeg.tar.xz" | sha256sum -c - \
     && mkdir -p /tmp/ff-src && tar -xf /tmp/ffmpeg.tar.xz -C /tmp/ff-src --strip-components=1 \
     && cd /tmp/ff-src \
     && ./configure --prefix=/tmp/ff-out \

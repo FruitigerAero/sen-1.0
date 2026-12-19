@@ -1,5 +1,5 @@
 # re-register
-# AppImage build (x86_64 + aarch64), workflow_dispatch only.
+# AppImage build (x86_64), workflow_dispatch only.
 #
 # IMPORTANT: run base-images.yml first. The container image used below
 # (ghcr.io/<owner>/zalos-ubuntu:24.04 — Ubuntu 24.04, Qt 6.8.3 at /opt/qt6,
@@ -30,8 +30,6 @@ jobs:
         include:
           - arch: x86_64
             runner: ubuntu-24.04
-          - arch: aarch64
-            runner: ubuntu-24.04-arm64
     container:
       # GHCR repository names must be lowercase; github.repository_owner is
       # lowercase for this project (base-images.yml lowercases it the same way).
