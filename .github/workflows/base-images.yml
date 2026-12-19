@@ -1,3 +1,4 @@
+# re-register
 name: Base images (multiarch → GHCR)
 
 on:

@@ -1,3 +1,4 @@
+# re-register
 name: Sen CD Pipeline
 
 # workflow_dispatch only for now: a tag push must not start this pipeline.

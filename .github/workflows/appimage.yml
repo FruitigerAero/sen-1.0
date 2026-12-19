@@ -1,3 +1,4 @@
+# re-register
 # AppImage build (x86_64 + aarch64), workflow_dispatch only.
 #
 # IMPORTANT: run base-images.yml first. The container image used below
