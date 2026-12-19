@@ -47,6 +47,7 @@
 #include "core/network/zalo_client.h"
 #include "core/network/zalo_crypto.h"
 #include "core/platform/theme_manager.h"
+#include "core/platform/app_icon.h"
 #include "core/platform/system_tray.h"
 #include "core/platform/wheel_boost.h"
 #include "core/platform/middle_autoscroll.h"
@@ -125,6 +126,27 @@ private slots:
         QString baseDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
         QFile::remove(QDir(baseDir).filePath("offline.db"));
         QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
+    }
+
+    void testAppIconFollowsThemeAccent() {
+        const QImage blue = AppIcon::render(QColor("#0068FF"), 64);
+        const QImage red = AppIcon::render(QColor("#D93025"), 64);
+        QVERIFY(!blue.isNull());
+        QVERIFY(!red.isNull());
+        QCOMPARE(blue.size(), QSize(64, 64));
+        QVERIFY(blue != red);
+        int bluePixels = 0;
+        int redPixels = 0;
+        for (int y = 0; y < 64; ++y) {
+            for (int x = 0; x < 64; ++x) {
+                const QColor b = blue.pixelColor(x, y);
+                if (b.alpha() == 255 && b.blue() > b.red() + 20) ++bluePixels;
+                const QColor r = red.pixelColor(x, y);
+                if (r.alpha() == 255 && r.red() > r.blue() + 20) ++redPixels;
+            }
+        }
+        QVERIFY(bluePixels > 500);
+        QVERIFY(redPixels > 500);
     }
 
     void testMessageSearchFtsAndRawCodec() {
