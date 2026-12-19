@@ -34,7 +34,7 @@ jobs:
       # GHCR repository names must be lowercase; github.repository_owner is
       # lowercase for this project (base-images.yml lowercases it the same way).
       # Keep this in step with base-images.yml's image=ghcr.io/<lowercased-owner>/… tag.
-      image: ghcr.io/${{ github.repository_owner }}/zalos-ubuntu:24.04
+      image: ghcr.io/fruitigeraero/zalos-ubuntu:24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
