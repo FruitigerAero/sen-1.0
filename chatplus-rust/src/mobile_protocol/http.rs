@@ -178,10 +178,12 @@ impl HttpClient {
         for (name, value) in headers {
             req = req.header(*name, *value);
         }
-        let response = req.send(body).map_err(|e| format!("POST {url}: {e}"))?;
+        let mut response = req.send(body).map_err(|e| format!("POST {url}: {e}"))?;
         let status = response.status().as_u16();
         let bytes = response
-            .into_body()
+            .body_mut()
+            .with_config()
+            .limit(10 * 1024 * 1024)
             .read_to_vec()
             .map_err(|e| format!("POST {url} body: {e}"))?;
         Ok((status, bytes))
@@ -197,10 +199,12 @@ impl HttpClient {
         for (name, value) in headers {
             req = req.header(*name, *value);
         }
-        let response = req.call().map_err(|e| format!("GET {url}: {e}"))?;
+        let mut response = req.call().map_err(|e| format!("GET {url}: {e}"))?;
         let status = response.status().as_u16();
         let bytes = response
-            .into_body()
+            .body_mut()
+            .with_config()
+            .limit(10 * 1024 * 1024)
             .read_to_vec()
             .map_err(|e| format!("GET {url} body: {e}"))?;
         Ok((status, bytes))

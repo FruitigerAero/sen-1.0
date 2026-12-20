@@ -207,7 +207,12 @@ impl Client {
             req.call().map_err(|e| e.to_string())?
         };
         let status = resp.status().as_u16();
-        let text = resp.body_mut().read_to_string().unwrap_or_default();
+        let text = resp
+            .body_mut()
+            .with_config()
+            .limit(10 * 1024 * 1024)
+            .read_to_string()
+            .map_err(|e| e.to_string())?;
         let hdrs = resp.headers().clone();
         self.store_set_cookies(&hdrs, url);
         Ok((status, text, hdrs))

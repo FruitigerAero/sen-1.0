@@ -225,7 +225,7 @@ pub fn fetch_captcha_challenge(
     for (name, value) in &headers {
         greq = greq.header(*name, *value);
     }
-    let gresp = greq.call().map_err(|e| format!("captcha gen request: {e}"))?;
+    let mut gresp = greq.call().map_err(|e| format!("captcha gen request: {e}"))?;
     let set_cookie = gresp
         .headers()
         .get("set-cookie")
@@ -234,7 +234,9 @@ pub fn fetch_captcha_challenge(
         .unwrap_or("")
         .to_string();
     let gen_bytes = gresp
-        .into_body()
+        .body_mut()
+        .with_config()
+        .limit(10 * 1024 * 1024)
         .read_to_vec()
         .map_err(|e| format!("captcha gen body: {e}"))?;
     let gen: Value = serde_json::from_slice(&gen_bytes)

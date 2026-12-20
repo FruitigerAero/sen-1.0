@@ -917,8 +917,6 @@ public:
     Q_INVOKABLE QVariantMap getDiskUsage(const QString& path = QString());
     Q_INVOKABLE QVariantMap getDirectorySize(const QString& path);
     Q_INVOKABLE void getDirectorySizeAsync(const QString& path);
-    Q_INVOKABLE bool generateThumbnail(const QString& inputPath, const QString& outputPath, int width = 256, int height = 256);
-    Q_INVOKABLE bool extractVideoThumbnail(const QString& videoPath, const QString& outputPath);
     Q_INVOKABLE void syncOfflineData();
 
     Q_INVOKABLE QVariantMap parseBinNetPayload(const QByteArray& payload);

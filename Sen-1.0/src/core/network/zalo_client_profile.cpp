@@ -1604,10 +1604,14 @@ void ZaloClient::installAvailableUpdate() {
     QString downloadDir = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
     if (downloadDir.isEmpty()) downloadDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
     QDir().mkpath(downloadDir);
+    QString cacheDir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    if (cacheDir.isEmpty()) cacheDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
+    QDir().mkpath(cacheDir);
     const QFileInfo assetInfo(m_updateAssetName);
-    const QString tempTemplate = downloadDir + QLatin1Char('/') + assetInfo.completeBaseName()
-        + QStringLiteral(".XXXXXX")
-        + (assetInfo.suffix().isEmpty() ? QString() : QLatin1Char('.') + assetInfo.suffix());
+    const QString assetFileName = assetInfo.fileName();
+    const QString tempTemplate = cacheDir + QLatin1Char('/') + assetInfo.completeBaseName()
+        + (assetInfo.suffix().isEmpty() ? QString() : QLatin1Char('.') + assetInfo.suffix())
+        + QStringLiteral(".XXXXXX");
 
     m_updatingApp = true;
     m_updateInstalledRestartRequired = false;
@@ -1661,7 +1665,7 @@ void ZaloClient::installAvailableUpdate() {
             emit guard->updateCheckChanged();
         }
     });
-    connect(reply, &QNetworkReply::finished, this, [guard, nam, reply, outFile, writeFailed, received, destPath, kind, appImageTarget]() {
+    connect(reply, &QNetworkReply::finished, this, [guard, nam, reply, outFile, writeFailed, received, destPath, downloadDir, assetFileName, kind, appImageTarget]() {
         const QByteArray tail = reply->readAll();
         if (!tail.isEmpty() && !*writeFailed) {
             *received += tail.size();
@@ -1694,30 +1698,30 @@ void ZaloClient::installAvailableUpdate() {
         guard->m_updatePartialPath.clear();
         outFile->deleteLater();
 
-        auto applyPackage = [guard, destPath, kind, appImageTarget](const QString& expectedHash) {
+        auto applyPackage = [guard, kind, appImageTarget](const QString& pkgPath, const QString& expectedHash) {
             if (!guard) return;
             if (kind == Platform::PackageKind::AppImage) {
                 const QFileInfo targetInfo(appImageTarget);
                 if (!targetInfo.dir().exists() || !QFileInfo(targetInfo.dir().absolutePath()).isWritable()) {
                     guard->m_updatingApp = false;
-                    guard->m_updateSavedPath = destPath;
+                    guard->m_updateSavedPath = pkgPath;
                     guard->m_updateState = UpdateCheckState::SavedToDownloads;
                     emit guard->updateCheckChanged();
-                    Fs::FileUtils::openLocalPath(QFileInfo(destPath).absolutePath());
+                    Fs::FileUtils::openLocalPath(QFileInfo(pkgPath).absolutePath());
                     return;
                 }
                 guard->m_updateState = UpdateCheckState::Installing;
                 emit guard->updateCheckChanged();
-                QThreadPool::globalInstance()->start([guard, appImageTarget, destPath, expectedHash]() {
+                QThreadPool::globalInstance()->start([guard, appImageTarget, pkgPath, expectedHash]() {
                     QString replaceErr;
-                    const bool replaced = Platform::replaceAppImageFile(appImageTarget, destPath, expectedHash, &replaceErr);
-                    if (replaced) QFile::remove(destPath);
+                    const bool replaced = Platform::replaceAppImageFile(appImageTarget, pkgPath, expectedHash, &replaceErr);
+                    if (replaced) QFile::remove(pkgPath);
                     if (!guard) return;
-                    QMetaObject::invokeMethod(guard, [guard, replaced, destPath]() {
+                    QMetaObject::invokeMethod(guard, [guard, replaced, pkgPath]() {
                         if (!guard) return;
                         guard->m_updatingApp = false;
                         if (!replaced) {
-                            QFile::remove(destPath);
+                            QFile::remove(pkgPath);
                             guard->m_updateState = UpdateCheckState::InstallFailed;
                         } else {
                             guard->m_updateInstalledRestartRequired = true;
@@ -1734,7 +1738,7 @@ void ZaloClient::installAvailableUpdate() {
 
             const QString pkexec = QStandardPaths::findExecutable(QStringLiteral("pkexec"));
             if (pkexec.isEmpty()) {
-                QFile::remove(destPath);
+                QFile::remove(pkgPath);
                 guard->m_updatingApp = false;
                 guard->m_updateState = UpdateCheckState::InstallFailed;
                 emit guard->updateCheckChanged();
@@ -1751,19 +1755,19 @@ void ZaloClient::installAvailableUpdate() {
                 + (kind == Platform::PackageKind::Deb ? QStringLiteral("apt-get install -y \"$dir/$name\"")
                                                       : QStringLiteral("dnf install -y \"$dir/$name\""));
             const QStringList args{ QStringLiteral("/bin/sh"), QStringLiteral("-c"), script,
-                                    QStringLiteral("sen-update"), destPath, expectedHash };
+                                    QStringLiteral("sen-update"), pkgPath, expectedHash };
 
             auto* proc = new QProcess(guard);
-            connect(proc, &QProcess::finished, guard, [guard, proc, destPath](int exitCode, QProcess::ExitStatus status) {
+            connect(proc, &QProcess::finished, guard, [guard, proc, pkgPath](int exitCode, QProcess::ExitStatus status) {
                 proc->deleteLater();
                 if (!guard) return;
                 guard->m_updatingApp = false;
                 if (status == QProcess::NormalExit && exitCode == 0) {
-                    QFile::remove(destPath);
+                    QFile::remove(pkgPath);
                     guard->m_updateInstalledRestartRequired = true;
                     guard->m_updateState = UpdateCheckState::InstalledRestartRequired;
                 } else {
-                    QFile::remove(destPath);
+                    QFile::remove(pkgPath);
                     guard->m_updateState = UpdateCheckState::InstallFailed;
                 }
                 emit guard->updateCheckChanged();
@@ -1786,7 +1790,7 @@ void ZaloClient::installAvailableUpdate() {
         sumReq.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
         sumReq.setRawHeader("User-Agent", QByteArray("Sen/") + guard->appVersion().toUtf8());
         QNetworkReply* sumReply = nam->get(sumReq);
-        connect(sumReply, &QNetworkReply::finished, guard, [guard, sumReply, destPath, applyPackage]() {
+        connect(sumReply, &QNetworkReply::finished, guard, [guard, sumReply, destPath, downloadDir, assetFileName, applyPackage]() {
             const auto sumErr = sumReply->error();
             const QByteArray sumBody = sumReply->readAll();
             sumReply->deleteLater();
@@ -1802,11 +1806,11 @@ void ZaloClient::installAvailableUpdate() {
                 emit guard->updateCheckChanged();
                 return;
             }
-            QThreadPool::globalInstance()->start([guard, destPath, expected, applyPackage]() {
+            QThreadPool::globalInstance()->start([guard, destPath, downloadDir, assetFileName, expected, applyPackage]() {
                 const bool verified = Platform::verifyFileSha256(destPath, expected);
                 if (!verified) QFile::remove(destPath);
                 if (!guard) return;
-                QMetaObject::invokeMethod(guard, [guard, verified, applyPackage, expected]() {
+                QMetaObject::invokeMethod(guard, [guard, verified, destPath, downloadDir, assetFileName, applyPackage, expected]() {
                     if (!guard) return;
                     if (!verified) {
                         guard->m_updatingApp = false;
@@ -1814,7 +1818,16 @@ void ZaloClient::installAvailableUpdate() {
                         emit guard->updateCheckChanged();
                         return;
                     }
-                    applyPackage(expected);
+                    QString pkgPath = destPath;
+                    const QString finalPath = QDir(downloadDir).filePath(assetFileName);
+                    if (finalPath != destPath && !QFile::exists(finalPath)) {
+                        if (QFile::rename(destPath, finalPath)) {
+                            pkgPath = finalPath;
+                        } else if (QFile::copy(destPath, finalPath) && QFile::remove(destPath)) {
+                            pkgPath = finalPath;
+                        }
+                    }
+                    applyPackage(pkgPath, expected);
                 }, Qt::QueuedConnection);
             });
         });
@@ -2005,14 +2018,6 @@ void ZaloClient::getDirectorySizeAsync(const QString& path) {
                                       Qt::QueuedConnection);
         }
     });
-}
-
-bool ZaloClient::generateThumbnail(const QString& inputPath, const QString& outputPath, int width, int height) {
-    return Media::MediaUtils::generateThumbnailFs(inputPath, outputPath, width, height);
-}
-
-bool ZaloClient::extractVideoThumbnail(const QString& videoPath, const QString& outputPath) {
-    return Media::MediaUtils::extractVideoThumbnail(videoPath, outputPath);
 }
 
 void ZaloClient::syncOfflineData() {

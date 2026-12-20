@@ -24,6 +24,15 @@ ZaloClient::ZaloClient(QObject* parent)
             if (!m_updatePartialPath.isEmpty()) QFile::remove(m_updatePartialPath);
         });
     }
+    {
+        const QString cacheDir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+        if (!cacheDir.isEmpty()) {
+            const QDir dir(cacheDir);
+            for (const QString& name : dir.entryList({QStringLiteral("Sen-*.AppImage.*")}, QDir::Files)) {
+                QFile::remove(dir.filePath(name));
+            }
+        }
+    }
     QPointer<ZaloClient> pickerOwner(this);
     Platform::FilePicker::setUnavailableHandler([pickerOwner]() {
         if (!pickerOwner) return;
