@@ -5470,8 +5470,18 @@ private slots:
 
     void testMessageSchedulerSendingTimeout() {
         using Sen::Core::Network::MessageScheduler;
+        using Sen::Core::Platform::SecretStore;
         const QString uid = "u-sched-timeout";
         const qint64 at = QDateTime::currentMSecsSinceEpoch() + 3600000;
+        QSettings settings;
+        settings.remove(QStringLiteral("scheduler/") + uid);
+        SecretStore::clearCacheForTesting();
+        const QByteArray key(32, 'T');
+        SecretStore::setBackendForTesting(
+            [key](const QString&, const QString&, int) {
+                return SecretStore::ReadResult{SecretStore::ReadStatus::Found, key};
+            },
+            {});
         int sends = 0;
         {
             MessageScheduler scheduler;
@@ -5479,6 +5489,10 @@ private slots:
             scheduler.setReadyCheck([] { return true; });
             scheduler.setSender([&](const QString&, bool, const QString&, std::function<void(bool, const QString&)>) { ++sends; });
             QVERIFY(scheduler.schedule("c1", false, "later", at));
+            QTRY_VERIFY_WITH_TIMEOUT(([&]() {
+                settings.sync();
+                return settings.value(QStringLiteral("scheduler/") + uid).toString().startsWith(QStringLiteral("enc:v1:"));
+            }()), 2000);
             scheduler.runDue(at + 1);
             QCOMPARE(sends, 1);
             QCOMPARE(scheduler.entriesFor("c1").first().toMap().value("state").toString(), QString("sending"));
@@ -5487,12 +5501,16 @@ private slots:
             MessageScheduler reloaded;
             reloaded.setAccount(uid);
             reloaded.setSender([&](const QString&, bool, const QString&, std::function<void(bool, const QString&)>) { ++sends; });
+            QTRY_COMPARE(reloaded.entriesFor("c1").size(), 1);
             QCOMPARE(reloaded.entriesFor("c1").first().toMap().value("state").toString(), QString("sending"));
             reloaded.runDue(QDateTime::currentMSecsSinceEpoch() + 61000);
             QCOMPARE(reloaded.entriesFor("c1").first().toMap().value("state").toString(), QString("failed"));
             QCOMPARE(sends, 1);
             reloaded.clear();
         }
+        settings.remove(QStringLiteral("scheduler/") + uid);
+        SecretStore::setBackendForTesting({}, {});
+        SecretStore::clearCacheForTesting();
     }
 
     void testMessageSchedulerOverdueBatchSequencing() {
@@ -5539,15 +5557,27 @@ private slots:
 
     void testMessageSchedulerEncryptsPayloadAndMigratesPlaintext() {
         using Sen::Core::Network::MessageScheduler;
+        using Sen::Core::Platform::SecretStore;
         const QString uid = QStringLiteral("u-sched-enc");
         const QString secret = QStringLiteral("private scheduled body 42");
         QSettings settings;
         settings.remove(QStringLiteral("scheduler/") + uid);
+        SecretStore::clearCacheForTesting();
+        const QByteArray key(32, 'E');
+        SecretStore::setBackendForTesting(
+            [key](const QString&, const QString&, int) {
+                return SecretStore::ReadResult{SecretStore::ReadStatus::Found, key};
+            },
+            {});
         const qint64 at = QDateTime::currentMSecsSinceEpoch() + 600000;
         {
             MessageScheduler scheduler;
             scheduler.setAccount(uid);
             QVERIFY(scheduler.schedule(QStringLiteral("c-secret"), false, secret, at));
+            QTRY_VERIFY_WITH_TIMEOUT(([&]() {
+                settings.sync();
+                return settings.value(QStringLiteral("scheduler/") + uid).toString().startsWith(QStringLiteral("enc:v1:"));
+            }()), 2000);
             settings.sync();
             const QString stored = settings.value(QStringLiteral("scheduler/") + uid).toString();
             QVERIFY(stored.startsWith(QStringLiteral("enc:v1:")));
@@ -5561,6 +5591,7 @@ private slots:
         {
             MessageScheduler reloaded;
             reloaded.setAccount(uid);
+            QTRY_COMPARE(reloaded.entriesFor(QStringLiteral("c-secret")).size(), 1);
             QCOMPARE(reloaded.entriesFor(QStringLiteral("c-secret")).first().toMap().value(QStringLiteral("text")).toString(),
                      secret);
             reloaded.clear();
@@ -5577,6 +5608,8 @@ private slots:
         settings.sync();
         MessageScheduler migrated;
         migrated.setAccount(uid);
+        QTRY_COMPARE(migrated.entriesFor(QStringLiteral("c-legacy")).size(), 1);
+        settings.sync();
         const QString stored = settings.value(QStringLiteral("scheduler/") + uid).toString();
         QVERIFY(stored.startsWith(QStringLiteral("enc:v1:")));
         QVERIFY(!stored.contains(QStringLiteral("legacy secret")));
@@ -5584,6 +5617,8 @@ private slots:
                  QStringLiteral("legacy secret"));
         migrated.clear();
         settings.remove(QStringLiteral("scheduler/") + uid);
+        SecretStore::setBackendForTesting({}, {});
+        SecretStore::clearCacheForTesting();
     }
 
     void testMessageSchedulerUnavailableKeyDoesNotOverwrite() {

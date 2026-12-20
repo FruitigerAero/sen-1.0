@@ -2245,15 +2245,20 @@ void ZaloClient::preloadRecentThreads() {
 }
 
 void ZaloClient::preloadRecentThreadsPage(const QStringList& threadIds, const QSet<QString>& groupIds, int page,
-                                          const QString& prevAction, const QString& prevOther) {
+                                          const QString& prevAction, const QString& prevOther, int retry) {
     ZaloSession* session = m_apiClient ? m_apiClient->session() : nullptr;
     if (!session) return;
     QPointer<ZaloClient> guard(this);
     const quint64 gen = m_accountLoadGen;
     session->fetchLastMessages(threadIds, groupIds,
-        [guard, this, threadIds, groupIds, page, prevAction, prevOther, gen](
+        [guard, this, threadIds, groupIds, page, prevAction, prevOther, retry, gen](
             bool ok, const QJsonValue& data, const QString&, int) {
             if (!guard || gen != guard->m_accountLoadGen) return;
+            const auto saveCursor = [this](const QString& action, const QString& other) {
+                if (!m_offlineStore) return;
+                if (!action.isEmpty()) m_offlineStore->setMetaValue(QStringLiteral("last_action_id"), action);
+                if (!other.isEmpty()) m_offlineStore->setMetaValue(QStringLiteral("last_action_id_other"), other);
+            };
             if (!qEnvironmentVariableIsEmpty("SEN_PRESENCE_DEBUG")) {
                 const QJsonObject obj = data.toObject();
                 fprintf(stderr, "[sync] preload page=%d ok=%d msgs=%d pageMsgs=%d groupMsgs=%d more=%d lastActionId=%s other=%s\n",
@@ -2262,7 +2267,32 @@ void ZaloClient::preloadRecentThreadsPage(const QStringList& threadIds, const QS
                         qPrintable(idOf(obj.value("lastActionId"))),
                         qPrintable(idOf(obj.value("lastActionIdOther"))));
             }
-            if (!ok) return;
+            if (!ok) {
+                // A failed follow-up page must not advance the cursor past it,
+                // or the pages it carried are dropped for good.
+                if (page > 0 && retry < kPreloadMaxRetries) {
+                    QTimer::singleShot(1000 << retry, this,
+                                       [guard, this, threadIds, groupIds, page, prevAction, prevOther, retry, gen]() {
+                                           if (!guard || gen != guard->m_accountLoadGen) return;
+                                           // Re-issue the same page from the same cursor.
+                                           if (ZaloSession* curSession = m_apiClient ? m_apiClient->session() : nullptr) {
+                                               curSession->setFetchCursor(prevAction, prevOther);
+                                           }
+                                           preloadRecentThreadsPage(threadIds, groupIds, page, prevAction, prevOther,
+                                                                    retry + 1);
+                                       });
+                    return;
+                }
+                if (page > 0) {
+                    // Keep the last page that was actually fetched as the resume point.
+                    saveCursor(prevAction, prevOther);
+                    if (ZaloSession* curSession = m_apiClient ? m_apiClient->session() : nullptr) {
+                        curSession->setFetchCursor(prevAction, prevOther);
+                    }
+                    for (const QString& id : threadIds) recordGapUnresolved(id);
+                }
+                return;
+            }
             QJsonObject obj = data.toObject();
             if (obj.value("data").isObject()) obj = obj.value("data").toObject();
             QJsonArray users = obj.value("msgs").toArray();
@@ -2279,15 +2309,16 @@ void ZaloClient::preloadRecentThreadsPage(const QStringList& threadIds, const QS
             const bool cursorChanged = (!action.isEmpty() && action != prevAction)
                 || (!other.isEmpty() && other != prevOther);
             ZaloSession* curSession = m_apiClient ? m_apiClient->session() : nullptr;
+            // The cursor of a page is only safe once the page after it was
+            // fetched, so a follow-up confirms the previous page's cursor.
+            if (page > 0) saveCursor(prevAction, prevOther);
             if (hasMore && cursorChanged && page + 1 < kPreloadMaxPages && curSession) {
                 curSession->setFetchCursor(nextAction, nextOther);
                 preloadRecentThreadsPage(threadIds, groupIds, page + 1, nextAction, nextOther);
                 return;
             }
-            if (m_offlineStore) {
-                if (!nextAction.isEmpty()) m_offlineStore->setMetaValue(QStringLiteral("last_action_id"), nextAction);
-                if (!nextOther.isEmpty()) m_offlineStore->setMetaValue(QStringLiteral("last_action_id_other"), nextOther);
-            }
+            // Last successful page: persist its cursor even if the run ends partial.
+            saveCursor(nextAction, nextOther);
             if ((!nextAction.isEmpty() || !nextOther.isEmpty()) && curSession) {
                 curSession->setFetchCursor(nextAction, nextOther);
             }

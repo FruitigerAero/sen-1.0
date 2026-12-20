@@ -406,6 +406,7 @@ public:
     static constexpr int kGapFillMaxPagesPerStartup = 100;
     static constexpr int kGapFillDelayMs = 300;
     static constexpr int kPreloadMaxPages = 10;
+    static constexpr int kPreloadMaxRetries = 3;
     static bool shouldContinueGapFill(qint64 oldestFetchedTs, qint64 newestCachedTs, int pagesFetched,
                                       int startupFollowUps, bool exhausted);
     static constexpr int kCacheParseVersion = 7;
@@ -1081,7 +1082,7 @@ private:
     void loadAccountData();
     void preloadRecentThreads();
     void preloadRecentThreadsPage(const QStringList& threadIds, const QSet<QString>& groupIds, int page,
-                                  const QString& prevAction, const QString& prevOther);
+                                  const QString& prevAction, const QString& prevOther, int retry = 0);
     void captureGapFillBaseline();
     void handleSyncControl(const QString& actType, const QString& act, const QJsonValue& data);
     void handleGroupControl(const QString& act, const QJsonObject& data);

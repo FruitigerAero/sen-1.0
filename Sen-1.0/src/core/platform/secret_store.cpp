@@ -72,7 +72,9 @@ bool cachedRead(const QString& account, const QString& purpose, SecretStore::Rea
 
 void cacheReadResult(const QString& account, const QString& purpose,
                      const SecretStore::ReadResult& result) {
-    if (result.status == SecretStore::ReadStatus::Unavailable) return;
+    // Only a positive hit may be cached: a transient Missing would make the
+    // caller replace a key that the keyring still holds.
+    if (result.status != SecretStore::ReadStatus::Found) return;
     QMutexLocker lock(&g_cacheMutex);
     g_cache.insert(cacheKey(account, purpose), result);
 }
@@ -320,6 +322,7 @@ SecretStore::ReadResult readFromBackends(const QString& account, const QString& 
     if (const auto hook = readHookCopy()) return hook(account, purpose, remainingMs(deadline));
 #endif
     const QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) return {};
     bool unavailable = false;
     bool sawBackend = false;
 
@@ -459,9 +462,8 @@ void SecretStore::readAsync(const QString& account, const QString& purpose, QObj
     useHook = hasReadHook();
 #endif
     if (!useHook && !QDBusConnection::sessionBus().isConnected()) {
-        const ReadResult missing{ReadStatus::Missing, {}};
-        cacheReadResult(account, purpose, missing);
-        done(missing);
+        // No bus means no backend could be asked: that is Unavailable, never Missing.
+        done(ReadResult{ReadStatus::Unavailable, {}});
         return;
     }
 
