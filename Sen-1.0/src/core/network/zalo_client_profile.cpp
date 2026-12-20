@@ -14,6 +14,13 @@ namespace {
 constexpr int kRawMessageCacheMax = 1200;
 constexpr int kRawMessageCacheTarget = 900;
 constexpr qint64 kMaxUpdateDownloadBytes = 2LL * 1024 * 1024 * 1024;
+constexpr qint64 kAutoSyncIntervalMs = 6LL * 60 * 60 * 1000;
+QString lastIncrementalSyncKey(const QString& uid) {
+    return QStringLiteral("mobileSync/lastIncremental/") + uid;
+}
+QString lastAutoSyncKey(const QString& uid) {
+    return QStringLiteral("mobileSync/lastAuto/") + uid;
+}
 } // namespace
 
 void ZaloClient::setShowSettingsModal(bool show) {
@@ -1217,10 +1224,46 @@ void ZaloClient::dismissSyncPrompt(bool permanently) {
     emit syncPromptChanged();
 }
 
+bool ZaloClient::shouldAutoStartMobileSync(bool enabled, bool loggedIn, bool syncRunning, bool alreadyAttempted,
+                                            bool phoneSynced, bool hasGap, qint64 lastSyncMs,
+                                            qint64 lastAutoSyncMs, qint64 nowMs) {
+    if (!enabled || !loggedIn || syncRunning || alreadyAttempted || !phoneSynced) return false;
+    if (lastAutoSyncMs > 0 && nowMs - lastAutoSyncMs < kAutoSyncIntervalMs) return false;
+    if (hasGap) return true;
+    return lastSyncMs <= 0 || nowMs - lastSyncMs >= kAutoSyncIntervalMs;
+}
+
+void ZaloClient::maybeAutoStartMobileSync() {
+    const bool phoneSynced = cacheUsable() && m_offlineStore
+        && m_offlineStore->metaValue(QStringLiteral("phone_history_synced")) == QLatin1String("1");
+    const bool syncRunning = (m_historySync && m_historySync->isBusy())
+        || (m_mobileSyncState >= Sync::MobileHistorySync::WaitingConfirm
+            && m_mobileSyncState <= Sync::MobileHistorySync::Importing);
+    QSettings settings;
+    const qint64 lastSyncMs = m_myUid.isEmpty()
+        ? 0 : settings.value(lastIncrementalSyncKey(m_myUid), 0).toLongLong();
+    const qint64 lastAutoSyncMs = m_myUid.isEmpty()
+        ? 0 : settings.value(lastAutoSyncKey(m_myUid), 0).toLongLong();
+    const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+    if (!shouldAutoStartMobileSync(m_autoSyncOnStartup, m_isLoggedIn, syncRunning, m_autoSyncAttempted,
+                                   phoneSynced, !m_gapUnresolved.isEmpty(), lastSyncMs,
+                                   lastAutoSyncMs, nowMs)) {
+        return;
+    }
+    m_autoSyncAttempted = true;
+    settings.setValue(lastAutoSyncKey(m_myUid), nowMs);
+    requestMobileSync();
+    emit notice(L("Đang chờ bạn bấm Cho phép trên điện thoại", "Waiting for you to tap Allow on your phone"));
+}
+
 void ZaloClient::requestMobileSync() {
     if (!m_isLoggedIn) {
         setMobileSyncState(5, L("Bạn cần đăng nhập trước khi đồng bộ.", "Sign in before syncing."), 0);
         return;
+    }
+    if (cacheUsable() && m_offlineStore
+        && m_offlineStore->metaValue(QStringLiteral("phone_history_synced")) == QLatin1String("1")) {
+        QSettings().setValue(lastIncrementalSyncKey(m_myUid), QDateTime::currentMSecsSinceEpoch());
     }
     const QString host = QHostInfo::localHostName();
     m_historySync->setLanguage(m_appLanguage);
@@ -1840,6 +1883,13 @@ void ZaloClient::setStartHiddenInTray(bool val) {
         saveSession();
         emit settingsChanged();
     }
+}
+
+void ZaloClient::setAutoSyncOnStartup(bool val) {
+    if (m_autoSyncOnStartup == val) return;
+    m_autoSyncOnStartup = val;
+    saveSession();
+    emit settingsChanged();
 }
 
 void ZaloClient::setBlockTyping(bool val) {

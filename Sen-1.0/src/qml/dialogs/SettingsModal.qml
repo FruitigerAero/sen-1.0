@@ -1893,6 +1893,14 @@ Item {
                                                  "Transfer your chat history from Zalo on your phone to this computer. Your phone asks you to confirm; messages are kept on this computer and shown even offline. This feature is in beta and supports sync v1 (Android) with automatic fallback to v2 (iPhone).")
                                 }
 
+                                ToggleRow {
+                                    title: I18n.t("Tự động đồng bộ khi khởi động", "Auto sync on startup")
+                                    subtitle: I18n.t("Tự động yêu cầu đồng bộ tăng dần sau khi đăng nhập",
+                                                     "Automatically request an incremental sync after sign-in")
+                                    checked: ZaloClient.autoSyncOnStartup
+                                    onToggled: (value) => ZaloClient.autoSyncOnStartup = value
+                                }
+
                                 Rectangle {
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: syncContentCol.implicitHeight + 32

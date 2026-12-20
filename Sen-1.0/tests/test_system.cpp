@@ -7162,6 +7162,36 @@ private slots:
         QCOMPARE(client.shouldOfferMobileSync(), false);
     }
 
+    void testAutoStartupMobileSyncPolicy() {
+        using ZC = Sen::Core::Network::ZaloClient;
+        ZC client;
+        const bool oldSetting = client.autoSyncOnStartup();
+        client.setAutoSyncOnStartup(false);
+        QCOMPARE(client.autoSyncOnStartup(), false);
+        client.setAutoSyncOnStartup(oldSetting);
+        QCOMPARE(client.autoSyncOnStartup(), oldSetting);
+
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const qint64 sixHours = 6LL * 60 * 60 * 1000;
+        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, true, false, now, 0, now), false);
+        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, true, false, now - sixHours, 0, now), true);
+        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, true, false, 0, 0, now), true);
+        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, true, true, now, 0, now), true);
+        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, true, true, now, now, now), false);
+        QCOMPARE(ZC::shouldAutoStartMobileSync(false, true, false, false, true, true, now, 0, now), false);
+        QCOMPARE(ZC::shouldAutoStartMobileSync(true, false, false, false, true, true, now, 0, now), false);
+        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, true, false, true, true, now, 0, now), false);
+        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, true, true, true, now, 0, now), false);
+        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, false, true, now, 0, now), false);
+
+        QSignalSpy noticeSpy(&client, &ZC::notice);
+        client.maybeAutoStartMobileSync();
+        QCOMPARE(noticeSpy.count(), 0);
+        client.setLoggedInForTesting(true);
+        client.maybeAutoStartMobileSync();
+        QCOMPARE(noticeSpy.count(), 0);
+    }
+
     void testAboutVersionComparison() {
         using ZC = Sen::Core::Network::ZaloClient;
         QVERIFY(ZC::compareVersions(QStringLiteral("v1.2.5"), QStringLiteral("1.2.4")) > 0);

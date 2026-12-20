@@ -190,6 +190,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(int mobileSyncState READ mobileSyncState NOTIFY mobileSyncStateChanged FINAL)
     Q_PROPERTY(QString mobileSyncStatus READ mobileSyncStatus NOTIFY mobileSyncStateChanged FINAL)
     Q_PROPERTY(int mobileSyncProgress READ mobileSyncProgress NOTIFY mobileSyncProgressChanged FINAL)
+    Q_PROPERTY(bool autoSyncOnStartup READ autoSyncOnStartup WRITE setAutoSyncOnStartup NOTIFY settingsChanged FINAL)
 
     Q_PROPERTY(QVariantMap replyTarget READ replyTarget NOTIFY replyTargetChanged FINAL)
     Q_PROPERTY(QVariantList scheduledMessages READ scheduledMessages NOTIFY scheduledMessagesChanged FINAL)
@@ -372,6 +373,10 @@ public:
     bool shouldOfferMobileSync() const;
     void maybeOfferMobileSync();
     void maybeOfferGapSync();
+    void maybeAutoStartMobileSync();
+    static bool shouldAutoStartMobileSync(bool enabled, bool loggedIn, bool syncRunning, bool alreadyAttempted,
+                                          bool phoneSynced, bool hasGap, qint64 lastSyncMs,
+                                          qint64 lastAutoSyncMs, qint64 nowMs);
     Q_INVOKABLE void selectAdjacentConversation(int delta);
     Q_INVOKABLE void openPinnedConversation(int n);
     void sendVoiceMessage(const QString& convId, const QString& filePath, int durationMs);
@@ -519,6 +524,8 @@ public:
     int mobileSyncState() const { return m_mobileSyncState; }
     QString mobileSyncStatus() const { return m_mobileSyncStatus; }
     int mobileSyncProgress() const { return m_mobileSyncProgress; }
+    bool autoSyncOnStartup() const { return m_autoSyncOnStartup; }
+    void setAutoSyncOnStartup(bool val);
     Q_INVOKABLE void requestMobileSync();
     Q_INVOKABLE void cancelMobileSync();
 
@@ -1459,6 +1466,8 @@ private:
     int m_mobileSyncState{0};
     QString m_mobileSyncStatus;
     int m_mobileSyncProgress{0};
+    bool m_autoSyncOnStartup{true};
+    bool m_autoSyncAttempted{false};
     Sync::MobileHistorySync* m_historySync{nullptr};
 
     bool m_notifyNewMessage{true};

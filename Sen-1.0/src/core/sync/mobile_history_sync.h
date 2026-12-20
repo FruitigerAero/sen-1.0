@@ -84,6 +84,9 @@ public:
         m_saveCheckpoints = std::move(save);
     }
     int state() const { return m_state; }
+    bool isBusy() const {
+        return m_state == WaitingConfirm || m_state == PhonePreparing || m_state == Importing || m_v2Preparing;
+    }
 
     void start(const QString& myNoisedUid, const QString& pcName);
     void cancel();

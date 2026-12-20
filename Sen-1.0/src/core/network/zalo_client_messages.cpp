@@ -2331,10 +2331,12 @@ void ZaloClient::preloadRecentThreadsPage(const QStringList& threadIds, const QS
 void ZaloClient::recordGapUnresolved(const QString& convId) {
     if (convId.isEmpty()) return;
     m_gapUnresolved.insert(convId);
+    maybeAutoStartMobileSync();
     maybeOfferGapSync();
 }
 
 void ZaloClient::maybeOfferGapSync() {
+    if (m_autoSyncOnStartup) return;
     if (!m_isLoggedIn || m_myUid.isEmpty() || m_showSyncPrompt || m_gapSyncPromptShown) return;
     if (m_gapUnresolved.isEmpty()) return;
     if (m_mobileSyncState != 0 && m_mobileSyncState != 5) return;

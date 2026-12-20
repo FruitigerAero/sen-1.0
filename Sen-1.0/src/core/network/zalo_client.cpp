@@ -639,6 +639,7 @@ void ZaloClient::loadSession() {
     m_isLoggedIn = false;
 
     m_appLanguage = settings.value("settings/language", "en").toString();
+    m_autoSyncOnStartup = settings.value("settings/autoSyncOnStartup", true).toBool();
 
     m_notifyNewMessage = settings.value("settings/notifyNewMessage", true).toBool();
     m_notifyReactions = settings.value("settings/notifyReactions", true).toBool();
@@ -712,6 +713,7 @@ void ZaloClient::saveSession() {
     settings.setValue("settings/startHiddenInTray", m_startHiddenInTray);
     settings.setValue("settings/closeToTray", m_closeToTray);
     settings.setValue("settings/language", m_appLanguage);
+    settings.setValue("settings/autoSyncOnStartup", m_autoSyncOnStartup);
 
     settings.setValue("privacy/blockTyping", m_blockTyping);
     settings.setValue("privacy/blockDelivered", m_blockDelivered);
@@ -821,7 +823,10 @@ void ZaloClient::onSessionLoggedIn() {
     });
     // Offer phone -> PC history sync once the conversation list has settled.
     // shouldOfferMobileSync() only fires when there is no local history yet.
-    QTimer::singleShot(8000, this, [this]() { maybeOfferMobileSync(); });
+    QTimer::singleShot(8000, this, [this]() {
+        maybeAutoStartMobileSync();
+        maybeOfferMobileSync();
+    });
     const bool wasOffline = m_isOfflineMode;
     m_isOfflineMode = false;
     if (wasOffline) emit offlineModeChanged();
