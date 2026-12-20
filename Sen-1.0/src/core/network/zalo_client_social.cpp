@@ -165,7 +165,6 @@ void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) 
                 m_messageModel->setHref(convId, localId, serverUrl);
             }
             if (ephemeral) QFile::remove(path);
-            if (!thumbPath.isEmpty()) QFile::remove(thumbPath);
             const QString serverId = idOf(out.value("msgId"));
             m_messageModel->setStatus(convId, localId, QStringLiteral("sent"));
             if (!serverId.isEmpty()) {

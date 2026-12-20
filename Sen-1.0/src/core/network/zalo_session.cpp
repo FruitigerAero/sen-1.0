@@ -309,13 +309,6 @@ bool ZaloSession::saveCredentials(const QString& path) const {
         const QByteArray encrypted = encryptSessionPayload(plain, key.key);
         return !encrypted.isEmpty() && writeCredentialsFile(path, encrypted);
     }
-    if (key.unavailable) {
-        QFile existing(path);
-        if (existing.open(QIODevice::ReadOnly)
-            && !existing.readAll().startsWith(kSessionEncPrefix)) {
-            return true;
-        }
-    }
     return writeCredentialsFile(path, plain);
 }
 
