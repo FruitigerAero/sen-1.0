@@ -949,6 +949,11 @@ void ZaloClient::fetchCloudHistoryPage(const QString& convId, bool isGroup, bool
                         qPrintable(d.keys().join(QLatin1Char(','))));
             }
             if (!ok) {
+                if (m_gapFillTarget.contains(convId)) {
+                    recordGapUnresolved(convId);
+                    m_gapFillTarget.remove(convId);
+                    m_gapFillPages.remove(convId);
+                }
                 if (errorCode == -69) {
                     m_historyExhausted.insert(convId);
                     m_loadingHistory = false;
@@ -1035,8 +1040,12 @@ void ZaloClient::fetchCloudHistoryPage(const QString& convId, bool isGroup, bool
                                        });
                     return;
                 }
+                const qint64 targetTs = gapIt.value();
                 m_gapFillTarget.remove(convId);
                 m_gapFillPages.remove(convId);
+                if (oldestTs > targetTs && targetTs > 0) {
+                    recordGapUnresolved(convId);
+                }
             }
 
             const CloudPageState stAfter = m_cloudPageState.value(convId);
@@ -2230,33 +2239,78 @@ void ZaloClient::preloadRecentThreads() {
         threadIds.append(id);
         if (index.data(Models::ConversationModel::IsGroupRole).toBool()) groupIds.insert(id);
     }
-    m_apiClient->session()->fetchLastMessages(threadIds, groupIds, [this](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!qEnvironmentVariableIsEmpty("SEN_PRESENCE_DEBUG")) {
-            const QJsonObject obj = data.toObject();
-            fprintf(stderr, "[sync] preload ok=%d msgs=%d pageMsgs=%d groupMsgs=%d more=%d lastActionId=%s other=%s\n",
-                    ok ? 1 : 0, obj.value("msgs").toArray().size(), obj.value("pageMsgs").toArray().size(),
-                    obj.value("groupMsgs").toArray().size(), obj.value("more").toInt(),
-                    qPrintable(obj.value("lastActionId").toString()),
-                    qPrintable(obj.value("lastActionIdOther").toString()));
-        }
-        if (!ok) return;
-        QJsonObject obj = data.toObject();
-        if (obj.value("data").isObject()) obj = obj.value("data").toObject();
-        if (m_offlineStore) {
-            const QString action = obj.value(QStringLiteral("lastActionId")).toString();
-            const QString other = obj.value(QStringLiteral("lastActionIdOther")).toString();
-            if (!action.isEmpty()) m_offlineStore->setMetaValue(QStringLiteral("last_action_id"), action);
-            if (!other.isEmpty()) m_offlineStore->setMetaValue(QStringLiteral("last_action_id_other"), other);
-            if ((!action.isEmpty() || !other.isEmpty()) && m_apiClient && m_apiClient->session()) {
-                m_apiClient->session()->setFetchCursor(action, other);
+    ZaloSession* session = m_apiClient ? m_apiClient->session() : nullptr;
+    if (!session) return;
+    preloadRecentThreadsPage(threadIds, groupIds, 0, session->fetchCursor(), session->fetchCursorOther());
+}
+
+void ZaloClient::preloadRecentThreadsPage(const QStringList& threadIds, const QSet<QString>& groupIds, int page,
+                                          const QString& prevAction, const QString& prevOther) {
+    ZaloSession* session = m_apiClient ? m_apiClient->session() : nullptr;
+    if (!session) return;
+    QPointer<ZaloClient> guard(this);
+    const quint64 gen = m_accountLoadGen;
+    session->fetchLastMessages(threadIds, groupIds,
+        [guard, this, threadIds, groupIds, page, prevAction, prevOther, gen](
+            bool ok, const QJsonValue& data, const QString&, int) {
+            if (!guard || gen != guard->m_accountLoadGen) return;
+            if (!qEnvironmentVariableIsEmpty("SEN_PRESENCE_DEBUG")) {
+                const QJsonObject obj = data.toObject();
+                fprintf(stderr, "[sync] preload page=%d ok=%d msgs=%d pageMsgs=%d groupMsgs=%d more=%d lastActionId=%s other=%s\n",
+                        page, ok ? 1 : 0, obj.value("msgs").toArray().size(), obj.value("pageMsgs").toArray().size(),
+                        obj.value("groupMsgs").toArray().size(), obj.value("more").toInt(),
+                        qPrintable(idOf(obj.value("lastActionId"))),
+                        qPrintable(idOf(obj.value("lastActionIdOther"))));
             }
-        }
-        QJsonArray users = obj.value("msgs").toArray();
-        for (const QJsonValue& v : obj.value("pageMsgs").toArray()) users.append(v);
-        handleIncomingMessages(users, false, true);
-        handleIncomingMessages(obj.value("groupMsgs").toArray(), true, true);
-        applyReadPoints(obj.value("clearUnreads").toArray());
-    });
+            if (!ok) return;
+            QJsonObject obj = data.toObject();
+            if (obj.value("data").isObject()) obj = obj.value("data").toObject();
+            QJsonArray users = obj.value("msgs").toArray();
+            for (const QJsonValue& v : obj.value("pageMsgs").toArray()) users.append(v);
+            handleIncomingMessages(users, false, true);
+            handleIncomingMessages(obj.value("groupMsgs").toArray(), true, true);
+            applyReadPoints(obj.value("clearUnreads").toArray());
+
+            const QString action = idOf(obj.value(QStringLiteral("lastActionId")));
+            const QString other = idOf(obj.value(QStringLiteral("lastActionIdOther")));
+            const QString nextAction = action.isEmpty() ? prevAction : action;
+            const QString nextOther = other.isEmpty() ? prevOther : other;
+            const bool hasMore = obj.value(QStringLiteral("more")).toInt() == 1;
+            const bool cursorChanged = (!action.isEmpty() && action != prevAction)
+                || (!other.isEmpty() && other != prevOther);
+            ZaloSession* curSession = m_apiClient ? m_apiClient->session() : nullptr;
+            if (hasMore && cursorChanged && page + 1 < kPreloadMaxPages && curSession) {
+                curSession->setFetchCursor(nextAction, nextOther);
+                preloadRecentThreadsPage(threadIds, groupIds, page + 1, nextAction, nextOther);
+                return;
+            }
+            if (m_offlineStore) {
+                if (!nextAction.isEmpty()) m_offlineStore->setMetaValue(QStringLiteral("last_action_id"), nextAction);
+                if (!nextOther.isEmpty()) m_offlineStore->setMetaValue(QStringLiteral("last_action_id_other"), nextOther);
+            }
+            if ((!nextAction.isEmpty() || !nextOther.isEmpty()) && curSession) {
+                curSession->setFetchCursor(nextAction, nextOther);
+            }
+        });
+}
+
+void ZaloClient::recordGapUnresolved(const QString& convId) {
+    if (convId.isEmpty()) return;
+    m_gapUnresolved.insert(convId);
+    maybeOfferGapSync();
+}
+
+void ZaloClient::maybeOfferGapSync() {
+    if (!m_isLoggedIn || m_myUid.isEmpty() || m_showSyncPrompt || m_gapSyncPromptShown) return;
+    if (m_gapUnresolved.isEmpty()) return;
+    if (m_mobileSyncState != 0 && m_mobileSyncState != 5) return;
+    if (!cacheUsable() || m_offlineStore->metaValue(QStringLiteral("phone_history_synced")) != QLatin1String("1")) {
+        return;
+    }
+    m_gapSyncPromptShown = true;
+    m_gapSyncPromptActive = true;
+    m_showSyncPrompt = true;
+    emit syncPromptChanged();
 }
 
 void ZaloClient::applyReadPoints(const QJsonArray& clearUnreads) {

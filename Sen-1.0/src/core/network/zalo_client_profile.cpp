@@ -1202,14 +1202,18 @@ void ZaloClient::maybeOfferMobileSync() {
 
 void ZaloClient::acceptSyncPrompt() {
     m_showSyncPrompt = false;
+    m_gapSyncPromptActive = false;
     emit syncPromptChanged();
     openSettings(QStringLiteral("sync"));
     requestMobileSync();
 }
 
 void ZaloClient::dismissSyncPrompt(bool permanently) {
-    if (permanently && !m_myUid.isEmpty()) QSettings().setValue(QStringLiteral("mobileSync/neverAsk/") + m_myUid, true);
+    if (permanently && !m_gapSyncPromptActive && !m_myUid.isEmpty()) {
+        QSettings().setValue(QStringLiteral("mobileSync/neverAsk/") + m_myUid, true);
+    }
     m_showSyncPrompt = false;
+    m_gapSyncPromptActive = false;
     emit syncPromptChanged();
 }
 

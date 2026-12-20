@@ -77,6 +77,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool hiddenUnread READ hiddenUnread NOTIFY hiddenUnreadChanged FINAL)
     Q_PROPERTY(Sen::Core::Models::RichComposer* composer READ composer CONSTANT FINAL)
     Q_PROPERTY(bool showSyncPrompt READ showSyncPrompt NOTIFY syncPromptChanged FINAL)
+    Q_PROPERTY(bool gapSyncPrompt READ gapSyncPrompt NOTIFY syncPromptChanged FINAL)
 
     Q_PROPERTY(bool isLoggedIn READ isLoggedIn NOTIFY loginStateChanged FINAL)
     Q_PROPERTY(bool isRestoringSession READ isRestoringSession NOTIFY restoringSessionChanged FINAL)
@@ -365,10 +366,12 @@ public:
     QString myUid() const { return m_myUid; }
     Models::RichComposer* composer() const { return m_composer; }
     bool showSyncPrompt() const { return m_showSyncPrompt; }
+    bool gapSyncPrompt() const { return m_gapSyncPromptActive; }
     Q_INVOKABLE void acceptSyncPrompt();
     Q_INVOKABLE void dismissSyncPrompt(bool permanently);
     bool shouldOfferMobileSync() const;
     void maybeOfferMobileSync();
+    void maybeOfferGapSync();
     Q_INVOKABLE void selectAdjacentConversation(int delta);
     Q_INVOKABLE void openPinnedConversation(int n);
     void sendVoiceMessage(const QString& convId, const QString& filePath, int durationMs);
@@ -402,6 +405,7 @@ public:
     static constexpr int kGapFillMaxPagesPerChat = 20;
     static constexpr int kGapFillMaxPagesPerStartup = 100;
     static constexpr int kGapFillDelayMs = 300;
+    static constexpr int kPreloadMaxPages = 10;
     static bool shouldContinueGapFill(qint64 oldestFetchedTs, qint64 newestCachedTs, int pagesFetched,
                                       int startupFollowUps, bool exhausted);
     static constexpr int kCacheParseVersion = 7;
@@ -636,6 +640,7 @@ public:
     void setMyUidForTesting(const QString& uid) { m_myUid = uid; }
     void captureGapFillBaselineForTesting() { captureGapFillBaseline(); }
     void preloadRecentThreadsForTesting() { preloadRecentThreads(); }
+    bool isGapUnresolvedForTesting(const QString& convId) const { return m_gapUnresolved.contains(convId); }
     void setHiddenThreadsForTesting(const QSet<QString>& ids) { m_hiddenThreads = ids; m_conversationModel->setHiddenThreads(ids); }
     void setHiddenPinHashForTesting(const QString& hash) { m_hiddenPinHash = hash; emit hiddenPinChanged(); }
     void handleGroupControlForTesting(const QString& act, const QJsonObject& data) { handleGroupControl(act, data); }
@@ -1075,6 +1080,8 @@ private:
     void scheduleReconnectProbe(const QString& reason);
     void loadAccountData();
     void preloadRecentThreads();
+    void preloadRecentThreadsPage(const QStringList& threadIds, const QSet<QString>& groupIds, int page,
+                                  const QString& prevAction, const QString& prevOther);
     void captureGapFillBaseline();
     void handleSyncControl(const QString& actType, const QString& act, const QJsonValue& data);
     void handleGroupControl(const QString& act, const QJsonObject& data);
@@ -1340,7 +1347,9 @@ private:
     QHash<QString, qint64> m_gapFillBaseline;
     QHash<QString, qint64> m_gapFillTarget;
     QHash<QString, int> m_gapFillPages;
+    QSet<QString> m_gapUnresolved;
     int m_gapFillFollowUpsTotal{0};
+    void recordGapUnresolved(const QString& convId);
     void fetchInitialConversationHistory(const QString& id);
     void fetchCloudHistoryPage(const QString& convId, bool isGroup, bool isMyCloud, const QString& cursor,
                                bool useOld, bool initialOpen, bool allowOldFollowup);
@@ -1375,6 +1384,8 @@ private:
     QVariantList m_businessAutoReplies;
     Models::RichComposer* m_composer{nullptr};
     bool m_showSyncPrompt{false};
+    bool m_gapSyncPromptShown{false};
+    bool m_gapSyncPromptActive{false};
     QString m_voiceTarget;
     QTimer* m_restoreRetryTimer{nullptr};
     QTimer* m_reconnectProbeTimer{nullptr};

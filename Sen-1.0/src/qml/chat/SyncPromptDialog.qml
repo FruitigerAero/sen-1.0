@@ -36,7 +36,9 @@ Rectangle {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
-                text: I18n.t("Đồng bộ tin nhắn từ điện thoại?", "Sync your messages from your phone?")
+                text: ZaloClient.gapSyncPrompt
+                    ? I18n.t("Đồng bộ phần tin nhắn bị thiếu?", "Sync missing messages from your phone?")
+                    : I18n.t("Đồng bộ tin nhắn từ điện thoại?", "Sync your messages from your phone?")
                 color: Theme.surfaceText
                 font.family: Theme.fontFamily
                 font.pixelSize: 16
@@ -46,7 +48,10 @@ Rectangle {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
-                text: I18n.t("Máy tính này chưa có lịch sử trò chuyện cũ của bạn. Đồng bộ để chuyển tin nhắn từ Zalo trên điện thoại sang đây; điện thoại sẽ hỏi bạn xác nhận và tin nhắn được lưu trên máy này. Lưu ý: tính năng đang ở mức thử nghiệm (beta), hỗ trợ đồng bộ v1 (Android) và tự động fallback sang v2 (iPhone).",
+                text: ZaloClient.gapSyncPrompt
+                    ? I18n.t("Một số tin nhắn cũ không tải được từ máy chủ Zalo. Đồng bộ tăng dần từ Zalo trên điện thoại để lấp đầy khoảng trống này.",
+                             "Some older messages couldn't be loaded from Zalo's servers. Run an incremental sync from Zalo on your phone to fill the gap.")
+                    : I18n.t("Máy tính này chưa có lịch sử trò chuyện cũ của bạn. Đồng bộ để chuyển tin nhắn từ Zalo trên điện thoại sang đây; điện thoại sẽ hỏi bạn xác nhận và tin nhắn được lưu trên máy này. Lưu ý: tính năng đang ở mức thử nghiệm (beta), hỗ trợ đồng bộ v1 (Android) và tự động fallback sang v2 (iPhone).",
                              "This computer doesn't have your older chats yet. Sync to transfer them from Zalo on your phone; your phone asks you to confirm and the messages are kept on this computer. Note: this feature is in beta and supports sync v1 (Android) with automatic fallback to v2 (iPhone).")
                 color: Theme.surfaceVariantText
                 font.family: Theme.fontFamily
@@ -71,6 +76,7 @@ Rectangle {
             }
             Text {
                 Layout.alignment: Qt.AlignHCenter
+                visible: !ZaloClient.gapSyncPrompt
                 text: I18n.t("Không hỏi lại", "Don't ask again")
                 color: Theme.surfaceVariantText
                 font.family: Theme.fontFamily

@@ -943,8 +943,11 @@ void ZaloClient::logout() {
     m_labelManager->reset();
     m_compositeLookups.clear();
     m_compositeAsked.clear();
-    if (m_showSyncPrompt) {
+    m_gapUnresolved.clear();
+    m_gapSyncPromptShown = false;
+    if (m_showSyncPrompt || m_gapSyncPromptActive) {
         m_showSyncPrompt = false;
+        m_gapSyncPromptActive = false;
         emit syncPromptChanged();
     }
     m_restoreRetryTimer->stop();
