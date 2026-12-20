@@ -5,8 +5,10 @@
 #include "error_catalog.h"
 #include "zalo_crypto.h"
 #include "core/media/media_utils.h"
+#include "core/platform/secret_store.h"
 
 #include <QDateTime>
+#include <QEventLoop>
 #include <QStandardPaths>
 #include <QDir>
 #include <QFile>
@@ -32,6 +34,9 @@
 #include <QtEndian>
 #include <QCryptographicHash>
 
+#include <openssl/evp.h>
+#include <openssl/rand.h>
+
 #include <memory>
 
 namespace Sen::Core::Network {
@@ -52,6 +57,153 @@ void captureWsFrame(int cmd, int subCmd, const QJsonObject& parsed, const QByteA
                    .arg(QString::fromUtf8(raw.left(8000)))
                    .arg(QString::fromUtf8(decoded.left(8000)))
                    .toUtf8());
+}
+
+constexpr auto kSessionEncPrefix = "enc:v1:";
+constexpr auto kSessionAccount = "settings-key";
+constexpr auto kSessionPurpose = "session_credentials";
+
+QString sessionKeyFile() {
+    return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+        .filePath(QStringLiteral("session.key"));
+}
+
+QByteArray readSessionKeyFile(const QString& path) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) return {};
+    const QByteArray key = file.readAll();
+    return key.size() == 32 ? key : QByteArray();
+}
+
+bool writeSessionKeyFile(const QString& path, const QByteArray& key) {
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) return false;
+    file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    return file.write(key) == key.size();
+}
+
+QByteArray encryptSessionPayload(const QByteArray& plain, const QByteArray& key) {
+    if (key.size() != 32) return {};
+    unsigned char iv[12];
+    if (RAND_bytes(iv, sizeof(iv)) != 1) return {};
+    EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
+    if (!ctx) return {};
+    QByteArray cipher(plain.size() + 16, Qt::Uninitialized);
+    int outLen = 0;
+    bool ok = EVP_EncryptInit_ex(ctx, EVP_aes_256_gcm(), nullptr, nullptr, nullptr) == 1
+              && EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_IVLEN, sizeof(iv), nullptr) == 1
+              && EVP_EncryptInit_ex(ctx, nullptr, nullptr,
+                                    reinterpret_cast<const unsigned char*>(key.constData()), iv) == 1
+              && EVP_EncryptUpdate(ctx, reinterpret_cast<unsigned char*>(cipher.data()), &outLen,
+                                   reinterpret_cast<const unsigned char*>(plain.constData()), plain.size()) == 1;
+    int finalLen = 0;
+    if (ok) ok = EVP_EncryptFinal_ex(ctx, reinterpret_cast<unsigned char*>(cipher.data()) + outLen, &finalLen) == 1;
+    unsigned char tag[16];
+    if (ok) ok = EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_GET_TAG, sizeof(tag), tag) == 1;
+    EVP_CIPHER_CTX_free(ctx);
+    if (!ok) return {};
+    QByteArray blob(reinterpret_cast<const char*>(iv), sizeof(iv));
+    blob.append(reinterpret_cast<const char*>(tag), sizeof(tag));
+    blob.append(cipher.constData(), outLen + finalLen);
+    return QByteArray(kSessionEncPrefix) + blob.toBase64();
+}
+
+QByteArray decryptSessionPayload(const QByteArray& stored, const QByteArray& key) {
+    if (!stored.startsWith(kSessionEncPrefix)) return {};
+    const QByteArray blob = QByteArray::fromBase64(stored.mid(int(qstrlen(kSessionEncPrefix))));
+    if (blob.size() < 28 || key.size() != 32) return {};
+    const unsigned char* iv = reinterpret_cast<const unsigned char*>(blob.constData());
+    const unsigned char* tag = reinterpret_cast<const unsigned char*>(blob.constData() + 12);
+    const unsigned char* cipher = reinterpret_cast<const unsigned char*>(blob.constData() + 28);
+    const int cipherLen = blob.size() - 28;
+    EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
+    if (!ctx) return {};
+    QByteArray plain(cipherLen + 16, Qt::Uninitialized);
+    int outLen = 0;
+    bool ok = EVP_DecryptInit_ex(ctx, EVP_aes_256_gcm(), nullptr, nullptr, nullptr) == 1
+              && EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_IVLEN, 12, nullptr) == 1
+              && EVP_DecryptInit_ex(ctx, nullptr, nullptr,
+                                    reinterpret_cast<const unsigned char*>(key.constData()), iv) == 1
+              && EVP_DecryptUpdate(ctx, reinterpret_cast<unsigned char*>(plain.data()), &outLen, cipher, cipherLen) == 1;
+    if (ok) ok = EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_TAG, 16, const_cast<unsigned char*>(tag)) == 1;
+    int finalLen = 0;
+    if (ok) ok = EVP_DecryptFinal_ex(ctx, reinterpret_cast<unsigned char*>(plain.data()) + outLen, &finalLen) == 1;
+    EVP_CIPHER_CTX_free(ctx);
+    if (!ok) return {};
+    plain.resize(outLen + finalLen);
+    return plain;
+}
+
+Platform::SecretStore::ReadResult readSecretSync(const QString& account, const QString& purpose) {
+    Platform::SecretStore::ReadResult result;
+    bool done = false;
+    QEventLoop loop;
+    Platform::SecretStore::readAsync(account, purpose, &loop,
+        [&](Platform::SecretStore::ReadResult r) {
+            result = r;
+            done = true;
+            loop.quit();
+        });
+    if (!done) loop.exec();
+    return result;
+}
+
+bool writeSecretSync(const QString& account, const QByteArray& value, const QString& purpose) {
+    bool ok = false;
+    bool done = false;
+    QEventLoop loop;
+    Platform::SecretStore::writeAsync(account, value, purpose, &loop, [&](bool written) {
+        ok = written;
+        done = true;
+        loop.quit();
+    });
+    if (!done) loop.exec();
+    return ok;
+}
+
+struct SessionKeyResult {
+    QByteArray key;
+    bool unavailable{false};
+};
+
+SessionKeyResult obtainSessionKey(bool createIfMissing) {
+    SessionKeyResult out;
+    const Platform::SecretStore::ReadResult result =
+        readSecretSync(QString::fromLatin1(kSessionAccount), QString::fromLatin1(kSessionPurpose));
+    if (result.status == Platform::SecretStore::ReadStatus::Found && result.value.size() == 32) {
+        out.key = result.value;
+        return out;
+    }
+    if (result.status == Platform::SecretStore::ReadStatus::Unavailable) {
+        out.unavailable = true;
+        return out;
+    }
+    if (result.status != Platform::SecretStore::ReadStatus::Missing) return out;
+    const QString fallbackPath = sessionKeyFile();
+    const QByteArray fallback = readSessionKeyFile(fallbackPath);
+    if (fallback.size() == 32) {
+        out.key = fallback;
+        return out;
+    }
+    if (!createIfMissing) return out;
+    QByteArray key(32, Qt::Uninitialized);
+    if (RAND_bytes(reinterpret_cast<unsigned char*>(key.data()), key.size()) != 1) return out;
+    if (!writeSecretSync(QString::fromLatin1(kSessionAccount), key, QString::fromLatin1(kSessionPurpose))
+        && !writeSessionKeyFile(fallbackPath, key)) {
+        return out;
+    }
+    out.key = key;
+    return out;
+}
+
+bool writeCredentialsFile(const QString& path, const QByteArray& payload) {
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly)) return false;
+    file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    file.write(payload);
+    return file.commit();
 }
 } // namespace
 
@@ -151,22 +303,46 @@ bool ZaloSession::saveCredentials(const QString& path) const {
         cookies.append(obj);
     }
     const QJsonObject root{{"imei", m_imei}, {"userAgent", m_userAgent}, {"cookies", cookies}};
-
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly)) return false;
-    file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-    file.write(QJsonDocument(root).toJson(QJsonDocument::Compact));
-    return file.commit();
+    const QByteArray plain = QJsonDocument(root).toJson(QJsonDocument::Compact);
+    const SessionKeyResult key = obtainSessionKey(true);
+    if (key.key.size() == 32) {
+        const QByteArray encrypted = encryptSessionPayload(plain, key.key);
+        return !encrypted.isEmpty() && writeCredentialsFile(path, encrypted);
+    }
+    if (key.unavailable) {
+        QFile existing(path);
+        if (existing.open(QIODevice::ReadOnly)
+            && !existing.readAll().startsWith(kSessionEncPrefix)) {
+            return true;
+        }
+    }
+    return writeCredentialsFile(path, plain);
 }
 
 bool ZaloSession::loadCredentials(const QString& path, SessionCookieJar* jar, QString* imei, QString* userAgent) {
     QFile file(path);
     if (!jar || !file.open(QIODevice::ReadOnly)) return false;
-    const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
+    const QByteArray stored = file.readAll();
+    const bool legacyPlaintext = !stored.startsWith(kSessionEncPrefix);
+    QByteArray plain = stored;
+    if (!legacyPlaintext) {
+        const SessionKeyResult key = obtainSessionKey(false);
+        if (key.key.size() != 32) return false;
+        plain = decryptSessionPayload(stored, key.key);
+        if (plain.isEmpty()) return false;
+    }
+    const QJsonObject root = QJsonDocument::fromJson(plain).object();
     if (root.value("imei").toString().isEmpty() || root.value("cookies").toArray().isEmpty()) return false;
     importCookies(jar, root.value("cookies").toArray());
     if (imei) *imei = root.value("imei").toString();
     if (userAgent) *userAgent = root.value("userAgent").toString(kDefaultUserAgent);
+    if (legacyPlaintext && plain == stored) {
+        const SessionKeyResult key = obtainSessionKey(true);
+        if (key.key.size() == 32) {
+            const QByteArray encrypted = encryptSessionPayload(plain, key.key);
+            if (!encrypted.isEmpty()) writeCredentialsFile(path, encrypted);
+        }
+    }
     return true;
 }
 

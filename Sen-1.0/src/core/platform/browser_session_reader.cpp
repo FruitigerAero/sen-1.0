@@ -8,6 +8,7 @@
 #include <QDBusObjectPath>
 #include <QDBusReply>
 #include <QDBusVariant>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -17,6 +18,7 @@
 #include <QSqlDatabase>
 #include <QSqlQuery>
 #include <QTemporaryDir>
+#include <QVector>
 #include <openssl/evp.h>
 
 namespace Sen::Core::Platform {
@@ -109,6 +111,51 @@ const BrowserDef kBrowsers[] = {
 
 const char* kDefaultUserAgent =
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+
+struct FileStamp {
+    bool exists{false};
+    qint64 size{0};
+    qint64 mtimeMs{0};
+};
+
+FileStamp stampOf(const QString& path) {
+    const QFileInfo info(path);
+    if (!info.exists()) return {};
+    return {true, info.size(), info.lastModified().toMSecsSinceEpoch()};
+}
+
+// Copies Cookies plus -wal/-shm while the browser may still be writing them.
+// A snapshot is only usable when size and mtime of all three files did not
+// change across the copy.
+bool copyCookieDbSnapshot(const QString& cookiePath, const QString& dest) {
+    const QString suffixes[] = {QString(), QStringLiteral("-wal"), QStringLiteral("-shm")};
+    for (int attempt = 0; attempt < 3; ++attempt) {
+        for (const QString& suffix : suffixes) QFile::remove(dest + suffix);
+        QVector<FileStamp> before;
+        for (const QString& suffix : suffixes) before.append(stampOf(cookiePath + suffix));
+        if (!before.at(0).exists) return false;
+        bool copied = true;
+        for (int i = 0; i < 3; ++i) {
+            if (!before.at(i).exists) continue;
+            if (!QFile::copy(cookiePath + suffixes[i], dest + suffixes[i])) {
+                copied = false;
+                break;
+            }
+        }
+        if (!copied) continue;
+        bool stable = true;
+        for (int i = 0; i < 3; ++i) {
+            const FileStamp now = stampOf(cookiePath + suffixes[i]);
+            if (now.exists != before.at(i).exists
+                || (now.exists && (now.size != before.at(i).size || now.mtimeMs != before.at(i).mtimeMs))) {
+                stable = false;
+                break;
+            }
+        }
+        if (stable) return true;
+    }
+    return false;
+}
 
 }
 
@@ -241,11 +288,7 @@ BrowserSessionResult BrowserSessionReader::readSession() {
             if (!tmpDir.isValid()) continue;
 
             const QString tmpCookie = tmpDir.path() + "/Cookies";
-            if (!QFile::copy(cookiePath, tmpCookie)) continue;
-            for (const char* suffix : {"-wal", "-shm"}) {
-                const QString aux = cookiePath + suffix;
-                if (QFile::exists(aux)) QFile::copy(aux, tmpCookie + suffix);
-            }
+            if (!copyCookieDbSnapshot(cookiePath, tmpCookie)) continue;
 
             const QString connName = QStringLiteral("browser_session_probe_%1").arg(QRandomGenerator::global()->generate());
 
@@ -309,24 +352,30 @@ BrowserSessionResult BrowserSessionReader::readSession() {
                         const bool preferPeanuts = rc.encrypted.startsWith("v10");
                         const QByteArray& firstKey = preferPeanuts ? peanutsKey : keyringKey;
                         const QByteArray& secondKey = preferPeanuts ? keyringKey : peanutsKey;
-                        QByteArray rawDecrypted;
-                        bool decryptedOk = false;
-                        if (!firstKey.isEmpty()) {
-                            rawDecrypted = decryptAesCbc(firstKey, cipher);
-                            if (!rawDecrypted.isEmpty() || cipher.size() == 16) decryptedOk = true;
-                        }
-                        if (!decryptedOk && !secondKey.isEmpty() && secondKey != firstKey) {
-                            rawDecrypted = decryptAesCbc(secondKey, cipher);
-                            if (!rawDecrypted.isEmpty() || cipher.size() == 16) decryptedOk = true;
-                        }
+                        // DBs from version 24 on prepend SHA-256(host_key), which
+                        // rejects a wrong key that merely padded plausibly.
+                        const bool hasHostHash = dbVersion >= 24;
+                        const QByteArray hostHash = QCryptographicHash::hash(rc.host.toUtf8(), QCryptographicHash::Sha256);
+                        auto tryKey = [&](const QByteArray& key, QByteArray* out) {
+                            if (key.isEmpty()) return false;
+                            const QByteArray raw = decryptAesCbc(key, cipher);
+                            if (raw.isEmpty()) return false;
+                            if (hasHostHash) {
+                                if (raw.size() <= 32 || !raw.startsWith(hostHash)) return false;
+                                *out = raw.mid(32);
+                            } else {
+                                *out = raw;
+                            }
+                            return !out->isEmpty();
+                        };
+                        QByteArray plainBytes;
+                        bool decryptedOk = tryKey(firstKey, &plainBytes);
+                        if (!decryptedOk && secondKey != firstKey) decryptedOk = tryKey(secondKey, &plainBytes);
                         if (!decryptedOk) {
                             decryptFailed = true;
                             break;
                         }
-                        if (dbVersion >= 24 && rawDecrypted.size() >= 32) {
-                            rawDecrypted = rawDecrypted.mid(32);
-                        }
-                        plainVal = QString::fromUtf8(rawDecrypted);
+                        plainVal = QString::fromUtf8(plainBytes);
                     }
                 }
 

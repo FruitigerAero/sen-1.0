@@ -86,8 +86,9 @@ struct SqlSavepoint {
     bool release() {
         if (!active) return false;
         QSqlQuery q(db);
-        active = false;
-        return q.exec(QStringLiteral("RELEASE SAVEPOINT %1;").arg(name));
+        const bool ok = q.exec(QStringLiteral("RELEASE SAVEPOINT %1;").arg(name));
+        if (ok) active = false;
+        return ok;
     }
     void rollback() {
         if (!active) return;
@@ -236,82 +237,85 @@ void ZaloOfflineStore::migrateStorage() {
         m.prepare("INSERT INTO meta (key, value) VALUES (:k, :v) ON CONFLICT(key) DO UPDATE SET value = excluded.value;");
         m.bindValue(":k", key);
         m.bindValue(":v", value);
-        m.exec();
+        return m.exec();
     };
     if (meta("media_label_cleanup") != QLatin1String("1")) {
+        SqlSavepoint sp(m_db, "migrate_media_label");
+        if (!sp.active) return;
         QSqlQuery u(m_db);
-        u.exec("UPDATE messages SET text = '' WHERE message_type IN ('image', 'sticker', 'video') "
-               "AND trim(text) LIKE '[%]' AND length(trim(text)) <= 26;");
-        setMeta("media_label_cleanup", "1");
+        if (!u.exec("UPDATE messages SET text = '' WHERE message_type IN ('image', 'sticker', 'video') "
+                    "AND trim(text) LIKE '[%]' AND length(trim(text)) <= 26;")) return;
+        if (!setMeta("media_label_cleanup", "1") || !sp.release()) return;
     }
     if (m_ftsAvailable && meta("fts_version") != QLatin1String("1")) {
-        m_db.transaction();
+        SqlSavepoint sp(m_db, "migrate_fts");
+        if (!sp.active) return;
         QSqlQuery w(m_db);
-        w.exec("DELETE FROM messages_fts;");
+        if (!w.exec("DELETE FROM messages_fts;")) return;
         QSqlQuery r(m_db);
         r.setForwardOnly(true);
-        r.exec("SELECT rowid, text FROM messages WHERE is_recalled = 0 AND message_type <> 'system' "
-               "AND length(text) > 0;");
-        w.prepare("INSERT INTO messages_fts (rowid, body) VALUES (:rowid, :body);");
+        if (!r.exec("SELECT rowid, text FROM messages WHERE is_recalled = 0 AND message_type <> 'system' "
+                    "AND length(text) > 0;")) return;
+        if (!w.prepare("INSERT INTO messages_fts (rowid, body) VALUES (:rowid, :body);")) return;
         while (r.next()) {
             w.bindValue(":rowid", r.value(0));
             w.bindValue(":body", Models::foldForSearch(r.value(1).toString()));
-            w.exec();
+            if (!w.exec()) return;
         }
-        setMeta("fts_version", "1");
-        m_db.commit();
+        if (r.lastError().isValid()) return;
+        if (!setMeta("fts_version", "1") || !sp.release()) return;
     }
     if (meta("ttl_version") != QLatin1String("2")) {
-        m_db.transaction();
+        SqlSavepoint sp(m_db, "migrate_ttl");
+        if (!sp.active) return;
         QSqlQuery r(m_db);
         r.setForwardOnly(true);
-        r.exec("SELECT rowid, raw, ts, expire_on FROM messages WHERE raw IS NOT NULL AND length(raw) > 0;");
+        if (!r.exec("SELECT rowid, raw, ts, expire_on FROM messages WHERE raw IS NOT NULL AND length(raw) > 0;")) return;
         QSqlQuery w(m_db);
-        w.prepare("UPDATE messages SET expire_on = :e WHERE rowid = :rowid;");
+        if (!w.prepare("UPDATE messages SET expire_on = :e WHERE rowid = :rowid;")) return;
         while (r.next()) {
             const qint64 expireOn = expiryOf(decodeRaw(r.value(1)), r.value(2).toLongLong());
             if (expireOn == r.value(3).toLongLong()) continue;
             w.bindValue(":e", expireOn);
             w.bindValue(":rowid", r.value(0));
-            w.exec();
+            if (!w.exec()) return;
         }
-        setMeta("ttl_version", "2");
-        m_db.commit();
+        if (r.lastError().isValid()) return;
+        if (!setMeta("ttl_version", "2") || !sp.release()) return;
     }
     if (meta("dedup_cli_version") != QLatin1String("1")) {
-        m_db.transaction();
+        SqlSavepoint sp(m_db, "migrate_dedup_cli");
+        if (!sp.active) return;
         QSqlQuery d(m_db);
-        d.exec("DELETE FROM messages WHERE rowid IN ("
-               "SELECT m1.rowid FROM messages m1 "
-               "JOIN messages m2 ON m1.conv_id = m2.conv_id "
-               "AND m1.cli_msg_id = m2.cli_msg_id "
-               "AND m1.cli_msg_id IS NOT NULL AND m1.cli_msg_id <> '' AND m1.cli_msg_id <> '0' "
-               "AND (m1.rowid < m2.rowid OR (m1.id LIKE 'local-%' AND m2.id NOT LIKE 'local-%')));");
-        setMeta("dedup_cli_version", "1");
-        m_db.commit();
+        if (!d.exec("DELETE FROM messages WHERE rowid IN ("
+                    "SELECT m1.rowid FROM messages m1 "
+                    "JOIN messages m2 ON m1.conv_id = m2.conv_id "
+                    "AND m1.cli_msg_id = m2.cli_msg_id "
+                    "AND m1.cli_msg_id IS NOT NULL AND m1.cli_msg_id <> '' AND m1.cli_msg_id <> '0' "
+                    "AND (m1.rowid < m2.rowid OR (m1.id LIKE 'local-%' AND m2.id NOT LIKE 'local-%')));")) return;
+        if (!setMeta("dedup_cli_version", "1") || !sp.release()) return;
     }
     if (meta("raw_codec") != QLatin1String("z1")) {
-        m_db.transaction();
+        SqlSavepoint sp(m_db, "migrate_raw_codec");
+        if (!sp.active) return;
         QSqlQuery r(m_db);
         r.setForwardOnly(true);
-        r.exec("SELECT rowid, raw FROM messages WHERE typeof(raw) = 'text' AND length(raw) > 0;");
+        if (!r.exec("SELECT rowid, raw FROM messages WHERE typeof(raw) = 'text' AND length(raw) > 0;")) return;
         QSqlQuery w(m_db);
-        w.prepare("UPDATE messages SET raw = :raw WHERE rowid = :rowid;");
+        if (!w.prepare("UPDATE messages SET raw = :raw WHERE rowid = :rowid;")) return;
         while (r.next()) {
             const QJsonObject raw = decodeRaw(r.value(1));
             if (raw.isEmpty()) continue;
             w.bindValue(":raw", encodeRaw(raw));
             w.bindValue(":rowid", r.value(0));
-            w.exec();
+            if (!w.exec()) return;
         }
-        setMeta("raw_codec", "z1");
-        m_db.commit();
+        if (r.lastError().isValid() || !sp.release()) return;
         QSqlQuery v(m_db);
-        v.exec("PRAGMA auto_vacuum = INCREMENTAL;");
-        v.exec("VACUUM;");
+        if (!v.exec("PRAGMA auto_vacuum = INCREMENTAL;") || !v.exec("VACUUM;")) return;
+        if (!setMeta("raw_codec", "z1")) return;
     }
 }
-
 QByteArray ZaloOfflineStore::encodeRaw(const QJsonObject& raw) {
     if (raw.isEmpty()) return {};
     return qCompress(QJsonDocument(raw).toJson(QJsonDocument::Compact), 6);
@@ -670,15 +674,18 @@ void ZaloOfflineStore::clearCache() {
         m_db.commit();
         m_batchDepth = 0;
     }
-    m_ownerUid.clear();
-    m_ownerUidLoaded = true;
+    SqlSavepoint sp(m_db, "clear_cache");
+    if (!sp.active) return;
     QSqlQuery q(m_db);
     for (const char* table : {"messages", "reactions", "reaction_events", "unread_reactions", "conversations", "profiles",
                               "read_points", "sync_checkpoints"}) {
-        q.exec(QStringLiteral("DELETE FROM %1;").arg(QLatin1String(table)));
+        if (!q.exec(QStringLiteral("DELETE FROM %1;").arg(QLatin1String(table)))) return;
     }
-    q.exec("DELETE FROM meta WHERE key NOT IN "
-           "('fts_version', 'ttl_version', 'media_label_cleanup', 'dedup_cli_version', 'raw_codec');");
+    if (!q.exec("DELETE FROM meta WHERE key NOT IN "
+                "('fts_version', 'ttl_version', 'media_label_cleanup', 'dedup_cli_version', 'raw_codec');")) return;
+    if (!sp.release()) return;
+    m_ownerUid.clear();
+    m_ownerUidLoaded = true;
 }
 
 QHash<QString, QString> ZaloOfflineStore::loadReadPoints() {

@@ -60,6 +60,7 @@ ZaloApiClient::ZaloApiClient(QObject* parent)
 QString ZaloApiClient::credentialsPath() {
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     QDir().mkpath(dir);
+    QFile::setPermissions(dir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
     return dir + "/session.json";
 }
 
