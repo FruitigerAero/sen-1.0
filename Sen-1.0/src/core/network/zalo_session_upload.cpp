@@ -4,6 +4,7 @@
 #include "error_catalog.h"
 #include "zalo_crypto.h"
 #include "core/media/media_utils.h"
+#include "platform/private_temp.h"
 
 #include <QBuffer>
 #include <QColor>
@@ -101,20 +102,24 @@ void ZaloSession::sendAttachment(const QString& threadId, bool isGroup, const QS
     const UploadKind kind = isImage ? UploadKind::Photo : (isVideo ? UploadKind::Video : UploadKind::File);
     if (isVideo) {
         const QString fileName = info.fileName();
-        const QString thumbPath = QDir(QDir::tempPath()).filePath(
-            QStringLiteral("chatplus-vthumb-%1.png").arg(QDateTime::currentMSecsSinceEpoch()));
+        const QString thumbPath = Platform::privateTempFilePath(QStringLiteral("chatplus-vthumb"), QStringLiteral(".png"));
+        Callback cleanupCb = [thumbPath, cb](bool ok, const QJsonValue& data, const QString& error, int code) {
+            if (!thumbPath.isEmpty()) QFile::remove(thumbPath);
+            cb(ok, data, error, code);
+        };
         QPointer<ZaloSession> self(this);
         Sen::Core::Media::MediaUtils::videoInfoAsync(
-            filePath, [self, threadId, isGroup, filePath, fileName, caption, cb, sendClientId, ttl, thumbPath](
+            filePath, [self, threadId, isGroup, filePath, fileName, caption, cleanupCb, sendClientId, ttl, thumbPath](
                           bool, int vw, int vh, qint64 durationMs) {
                 if (!self) return;
                 Sen::Core::Media::MediaUtils::extractVideoThumbnailAsync(
                     filePath, thumbPath, 1000,
-                    [self, threadId, isGroup, filePath, fileName, caption, cb, sendClientId, ttl, vw, vh,
-                     durationMs, thumbPath](bool) {
+                    [self, threadId, isGroup, filePath, fileName, caption, cleanupCb, sendClientId, ttl, vw, vh,
+                     durationMs, thumbPath](bool ok) {
                         if (!self) return;
+                        if (!ok && !thumbPath.isEmpty()) QFile::remove(thumbPath);
                         self->uploadChunks(threadId, isGroup, filePath, fileName, UploadKind::Video,
-                                           vw > 0 ? vw : 1280, vh > 0 ? vh : 720, caption, cb, sendClientId,
+                                           vw > 0 ? vw : 1280, vh > 0 ? vh : 720, caption, cleanupCb, sendClientId,
                                            ttl, durationMs, thumbPath);
                     });
             });

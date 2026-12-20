@@ -130,6 +130,8 @@ void MessageScheduler::updateTimer() {
 
 void MessageScheduler::setAccount(const QString& uid) {
     m_uid = uid;
+    m_keyRetryScheduled = false;
+    m_keyRetryDelayMs = 2000;
     m_entries.clear();
     m_needLoad = false;
     m_pendingStored.clear();
@@ -196,6 +198,17 @@ void MessageScheduler::ensureKey() {
                 finishKeyReady();
                 return;
             }
+            if (result.status == Platform::SecretStore::ReadStatus::Unavailable) {
+                if (!m_keyRetryScheduled) {
+                    m_keyRetryScheduled = true;
+                    QTimer::singleShot(m_keyRetryDelayMs, this, [this]() {
+                        m_keyRetryScheduled = false;
+                        m_keyRetryDelayMs = qMin(m_keyRetryDelayMs * 2, 60000);
+                        ensureKey();
+                    });
+                }
+                return;
+            }
             if (result.status != Platform::SecretStore::ReadStatus::Missing) return;
             const QByteArray fallback = readKeyFile(QString::fromUtf8(fallbackKeyPath()));
             if (fallback.size() == 32) {
@@ -230,6 +243,8 @@ void MessageScheduler::createKey() {
 
 void MessageScheduler::finishKeyReady() {
     if (m_key.size() != 32) return;
+    m_keyRetryScheduled = false;
+    m_keyRetryDelayMs = 2000;
     if (m_needLoad) loadStored();
     if (m_saveQueued) {
         m_saveQueued = false;

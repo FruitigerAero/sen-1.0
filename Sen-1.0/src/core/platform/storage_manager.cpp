@@ -195,7 +195,8 @@ void StorageManager::cleanTemporaryFiles() {
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     constexpr qint64 kMaxAgeMs = 15 * 60 * 1000;
     const QStringList filters = {"sen_paste_*", "sen_annotated_*", "sen_print_*", "sen_shot_*",
-                                 "sen_screen_*", "chatplus-vthumb-*"};
+                                 "sen_screen_*", "chatplus-vthumb-*", "chatplus-vthumb_*",
+                                 "chatplus-gif_*"};
 
     auto cleanDir = [&](const QString& path) {
         if (path.isEmpty()) return;

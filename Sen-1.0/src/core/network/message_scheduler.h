@@ -57,6 +57,8 @@ private:
     QString m_pendingStored;
     bool m_pendingLegacy{false};
     bool m_keyPending{false};
+    bool m_keyRetryScheduled{false};
+    int m_keyRetryDelayMs{2000};
     bool m_needLoad{false};
     bool m_saveQueued{false};
     Sender m_sender;

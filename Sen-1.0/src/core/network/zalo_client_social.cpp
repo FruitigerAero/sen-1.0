@@ -107,14 +107,19 @@ void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) 
     m_messageModel->mergeMessages(convId, {local});
     m_conversationModel->recordMessage(convId, isImage ? L("[Hình ảnh]", "[Photo]") : (isVideo ? L("[Video] ", "[Video] ") + info.fileName() : L("[Tệp] ", "[File] ") + info.fileName()),
                                        L("Bạn: ", "You: "), now, false);
+    QString thumbPath;
     if (isVideo) {
-        const QString thumbPath = QDir(QDir::tempPath()).filePath(
-            QStringLiteral("chatplus-vthumb-%1.jpg").arg(now));
+        thumbPath = Platform::privateTempFilePath(QStringLiteral("chatplus-vthumb"), QStringLiteral(".jpg"));
         const QString localId = local.id;
         QPointer<ZaloClient> self(this);
         Sen::Core::Media::MediaUtils::extractVideoThumbnailAsync(
             path, thumbPath, 1000, [self, convId, localId, thumbPath](bool ok) {
-                if (self && ok) self->m_messageModel->setMedia(convId, localId, QUrl::fromLocalFile(thumbPath).toString());
+                if (!self) return;
+                if (ok) {
+                    self->m_messageModel->setMedia(convId, localId, QUrl::fromLocalFile(thumbPath).toString());
+                } else if (!thumbPath.isEmpty()) {
+                    QFile::remove(thumbPath);
+                }
             });
     }
 
@@ -124,11 +129,12 @@ void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) 
     const QString cliMsgId = local.cliMsgId;
     const qint64 ttl = m_autoDeleteTtl.value(convId, 0);
     m_apiClient->session()->sendAttachment(convId, isGroup, path, (isImage || isVideo) ? caption.trimmed() : QString(),
-        [this, convId, localId, ephemeral, path, isImage, isVideo, isGif](bool ok, const QJsonValue& data, const QString& error, int code) {
+        [this, convId, localId, ephemeral, path, thumbPath, isImage, isVideo, isGif](bool ok, const QJsonValue& data, const QString& error, int code) {
             m_pendingAttachments = qMax(0, m_pendingAttachments - 1);
             emit attachmentStateChanged();
             if (!ok) {
                 if (ephemeral) QFile::remove(path);
+                if (!thumbPath.isEmpty()) QFile::remove(thumbPath);
                 m_messageModel->setStatus(convId, localId, QStringLiteral("failed"));
                 QString reason = friendlyError(error, code);
                 if (code == -2) reason = L("tệp quá lớn", "the file is too large");
@@ -159,6 +165,7 @@ void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) 
                 m_messageModel->setHref(convId, localId, serverUrl);
             }
             if (ephemeral) QFile::remove(path);
+            if (!thumbPath.isEmpty()) QFile::remove(thumbPath);
             const QString serverId = idOf(out.value("msgId"));
             m_messageModel->setStatus(convId, localId, QStringLiteral("sent"));
             if (!serverId.isEmpty()) {
@@ -176,35 +183,60 @@ void ZaloClient::sendGifFromUrl(const QString& url, const QString& title) {
 
     QNetworkAccessManager* nam = ensureUpdateNam();
     if (!nam) return;
+    const QString path = Platform::privateTempFilePath(QStringLiteral("chatplus-gif"), QStringLiteral(".gif"));
+    if (path.isEmpty()) return;
+    auto file = std::make_shared<QFile>(path);
+    if (!file->open(QIODevice::WriteOnly)) {
+        emit notice(L("Không lưu được GIF tạm.", "Couldn't save the temporary GIF."));
+        return;
+    }
     QNetworkRequest req(remote);
     req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Sen/1.0 (Linux)"));
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     emit notice(L("Đang tải GIF…", "Downloading GIF…"));
     QNetworkReply* reply = nam->get(req);
     QPointer<ZaloClient> self(this);
-    connect(reply, &QNetworkReply::finished, this, [self, reply, title]() {
+    auto total = std::make_shared<qint64>(0);
+    auto tooLarge = std::make_shared<bool>(false);
+    connect(reply, &QNetworkReply::readyRead, this, [reply, file, total, tooLarge]() {
+        if (*tooLarge) return;
+        const QByteArray chunk = reply->readAll();
+        *total += chunk.size();
+        if (*total > 20 * 1024 * 1024) {
+            *tooLarge = true;
+            reply->abort();
+            return;
+        }
+        file->write(chunk);
+    });
+    connect(reply, &QNetworkReply::finished, this, [self, reply, file, total, tooLarge, path, title]() {
         reply->deleteLater();
+        if (!*tooLarge && reply->error() == QNetworkReply::NoError) {
+            const QByteArray rest = reply->readAll();
+            *total += rest.size();
+            if (*total > 20 * 1024 * 1024) *tooLarge = true;
+            else if (!rest.isEmpty()) file->write(rest);
+        }
+        const bool writeOk = file->error() == QFileDevice::NoError;
+        file->close();
+        if (!*tooLarge && reply->error() == QNetworkReply::NoError && writeOk && *total > 0) {
+            if (!self) {
+                QFile::remove(path);
+                return;
+            }
+            self->sendFile(path, title.trimmed());
+            return;
+        }
+        QFile::remove(path);
         if (!self) return;
-        if (reply->error() != QNetworkReply::NoError) {
+        if (!writeOk) {
+            emit self->notice(self->L("Không lưu được GIF tạm.", "Couldn't save the temporary GIF."));
+        } else if (*tooLarge || (reply->error() == QNetworkReply::NoError && *total <= 0)) {
+            emit self->notice(self->L("GIF rỗng hoặc quá lớn.", "The GIF is empty or too large."));
+        } else {
             emit self->notice(self->L("Không tải được GIF. Hãy kiểm tra kết nối mạng.",
                                       "Couldn't download the GIF. Check your connection."));
-            return;
         }
-        const QByteArray bytes = reply->readAll();
-        if (bytes.isEmpty() || bytes.size() > 20 * 1024 * 1024) {
-            emit self->notice(self->L("GIF rỗng hoặc quá lớn.", "The GIF is empty or too large."));
-            return;
-        }
-        const QString path = QDir(QDir::tempPath()).filePath(
-            QStringLiteral("chatplus-gif-%1.gif").arg(QDateTime::currentMSecsSinceEpoch()));
-        QFile file(path);
-        if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size()) {
-            emit self->notice(self->L("Không lưu được GIF tạm.", "Couldn't save the temporary GIF."));
-            return;
-        }
-        file.close();
-        const QString caption = title.trimmed();
-        self->sendFile(path, caption);
     });
 }
 

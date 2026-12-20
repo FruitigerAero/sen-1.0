@@ -59,7 +59,11 @@ bool isPrivateTempPath(const QString& path) {
     return name.startsWith(QLatin1String("sen_shot_"))
            || name.startsWith(QLatin1String("sen_paste_"))
            || name.startsWith(QLatin1String("sen_print_"))
-           || name.startsWith(QLatin1String("sen_screen_"));
+           || name.startsWith(QLatin1String("sen_screen_"))
+           || name.startsWith(QLatin1String("chatplus-gif_"))
+           || name.startsWith(QLatin1String("chatplus-gif-"))
+           || name.startsWith(QLatin1String("chatplus-vthumb_"))
+           || name.startsWith(QLatin1String("chatplus-vthumb-"));
 }
 
 }
