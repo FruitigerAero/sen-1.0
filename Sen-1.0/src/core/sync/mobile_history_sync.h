@@ -157,6 +157,7 @@ private:
     QString L(const char* vi, const char* en) const;
     void setState(int state, const QString& status, int progress);
     void log(const QString& line) const;
+    void logSyncSummary() const;
     void fail(const QString& reason);
     void startV2Fallback(const QString& why);
     void beginV2Fallback();
@@ -216,10 +217,12 @@ private:
     int m_importIndex{0};
     int m_importRowOffset{0};
     bool m_currentConvImported{false};
+    int m_receivedMessages{0};
     int m_importedMessages{0};
     int m_importedConversations{0};
     int m_skipped{0};
     QHash<QString, int> m_skipReasons;
+    QHash<QString, int> m_skipsByConversation;
     int m_storeInserted{0};
     int m_storeUpdated{0};
     int m_storeDeduped{0};

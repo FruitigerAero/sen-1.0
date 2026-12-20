@@ -204,6 +204,27 @@ void MobileHistorySync::log(const QString& line) const {
     f.write((QDateTime::currentDateTime().toString(Qt::ISODateWithMs) + " " + line + "\n").toUtf8());
 }
 
+void MobileHistorySync::logSyncSummary() const {
+    QStringList reasons;
+    for (auto it = m_skipReasons.constBegin(); it != m_skipReasons.constEnd(); ++it) {
+        reasons << QStringLiteral("%1=%2").arg(it.key()).arg(it.value());
+    }
+    std::sort(reasons.begin(), reasons.end());
+    QVector<QPair<QString, int>> top;
+    for (auto it = m_skipsByConversation.constBegin(); it != m_skipsByConversation.constEnd(); ++it) {
+        top.append({it.key(), it.value()});
+    }
+    std::sort(top.begin(), top.end(), [](const auto& a, const auto& b) {
+        return a.second != b.second ? a.second > b.second : a.first < b.first;
+    });
+    if (top.size() > 5) top.resize(5);
+    QStringList topText;
+    for (const auto& p : std::as_const(top)) topText << QStringLiteral("%1=%2").arg(p.first).arg(p.second);
+    log(QStringLiteral("sync summary: received=%1 imported=%2 conversations=%3 skipped=%4 reasons=[%5] top_conversations=[%6]")
+            .arg(m_receivedMessages).arg(m_importedMessages).arg(m_importedConversations).arg(m_skipped)
+            .arg(reasons.join(QStringLiteral(", ")), topText.join(QStringLiteral(", "))));
+}
+
 namespace {
 QString shapeOf(const QJsonValue& v) {
     if (v.isArray()) return QStringLiteral("array[%1]").arg(v.toArray().size());
@@ -234,6 +255,7 @@ void MobileHistorySync::fail(const QString& reason) {
     if (m_v2Incremental && m_metaSet && v2IncrementalUnsupported(m_v2Phase == V2Phase::Message)) {
         m_metaSet(kMetaIncrementalFailed, QStringLiteral("1"));
     }
+    logSyncSummary();
     m_v2Incremental = false;
     m_timeout.stop();
     ++m_generation;
@@ -641,6 +663,12 @@ QJsonArray MobileHistorySync::toMessages(const BackupConversation& conv, const Q
 void MobileHistorySync::start(const QString& myNoisedUid, const QString& pcName) {
     if (!m_session) return;
     cancel();
+    m_receivedMessages = 0;
+    m_importedMessages = 0;
+    m_importedConversations = 0;
+    m_skipped = 0;
+    m_skipReasons.clear();
+    m_skipsByConversation.clear();
     m_myNoisedUid = myNoisedUid;
     m_pcName = pcName;
     m_sawSyncV2 = false;
@@ -826,11 +854,13 @@ void MobileHistorySync::beginV2Fallback() {
     m_importConvertMs = m_importSaveMs = 0;
     m_lastProgress = 0;
     m_conversations.clear();
+    m_receivedMessages = 0;
     m_importedMessages = 0;
     m_importedConversations = 0;
     m_importedConvKeys.clear();
     m_skipped = 0;
     m_skipReasons.clear();
+    m_skipsByConversation.clear();
     m_storeInserted = m_storeUpdated = m_storeDeduped = m_storeFailed = 0;
     m_ingestReasons.clear();
 
@@ -1047,6 +1077,7 @@ void MobileHistorySync::cancel() {
     m_importIndex = 0;
     m_importRowOffset = 0;
     m_currentConvImported = false;
+    if (active) logSyncSummary();
     if (m_state != Idle) setState(Idle, QString(), 0);
 }
 
@@ -1156,6 +1187,7 @@ void MobileHistorySync::onBackupReady(const QJsonObject& data) {
         return;
     }
     if (m_expectedMessages == 0) {
+        logSyncSummary();
         setState(Done, L("Điện thoại không có tin nhắn nào để chuyển.", "The phone had no messages to transfer."), 100);
         return;
     }
@@ -1508,6 +1540,7 @@ void MobileHistorySync::resolveIdsAndImport() {
         m_importIndex = 0;
         m_importRowOffset = 0;
         m_currentConvImported = false;
+        m_receivedMessages = 0;
         m_importedMessages = 0;
         m_importedConversations = 0;
         m_importedConvKeys.clear();
@@ -1517,6 +1550,7 @@ void MobileHistorySync::resolveIdsAndImport() {
         m_importConvertMs = m_importSaveMs = 0;
         m_skipped = 0;
         m_skipReasons.clear();
+        m_skipsByConversation.clear();
         m_storeInserted = m_storeUpdated = m_storeDeduped = m_storeFailed = 0;
         m_ingestReasons.clear();
         importNextChunk();
@@ -1590,13 +1624,7 @@ void MobileHistorySync::finishImport() {
     }
     m_v2Incremental = false;
     if (m_skipped > 0) status += L(" Bỏ qua %1 tin không hiển thị được.", " Skipped %1 messages that can't be shown.").arg(m_skipped);
-    QStringList reasons;
-    for (auto it = m_skipReasons.constBegin(); it != m_skipReasons.constEnd(); ++it) {
-        reasons << QStringLiteral("%1=%2").arg(it.key()).arg(it.value());
-    }
-    std::sort(reasons.begin(), reasons.end());
-    log(QStringLiteral("import done: transferred=%1 conversations=%2 skipped=%3 reasons=[%4]")
-            .arg(m_importedMessages).arg(m_importedConversations).arg(m_skipped).arg(reasons.join(QStringLiteral(", "))));
+    logSyncSummary();
     log(QStringLiteral("import time: ticks=%1 convert_ms=%2 save_ms=%3")
             .arg(m_importTicks).arg(m_importConvertMs).arg(m_importSaveMs));
     log(QStringLiteral("store: inserted=%1 updated=%2 deduped=%3 failed=%4")
@@ -1616,16 +1644,19 @@ void MobileHistorySync::importRows() {
     tick.start();
     BackupConversation& conv = m_conversations[m_importIndex];
     const int totalRows = static_cast<int>(conv.rows.size());
+    const QString convKey = (conv.isGroup ? QStringLiteral("g") : QStringLiteral("u")) + conv.plainId;
+    if (m_importRowOffset == 0) m_receivedMessages += totalRows;
+    const int skippedBefore = m_skipped;
     const QJsonArray messages = toMessages(conv, m_ids, m_myPlainUid, m_myNoisedUid, &m_skipped,
                                            m_importRowOffset, rowsThisTick, &m_skipReasons, m_importV2Rows);
+    if (m_skipped > skippedBefore) m_skipsByConversation[convKey] += m_skipped - skippedBefore;
     const qint64 convertMs = tick.elapsed();
     if (!messages.isEmpty()) {
         emit messagesImported(messages, conv.isGroup);
         m_importedMessages += messages.size();
         if (!m_currentConvImported) {
-            const QString key = (conv.isGroup ? QStringLiteral("g") : QStringLiteral("u")) + conv.plainId;
-            if (!m_importedConvKeys.contains(key)) {
-                m_importedConvKeys.insert(key);
+            if (!m_importedConvKeys.contains(convKey)) {
+                m_importedConvKeys.insert(convKey);
                 m_importedConversations++;
             }
             m_currentConvImported = true;
