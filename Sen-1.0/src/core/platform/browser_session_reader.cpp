@@ -359,14 +359,14 @@ BrowserSessionResult BrowserSessionReader::readSession() {
                         auto tryKey = [&](const QByteArray& key, QByteArray* out) {
                             if (key.isEmpty()) return false;
                             const QByteArray raw = decryptAesCbc(key, cipher);
-                            if (raw.isEmpty()) return false;
+                            if (raw.isEmpty() && cipher.size() != 16) return false;
                             if (hasHostHash) {
-                                if (raw.size() <= 32 || !raw.startsWith(hostHash)) return false;
+                                if (raw.size() < 32 || !raw.startsWith(hostHash)) return false;
                                 *out = raw.mid(32);
-                            } else {
-                                *out = raw;
+                                return true;
                             }
-                            return !out->isEmpty();
+                            *out = raw;
+                            return !out->isEmpty() || cipher.size() == 16;
                         };
                         QByteArray plainBytes;
                         bool decryptedOk = tryKey(firstKey, &plainBytes);

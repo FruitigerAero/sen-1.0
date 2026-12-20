@@ -2317,6 +2317,9 @@ void ZaloClient::preloadRecentThreadsPage(const QStringList& threadIds, const QS
                 preloadRecentThreadsPage(threadIds, groupIds, page + 1, nextAction, nextOther);
                 return;
             }
+            if (hasMore) {
+                for (const QString& id : threadIds) recordGapUnresolved(id);
+            }
             // Last successful page: persist its cursor even if the run ends partial.
             saveCursor(nextAction, nextOther);
             if ((!nextAction.isEmpty() || !nextOther.isEmpty()) && curSession) {
