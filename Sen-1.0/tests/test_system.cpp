@@ -16,6 +16,7 @@
 #ifdef __GLIBC__
 #include <malloc.h>
 #endif
+#include <sys/stat.h>
 #include <QProcess>
 #include <QScopeGuard>
 #include <QSignalSpy>
@@ -6053,6 +6054,58 @@ private slots:
         const QByteArray plainBody = plainFile.readAll();
         QVERIFY(!plainBody.startsWith("enc:v1:"));
         QCOMPARE(QJsonDocument::fromJson(plainBody).object().value("imei").toString(), QString("fixture-imei"));
+    }
+
+    void testPrivateAppDataModes() {
+        using Sen::Core::Network::SessionCookieJar;
+        using Sen::Core::Network::ZaloSession;
+        using Sen::Core::Sync::MobileHistorySync;
+        QTemporaryDir dataHome;
+        QVERIFY(dataHome.isValid());
+        const QByteArray savedDataHome = qgetenv("XDG_DATA_HOME");
+        qputenv("XDG_DATA_HOME", dataHome.path().toUtf8());
+        const mode_t oldUmask = ::umask(022);
+        auto restore = qScopeGuard([&] {
+            ::umask(oldUmask);
+            if (savedDataHome.isEmpty()) qunsetenv("XDG_DATA_HOME");
+            else qputenv("XDG_DATA_HOME", savedDataHome);
+        });
+
+        const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+        QVERIFY(appData.startsWith(dataHome.path()));
+        QDir(appData).removeRecursively();
+
+        const auto otherAccess = QFileDevice::ReadGroup | QFileDevice::WriteGroup | QFileDevice::ExeGroup
+                                 | QFileDevice::ReadOther | QFileDevice::WriteOther | QFileDevice::ExeOther;
+        const auto ownerRwx = QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner;
+        const auto ownerRw = QFileDevice::ReadOwner | QFileDevice::WriteOwner;
+        const auto allBits = ownerRwx | otherAccess;
+
+        {
+            ZaloOfflineStore store;
+            QVERIFY(store.isDatabaseOpen());
+            QCOMPARE(QFileInfo(appData).permissions() & allBits, ownerRwx);
+            const QString dbPath = QDir(appData).filePath("offline.db");
+            for (const QString& path : {dbPath, dbPath + QStringLiteral("-wal"), dbPath + QStringLiteral("-shm")}) {
+                QVERIFY2(QFile::exists(path), qPrintable(path));
+                QCOMPARE(QFileInfo(path).permissions() & allBits, ownerRw);
+            }
+
+            QNetworkAccessManager nam;
+            SessionCookieJar jar;
+            ZaloSession session(&nam, &jar);
+            session.logDiagnostic("fixture");
+            const QString realtimeLog = QDir(appData).filePath("logs/realtime.log");
+            QVERIFY(QFile::exists(realtimeLog));
+            QCOMPARE(QFileInfo(realtimeLog).permissions() & allBits, ownerRw);
+
+            MobileHistorySync sync(&session);
+            sync.start("u-fixture", "pc");
+            sync.cancel();
+            const QString syncLog = QDir(appData).filePath("logs/mobile-sync.log");
+            QVERIFY(QFile::exists(syncLog));
+            QCOMPARE(QFileInfo(syncLog).permissions() & allBits, ownerRw);
+        }
     }
 
     void offlineSaveStatsCountInsertUpdateDedupe() {

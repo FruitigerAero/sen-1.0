@@ -251,11 +251,15 @@ ZaloSession::ZaloSession(QNetworkAccessManager* nam, SessionCookieJar* jar, QObj
 }
 
 void ZaloSession::logRealtime(const QString& line) const {
-    const QString dir = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath("logs");
+    const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    QDir().mkpath(appData);
+    QFile::setPermissions(appData, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+    const QString dir = QDir(appData).filePath("logs");
     QDir().mkpath(dir);
     QFile f(QDir(dir).filePath(QStringLiteral("realtime.log")));
     if (f.size() > 512 * 1024) f.remove();
     if (!f.open(QIODevice::Append | QIODevice::Text)) return;
+    f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     f.write((QDateTime::currentDateTime().toString(Qt::ISODateWithMs) + " " + line + "\n").toUtf8());
 }
 

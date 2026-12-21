@@ -194,13 +194,17 @@ QString MobileHistorySync::L(const char* vi, const char* en) const {
 }
 
 void MobileHistorySync::log(const QString& line) const {
-    const QString dir = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath("logs");
+    const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    QDir().mkpath(appData);
+    QFile::setPermissions(appData, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+    const QString dir = QDir(appData).filePath("logs");
     QDir().mkpath(dir);
     QFile f(QDir(dir).filePath(QStringLiteral("mobile-sync.log")));
     const QIODevice::OpenMode mode = (f.exists() && f.size() > kMaxSyncLogBytes)
         ? (QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)
         : (QIODevice::Append | QIODevice::Text);
     if (!f.open(mode)) return;
+    f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     f.write((QDateTime::currentDateTime().toString(Qt::ISODateWithMs) + " " + line + "\n").toUtf8());
 }
 

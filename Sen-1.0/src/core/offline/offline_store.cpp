@@ -104,11 +104,13 @@ struct SqlSavepoint {
 
 bool ZaloOfflineStore::initializeDatabase(const QString& customPath) {
     const bool wasDegraded = isDegraded();
+    const QString appDataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    QDir().mkpath(appDataDir);
+    QFile::setPermissions(appDataDir, QFileDevice::ReadOwner | QFileDevice::WriteOwner
+                                        | QFileDevice::ExeOwner);
     QString dbPath = customPath;
     if (dbPath.isEmpty()) {
-        QString baseDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-        QDir().mkpath(baseDir);
-        dbPath = QDir(baseDir).filePath("offline.db");
+        dbPath = QDir(appDataDir).filePath("offline.db");
     }
 
     if (m_db.isOpen()) {
@@ -137,6 +139,9 @@ bool ZaloOfflineStore::initializeDatabase(const QString& customPath) {
 
     QSqlQuery q(m_db);
     q.exec("PRAGMA journal_mode=WAL;");
+    QFile::setPermissions(dbPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    QFile::setPermissions(dbPath + QStringLiteral("-wal"), QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    QFile::setPermissions(dbPath + QStringLiteral("-shm"), QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     q.exec("PRAGMA synchronous=NORMAL;");
     q.exec("PRAGMA cache_size=-2048;");
     q.exec("PRAGMA temp_store=MEMORY;");
