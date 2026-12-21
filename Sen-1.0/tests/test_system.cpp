@@ -17,6 +17,7 @@
 #include <malloc.h>
 #endif
 #include <QProcess>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QSemaphore>
 #include <QTcpServer>
@@ -5997,6 +5998,61 @@ private slots:
             SessionCookieJar jar;
             QVERIFY(!ZaloSession::loadCredentials(dir.filePath("missing.json"), &jar, &imei, &ua));
         }
+    }
+
+    void credentialsSaveNeverDowngrades() {
+        using Sen::Core::Platform::SecretStore;
+        using Sen::Core::Network::SessionCookieJar;
+        using Sen::Core::Network::ZaloSession;
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QNetworkAccessManager nam;
+        SessionCookieJar jar;
+        QNetworkCookie cookie("zpsid", "fixture-value");
+        cookie.setDomain(".zalo.me");
+        cookie.setPath("/");
+        jar.insertCookie(cookie);
+        ZaloSession session(&nam, &jar);
+        session.login("fixture-imei", "fixture-ua", "en");
+
+        const QString encryptedPath = dir.filePath("encrypted.json");
+        const QByteArray encryptedBody = QByteArray("enc:v1:") + "stored-ciphertext";
+        {
+            QFile f(encryptedPath);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write(encryptedBody);
+        }
+
+        SecretStore::clearCacheForTesting();
+        auto cleanup = qScopeGuard([] {
+            SecretStore::setBackendForTesting({}, {});
+            SecretStore::clearCacheForTesting();
+        });
+        int writes = 0;
+        SecretStore::setBackendForTesting(
+            [](const QString&, const QString&, int) {
+                return SecretStore::ReadResult{SecretStore::ReadStatus::Unavailable, {}};
+            },
+            [&writes](const QString&, const QByteArray&, const QString&, int) {
+                ++writes;
+                return true;
+            });
+
+        QVERIFY(!session.saveCredentials(encryptedPath));
+        {
+            QFile existing(encryptedPath);
+            QVERIFY(existing.open(QIODevice::ReadOnly));
+            QCOMPARE(existing.readAll(), encryptedBody);
+        }
+        QCOMPARE(writes, 0);
+
+        const QString plainPath = dir.filePath("plain.json");
+        QVERIFY(session.saveCredentials(plainPath));
+        QFile plainFile(plainPath);
+        QVERIFY(plainFile.open(QIODevice::ReadOnly));
+        const QByteArray plainBody = plainFile.readAll();
+        QVERIFY(!plainBody.startsWith("enc:v1:"));
+        QCOMPARE(QJsonDocument::fromJson(plainBody).object().value("imei").toString(), QString("fixture-imei"));
     }
 
     void offlineSaveStatsCountInsertUpdateDedupe() {
