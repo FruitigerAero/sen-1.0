@@ -1468,6 +1468,7 @@ private:
     int m_mobileSyncProgress{0};
     bool m_autoSyncOnStartup{true};
     bool m_autoSyncAttempted{false};
+    bool m_autoSyncFailed{false};
     Sync::MobileHistorySync* m_historySync{nullptr};
 
     bool m_notifyNewMessage{true};

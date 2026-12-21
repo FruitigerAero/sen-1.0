@@ -7177,7 +7177,8 @@ private slots:
         QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, true, false, now - sixHours, 0, now), true);
         QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, true, false, 0, 0, now), true);
         QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, true, true, now, 0, now), true);
-        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, true, true, now, now, now), false);
+        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, true, true, now, now, now), true);
+        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, true, false, 0, now, now), false);
         QCOMPARE(ZC::shouldAutoStartMobileSync(false, true, false, false, true, true, now, 0, now), false);
         QCOMPARE(ZC::shouldAutoStartMobileSync(true, false, false, false, true, true, now, 0, now), false);
         QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, true, false, true, true, now, 0, now), false);

@@ -2336,7 +2336,8 @@ void ZaloClient::recordGapUnresolved(const QString& convId) {
 }
 
 void ZaloClient::maybeOfferGapSync() {
-    if (m_autoSyncOnStartup) return;
+    // With auto sync on, the gap prompt only appears once that attempt failed.
+    if (m_autoSyncOnStartup && !m_autoSyncFailed) return;
     if (!m_isLoggedIn || m_myUid.isEmpty() || m_showSyncPrompt || m_gapSyncPromptShown) return;
     if (m_gapUnresolved.isEmpty()) return;
     if (m_mobileSyncState != 0 && m_mobileSyncState != 5) return;

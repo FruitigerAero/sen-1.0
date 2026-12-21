@@ -958,6 +958,8 @@ void ZaloClient::logout() {
     m_compositeLookups.clear();
     m_compositeAsked.clear();
     m_gapUnresolved.clear();
+    m_autoSyncAttempted = false;
+    m_autoSyncFailed = false;
     m_gapSyncPromptShown = false;
     if (m_showSyncPrompt || m_gapSyncPromptActive) {
         m_showSyncPrompt = false;

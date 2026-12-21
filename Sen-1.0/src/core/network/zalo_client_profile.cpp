@@ -1177,8 +1177,21 @@ void ZaloClient::setMobileSyncState(int state, const QString& status, int progre
     m_mobileSyncState = state;
     m_mobileSyncStatus = status;
     m_mobileSyncProgress = progress;
+    // Only a sync that reaches Done counts as the last successful one; a deny,
+    // timeout or cancel must stay retryable instead of blocking for 6 hours.
+    m_autoSyncFailed = state == Sync::MobileHistorySync::Failed;
+    if (state == Sync::MobileHistorySync::Failed || state == Sync::MobileHistorySync::Idle) {
+        m_autoSyncAttempted = false;
+    }
+    if (state == Sync::MobileHistorySync::Done && !m_myUid.isEmpty()) {
+        const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+        QSettings settings;
+        settings.setValue(lastIncrementalSyncKey(m_myUid), nowMs);
+        settings.setValue(lastAutoSyncKey(m_myUid), nowMs);
+    }
     emit mobileSyncStateChanged();
     emit mobileSyncProgressChanged();
+    if (m_autoSyncFailed) maybeOfferGapSync();
 }
 
 bool ZaloClient::shouldOfferMobileSync() const {
@@ -1228,8 +1241,9 @@ bool ZaloClient::shouldAutoStartMobileSync(bool enabled, bool loggedIn, bool syn
                                             bool phoneSynced, bool hasGap, qint64 lastSyncMs,
                                             qint64 lastAutoSyncMs, qint64 nowMs) {
     if (!enabled || !loggedIn || syncRunning || alreadyAttempted || !phoneSynced) return false;
-    if (lastAutoSyncMs > 0 && nowMs - lastAutoSyncMs < kAutoSyncIntervalMs) return false;
+    // A real gap is missing history, so the 6h window must not delay it.
     if (hasGap) return true;
+    if (lastAutoSyncMs > 0 && nowMs - lastAutoSyncMs < kAutoSyncIntervalMs) return false;
     return lastSyncMs <= 0 || nowMs - lastSyncMs >= kAutoSyncIntervalMs;
 }
 
@@ -1251,7 +1265,6 @@ void ZaloClient::maybeAutoStartMobileSync() {
         return;
     }
     m_autoSyncAttempted = true;
-    settings.setValue(lastAutoSyncKey(m_myUid), nowMs);
     requestMobileSync();
     emit notice(L("Đang chờ bạn bấm Cho phép trên điện thoại", "Waiting for you to tap Allow on your phone"));
 }
@@ -1260,10 +1273,6 @@ void ZaloClient::requestMobileSync() {
     if (!m_isLoggedIn) {
         setMobileSyncState(5, L("Bạn cần đăng nhập trước khi đồng bộ.", "Sign in before syncing."), 0);
         return;
-    }
-    if (cacheUsable() && m_offlineStore
-        && m_offlineStore->metaValue(QStringLiteral("phone_history_synced")) == QLatin1String("1")) {
-        QSettings().setValue(lastIncrementalSyncKey(m_myUid), QDateTime::currentMSecsSinceEpoch());
     }
     const QString host = QHostInfo::localHostName();
     m_historySync->setLanguage(m_appLanguage);
