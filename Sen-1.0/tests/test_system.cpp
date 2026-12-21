@@ -7173,17 +7173,24 @@ private slots:
 
         const qint64 now = QDateTime::currentMSecsSinceEpoch();
         const qint64 sixHours = 6LL * 60 * 60 * 1000;
-        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, true, false, now, 0, now), false);
-        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, true, false, now - sixHours, 0, now), true);
-        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, true, false, 0, 0, now), true);
-        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, true, true, now, 0, now), true);
-        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, true, true, now, now, now), true);
-        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, true, false, 0, now, now), false);
-        QCOMPARE(ZC::shouldAutoStartMobileSync(false, true, false, false, true, true, now, 0, now), false);
-        QCOMPARE(ZC::shouldAutoStartMobileSync(true, false, false, false, true, true, now, 0, now), false);
-        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, true, false, true, true, now, 0, now), false);
-        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, true, true, true, now, 0, now), false);
-        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, false, true, now, 0, now), false);
+        const qint64 fifteenMinutes = 15LL * 60 * 1000;
+        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, true, false, now, 0, 0, now), false);
+        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, true, false, now - sixHours, 0, 0, now), true);
+        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, true, false, 0, 0, 0, now), true);
+        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, true, true, now, 0, 0, now), true);
+        // A gap bypasses the 6h window...
+        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, true, true, now, now, 0, now), true);
+        // ...but not the cooldown after a failed or cancelled attempt.
+        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, true, true, now, now, now + fifteenMinutes, now), false);
+        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, true, true, now, now, now - 1, now), true);
+        // Done clears the gap set and stamps the 6h window, so no auto-start follows.
+        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, true, false, now, now, 0, now), false);
+        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, true, false, 0, now, 0, now), false);
+        QCOMPARE(ZC::shouldAutoStartMobileSync(false, true, false, false, true, true, now, 0, 0, now), false);
+        QCOMPARE(ZC::shouldAutoStartMobileSync(true, false, false, false, true, true, now, 0, 0, now), false);
+        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, true, false, true, true, now, 0, 0, now), false);
+        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, true, true, true, now, 0, 0, now), false);
+        QCOMPARE(ZC::shouldAutoStartMobileSync(true, true, false, false, false, true, now, 0, 0, now), false);
 
         QSignalSpy noticeSpy(&client, &ZC::notice);
         client.maybeAutoStartMobileSync();

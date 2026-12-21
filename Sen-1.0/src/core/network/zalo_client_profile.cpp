@@ -15,6 +15,7 @@ constexpr int kRawMessageCacheMax = 1200;
 constexpr int kRawMessageCacheTarget = 900;
 constexpr qint64 kMaxUpdateDownloadBytes = 2LL * 1024 * 1024 * 1024;
 constexpr qint64 kAutoSyncIntervalMs = 6LL * 60 * 60 * 1000;
+constexpr qint64 kAutoSyncRetryCooldownMs = 15LL * 60 * 1000;
 QString lastIncrementalSyncKey(const QString& uid) {
     return QStringLiteral("mobileSync/lastIncremental/") + uid;
 }
@@ -1178,16 +1179,21 @@ void ZaloClient::setMobileSyncState(int state, const QString& status, int progre
     m_mobileSyncStatus = status;
     m_mobileSyncProgress = progress;
     // Only a sync that reaches Done counts as the last successful one; a deny,
-    // timeout or cancel must stay retryable instead of blocking for 6 hours.
+    // timeout or cancel must stay retryable after a short cooldown.
     m_autoSyncFailed = state == Sync::MobileHistorySync::Failed;
     if (state == Sync::MobileHistorySync::Failed || state == Sync::MobileHistorySync::Idle) {
         m_autoSyncAttempted = false;
+        m_autoSyncRetryAfterMs = QDateTime::currentMSecsSinceEpoch() + kAutoSyncRetryCooldownMs;
     }
-    if (state == Sync::MobileHistorySync::Done && !m_myUid.isEmpty()) {
-        const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
-        QSettings settings;
-        settings.setValue(lastIncrementalSyncKey(m_myUid), nowMs);
-        settings.setValue(lastAutoSyncKey(m_myUid), nowMs);
+    if (state == Sync::MobileHistorySync::Done) {
+        m_gapUnresolved.clear();
+        m_autoSyncRetryAfterMs = 0;
+        if (!m_myUid.isEmpty()) {
+            const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+            QSettings settings;
+            settings.setValue(lastIncrementalSyncKey(m_myUid), nowMs);
+            settings.setValue(lastAutoSyncKey(m_myUid), nowMs);
+        }
     }
     emit mobileSyncStateChanged();
     emit mobileSyncProgressChanged();
@@ -1239,8 +1245,9 @@ void ZaloClient::dismissSyncPrompt(bool permanently) {
 
 bool ZaloClient::shouldAutoStartMobileSync(bool enabled, bool loggedIn, bool syncRunning, bool alreadyAttempted,
                                             bool phoneSynced, bool hasGap, qint64 lastSyncMs,
-                                            qint64 lastAutoSyncMs, qint64 nowMs) {
+                                            qint64 lastAutoSyncMs, qint64 retryAfterMs, qint64 nowMs) {
     if (!enabled || !loggedIn || syncRunning || alreadyAttempted || !phoneSynced) return false;
+    if (retryAfterMs > nowMs) return false;
     // A real gap is missing history, so the 6h window must not delay it.
     if (hasGap) return true;
     if (lastAutoSyncMs > 0 && nowMs - lastAutoSyncMs < kAutoSyncIntervalMs) return false;
@@ -1261,7 +1268,7 @@ void ZaloClient::maybeAutoStartMobileSync() {
     const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
     if (!shouldAutoStartMobileSync(m_autoSyncOnStartup, m_isLoggedIn, syncRunning, m_autoSyncAttempted,
                                    phoneSynced, !m_gapUnresolved.isEmpty(), lastSyncMs,
-                                   lastAutoSyncMs, nowMs)) {
+                                   lastAutoSyncMs, m_autoSyncRetryAfterMs, nowMs)) {
         return;
     }
     m_autoSyncAttempted = true;

@@ -958,9 +958,11 @@ void ZaloClient::logout() {
     m_compositeLookups.clear();
     m_compositeAsked.clear();
     m_gapUnresolved.clear();
+    m_gapSyncPromptShown = false;
+    setMobileSyncState(0, QString(), 0);
     m_autoSyncAttempted = false;
     m_autoSyncFailed = false;
-    m_gapSyncPromptShown = false;
+    m_autoSyncRetryAfterMs = 0;
     if (m_showSyncPrompt || m_gapSyncPromptActive) {
         m_showSyncPrompt = false;
         m_gapSyncPromptActive = false;

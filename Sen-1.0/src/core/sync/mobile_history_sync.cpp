@@ -1077,8 +1077,14 @@ void MobileHistorySync::cancel() {
     m_importIndex = 0;
     m_importRowOffset = 0;
     m_currentConvImported = false;
-    if (active) logSyncSummary();
-    if (m_state != Idle) setState(Idle, QString(), 0);
+    if (active) {
+        logSyncSummary();
+        setState(Idle, QString(), 0);
+    } else if (m_state != Idle) {
+        // Restarts from Done/Failed must not emit Idle: the client would treat
+        // it as a cancel and clear its auto-sync attempt guard.
+        m_state = Idle;
+    }
 }
 
 void MobileHistorySync::handleControl(const QJsonObject& content) {

@@ -376,7 +376,7 @@ public:
     void maybeAutoStartMobileSync();
     static bool shouldAutoStartMobileSync(bool enabled, bool loggedIn, bool syncRunning, bool alreadyAttempted,
                                           bool phoneSynced, bool hasGap, qint64 lastSyncMs,
-                                          qint64 lastAutoSyncMs, qint64 nowMs);
+                                          qint64 lastAutoSyncMs, qint64 retryAfterMs, qint64 nowMs);
     Q_INVOKABLE void selectAdjacentConversation(int delta);
     Q_INVOKABLE void openPinnedConversation(int n);
     void sendVoiceMessage(const QString& convId, const QString& filePath, int durationMs);
@@ -1469,6 +1469,7 @@ private:
     bool m_autoSyncOnStartup{true};
     bool m_autoSyncAttempted{false};
     bool m_autoSyncFailed{false};
+    qint64 m_autoSyncRetryAfterMs{0};
     Sync::MobileHistorySync* m_historySync{nullptr};
 
     bool m_notifyNewMessage{true};
