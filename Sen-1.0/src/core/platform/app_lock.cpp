@@ -75,6 +75,30 @@ bool AppLock::verify(const QString& passcode) const {
     return hasPasscode() && sameBytes(derive(passcode, m_salt, m_iterations), m_hash);
 }
 
+bool AppLock::verifyWithLockout(const QString& passcode) {
+    if (retryAfterSeconds() > 0) return false;
+    if (verify(passcode)) {
+        if (m_failures != 0 || m_blockedUntil != 0) {
+            m_failures = 0;
+            m_blockedUntil = 0;
+            QSettings settings;
+            settings.remove("lock/failures");
+            settings.remove("lock/blockedUntil");
+        }
+        return true;
+    }
+    ++m_failures;
+    if (m_failures >= kFreeAttempts) {
+        const int round = qMin(m_failures - kFreeAttempts, 10);
+        m_blockedUntil = QDateTime::currentMSecsSinceEpoch()
+                         + qint64(kPenaltySeconds) * 1000 * (qint64(1) << round);
+        m_retryTick.start();
+    }
+    persistFailureState();
+    emit retryChanged();
+    return false;
+}
+
 void AppLock::persistFailureState() {
     QSettings settings;
     settings.setValue("lock/failures", m_failures);
@@ -83,7 +107,7 @@ void AppLock::persistFailureState() {
 
 bool AppLock::setPasscode(const QString& current, const QString& passcode) {
     if (passcode.size() < kMinLength) return false;
-    if (hasPasscode() && !verify(current)) return false;
+    if (hasPasscode() && !verifyWithLockout(current)) return false;
     QByteArray salt(16, '\0');
     QRandomGenerator::system()->generate(reinterpret_cast<quint32*>(salt.data()),
                                          reinterpret_cast<quint32*>(salt.data() + salt.size()));
@@ -100,7 +124,7 @@ bool AppLock::setPasscode(const QString& current, const QString& passcode) {
 }
 
 bool AppLock::removePasscode(const QString& current) {
-    if (!hasPasscode() || !verify(current)) return false;
+    if (!hasPasscode() || !verifyWithLockout(current)) return false;
     m_salt.clear();
     m_hash.clear();
     m_iterations = kIterations;
@@ -130,25 +154,9 @@ void AppLock::lock() {
 
 bool AppLock::unlock(const QString& passcode) {
     if (!m_locked) return true;
-    if (retryAfterSeconds() > 0) return false;
-    if (!verify(passcode)) {
-        ++m_failures;
-        if (m_failures >= kFreeAttempts) {
-            const int round = qMin(m_failures - kFreeAttempts, 10);
-            m_blockedUntil = QDateTime::currentMSecsSinceEpoch()
-                             + qint64(kPenaltySeconds) * 1000 * (qint64(1) << round);
-            m_retryTick.start();
-        }
-        persistFailureState();
-        emit retryChanged();
-        return false;
-    }
-    m_failures = 0;
-    m_blockedUntil = 0;
+    if (!verifyWithLockout(passcode)) return false;
     {
         QSettings settings;
-        settings.remove("lock/failures");
-        settings.remove("lock/blockedUntil");
         if (m_iterations != kIterations) {
             m_hash = derive(passcode, m_salt, kIterations);
             m_iterations = kIterations;

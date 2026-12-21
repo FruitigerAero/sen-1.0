@@ -6411,6 +6411,55 @@ private slots:
         QVERIFY(!after.contains("lock/hash"));
     }
 
+    void testAppLockLockoutOnPasscodeChange() {
+        using Sen::Core::Platform::AppLock;
+        QSettings settings;
+        {
+            AppLock lock;
+            if (lock.hasPasscode()) QSKIP("a passcode from another run is set in this profile");
+            QVERIFY(lock.setPasscode("", "246810"));
+            for (int i = 0; i < AppLock::kFreeAttempts; ++i)
+                QVERIFY(!lock.setPasscode("000000", "135790"));
+            QVERIFY(lock.retryAfterSeconds() > 0);
+            settings.sync();
+            QCOMPARE(settings.value("lock/failures").toInt(), AppLock::kFreeAttempts);
+            QVERIFY(settings.value("lock/blockedUntil").toLongLong() > QDateTime::currentMSecsSinceEpoch());
+            QVERIFY(!lock.setPasscode("246810", "135790"));
+            QVERIFY(!lock.removePasscode("246810"));
+        }
+        {
+            AppLock lock;
+            QVERIFY(lock.hasPasscode());
+            QVERIFY(lock.retryAfterSeconds() > 0);
+            QVERIFY(!lock.setPasscode("246810", "135790"));
+            QVERIFY(!lock.removePasscode("246810"));
+        }
+        settings.setValue("lock/blockedUntil", 0);
+        settings.setValue("lock/failures", 0);
+        settings.sync();
+        {
+            AppLock lock;
+            for (int i = 0; i < AppLock::kFreeAttempts; ++i)
+                QVERIFY(!lock.removePasscode("000000"));
+            QVERIFY(lock.retryAfterSeconds() > 0);
+            settings.sync();
+            QCOMPARE(settings.value("lock/failures").toInt(), AppLock::kFreeAttempts);
+            QVERIFY(settings.value("lock/blockedUntil").toLongLong() > QDateTime::currentMSecsSinceEpoch());
+            QVERIFY(!lock.removePasscode("246810"));
+        }
+        settings.setValue("lock/blockedUntil", 0);
+        settings.setValue("lock/failures", 0);
+        settings.sync();
+        {
+            AppLock lock;
+            QVERIFY(lock.removePasscode("246810"));
+            QVERIFY(!lock.hasPasscode());
+        }
+        QVERIFY(!settings.contains("lock/hash"));
+        QVERIFY(!settings.contains("lock/failures"));
+        QVERIFY(!settings.contains("lock/blockedUntil"));
+    }
+
     void testOversizedGifRejected() {
         ZaloClient client;
         QTemporaryFile gif(QStringLiteral("big-XXXXXX.gif"));

@@ -51,6 +51,7 @@ signals:
 
 private:
     bool verify(const QString& passcode) const;
+    bool verifyWithLockout(const QString& passcode);
     void persistFailureState();
     void restartIdle();
     void syncEventFilter();
