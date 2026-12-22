@@ -255,9 +255,11 @@ QString render(int code, const QString& raw, bool english) {
 void trace(const QString& scope, const QString& line) {
     const QString dir = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath(QStringLiteral("logs"));
     QDir().mkpath(dir);
+    QFile::setPermissions(dir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
     QFile f(QDir(dir).filePath(QStringLiteral("errors.log")));
     if (f.size() > 512 * 1024) f.remove();
     if (!f.open(QIODevice::Append | QIODevice::Text)) return;
+    f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     f.write((QDateTime::currentDateTime().toString(Qt::ISODateWithMs) + " [" + scope + "] " + line + "\n").toUtf8());
 }
 

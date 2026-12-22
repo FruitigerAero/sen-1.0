@@ -6255,6 +6255,46 @@ private slots:
         }
     }
 
+    void testDebugLogFilesArePrivate() {
+        const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+        const QString logsDir = QDir(appData).filePath(QStringLiteral("logs"));
+        // stat(2) directly: QFileInfo may serve its cached pre-chmod mode.
+        auto modeOf = [](const QString& p) {
+            struct stat st {};
+            return ::stat(p.toUtf8().constData(), &st) == 0 ? int(st.st_mode & 0777) : -1;
+        };
+
+        Sen::Core::Network::ErrorCatalog::trace(QStringLiteral("test"), QStringLiteral("fixture"));
+        const QString errorsPath = QDir(logsDir).filePath(QStringLiteral("errors.log"));
+        QVERIFY2(QFile::exists(errorsPath), "errors.log should exist after trace()");
+        QCOMPARE(modeOf(errorsPath) & 077, 0);
+
+        qputenv("SEN_WS_CAPTURE", "1");
+        auto envGuard = qScopeGuard([]() { qunsetenv("SEN_WS_CAPTURE"); });
+        ZaloClient client;
+        auto* session = client.apiClient()->session();
+        auto injectFrame = [&]() {
+            QByteArray frame("\x01\x02\x00\x01", 4);
+            frame += R"({"eventId":1})";
+            session->injectWsBinaryForTesting(frame);
+        };
+        injectFrame();
+        const QString capturePath = QDir(logsDir).filePath(QStringLiteral("ws-capture.log"));
+        QVERIFY2(QFile::exists(capturePath), "ws-capture.log should exist after a captured frame");
+        QCOMPARE(modeOf(capturePath), 0600);
+        QCOMPARE(modeOf(logsDir) & 077, 0);
+
+        // Oversized capture files are rotated away instead of growing forever.
+        {
+            QFile big(capturePath);
+            QVERIFY(big.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            big.write(QByteArray(600 * 1024, 'x'));
+            big.close();
+        }
+        injectFrame();
+        QVERIFY2(QFileInfo(capturePath).size() < 512 * 1024, "ws-capture.log must rotate past its cap");
+    }
+
     void offlineSaveStatsCountInsertUpdateDedupe() {
         ZaloOfflineStore store;
         store.bindOwner("u-stats-fixture");

@@ -46,10 +46,14 @@ namespace {
 // logs/ws-capture.log so the exact Zalo replay sequence can be ported.
 void captureWsFrame(int cmd, int subCmd, const QJsonObject& parsed, const QByteArray& decoded) {
     if (qEnvironmentVariableIsEmpty("SEN_WS_CAPTURE")) return;
-    const QString path = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-                         + QStringLiteral("/logs/ws-capture.log");
-    QFile file(path);
+    const QString dir = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+                            .filePath(QStringLiteral("logs"));
+    QDir().mkpath(dir);
+    QFile::setPermissions(dir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+    QFile file(QDir(dir).filePath(QStringLiteral("ws-capture.log")));
+    if (file.size() > 512 * 1024) file.remove();
     if (!file.open(QIODevice::WriteOnly | QIODevice::Append)) return;
+    file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     const QByteArray raw = QJsonDocument(parsed).toJson(QJsonDocument::Compact);
     file.write(QDateTime::currentDateTime().toString(Qt::ISODateWithMs).toUtf8());
     file.write(QStringLiteral(" cmd=%1/%2 raw=%3 decoded=%4\n")

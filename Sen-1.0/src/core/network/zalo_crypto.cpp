@@ -46,9 +46,21 @@ void setOk(bool* ok, bool value) {
 }
 
 QByteArray rustCrypto(const QJsonObject& request) {
-    const QByteArray debugReq = QJsonDocument(request).toJson(QJsonDocument::Compact);
-    if (!qEnvironmentVariableIsEmpty("SEN_RUST_DEBUG"))
-        fprintf(stderr, "[rust-crypto] %s\n", debugReq.constData());
+    if (!qEnvironmentVariableIsEmpty("SEN_RUST_DEBUG")) {
+        // Log shape only: key/plain/cipher payloads must not reach stderr.
+        QJsonObject redacted = request;
+        for (auto it = redacted.begin(); it != redacted.end(); ++it) {
+            const QString key = it.key();
+            if (key.contains(QStringLiteral("key"), Qt::CaseInsensitive)
+                || key.contains(QStringLiteral("plain"), Qt::CaseInsensitive)
+                || key.contains(QStringLiteral("cipher"), Qt::CaseInsensitive)
+                || key.contains(QStringLiteral("data"), Qt::CaseInsensitive)
+                || key.contains(QStringLiteral("iv"), Qt::CaseInsensitive)) {
+                it.value() = QStringLiteral("***");
+            }
+        }
+        fprintf(stderr, "[rust-crypto] %s\n", QJsonDocument(redacted).toJson(QJsonDocument::Compact).constData());
+    }
     const QByteArray response = Sen::Core::Network::RustConfig::instance().callJson(
         QStringLiteral("cp_crypto_call"), QJsonDocument(request).toJson(QJsonDocument::Compact));
     if (response.isEmpty()) return {};
