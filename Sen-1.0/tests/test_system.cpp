@@ -6498,13 +6498,25 @@ private slots:
         QVERIFY(!QFile::exists(dir.path() + "/mid"));
         QVERIFY(QFile::exists(dir.path() + "/new"));
         StorageManager storage;
-        const QVariantList usage = storage.usage();
+        QVariantList usage;
+        {
+            QSignalSpy spy(&storage, &StorageManager::usageReady);
+            storage.usage();
+            QVERIFY(spy.wait(5000));
+            usage = spy.last().at(0).value<QVariantList>();
+        }
         QCOMPARE(usage.size(), 6);
         for (const QVariant& v : usage) {
             const QVariantMap m = v.toMap();
             QCOMPARE(m.value("clearable").toBool(), m.value("key").toString() != "downloads");
         }
-        QCOMPARE(storage.clear("downloads"), qint64(0));
+        {
+            QSignalSpy spy(&storage, &StorageManager::cleared);
+            storage.clear("downloads");
+            QVERIFY(spy.wait(5000));
+            QCOMPARE(spy.last().at(0).toString(), QString("downloads"));
+            QCOMPARE(spy.last().at(1).toLongLong(), qint64(0));
+        }
 
         // Videos are counted and clearable; a pruned video drops its thumbnail.
         {
@@ -6514,7 +6526,13 @@ private slots:
             QVERIFY(clip.open(QIODevice::WriteOnly));
             clip.write(QByteArray(2048, 'v'));
             clip.close();
-            QVERIFY(storage.clear("videos") >= 2048);
+            {
+                QSignalSpy spy(&storage, &StorageManager::cleared);
+                storage.clear("videos");
+                QVERIFY(spy.wait(5000));
+                QCOMPARE(spy.last().at(0).toString(), QString("videos"));
+                QVERIFY(spy.last().at(1).toLongLong() >= 2048);
+            }
             QVERIFY(!QFile::exists(videoDir + "/clip-test.mp4"));
 
             QTemporaryDir thumbs;

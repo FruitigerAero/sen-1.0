@@ -1748,7 +1748,7 @@ Item {
                                 width: parent.width
                                 spacing: 12
                                 property var usage: []
-                                function refresh(): void { storageTab.usage = ZaloClient.storage.usage(); }
+                                function refresh(): void { ZaloClient.storage.usage(); }
                                 function sizeText(bytes: real): string {
                                     if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(1) + " GB";
                                     if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + " MB";
@@ -1771,6 +1771,7 @@ Item {
                                 Connections {
                                     target: ZaloClient.storage
                                     function onUsageChanged() { if (storageTab.visible) storageTab.refresh(); }
+                                    function onUsageReady(list) { if (storageTab.visible) storageTab.usage = list; }
                                 }
 
                                 SectionTitle { text: I18n.t("Dữ liệu & bộ nhớ", "Data & storage") }

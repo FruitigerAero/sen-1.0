@@ -25,8 +25,8 @@ public:
     int maxAgeDays() const { return m_maxAgeDays; }
     void setMaxAgeDays(int days);
 
-    Q_INVOKABLE QVariantList usage() const;
-    Q_INVOKABLE qint64 clear(const QString& key);
+    Q_INVOKABLE void usage();
+    Q_INVOKABLE void clear(const QString& key);
     Q_INVOKABLE bool openDownloadsFolder() const;
     Q_INVOKABLE qint64 prune();
     void pruneAsync();
@@ -41,6 +41,8 @@ public:
 signals:
     void settingsChanged();
     void usageChanged();
+    void usageReady(const QVariantList& usage);
+    void cleared(const QString& key, qint64 freed);
 
 private:
     int m_avatarLimitMb{300};

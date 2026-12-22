@@ -42,6 +42,29 @@ DirStats stats(const QString& dir) {
     return s;
 }
 
+QVariantList collectUsage() {
+    QVariantList out;
+    for (const QString& key : kKeys) {
+        const QString path = StorageManager::directory(key);
+        const DirStats s = stats(path);
+        out.append(QVariantMap{{"key", key}, {"bytes", s.bytes}, {"files", s.files},
+                               {"clearable", key != "downloads"}, {"path", path}});
+    }
+    return out;
+}
+
+qint64 clearDirectory(const QString& key) {
+    const QString dir = StorageManager::directory(key);
+    if (dir.isEmpty()) return 0;
+    const qint64 before = stats(dir).bytes;
+    QDir d(dir);
+    for (const QFileInfo& fi : d.entryInfoList(QDir::Files | QDir::Dirs | QDir::Hidden | QDir::NoDotAndDotDot)) {
+        if (fi.isDir()) QDir(fi.absoluteFilePath()).removeRecursively();
+        else QFile::remove(fi.absoluteFilePath());
+    }
+    return before - stats(dir).bytes;
+}
+
 }
 
 StorageManager::StorageManager(QObject* parent) : QObject(parent) {
@@ -83,29 +106,36 @@ QString StorageManager::directory(const QString& key) {
     return {};
 }
 
-QVariantList StorageManager::usage() const {
-    QVariantList out;
-    for (const QString& key : kKeys) {
-        const QString dir = directory(key);
-        const DirStats s = stats(dir);
-        out.append(QVariantMap{{"key", key}, {"bytes", s.bytes}, {"files", s.files},
-                               {"clearable", key != "downloads"}, {"path", dir}});
-    }
-    return out;
+void StorageManager::usage() {
+    QPointer<StorageManager> self(this);
+    QThreadPool::globalInstance()->start([self]() {
+        const QVariantList result = collectUsage();
+        QObject* app = QCoreApplication::instance();
+        if (app && self) {
+            QMetaObject::invokeMethod(app, [self, result]() {
+                if (self) emit self->usageReady(result);
+            }, Qt::QueuedConnection);
+        }
+    });
 }
 
-qint64 StorageManager::clear(const QString& key) {
-    if (key == "downloads" || !kKeys.contains(key)) return 0;
-    const QString dir = directory(key);
-    const qint64 before = stats(dir).bytes;
-    QDir d(dir);
-    for (const QFileInfo& fi : d.entryInfoList(QDir::Files | QDir::Dirs | QDir::Hidden | QDir::NoDotAndDotDot)) {
-        if (fi.isDir()) QDir(fi.absoluteFilePath()).removeRecursively();
-        else QFile::remove(fi.absoluteFilePath());
+void StorageManager::clear(const QString& key) {
+    if (key == "downloads" || !kKeys.contains(key)) {
+        QMetaObject::invokeMethod(this, [this, key]() { emit cleared(key, 0); }, Qt::QueuedConnection);
+        return;
     }
-    if (key == "avatars" && m_avatarMemoryCleaner) m_avatarMemoryCleaner();
-    emit usageChanged();
-    return before - stats(dir).bytes;
+    QPointer<StorageManager> self(this);
+    QThreadPool::globalInstance()->start([self, key]() {
+        const qint64 freed = clearDirectory(key);
+        QObject* app = QCoreApplication::instance();
+        if (!app || !self) return;
+        QMetaObject::invokeMethod(app, [self, key, freed]() {
+            if (!self) return;
+            if (key == QLatin1String("avatars") && self->m_avatarMemoryCleaner) self->m_avatarMemoryCleaner();
+            emit self->cleared(key, freed);
+            emit self->usageChanged();
+        }, Qt::QueuedConnection);
+    });
 }
 
 bool StorageManager::openDownloadsFolder() const {
