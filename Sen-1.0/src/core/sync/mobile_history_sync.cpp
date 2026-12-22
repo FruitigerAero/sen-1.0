@@ -246,7 +246,7 @@ bool MobileHistorySync::holdsImportingState(int current, int next, bool v2Active
 
 void MobileHistorySync::setState(int state, const QString& status, int progress) {
     if (holdsImportingState(m_state, state, m_v2Active, m_v2Importing)) return;
-    if (m_v2Active && state != Failed && state != Done && state != Idle) progress = qMax(progress, m_lastProgress);
+    if (m_v2Active && state != Failed && state != Done && state != PartialDone && state != Idle) progress = qMax(progress, m_lastProgress);
     if (state == m_state && progress == m_lastProgress && status == m_lastStatus) return;
     m_lastProgress = progress;
     m_lastStatus = status;
@@ -1621,14 +1621,16 @@ void MobileHistorySync::importNextChunk() {
     importRows();
 }
 
-void MobileHistorySync::finishImport() {
+void MobileHistorySync::finishImport(bool partial) {
     const QString stopNote = std::exchange(m_v2StopNote, QString());
     cleanup();
     QString status = L("Đã chuyển %1 tin nhắn của %2 hội thoại từ điện thoại.",
                        "Transferred %1 messages from %2 conversations.")
                          .arg(m_importedMessages).arg(m_importedConversations);
     if (!stopNote.isEmpty()) status += QLatin1Char(' ') + stopNote;
-    if (m_metaSet) {
+    // A partial sync is not a completed one: leave the done flags unset so
+    // the next sync still runs in full and the gap stays unresolved.
+    if (!partial && m_metaSet) {
         m_metaSet(kMetaPhoneSynced, QStringLiteral("1"));
         m_metaSet(kMetaIncrementalFailed, QString());
     }
@@ -1645,7 +1647,7 @@ void MobileHistorySync::finishImport() {
     }
     std::sort(ingest.begin(), ingest.end());
     log(QStringLiteral("ingest drops: [%1]").arg(ingest.join(QStringLiteral(", "))));
-    setState(Done, status, 100);
+    setState(partial ? PartialDone : Done, status, 100);
 }
 
 void MobileHistorySync::importRows() {
@@ -2079,7 +2081,7 @@ void MobileHistorySync::endV2OnStall(const QString& failure) {
     releaseV2Sessions(1);
     m_v2Active = false;
     m_conversations.clear();
-    finishImport();
+    finishImport(true);
 }
 
 int MobileHistorySync::v2MessageSessionProgress(int conversationsDone, int conversationsTotal) {

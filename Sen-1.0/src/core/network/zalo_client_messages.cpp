@@ -2363,7 +2363,8 @@ void ZaloClient::maybeOfferGapSync() {
     if (m_autoSyncOnStartup && !m_autoSyncFailed) return;
     if (!m_isLoggedIn || m_myUid.isEmpty() || m_showSyncPrompt || m_gapSyncPromptShown) return;
     if (m_gapUnresolved.isEmpty()) return;
-    if (m_mobileSyncState != 0 && m_mobileSyncState != 5) return;
+    if (m_mobileSyncState != 0 && m_mobileSyncState != 5
+        && m_mobileSyncState != Sync::MobileHistorySync::PartialDone) return;
     if (!cacheUsable() || m_offlineStore->metaValue(QStringLiteral("phone_history_synced")) != QLatin1String("1")) {
         return;
     }

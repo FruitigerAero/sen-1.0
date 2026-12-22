@@ -7464,6 +7464,64 @@ private slots:
         QCOMPARE(client.shouldOfferMobileSync(), false);
     }
 
+    void partialMobileSyncStaysRetryable() {
+        using Sen::Core::Network::ZaloClient;
+        using Sen::Core::Network::ZaloSession;
+        using Sen::Core::Network::SessionCookieJar;
+        using MSC = Sen::Core::Sync::MobileHistorySync;
+
+        // Sync-object side: a partial finish must not stamp the done meta.
+        {
+            QNetworkAccessManager nam;
+            SessionCookieJar jar;
+            ZaloSession session(&nam, &jar);
+            QMap<QString, QString> meta;
+            MSC sync(&session);
+            sync.setStoreHooks({}, [&meta](const QString& key) { return meta.value(key); },
+                               [&meta](const QString& key, const QString& value) { meta.insert(key, value); });
+            sync.finishImportForTesting(true);
+            QCOMPARE(sync.state(), int(MSC::PartialDone));
+            QVERIFY2(meta.value(QStringLiteral("phone_history_synced")).isEmpty(),
+                     "partial sync must leave the done flag unset");
+            MSC fullSync(&session);
+            fullSync.setStoreHooks({}, [&meta](const QString& key) { return meta.value(key); },
+                                   [&meta](const QString& key, const QString& value) { meta.insert(key, value); });
+            fullSync.finishImportForTesting(false);
+            QCOMPARE(fullSync.state(), int(MSC::Done));
+            QCOMPARE(meta.value(QStringLiteral("phone_history_synced")), QStringLiteral("1"));
+        }
+
+        // Client side: a partial finish keeps the gap, stamps no last-sync
+        // times, and stays offerable for a retry.
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-partial-sync"));
+        if (client.offlineStore()) client.offlineStore()->bindOwner(QStringLiteral("u-partial-sync"));
+        client.setLoggedInForTesting(true);
+        QSettings settings;
+        settings.remove(QStringLiteral("mobileSync/done/u-partial-sync"));
+        settings.remove(QStringLiteral("mobileSync/lastIncremental/u-partial-sync"));
+        settings.remove(QStringLiteral("mobileSync/lastAuto/u-partial-sync"));
+
+        Sen::Core::Models::ConversationItem emptyGroup;
+        emptyGroup.id = QStringLiteral("g-partial");
+        emptyGroup.name = QStringLiteral("Fixture Partial Group");
+        emptyGroup.isGroup = true;
+        client.conversationModel()->upsertConversation(emptyGroup);
+        client.recordGapUnresolvedForTesting(QStringLiteral("conv-gap"));
+        QVERIFY(client.isGapUnresolvedForTesting(QStringLiteral("conv-gap")));
+
+        client.setMobileSyncStateForTesting(MSC::PartialDone, QStringLiteral("partial"), 100);
+
+        QCOMPARE(client.mobileSyncState(), int(MSC::PartialDone));
+        QVERIFY2(client.isGapUnresolvedForTesting(QStringLiteral("conv-gap")),
+                 "partial sync must keep the unresolved gap");
+        QVERIFY2(!settings.value(QStringLiteral("mobileSync/done/u-partial-sync")).toBool(),
+                 "partial sync must leave the done flag unset");
+        QCOMPARE(settings.value(QStringLiteral("mobileSync/lastIncremental/u-partial-sync"), 0).toLongLong(), qint64(0));
+        QCOMPARE(settings.value(QStringLiteral("mobileSync/lastAuto/u-partial-sync"), 0).toLongLong(), qint64(0));
+        QVERIFY2(client.shouldOfferMobileSync(), "partial sync must stay retryable/offered");
+    }
+
     void testAutoStartupMobileSyncPolicy() {
         using ZC = Sen::Core::Network::ZaloClient;
         ZC client;

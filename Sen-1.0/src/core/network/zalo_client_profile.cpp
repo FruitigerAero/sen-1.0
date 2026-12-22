@@ -1179,9 +1179,10 @@ void ZaloClient::setMobileSyncState(int state, const QString& status, int progre
     m_mobileSyncStatus = status;
     m_mobileSyncProgress = progress;
     // Only a sync that reaches Done counts as the last successful one; a deny,
-    // timeout or cancel must stay retryable after a short cooldown.
-    m_autoSyncFailed = state == Sync::MobileHistorySync::Failed;
-    if (state == Sync::MobileHistorySync::Failed || state == Sync::MobileHistorySync::Idle) {
+    // timeout, cancel or partial stall must stay retryable after a short cooldown.
+    m_autoSyncFailed = state == Sync::MobileHistorySync::Failed || state == Sync::MobileHistorySync::PartialDone;
+    if (state == Sync::MobileHistorySync::Failed || state == Sync::MobileHistorySync::PartialDone
+        || state == Sync::MobileHistorySync::Idle) {
         m_autoSyncAttempted = false;
         m_autoSyncRetryAfterMs = QDateTime::currentMSecsSinceEpoch() + kAutoSyncRetryCooldownMs;
     }
@@ -1205,7 +1206,8 @@ bool ZaloClient::shouldOfferMobileSync() const {
     QSettings settings;
     if (settings.value(QStringLiteral("mobileSync/done/") + m_myUid).toBool()) return false;
     if (settings.value(QStringLiteral("mobileSync/neverAsk/") + m_myUid).toBool()) return false;
-    if (m_mobileSyncState != 0 && m_mobileSyncState != 5) return false;
+    if (m_mobileSyncState != 0 && m_mobileSyncState != 5
+        && m_mobileSyncState != Sync::MobileHistorySync::PartialDone) return false;
     if (m_messageModel && m_messageModel->hasAnyMessages()) return false;
     if (m_offlineStore && m_offlineStore->isDatabaseOpen() && m_offlineStore->hasAnyMessages()) return false;
 

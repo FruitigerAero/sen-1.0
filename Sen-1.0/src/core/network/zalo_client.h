@@ -652,6 +652,8 @@ public:
     void captureGapFillBaselineForTesting() { captureGapFillBaseline(); }
     void preloadRecentThreadsForTesting() { preloadRecentThreads(); }
     bool isGapUnresolvedForTesting(const QString& convId) const { return m_gapUnresolved.contains(convId); }
+    void recordGapUnresolvedForTesting(const QString& convId) { recordGapUnresolved(convId); }
+    void setMobileSyncStateForTesting(int state, const QString& status, int progress) { setMobileSyncState(state, status, progress); }
     void setHiddenThreadsForTesting(const QSet<QString>& ids) { m_hiddenThreads = ids; m_conversationModel->setHiddenThreads(ids); }
     void setHiddenPinHashForTesting(const QString& hash) { m_hiddenPinHash = hash; emit hiddenPinChanged(); }
     void handleGroupControlForTesting(const QString& act, const QJsonObject& data) { handleGroupControl(act, data); }

@@ -182,7 +182,8 @@ ZaloClient::ZaloClient(QObject* parent)
                 if (state == Sync::MobileHistorySync::Done && !m_myUid.isEmpty()) {
                     QSettings().setValue(QStringLiteral("mobileSync/done/") + m_myUid, true);
                 }
-                if (state == Sync::MobileHistorySync::Done || state == Sync::MobileHistorySync::Failed) {
+                if (state == Sync::MobileHistorySync::Done || state == Sync::MobileHistorySync::Failed
+                    || state == Sync::MobileHistorySync::PartialDone) {
                     emit notice(status);
                     releaseFreedMemory();
                 }

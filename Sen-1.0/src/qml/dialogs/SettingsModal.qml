@@ -1953,7 +1953,9 @@ Item {
                                                              ? I18n.t("Đã đồng bộ thành công", "Synced successfully")
                                                              : (ZaloClient.mobileSyncState === 5
                                                                 ? I18n.t("Đồng bộ chưa thành công", "Sync didn't complete")
-                                                                : I18n.t("Đang đồng bộ...", "Syncing in progress...")))
+                                                                : (ZaloClient.mobileSyncState === 6
+                                                                   ? I18n.t("Đồng bộ chưa hoàn tất", "Sync incomplete")
+                                                                   : I18n.t("Đang đồng bộ...", "Syncing in progress..."))))
                                                     font.family: Theme.fontFamily
                                                     font.pixelSize: 14
                                                     font.weight: Font.Medium
@@ -2013,7 +2015,7 @@ Item {
                                             }
 
                                             Rectangle {
-                                                visible: ZaloClient.mobileSyncState === 0 || ZaloClient.mobileSyncState === 4 || ZaloClient.mobileSyncState === 5
+                                                visible: ZaloClient.mobileSyncState === 0 || ZaloClient.mobileSyncState === 4 || ZaloClient.mobileSyncState === 5 || ZaloClient.mobileSyncState === 6
                                                 width: syncBtnText.implicitWidth + 24
                                                 height: 34
                                                 radius: Theme.shapeSmall
@@ -2024,7 +2026,7 @@ Item {
                                                     anchors.centerIn: parent
                                                     text: ZaloClient.mobileSyncState === 4
                                                           ? I18n.t("Đồng bộ lại", "Sync again")
-                                                          : (ZaloClient.mobileSyncState === 5
+                                                          : ((ZaloClient.mobileSyncState === 5 || ZaloClient.mobileSyncState === 6)
                                                              ? I18n.t("Thử lại", "Retry")
                                                              : I18n.t("Bắt đầu đồng bộ", "Start sync"))
                                                     font.family: Theme.fontFamily

@@ -38,7 +38,7 @@ class MobileHistorySync : public QObject {
 public:
     using SequenceStep = std::function<void(int index, std::function<void()> next)>;
     static void runInSequence(int count, SequenceStep step);
-    enum State { Idle = 0, WaitingConfirm = 1, PhonePreparing = 2, Importing = 3, Done = 4, Failed = 5 };
+    enum State { Idle = 0, WaitingConfirm = 1, PhonePreparing = 2, Importing = 3, Done = 4, Failed = 5, PartialDone = 6 };
 
     struct KeyPair {
         QString publicKeyBase64;
@@ -151,6 +151,9 @@ public:
     void onV2RequestSent();
     static QStringList v2IdsToResolve(const QVector<BackupConversation>& convs, const QHash<QString, QString>& known,
                                       const QSet<QString>& unresolved, const QString& ownGlobalId);
+#ifdef SEN_TESTING
+    void finishImportForTesting(bool partial) { finishImport(partial); }
+#endif
 
 signals:
     void stateChanged(int state, const QString& status, int progress);
@@ -174,7 +177,7 @@ private:
     void startV2Parse();
     QString v2WorkDir();
     void resolveV2Ids(const QStringList& ids, int attempt);
-    void finishImport();
+    void finishImport(bool partial = false);
     void importRows();
     void sendNextV2MessageSession();
     void endV2OnStall(const QString& failure);
