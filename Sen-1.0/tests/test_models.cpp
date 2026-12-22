@@ -220,6 +220,31 @@ private slots:
         QVERIFY(!role(0, MessageModel::ShowStatusRole));
     }
 
+    void testLastInGroupLongMediaRun() {
+        // 20 stickers from one sender, 4 minutes apart: within the 30-minute
+        // group window pairwise, but past the 16-tile media-run cap as a
+        // whole. Only the true last row may report lastInGroup.
+        MessageModel model;
+        model.loadConversation("t");
+        const qint64 day = QDateTime(QDate(2026, 11, 2), QTime(9, 0)).toMSecsSinceEpoch();
+        QVector<MessageItem> stickers;
+        for (int i = 0; i < 20; ++i) {
+            MessageItem m;
+            m.id = QStringLiteral("s%1").arg(i);
+            m.senderId = "u";
+            m.messageType = "sticker";
+            m.ts = day + i * 4 * 60000;
+            stickers.append(m);
+        }
+        model.mergeMessages("t", stickers);
+        QCOMPARE(model.rowCount(), 20);
+        auto last = [&](int row) { return model.data(model.index(row), MessageModel::LastInGroupRole).toBool(); };
+        QVERIFY2(!last(0), "row 0 is mid-group, not last");
+        QVERIFY2(!last(15), "row 15 is mid-group, not last");
+        QVERIFY2(!last(18), "row 18 is mid-group, not last");
+        QVERIFY2(last(19), "the final sticker ends the group");
+    }
+
     void testLinkifyEscapesAndLinks() {
         const QString html = MessageModel::linkify("xem https://example.com/a?b=1, và <b>đậm</b>\nwww.example.org.");
         QVERIFY(html.contains("<a href=\"https://example.com/a?b=1\">https://example.com/a?b=1</a>,"));

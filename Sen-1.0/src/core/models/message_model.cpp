@@ -104,10 +104,8 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
                    || prev.isMine != item.isMine || item.ts - prev.ts > kGroupBreakMs || localDay(prev) != localDay(item);
         }
         case LastInGroupRole: {
-            int last = index.row();
-            while (last + 1 < m_items.size() && joinsPrevious(last + 1)) ++last;
-            if (last + 1 >= m_items.size() || !drawsBubble(m_items.at(last))) return true;
-            const auto& next = m_items.at(last + 1);
+            if (index.row() + 1 >= m_items.size() || !drawsBubble(item)) return true;
+            const auto& next = m_items.at(index.row() + 1);
             return !drawsBubble(next) || next.id == m_unreadMarkerId || next.senderId != item.senderId
                    || next.isMine != item.isMine || next.ts - item.ts > kGroupBreakMs || localDay(next) != localDay(item);
         }
