@@ -471,6 +471,21 @@ if(BUILD_TESTING)
     add_test(NAME test_sync_v2 COMMAND test_sync_v2)
     sen_test_env(test_sync_v2)
 
+    add_executable(test_browser_session
+        tests/test_browser_session.cpp
+        src/core/platform/browser_session_reader.cpp
+    )
+    target_include_directories(test_browser_session PRIVATE src src/core)
+    target_link_libraries(test_browser_session PRIVATE
+        Qt6::Core
+        Qt6::DBus
+        Qt6::Sql
+        Qt6::Test
+        OpenSSL::Crypto
+    )
+    add_test(NAME test_browser_session COMMAND test_browser_session)
+    sen_test_env(test_browser_session)
+
     add_library(sen_test_core OBJECT
         src/core/crypto/db_cross.cpp
         src/core/fs/file_utils.cpp

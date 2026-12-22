@@ -20,6 +20,7 @@ public:
     static BrowserSessionResult readSession();
 
 private:
+    friend struct BrowserSessionReaderTestAccess;
     static QByteArray readSafeStorageKey(const QString& appAttr, const QString& folderName);
     static QByteArray deriveAesKey(const QByteArray& password);
     static QByteArray decryptAesCbc(const QByteArray& key, const QByteArray& ciphertext);
