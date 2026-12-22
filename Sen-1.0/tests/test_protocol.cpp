@@ -7,6 +7,8 @@
 #include <QJsonArray>
 
 #include <QRandomGenerator>
+#include <QSettings>
+#include <QScopeGuard>
 
 #include "network/api_config.h"
 #include "network/zalo_crypto.h"
@@ -20,6 +22,28 @@ private slots:
     void apiConfigLoadsBundledValues() {
         QCOMPARE(ApiConfig::instance().value(QStringLiteral("host.chat")), QStringLiteral("https://chat.zalo.me/"));
         QVERIFY(!ApiConfig::instance().value(QStringLiteral("crypto.zcidKey")).isEmpty());
+    }
+
+    void apiConfigSettingsOverridesWinOverRust() {
+        QSettings settings;
+        // Heal any state a previously aborted run left behind, and always
+        // restore the bundled values even when an assertion fires.
+        settings.remove(QStringLiteral("api/routes/message.sms"));
+        settings.remove(QStringLiteral("api/values/host.chat"));
+        settings.sync();
+        ApiConfig::instance().reload();
+        auto cleanup = qScopeGuard([&]() {
+            settings.remove(QStringLiteral("api/routes/message.sms"));
+            settings.remove(QStringLiteral("api/values/host.chat"));
+            settings.sync();
+            ApiConfig::instance().reload();
+        });
+        settings.setValue(QStringLiteral("api/routes/message.sms"), QStringLiteral("/override/sms"));
+        settings.setValue(QStringLiteral("api/values/host.chat"), QStringLiteral("https://override.example/"));
+        settings.sync();
+        ApiConfig::instance().reload();
+        QCOMPARE(ApiConfig::instance().route(QStringLiteral("message.sms")), QStringLiteral("/override/sms"));
+        QCOMPARE(ApiConfig::instance().value(QStringLiteral("host.chat")), QStringLiteral("https://override.example/"));
     }
 
     void apiStartupValuesAreNonEmpty() {

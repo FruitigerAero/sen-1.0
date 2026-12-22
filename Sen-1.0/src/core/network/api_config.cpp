@@ -107,15 +107,17 @@ void ApiConfig::ensureLoaded() const {
 
 QString ApiConfig::route(const QString& name) const {
     ensureLoaded();
-    // Rust core is authoritative when available; Qt stays as fallback.
+    // The C++ maps hold the bundled defaults, the SEN_API_CONFIG file and
+    // the QSettings overrides (applied last), so they must win over Rust,
+    // whose route() always returns a derived path for unknown keys.
+    const QJsonValue configured = m_routes.value(name);
+    if (configured.isString()) return configured.toString();
     const QString rust = RustConfig::instance().route(name);
     if (!rust.isEmpty()) {
         if (!qEnvironmentVariableIsEmpty("SEN_RUST_DEBUG"))
             fprintf(stderr, "[rust-core] route hit: %s = %s\n", qPrintable(name), qPrintable(rust));
         return rust;
     }
-    const QJsonValue configured = m_routes.value(name);
-    if (configured.isString()) return configured.toString();
     // Deterministic fallback keeps a typo from silently hitting an empty URL.
     QString derived = name;
     derived.replace(QLatin1Char('.'), QLatin1Char('/'));
@@ -124,14 +126,11 @@ QString ApiConfig::route(const QString& name) const {
 
 QString ApiConfig::value(const QString& key) const {
     ensureLoaded();
-    const QString rust = RustConfig::instance().value(key);
-    if (!rust.isEmpty()) {
-        if (!qEnvironmentVariableIsEmpty("SEN_RUST_DEBUG"))
-            fprintf(stderr, "[rust-core] value hit: %s = %s\n", qPrintable(key), qPrintable(rust));
-        return rust;
-    }
+    // As in route(): bundled/file/QSettings values in the C++ map win over
+    // the Rust copy, which never sees the QSettings overrides.
     const QJsonValue configured = m_values.value(key);
-    return configured.isString() ? configured.toString() : QString();
+    if (configured.isString()) return configured.toString();
+    return RustConfig::instance().value(key);
 }
 
 } // namespace Sen::Core::Network
