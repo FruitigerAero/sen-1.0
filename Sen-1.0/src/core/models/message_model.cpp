@@ -337,21 +337,46 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
     const int baseSize = base.size();
     QVector<MessageItem> appended;
     auto at = [&](int i) -> MessageItem& { return i < baseSize ? base[i] : appended[i - baseSize]; };
+    // For the open thread the persistent active index already maps the
+    // base rows and is maintained on every insert/remove/sort, so a chunk
+    // only indexes its own appended rows instead of rehashing the thread.
     QHash<QString, int> byId;
-    byId.reserve(baseSize + items.size());
     QHash<QString, int> byCliId;
-    for (int i = 0; i < baseSize; ++i) {
-        const MessageItem& m = std::as_const(base)[i];
-        byId.insert(m.id, i);
-        if (!m.cliMsgId.isEmpty() && m.cliMsgId != QLatin1String("0")) byCliId.insert(m.cliMsgId, i);
+    QHash<QString, int> appendedById;
+    QHash<QString, int> appendedByCliId;
+    if (!isActive) {
+        byId.reserve(baseSize + items.size());
+        for (int i = 0; i < baseSize; ++i) {
+            const MessageItem& m = std::as_const(base)[i];
+            byId.insert(m.id, i);
+            if (!m.cliMsgId.isEmpty() && m.cliMsgId != QLatin1String("0")) byCliId.insert(m.cliMsgId, i);
+        }
     }
+    auto lookupById = [&](const QString& id) {
+        if (isActive) {
+            const auto it = appendedById.constFind(id);
+            if (it != appendedById.cend()) return it.value();
+            return m_activeRowById.value(id, -1);
+        }
+        const auto it = byId.constFind(id);
+        return it == byId.cend() ? -1 : it.value();
+    };
+    auto lookupByCliId = [&](const QString& cliMsgId) {
+        if (isActive) {
+            const auto it = appendedByCliId.constFind(cliMsgId);
+            if (it != appendedByCliId.cend()) return it.value();
+            return m_activeRowByCliId.value(cliMsgId, -1);
+        }
+        const auto it = byCliId.constFind(cliMsgId);
+        return it == byCliId.cend() ? -1 : it.value();
+    };
     bool needSort = false;
     for (const auto& m : items) {
         if (m.id.isEmpty()) continue;
-        if (const auto idIt = byId.constFind(m.id); idIt != byId.cend()) {
+        if (const int foundIdx = lookupById(m.id); foundIdx >= 0) {
             const QString incomingAnim = m.extra.value(QStringLiteral("animatedUrl")).toString();
             if (!incomingAnim.isEmpty()) {
-                const int idx = idIt.value();
+                const int idx = foundIdx;
                 MessageItem& existing = at(idx);
                 if (existing.rowid <= 0 && m.rowid > 0) existing.rowid = m.rowid;
                 if (existing.extra.value(QStringLiteral("animatedUrl")).toString().isEmpty()) {
@@ -364,8 +389,8 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
             }
             continue;
         }
-        int existingIdx = (!m.cliMsgId.isEmpty() && m.cliMsgId != QLatin1String("0") && byCliId.contains(m.cliMsgId))
-                              ? byCliId.value(m.cliMsgId) : -1;
+        int existingIdx = (!m.cliMsgId.isEmpty() && m.cliMsgId != QLatin1String("0"))
+                              ? lookupByCliId(m.cliMsgId) : -1;
         if (existingIdx < 0 && m.messageType == QLatin1String("call") && !m.id.startsWith(QLatin1String("local-"))) {
             const int total = baseSize + appended.size();
             for (int i = total - 1; i >= 0; --i) {
@@ -406,8 +431,18 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
                 const QString oldAnim = existing.extra.value(QStringLiteral("animatedUrl")).toString();
                 if (!oldAnim.isEmpty()) merged.extra.insert(QStringLiteral("animatedUrl"), oldAnim);
             }
-            byId.remove(oldId);
-            byId.insert(merged.id, existingIdx);
+            if (!isActive) {
+                byId.remove(oldId);
+                byId.insert(merged.id, existingIdx);
+            } else if (existingIdx >= baseSize) {
+                appendedById.remove(oldId);
+                appendedById.insert(merged.id, existingIdx);
+                if (!existing.cliMsgId.isEmpty() && existing.cliMsgId != QLatin1String("0"))
+                    appendedByCliId.remove(existing.cliMsgId);
+                if (!merged.cliMsgId.isEmpty() && merged.cliMsgId != QLatin1String("0"))
+                    appendedByCliId.insert(merged.cliMsgId, existingIdx);
+            }
+            // Active base rows are re-indexed by the m_activeRowBy* update below.
             const QString oldCli = existing.cliMsgId;
             const qint64 oldTs = existing.ts;
             const bool textOrStylesChanged = merged.text != existing.text
@@ -437,9 +472,17 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
             }
             continue;
         }
-        byId.insert(m.id, baseSize + appended.size());
-        if (!m.cliMsgId.isEmpty() && m.cliMsgId != QLatin1String("0")) {
-            byCliId.insert(m.cliMsgId, baseSize + appended.size());
+        const int appendedIdx = baseSize + appended.size();
+        if (isActive) {
+            appendedById.insert(m.id, appendedIdx);
+            if (!m.cliMsgId.isEmpty() && m.cliMsgId != QLatin1String("0")) {
+                appendedByCliId.insert(m.cliMsgId, appendedIdx);
+            }
+        } else {
+            byId.insert(m.id, appendedIdx);
+            if (!m.cliMsgId.isEmpty() && m.cliMsgId != QLatin1String("0")) {
+                byCliId.insert(m.cliMsgId, appendedIdx);
+            }
         }
         const MessageItem* last = !appended.isEmpty() ? &appended.last() : (baseSize > 0 ? &std::as_const(base).last() : nullptr);
         if (last && m.ts < last->ts) needSort = true;

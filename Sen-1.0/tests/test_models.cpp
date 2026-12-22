@@ -245,6 +245,37 @@ private slots:
         QVERIFY2(last(19), "the final sticker ends the group");
     }
 
+    void testChunkedMergeDedupesAcrossChunks() {
+        // Sync imports arrive in chunks; each chunk must dedupe against
+        // everything merged before it (by id, and by cliMsgId for echoes).
+        MessageModel model;
+        model.loadConversation("t");
+        auto msg = [](const QString& id, qint64 ts, const QString& cli = QString()) {
+            MessageItem m;
+            m.id = id;
+            m.cliMsgId = cli;
+            m.senderId = "u";
+            m.ts = ts;
+            m.text = "text-" + id;
+            return m;
+        };
+        model.mergeMessages("t", {msg("1", 1000), msg("2", 2000), msg("local-9", 3000, "cli-9")});
+        model.mergeMessages("t", {msg("2", 2000), msg("9", 3000, "cli-9"), msg("3", 4000)});
+        model.mergeMessages("t", {msg("3", 4000), msg("4", 5000)});
+        QCOMPARE(model.rowCount(), 5);
+        QCOMPARE(model.data(model.index(0), MessageModel::IdRole).toString(), QString("1"));
+        QCOMPARE(model.data(model.index(1), MessageModel::IdRole).toString(), QString("2"));
+        QCOMPARE(model.data(model.index(2), MessageModel::IdRole).toString(), QString("9"));
+        QCOMPARE(model.data(model.index(3), MessageModel::IdRole).toString(), QString("3"));
+        QCOMPARE(model.data(model.index(4), MessageModel::IdRole).toString(), QString("4"));
+        // Many further overlapping chunks must not grow or reorder the thread.
+        for (int round = 0; round < 10; ++round) {
+            model.mergeMessages("t", {msg("1", 1000), msg("4", 5000), msg("5", 6000)});
+            QCOMPARE(model.rowCount(), 6);
+        }
+        QCOMPARE(model.data(model.index(5), MessageModel::IdRole).toString(), QString("5"));
+    }
+
     void testLinkifyEscapesAndLinks() {
         const QString html = MessageModel::linkify("xem https://example.com/a?b=1, và <b>đậm</b>\nwww.example.org.");
         QVERIFY(html.contains("<a href=\"https://example.com/a?b=1\">https://example.com/a?b=1</a>,"));
