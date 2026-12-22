@@ -1354,6 +1354,10 @@ static bool isZaloCookieHost(const QString& rawHost) {
         || host == QLatin1String("dlmd.me") || host.endsWith(QLatin1String(".dlmd.me"));
 }
 
+bool ZaloSession::isSafeRealtimeUrl(const QUrl& url) {
+    return url.scheme() == QLatin1String("wss") && isZaloCookieHost(url.host());
+}
+
 QNetworkReply* ZaloSession::getWithCookies(const QUrl& url) {
     QNetworkRequest req(url);
     req.setHeader(QNetworkRequest::UserAgentHeader, m_userAgent.isEmpty() ? kDefaultUserAgent : m_userAgent);
@@ -2080,6 +2084,26 @@ void ZaloSession::connectRealtime() {
     const QJsonArray urls = m_loginInfo.value("zpw_ws").toArray();
     if (urls.isEmpty() || m_ws) return;
 
+    // The URL comes from login info, i.e. server-supplied: only wss to a
+    // Zalo host may receive the session cookies attached below. Skip to
+    // the next URL when one is unsafe.
+    QUrl wsUrl;
+    const int firstIndex = qBound(0, m_wsUrlIndex, urls.size() - 1);
+    for (int i = 0; i < urls.size() && wsUrl.isEmpty(); ++i) {
+        const int index = (firstIndex + i) % urls.size();
+        QUrl candidate = makeUrl(urls.at(index).toString(),
+                                 {{"t", QString::number(QDateTime::currentMSecsSinceEpoch())}});
+        if (isSafeRealtimeUrl(candidate)) {
+            wsUrl = candidate;
+            m_wsUrlIndex = index;
+        }
+    }
+    if (wsUrl.isEmpty()) {
+        logRealtime(QStringLiteral("no safe realtime url in login info (wss + Zalo host required)"));
+        return;
+    }
+    if (wsUrl.path().isEmpty()) wsUrl.setPath(QStringLiteral("/"));
+
     m_ws = new QWebSocket(apiUrl("host.chat.bare"), QWebSocketProtocol::VersionLatest, this);
     connect(m_ws, &QWebSocket::binaryMessageReceived, this, &ZaloSession::onWsBinary);
     connect(m_ws, &QWebSocket::textMessageReceived, this, [this](const QString&) { m_pongWatchdog.stop(); });
@@ -2113,9 +2137,6 @@ void ZaloSession::connectRealtime() {
         scheduleWsReconnect();
     });
 
-    const QString base = urls.at(qMin(m_wsUrlIndex, int(urls.size()) - 1)).toString();
-    QUrl wsUrl = makeUrl(base, {{"t", QString::number(QDateTime::currentMSecsSinceEpoch())}});
-    if (wsUrl.path().isEmpty()) wsUrl.setPath(QStringLiteral("/"));
     QNetworkRequest req(wsUrl);
     req.setHeader(QNetworkRequest::UserAgentHeader, m_userAgent);
     req.setRawHeader("Accept-Language", "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7");

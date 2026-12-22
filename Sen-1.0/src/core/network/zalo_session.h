@@ -274,6 +274,7 @@ public:
     static QJsonObject nextPullPage(const QJsonObject& data, int cmd, int subCmd);
     static QJsonArray readPointsOf(const QJsonObject& data);
     static bool isFailoverError(int networkError, int httpStatus);
+    static bool isSafeRealtimeUrl(const QUrl& url);
     enum class LoginStep { Unavailable, Failed, Proceed };
     static LoginStep classifyLoginHttp(int httpStatus, bool transportError);
     static LoginStep classifyLoginBody(bool outerEmpty, bool decrypted, int errorCode, bool hasSessionKey);

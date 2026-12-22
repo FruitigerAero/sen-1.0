@@ -6054,6 +6054,40 @@ private slots:
         QCOMPARE(ZaloSession::classifyLoginBody(false, true, 0, true), Step::Proceed);
     }
 
+    void realtimeRejectsUnsafeSocketUrl() {
+        using Sen::Core::Network::ZaloSession;
+        using Sen::Core::Network::SessionCookieJar;
+        QVERIFY(ZaloSession::isSafeRealtimeUrl(QUrl(QStringLiteral("wss://ws.chat.zalo.me/"))));
+        QVERIFY(ZaloSession::isSafeRealtimeUrl(QUrl(QStringLiteral("wss://chat.zaloapp.com/"))));
+        QVERIFY(!ZaloSession::isSafeRealtimeUrl(QUrl(QStringLiteral("ws://ws.chat.zalo.me/"))));
+        QVERIFY(!ZaloSession::isSafeRealtimeUrl(QUrl(QStringLiteral("wss://attacker.example/"))));
+        QVERIFY(!ZaloSession::isSafeRealtimeUrl(QUrl(QStringLiteral("wss://zalo.me.attacker.example/"))));
+        QVERIFY(!ZaloSession::isSafeRealtimeUrl(QUrl(QStringLiteral("https://ws.chat.zalo.me/"))));
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+        QByteArray handshake;
+        connect(&server, &QTcpServer::newConnection, &server, [&]() {
+            while (QTcpSocket* sock = server.nextPendingConnection()) {
+                connect(sock, &QTcpSocket::readyRead, sock, [sock, &handshake]() { handshake += sock->readAll(); });
+                connect(sock, &QTcpSocket::disconnected, sock, &QObject::deleteLater);
+            }
+        });
+        QNetworkAccessManager nam;
+        SessionCookieJar jar;
+        ZaloSession session(&nam, &jar);
+        const QString url = QStringLiteral("ws://127.0.0.1:%1/ws").arg(server.serverPort());
+        session.setLoginInfoForTesting(QJsonObject{
+            {"zpw_ws", QJsonArray{url}},
+            {"zpw_sek", QStringLiteral("sek-fixture")},
+            {"zpw_enk", QStringLiteral("enk-fixture")},
+            {"uid", QStringLiteral("111")},
+        });
+        session.connectRealtime();
+        QTest::qWait(500);
+        QVERIFY2(handshake.isEmpty(), "session cookie must not be sent to a non-wss/non-Zalo realtime URL");
+        session.disconnectRealtime();
+    }
+
     void credentialsFileLoadRules() {
         using Sen::Core::Network::ZaloSession;
         using Sen::Core::Network::SessionCookieJar;
