@@ -6392,6 +6392,39 @@ private slots:
         QCOMPARE(skipped, 0);
     }
 
+    void testCollectBackupIds() {
+        using Sen::Core::Sync::MobileHistorySync;
+        MobileHistorySync::BackupConversation userConv;
+        userConv.plainId = "2002";
+        MobileHistorySync::BackupRow row;
+        row.senderId = "3003";
+        row.hasParsedBin = true;
+        row.parsedBin.quote.ownerId = 4004;
+        row.parsedBin.mentions.push_back(Sen::Core::Crypto::MentionData{5005, 0, 0, 0});
+        row.parsedBin.mentions.push_back(Sen::Core::Crypto::MentionData{0, 0, 0, 0});
+        MobileHistorySync::BackupRow selfRow;
+        selfRow.senderId = "1111";
+        MobileHistorySync::BackupRow zeroRow;
+        zeroRow.senderId = "0";
+        userConv.rows << row << selfRow << zeroRow;
+
+        MobileHistorySync::BackupConversation groupConv;
+        groupConv.plainId = "7007";
+        groupConv.isGroup = true;
+
+        QSet<QString> users;
+        QSet<QString> groups;
+        MobileHistorySync::collectBackupIds({userConv, groupConv}, QStringLiteral("1111"), &users, &groups);
+        QCOMPARE(groups, QSet<QString>({"7007"}));
+        QVERIFY(users.contains(QStringLiteral("2002")));
+        QVERIFY(users.contains(QStringLiteral("3003")));
+        QVERIFY(users.contains(QStringLiteral("4004")));
+        QVERIFY(users.contains(QStringLiteral("5005")));
+        QVERIFY(!users.contains(QStringLiteral("1111")));
+        QVERIFY(!users.contains(QStringLiteral("0")));
+        QCOMPARE(users.size(), 4);
+    }
+
     void syncRowWithoutIdIsCountedAsSkipped() {
         using Sen::Core::Sync::MobileHistorySync;
         MobileHistorySync::BackupConversation conv;

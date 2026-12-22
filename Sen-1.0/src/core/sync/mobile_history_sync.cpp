@@ -432,6 +432,38 @@ QVector<MobileHistorySync::BackupConversation> MobileHistorySync::readBackupDire
     return out;
 }
 
+void MobileHistorySync::collectBackupIds(const QVector<BackupConversation>& convs, const QString& myPlainUid,
+                                         QSet<QString>* users, QSet<QString>* groups) {
+    for (const auto& conv : convs) {
+        (conv.isGroup ? *groups : *users).insert(conv.plainId);
+        for (const auto& row : conv.rows) {
+            if (!row.senderId.isEmpty() && row.senderId != QLatin1String("0") && row.senderId != myPlainUid
+                && isDigits(row.senderId)) {
+                users->insert(row.senderId);
+            }
+            const auto collectBinRefs = [&](const Crypto::BinNetMessage& bin) {
+                if (bin.quote.ownerId > 0) {
+                    const QString qOwner = QString::number(bin.quote.ownerId);
+                    if (qOwner != myPlainUid) users->insert(qOwner);
+                }
+                for (const auto& m : bin.mentions) {
+                    if (m.uid > 0) {
+                        const QString mUid = QString::number(m.uid);
+                        if (mUid != myPlainUid) users->insert(mUid);
+                    }
+                }
+            };
+            if (row.hasParsedBin) {
+                collectBinRefs(row.parsedBin);
+            } else if (!row.binNet.isEmpty()) {
+                collectBinRefs(Crypto::DbCross::parseBinNet(
+                    reinterpret_cast<const uint8_t*>(row.binNet.constData()),
+                    static_cast<size_t>(row.binNet.size())));
+            }
+        }
+    }
+}
+
 QString MobileHistorySync::phoneLocalId(const QString& cliMsgId, const QString& sender, const QString& thread) {
     return cliMsgId + QLatin1Char('_') + sender + QLatin1Char('_') + thread;
 }
@@ -1415,14 +1447,17 @@ void MobileHistorySync::decryptAndRead() {
         QString error;
         QVector<BackupConversation> conversations;
         BackupDirStats stats;
+        QSet<QString> users;
+        QSet<QString> groups;
     };
     auto result = std::make_shared<Result>();
     const QString workDir = m_workDir;
     m_workDir.clear();
     const QString input = QDir(workDir).filePath(QStringLiteral("backup.zdb"));
     const QString output = QDir(workDir).filePath(QStringLiteral("db"));
+    const QString myPlainUid = m_myPlainUid;
     const quint64 gen = m_generation;
-    QThread* worker = QThread::create([result, input, output, keyText]() {
+    QThread* worker = QThread::create([result, input, output, keyText, myPlainUid]() {
         std::string err;
         if (!Crypto::DbCross::decompressAndDecryptZdb4(input.toStdString(), output.toStdString(), keyText.toStdString(),
                                                       &err)) {
@@ -1431,6 +1466,9 @@ void MobileHistorySync::decryptAndRead() {
         }
         QFile::remove(input);
         result->conversations = readBackupDirectory(output, &result->error, &result->stats);
+        // Collect the ids to resolve here, on the worker, so the UI thread
+        // never scans (or re-parses) every backup row before importing.
+        collectBackupIds(result->conversations, myPlainUid, &result->users, &result->groups);
     });
     connect(worker, &QThread::finished, worker, [worker, workDir]() {
         QDir(workDir).removeRecursively();
@@ -1465,42 +1503,12 @@ void MobileHistorySync::decryptAndRead() {
         if (m_session && !m_keys.publicKeyBase64.isEmpty()) {
             m_session->cleanMobileSync(m_keys.publicKeyBase64, [](bool, const QJsonValue&, const QString&, int) {});
         }
-        resolveIdsAndImport();
+        resolveIdsAndImport(std::move(result->users), std::move(result->groups));
     });
     worker->start();
 }
 
-void MobileHistorySync::resolveIdsAndImport() {
-    QSet<QString> users;
-    QSet<QString> groups;
-    for (const auto& conv : std::as_const(m_conversations)) {
-        (conv.isGroup ? groups : users).insert(conv.plainId);
-        for (const auto& row : conv.rows) {
-            if (!row.senderId.isEmpty() && row.senderId != QLatin1String("0") && row.senderId != m_myPlainUid
-                && isDigits(row.senderId)) {
-                users.insert(row.senderId);
-            }
-            const auto collectBinRefs = [&](const Crypto::BinNetMessage& bin) {
-                if (bin.quote.ownerId > 0) {
-                    const QString qOwner = QString::number(bin.quote.ownerId);
-                    if (qOwner != m_myPlainUid) users.insert(qOwner);
-                }
-                for (const auto& m : bin.mentions) {
-                    if (m.uid > 0) {
-                        const QString mUid = QString::number(m.uid);
-                        if (mUid != m_myPlainUid) users.insert(mUid);
-                    }
-                }
-            };
-            if (row.hasParsedBin) {
-                collectBinRefs(row.parsedBin);
-            } else if (!row.binNet.isEmpty()) {
-                collectBinRefs(Crypto::DbCross::parseBinNet(
-                    reinterpret_cast<const uint8_t*>(row.binNet.constData()),
-                    static_cast<size_t>(row.binNet.size())));
-            }
-        }
-    }
+void MobileHistorySync::resolveIdsAndImport(QSet<QString> users, QSet<QString> groups) {
     users.remove(m_myPlainUid);
     setState(Importing, L("Đang đối chiếu danh bạ...", "Matching contacts..."), 65);
 

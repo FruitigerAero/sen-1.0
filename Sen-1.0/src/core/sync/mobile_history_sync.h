@@ -106,6 +106,8 @@ public:
     };
     static QVector<BackupConversation> readBackupDirectory(const QString& dir, QString* error,
                                                            BackupDirStats* stats = nullptr);
+    static void collectBackupIds(const QVector<BackupConversation>& convs, const QString& myPlainUid,
+                                 QSet<QString>* users, QSet<QString>* groups);
     static QString phoneLocalId(const QString& cliMsgId, const QString& sender, const QString& thread);
     static bool isPhoneLocalId(const QString& msgId);
     static QJsonArray toMessages(const BackupConversation& conv, const QHash<QString, QString>& ids,
@@ -189,7 +191,7 @@ private:
     void onBackupReady(const QJsonObject& data);
     void download();
     void decryptAndRead();
-    void resolveIdsAndImport();
+    void resolveIdsAndImport(QSet<QString> users, QSet<QString> groups);
     void importNextChunk();
     void cleanup();
 
