@@ -1,5 +1,6 @@
 #include "api_config.h"
 #include "zalo_client_internal.h"
+#include "zalo_session_helpers.h"
 #include "platform/private_temp.h"
 
 #include <QTemporaryFile>
@@ -1608,6 +1609,7 @@ void ZaloClient::checkForUpdates() {
     req.setRawHeader("User-Agent", QByteArray("Sen/") + appVersion().toUtf8());
 
     QNetworkReply* reply = nam->get(req);
+    Detail::capReplySize(reply, Detail::kMaxJsonReplyBytes);
     const QPointer<ZaloClient> guard(this);
     connect(reply, &QNetworkReply::finished, this, [guard, reply]() {
         const auto err = reply->error();
@@ -1851,6 +1853,7 @@ void ZaloClient::installAvailableUpdate() {
         sumReq.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
         sumReq.setRawHeader("User-Agent", QByteArray("Sen/") + guard->appVersion().toUtf8());
         QNetworkReply* sumReply = nam->get(sumReq);
+        Detail::capReplySize(sumReply, Detail::kMaxChecksumBytes);
         connect(sumReply, &QNetworkReply::finished, guard, [guard, sumReply, destPath, downloadDir, assetFileName, applyPackage]() {
             const auto sumErr = sumReply->error();
             const QByteArray sumBody = sumReply->readAll();

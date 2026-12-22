@@ -2,6 +2,7 @@
 
 #include <QByteArray>
 #include <QJsonArray>
+#include <QNetworkReply>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonValue>
@@ -32,6 +33,21 @@ inline QByteArray encodeQuery(const QList<QPair<QString, QString>>& items) {
         out.append(QUrl::toPercentEncoding(item.second));
     }
     return out;
+}
+
+inline constexpr qint64 kMaxJsonReplyBytes = 32LL * 1024 * 1024;
+inline constexpr qint64 kMaxChecksumBytes = 1024LL * 1024;
+
+inline bool replyTooLarge(qint64 received, qint64 total, qint64 cap) {
+    return received > cap || (total > 0 && total > cap);
+}
+
+// Abort a reply whose body grows past cap instead of buffering it whole
+// for readAll(); the failure surfaces as a normal reply error to callers.
+inline void capReplySize(QNetworkReply* reply, qint64 cap) {
+    QObject::connect(reply, &QNetworkReply::downloadProgress, reply, [reply, cap](qint64 received, qint64 total) {
+        if (replyTooLarge(received, total, cap)) reply->abort();
+    });
 }
 
 inline QString sanitizeUploadFilename(const QString& name) {

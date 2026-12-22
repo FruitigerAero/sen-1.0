@@ -2,6 +2,7 @@
 #include "browser_session_reader.h"
 #include "zalo_api_client.h"
 #include "zalo_crypto.h"
+#include "zalo_session_helpers.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -84,6 +85,7 @@ void ZaloApiClient::generateQrToken() {
     request.setAttribute(kTagAttr, "qr_step1_load_page");
     request.setAttribute(kGenAttr, m_qrGeneration);
     m_activeQrReply = m_netManager->get(request);
+    Detail::capReplySize(m_activeQrReply, Detail::kMaxJsonReplyBytes);
 }
 
 void ZaloApiClient::cancelQrLogin() {
@@ -116,6 +118,7 @@ void ZaloApiClient::postIdForm(const QString& url, const QList<QPair<QString, QS
     if (tag == QLatin1String("qr_step5_waiting_scan") || tag == QLatin1String("qr_step6_waiting_confirm"))
         req.setTransferTimeout(kLongPollTimeoutMs);
     m_activeQrReply = m_netManager->post(req, body);
+    Detail::capReplySize(m_activeQrReply, Detail::kMaxJsonReplyBytes);
 }
 
 void ZaloApiClient::pollWaitingScan() {
@@ -140,6 +143,7 @@ void ZaloApiClient::checkSession() {
     req.setAttribute(kTagAttr, "qr_step7_check_session");
     req.setAttribute(kGenAttr, m_qrGeneration);
     m_activeQrReply = m_netManager->get(req);
+    Detail::capReplySize(m_activeQrReply, Detail::kMaxJsonReplyBytes);
 }
 
 void ZaloApiClient::startSessionLogin(const QString& imei, const QString& userAgent, const QString& language) {

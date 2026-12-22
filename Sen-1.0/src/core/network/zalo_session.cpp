@@ -392,6 +392,7 @@ void ZaloSession::login(const QString& imei, const QString& userAgent, const QSt
     QNetworkRequest req(makeUrl(apiUrl("url.wpa.loginInfo"), query));
     applyHeaders(req, false);
     QNetworkReply* reply = m_nam->get(req);
+    Detail::capReplySize(reply, Detail::kMaxJsonReplyBytes);
     const QByteArray encryptKey = encryptor.encryptKey().toUtf8();
     connect(reply, &QNetworkReply::finished, this, [this, reply, encryptKey, gen]() {
         reply->deleteLater();
@@ -466,6 +467,7 @@ void ZaloSession::requestServerInfo(int retryCount, bool signAll) {
     QNetworkRequest req(makeUrl(apiUrl("url.wpa.serverInfo"), query, false));
     applyHeaders(req, false);
     QNetworkReply* reply = m_nam->get(req);
+    Detail::capReplySize(reply, Detail::kMaxJsonReplyBytes);
     const QString keyAtStart = m_secretKey;
     const quint64 gen = m_sessionGen;
     connect(reply, &QNetworkReply::finished, this, [this, reply, retryCount, signAll, keyAtStart, gen]() {
@@ -647,6 +649,7 @@ void ZaloSession::sendApi(const QString& service, const QString& path, bool post
     applyHeaders(req, post);
     QNetworkReply* reply = post ? m_nam->post(req, paramsInQuery ? QByteArray() : encodeQuery({{"params", encrypted}}))
                                 : m_nam->get(req);
+    Detail::capReplySize(reply, Detail::kMaxJsonReplyBytes);
     const QString keyAtStart = m_secretKey;
     const quint64 gen = m_sessionGen;
     connect(reply, &QNetworkReply::finished, this,

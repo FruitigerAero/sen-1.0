@@ -180,6 +180,7 @@ void ZaloSession::sendGif(const QString& threadId, bool isGroup, const QString& 
     thumbPart.setBody(thumbBytes);
     thumbMulti->append(thumbPart);
     QNetworkReply* thumbReply = m_nam->post(thumbReq, thumbMulti);
+    Detail::capReplySize(thumbReply, Detail::kMaxJsonReplyBytes);
     thumbMulti->setParent(thumbReply);
 
     const QString checksum = QString::fromLatin1(QCryptographicHash::hash(gifBytes, QCryptographicHash::Md5).toHex());
@@ -238,6 +239,7 @@ void ZaloSession::sendGif(const QString& threadId, bool isGroup, const QString& 
             part.setBody(gifBytes);
             multi->append(part);
             QNetworkReply* reply = m_nam->post(req, multi);
+            Detail::capReplySize(reply, Detail::kMaxJsonReplyBytes);
             multi->setParent(reply);
             connect(reply, &QNetworkReply::finished, this, [this, reply, cb, gen, thumbUrl]() {
                 if (gen != m_sessionGen) {
@@ -344,6 +346,7 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
         multi->append(part);
 
         QNetworkReply* reply = m_nam->post(req, multi);
+        Detail::capReplySize(reply, Detail::kMaxJsonReplyBytes);
         multi->setParent(reply);
         connect(reply, &QNetworkReply::finished, this, [=, this]() {
             if (gen != m_sessionGen) {
@@ -546,6 +549,7 @@ void ZaloSession::sendVideoForward(const QString& threadId, bool isGroup, const 
     thumbPart.setBody(thumbBytes);
     thumbMulti->append(thumbPart);
     QNetworkReply* thumbReply = m_nam->post(thumbReq, thumbMulti);
+    Detail::capReplySize(thumbReply, Detail::kMaxJsonReplyBytes);
     thumbMulti->setParent(thumbReply);
 
     connect(thumbReply, &QNetworkReply::finished, this, [=, this]() {
@@ -688,6 +692,7 @@ void ZaloSession::postMultipartFile(const QString& url, const QJsonObject& param
     part.setBody(content);
     multi->append(part);
     QNetworkReply* reply = m_nam->post(req, multi);
+    Detail::capReplySize(reply, Detail::kMaxJsonReplyBytes);
     multi->setParent(reply);
     connect(reply, &QNetworkReply::finished, this, [this, reply, cb]() { handleApiReply(reply, cb); });
 }

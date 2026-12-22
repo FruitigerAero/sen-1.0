@@ -54,6 +54,7 @@
 #include "core/platform/wheel_boost.h"
 #include "core/platform/middle_autoscroll.h"
 #include "core/network/zalo_client_internal.h"
+#include "core/network/zalo_session_helpers.h"
 #include <QStyleHints>
 #include <QWheelEvent>
 #include "core/crypto/db_cross.h"
@@ -2698,6 +2699,16 @@ private slots:
         QVERIFY(!ZC::updateDownloadTooLarge(1024, 0, 1024));
         QVERIFY(ZC::updateDownloadTooLarge(1025, 0, 1024));
         QVERIFY(ZC::updateDownloadTooLarge(0, 2048, 1024));
+    }
+
+    void testReplySizeCap() {
+        using namespace Sen::Core::Network::Detail;
+        QVERIFY(!replyTooLarge(1024, 0, 1024));
+        QVERIFY(replyTooLarge(1025, 0, 1024));
+        QVERIFY(replyTooLarge(0, 2048, 1024));
+        QVERIFY(!replyTooLarge(0, -1, 1024));
+        QCOMPARE(kMaxJsonReplyBytes, qint64(32LL * 1024 * 1024));
+        QCOMPARE(kMaxChecksumBytes, qint64(1024LL * 1024));
     }
 
     void testTypedQmlSingletons() {
