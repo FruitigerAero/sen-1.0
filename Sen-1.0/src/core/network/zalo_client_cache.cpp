@@ -7,6 +7,10 @@ using namespace Detail;
 
 qint64 ZaloClient::clearOfflineMessages() {
     if (!m_offlineStore) return 0;
+    // A running phone sync would re-save imported chunks into the cleared
+    // database; cancel it first, like logout does.
+    if (m_historySync) m_historySync->cancel();
+    setMobileSyncState(0, QString(), 0);
     const qint64 freed = m_offlineStore->clearMessages();
     m_messageModel->clearAll();
     m_rawMessages.clear();

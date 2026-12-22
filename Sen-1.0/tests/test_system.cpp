@@ -7657,6 +7657,30 @@ private slots:
         QVERIFY2(client.shouldOfferMobileSync(), "partial sync must stay retryable/offered");
     }
 
+    void clearOfflineMessagesCancelsSync() {
+        using ZC = Sen::Core::Network::ZaloClient;
+        using MSC = Sen::Core::Sync::MobileHistorySync;
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-clear-sync"));
+        if (client.offlineStore()) {
+            client.offlineStore()->bindOwner(QStringLiteral("u-clear-sync"));
+            Sen::Core::Models::MessageItem m;
+            m.id = "c1";
+            m.text = "hi";
+            m.ts = 1700000000000LL;
+            m.senderId = "u-peer";
+            QVERIFY(client.offlineStore()->saveMessage("conv-clear", m, {}, false));
+        }
+        client.setLoggedInForTesting(true);
+        client.setMobileSyncStateForTesting(MSC::Importing, QStringLiteral("syncing"), 40);
+        QCOMPARE(client.mobileSyncState(), int(MSC::Importing));
+
+        client.clearOfflineMessages();
+
+        QCOMPARE(client.mobileSyncState(), 0);
+        if (client.offlineStore()) QVERIFY(!client.offlineStore()->hasAnyMessages());
+    }
+
     void testAutoStartupMobileSyncPolicy() {
         using ZC = Sen::Core::Network::ZaloClient;
         ZC client;
