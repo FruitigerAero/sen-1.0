@@ -200,6 +200,35 @@ private slots:
         QCOMPARE(extracted.size(), 64);
         QVERIFY(extracted.startsWith("SQLite format 3"));
     }
+
+    void testZdb4OversizedLzmaOutputRejected() {
+        // The header declares one 64-byte .db, but the LZMA body expands
+        // far beyond that. Extraction must fail outright instead of
+        // discarding output until the stream happens to end.
+        std::vector<uint8_t> body(64 + 100000, 0x5a);
+        std::memcpy(body.data(), "SQLite format 3", 16);
+        std::vector<uint8_t> pt = {'Z', 'D', 'B', '4', '.', '0', 0, 0, 0, 0, 0, 0, 0, 0};
+        putU32Be(pt, 1);
+        putU32Be(pt, 4);
+        pt.insert(pt.end(), {'1', '.', 'd', 'b'});
+        putU32Be(pt, 64);
+        const std::vector<uint8_t> packed = compress(body, false);
+        QVERIFY(!packed.empty());
+        pt.insert(pt.end(), packed.begin(), packed.end());
+
+        const std::string passphrase = "0123456789abcdef0123456789abcdef";
+        const std::vector<uint8_t> ct = encryptZeroIv(pt, DbCross::deriveAes256Key(passphrase));
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const std::string input = dir.filePath("backup.zdb").toStdString();
+        {
+            std::ofstream f(input, std::ios::binary);
+            f.write(reinterpret_cast<const char*>(ct.data()), static_cast<std::streamsize>(ct.size()));
+        }
+        std::string error;
+        QVERIFY2(!DbCross::decompressAndDecryptZdb4(input, dir.filePath("db").toStdString(), passphrase, &error),
+                 "oversized LZMA output must be rejected");
+    }
 };
 
 QTEST_MAIN(TestCrypto)

@@ -525,6 +525,9 @@ bool DbCross::decompressAndDecryptZdb4(
         files.push_back({std::move(name), fsize});
     }
 
+    uint64_t totalExpected = 0;
+    for (const FileEntry& fe : files) totalExpected += fe.size;
+
     lzma_stream strm = LZMA_STREAM_INIT;
     if (lzma_auto_decoder(&strm, 256ULL * 1024 * 1024, 0) != LZMA_OK) return fail("cannot init LZMA decoder");
 
@@ -552,6 +555,7 @@ bool DbCross::decompressAndDecryptZdb4(
     if (!skipEmpty()) { lzma_end(&strm); return fail("cannot write extracted file"); }
 
     lzma_ret ret = LZMA_OK;
+    uint64_t totalProduced = 0;
     do {
         if (strm.avail_in == 0 && ptPos >= ptChunk.size() && ctRemaining > 0) {
             if (!nextPlainChunk()) {
@@ -570,6 +574,12 @@ bool DbCross::decompressAndDecryptZdb4(
         strm.avail_out = buf.size();
         ret = lzma_code(&strm, action);
         const size_t produced = buf.size() - strm.avail_out;
+        totalProduced += produced;
+        if (totalProduced > totalExpected) {
+            lzma_end(&strm);
+            if (out.is_open()) out.close();
+            return fail("LZMA output exceeds the declared file sizes");
+        }
         size_t pos = 0;
         while (pos < produced && idx < files.size()) {
             const size_t take = std::min<size_t>(files[idx].size - written, produced - pos);
