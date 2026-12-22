@@ -129,10 +129,17 @@ void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) 
     const QString cliMsgId = local.cliMsgId;
     const qint64 ttl = m_autoDeleteTtl.value(convId, 0);
     m_apiClient->session()->sendAttachment(convId, isGroup, path, (isImage || isVideo) ? caption.trimmed() : QString(),
-        [this, convId, localId, ephemeral, path, thumbPath, isImage, isVideo, isGif](bool ok, const QJsonValue& data, const QString& error, int code) {
+        [this, convId, localId, cliMsgId, ephemeral, path, thumbPath, isImage, isVideo, isGif](bool ok, const QJsonValue& data, const QString& error, int code) {
             m_pendingAttachments = qMax(0, m_pendingAttachments - 1);
             emit attachmentStateChanged();
             if (!ok) {
+                if (!qEnvironmentVariableIsEmpty("SEN_PRESENCE_DEBUG")) {
+                    const Models::MessageItem item = m_messageModel->message(convId, localId);
+                    fprintf(stderr, "[attach] sendFile ok=0 code=%d conv=%s msgId=%s cliMsgId=%s type=%s mediaUrl=%s href=%s\n",
+                            code, qPrintable(convId), qPrintable(item.id), qPrintable(cliMsgId),
+                            qPrintable(item.messageType), qPrintable(stripUrlQueryForDebug(item.mediaUrl)),
+                            qPrintable(stripUrlQueryForDebug(item.href)));
+                }
                 if (ephemeral) QFile::remove(path);
                 if (!thumbPath.isEmpty()) QFile::remove(thumbPath);
                 m_messageModel->setStatus(convId, localId, QStringLiteral("failed"));
@@ -170,6 +177,14 @@ void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) 
             if (!serverId.isEmpty()) {
                 m_messageModel->confirmMessage(convId, localId, serverId);
                 persistMessage(convId, serverId);
+            }
+            if (!qEnvironmentVariableIsEmpty("SEN_PRESENCE_DEBUG")) {
+                const Models::MessageItem item =
+                    m_messageModel->message(convId, serverId.isEmpty() ? localId : serverId);
+                fprintf(stderr, "[attach] sendFile ok=1 code=%d conv=%s msgId=%s cliMsgId=%s type=%s mediaUrl=%s href=%s\n",
+                        code, qPrintable(convId), qPrintable(item.id), qPrintable(cliMsgId),
+                        qPrintable(item.messageType), qPrintable(stripUrlQueryForDebug(item.mediaUrl)),
+                        qPrintable(stripUrlQueryForDebug(item.href)));
             }
         }, cliMsgId, ttl);
     handedOff = true;

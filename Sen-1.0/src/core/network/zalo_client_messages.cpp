@@ -572,6 +572,16 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
     }
     if (!item.seenUids.isEmpty() && item.isMine && item.status.isEmpty()) item.status = QStringLiteral("seen");
 
+    if (!qEnvironmentVariableIsEmpty("SEN_PRESENCE_DEBUG")
+        && (!item.mediaUrl.isEmpty() || !item.href.isEmpty()
+            || item.messageType == QLatin1String("image") || item.messageType == QLatin1String("video")
+            || item.messageType == QLatin1String("file"))) {
+        fprintf(stderr, "[attach] parse conv=%s msgId=%s cliMsgId=%s type=%s mediaUrl=%s href=%s\n",
+                qPrintable(*threadId), qPrintable(item.id), qPrintable(item.cliMsgId),
+                qPrintable(item.messageType), qPrintable(stripUrlQueryForDebug(item.mediaUrl)),
+                qPrintable(stripUrlQueryForDebug(item.href)));
+    }
+
     return item;
 }
 

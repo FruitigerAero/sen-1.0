@@ -134,6 +134,11 @@ inline QString pickString(const QJsonObject& obj, std::initializer_list<const ch
     return {};
 }
 
+// Debug logs only: drop ?query/#fragment so signed URL params never reach logs.
+inline QString stripUrlQueryForDebug(const QString& url) {
+    return url.split(QLatin1Char('?')).first().split(QLatin1Char('#')).first();
+}
+
 inline QString captionOf(const QJsonObject& attach) {
     static const QRegularExpression placeholder(QStringLiteral("^\\[[^\\]]{1,24}\\]$"));
     for (const char* key : {"title", "description", "caption"}) {

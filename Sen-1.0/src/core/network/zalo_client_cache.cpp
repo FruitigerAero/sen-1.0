@@ -378,6 +378,12 @@ void ZaloClient::persistMessage(const QString& convId, const QString& msgId) {
     if (!m_offlineStore || convId.isEmpty() || msgId.isEmpty()) return;
     const Models::MessageItem item = m_messageModel->message(convId, msgId);
     if (item.id.isEmpty()) return;
+    if (!qEnvironmentVariableIsEmpty("SEN_PRESENCE_DEBUG")) {
+        fprintf(stderr, "[attach] persistMessage conv=%s msgId=%s cliMsgId=%s type=%s mediaUrl=%s href=%s\n",
+                qPrintable(convId), qPrintable(item.id), qPrintable(item.cliMsgId),
+                qPrintable(item.messageType), qPrintable(stripUrlQueryForDebug(item.mediaUrl)),
+                qPrintable(stripUrlQueryForDebug(item.href)));
+    }
     m_offlineStore->saveMessage(convId, item, m_rawMessages.value(msgId), isGroupThread(convId));
 }
 
