@@ -23,7 +23,7 @@ namespace {
 constexpr qint64 kMb = 1024 * 1024;
 constexpr qint64 kGb = 1024 * kMb;
 constexpr qint64 kDayMs = 24LL * 60 * 60 * 1000;
-const QStringList kKeys = {"avatars", "voice", "sounds", "qmlcache", "videos", "downloads"};
+const QStringList kKeys = {"avatars", "voice", "sounds", "qmlcache", "videos", "downloads", "offline"};
 
 struct DirStats {
     qint64 bytes{0};
@@ -42,11 +42,28 @@ DirStats stats(const QString& dir) {
     return s;
 }
 
+QString offlineDbPath() {
+    return QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath(QStringLiteral("offline.db"));
+}
+
+DirStats offlineStats() {
+    DirStats s;
+    const QString base = offlineDbPath();
+    for (const char* suffix : {"", "-wal", "-shm"}) {
+        const QFileInfo fi(base + QLatin1String(suffix));
+        if (!fi.exists()) continue;
+        s.bytes += fi.size();
+        ++s.files;
+    }
+    return s;
+}
+
 QVariantList collectUsage() {
     QVariantList out;
     for (const QString& key : kKeys) {
-        const QString path = StorageManager::directory(key);
-        const DirStats s = stats(path);
+        const bool offline = key == QLatin1String("offline");
+        const QString path = offline ? offlineDbPath() : StorageManager::directory(key);
+        const DirStats s = offline ? offlineStats() : stats(path);
         out.append(QVariantMap{{"key", key}, {"bytes", s.bytes}, {"files", s.files},
                                {"clearable", key != "downloads"}, {"path", path}});
     }
@@ -122,6 +139,17 @@ void StorageManager::usage() {
 void StorageManager::clear(const QString& key) {
     if (key == "downloads" || !kKeys.contains(key)) {
         QMetaObject::invokeMethod(this, [this, key]() { emit cleared(key, 0); }, Qt::QueuedConnection);
+        return;
+    }
+    if (key == "offline") {
+        // shortcut: offline clear is serialized on the UI thread because its
+        // SQLite connection and message models are thread-affine; move to a
+        // worker-owned connection if VACUUM starts stalling large databases.
+        QMetaObject::invokeMethod(this, [this]() {
+            const qint64 freed = m_offlineCleaner ? m_offlineCleaner() : 0;
+            emit cleared(QStringLiteral("offline"), freed);
+            emit usageChanged();
+        }, Qt::QueuedConnection);
         return;
     }
     QPointer<StorageManager> self(this);

@@ -68,6 +68,8 @@ public:
     QString ownerUid() const;
     bool bindOwner(const QString& uid);
     void clearCache();
+    qint64 storageBytes() const;
+    qint64 clearMessages();
     bool saveConversation(const Models::ConversationItem& item);
     QHash<QString, QString> loadReadPoints();
     bool saveReadPoint(const QString& convId, const QString& msgId);
@@ -173,6 +175,7 @@ private:
     bool m_isOfflineActive{false};
     QString m_syncState{"CONNECTED"};
     QString m_databaseError;
+    QString m_dbPath;
     QSqlDatabase m_db;
     std::unique_ptr<QSqlQuery> m_saveMessageQuery;
     std::unique_ptr<QSqlQuery> m_messageExistsQuery;

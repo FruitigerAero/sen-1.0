@@ -1763,6 +1763,7 @@ Item {
                                     case "qmlcache": return I18n.t("Bộ nhớ đệm giao diện", "Interface cache");
                                     case "videos": return I18n.t("Video đã xem (bộ nhớ đệm)", "Watched videos (cache)");
                                     case "downloads": return I18n.t("File đã tải (thư mục Downloads/Sen)", "Downloaded files (Downloads/Sen)");
+                                    case "offline": return I18n.t("Tin nhắn ngoại tuyến", "Offline messages");
                                     }
                                     return key;
                                 }
@@ -1776,8 +1777,8 @@ Item {
 
                                 SectionTitle { text: I18n.t("Dữ liệu & bộ nhớ", "Data & storage") }
                                 SectionHint {
-                                    text: I18n.t("Dung lượng Sen dùng trên máy. Xóa bộ nhớ đệm không xóa tin nhắn; lịch sử ngoại tuyến của tài khoản không nằm ở đây. File đã tải là của bạn, Sen không tự xóa.",
-                                                 "Space Sen uses on this computer. Clearing caches never deletes messages; the account's offline history is not listed here. Downloaded files are yours and are never deleted by Sen.")
+                                    text: I18n.t("Dung lượng Sen dùng trên máy. Xóa bộ nhớ đệm không xóa tin nhắn; tin nhắn ngoại tuyến có thể xóa riêng và có thể cần đồng bộ lại từ điện thoại. File đã tải là của bạn, Sen không tự xóa.",
+                                                 "Space Sen uses on this computer. Clearing caches never deletes messages; offline messages can be cleared separately and may need a phone sync to return. Downloaded files are yours and are never deleted by Sen.")
                                 }
                                 Repeater {
                                     model: storageTab.usage
@@ -1830,9 +1831,14 @@ Item {
                                                 text: usageRow.itemClearable ? I18n.t("Xóa", "Clear") : I18n.t("Mở thư mục", "Open folder")
                                                 enabled: !usageRow.itemClearable || usageRow.itemBytes > 0
                                                 onClicked: {
-                                                    if (usageRow.itemClearable) ZaloClient.storage.clear(usageRow.itemKey);
-                                                    else if (!ZaloClient.storage.openDownloadsFolder())
-                                                        ZaloClient.showNotice(I18n.t("Không mở được thư mục tải về.", "Couldn't open the downloads folder."));
+                                                    if (!usageRow.itemClearable) {
+                                                        if (!ZaloClient.storage.openDownloadsFolder())
+                                                            ZaloClient.showNotice(I18n.t("Không mở được thư mục tải về.", "Couldn't open the downloads folder."));
+                                                    } else if (usageRow.itemKey === "offline") {
+                                                        offlineClearConfirm.open();
+                                                    } else {
+                                                        ZaloClient.storage.clear(usageRow.itemKey);
+                                                    }
                                                 }
                                             }
                                         }
@@ -2107,5 +2113,22 @@ sourceComponent: ColumnLayout {
                 }
             }
         }
+    }
+
+    ZConfirmDialog {
+        id: offlineClearConfirm
+        title: I18n.t("Xóa tin nhắn ngoại tuyến?", "Clear offline messages?")
+        danger: true
+        okText: I18n.t("Xóa", "Delete")
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: I18n.t("Tin nhắn ngoại tuyến sẽ bị xóa khỏi máy này và có thể cần đồng bộ lại từ điện thoại để trở lại.",
+                         "Offline messages will be deleted from this computer and may need a phone sync to return.")
+            color: Theme.surfaceText
+            font.family: Theme.fontFamily
+            font.pixelSize: 13
+        }
+        onAccepted: ZaloClient.storage.clear("offline")
     }
 }

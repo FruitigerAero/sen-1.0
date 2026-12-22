@@ -33,6 +33,7 @@ public:
 
     void setAvatarMemoryCleaner(std::function<void()> cleaner) { m_avatarMemoryCleaner = std::move(cleaner); }
     void cleanAvatarMemory() const { if (m_avatarMemoryCleaner) m_avatarMemoryCleaner(); }
+    void setOfflineCleaner(std::function<qint64()> cleaner) { m_offlineCleaner = std::move(cleaner); }
     static void cleanTemporaryFiles();
 
     static QString directory(const QString& key);
@@ -49,6 +50,7 @@ private:
     int m_maxAgeDays{31};
     QTimer m_daily;
     std::function<void()> m_avatarMemoryCleaner;
+    std::function<qint64()> m_offlineCleaner;
 };
 
 }

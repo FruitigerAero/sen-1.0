@@ -6,6 +6,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QSet>
 #include <QStandardPaths>
@@ -112,6 +113,7 @@ bool ZaloOfflineStore::initializeDatabase(const QString& customPath) {
     if (dbPath.isEmpty()) {
         dbPath = QDir(appDataDir).filePath("offline.db");
     }
+    m_dbPath = dbPath;
 
     if (m_db.isOpen()) {
         if (m_batchDepth > 0) { m_db.commit(); m_batchDepth = 0; }
@@ -691,6 +693,50 @@ void ZaloOfflineStore::clearCache() {
     if (!sp.release()) return;
     m_ownerUid.clear();
     m_ownerUidLoaded = true;
+}
+
+qint64 ZaloOfflineStore::storageBytes() const {
+    qint64 total = 0;
+    if (m_dbPath.isEmpty()) return total;
+    for (const char* suffix : {"", "-wal", "-shm"}) {
+        const QFileInfo fi(m_dbPath + QLatin1String(suffix));
+        if (fi.exists()) total += fi.size();
+    }
+    return total;
+}
+
+qint64 ZaloOfflineStore::clearMessages() {
+    if (!m_db.isOpen()) return 0;
+    resetCachedQueries();
+    if (m_batchDepth > 0) {
+        m_db.commit();
+        m_batchDepth = 0;
+    }
+    const qint64 before = storageBytes();
+    {
+        SqlSavepoint sp(m_db, QStringLiteral("clear_messages"));
+        if (!sp.active) return 0;
+        QSqlQuery q(m_db);
+        for (const char* table : {"messages", "reactions", "reaction_events", "unread_reactions",
+                                  "read_points", "conversations"}) {
+            if (!q.exec(QStringLiteral("DELETE FROM %1;").arg(QLatin1String(table)))) {
+                m_databaseError = q.lastError().text();
+                emit databaseStateChanged();
+                return 0;
+            }
+        }
+        if (m_ftsAvailable && !q.exec(QStringLiteral("DELETE FROM messages_fts;"))) return 0;
+        if (!sp.release()) return 0;
+    }
+    // VACUUM cannot run inside a transaction; meta (owner, sync flags, cursor)
+    // and sync_checkpoints are left untouched.
+    QSqlQuery v(m_db);
+    if (!v.exec(QStringLiteral("VACUUM;"))) {
+        m_databaseError = v.lastError().text();
+        emit databaseStateChanged();
+    }
+    v.exec(QStringLiteral("PRAGMA wal_checkpoint(TRUNCATE);"));
+    return qMax<qint64>(0, before - storageBytes());
 }
 
 QHash<QString, QString> ZaloOfflineStore::loadReadPoints() {

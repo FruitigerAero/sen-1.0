@@ -5,6 +5,29 @@ namespace Sen::Core::Network {
 
 using namespace Detail;
 
+qint64 ZaloClient::clearOfflineMessages() {
+    if (!m_offlineStore) return 0;
+    const qint64 freed = m_offlineStore->clearMessages();
+    m_messageModel->clearAll();
+    m_rawMessages.clear();
+    m_messageThread.clear();
+    m_cacheMerged.clear();
+    m_residentThreads.clear();
+    m_historyLoaded.clear();
+    m_historyExhausted.clear();
+    m_cloudPageState.clear();
+    m_reactions.clear();
+    m_reactedIds.clear();
+    m_reactionClearedTs.clear();
+    m_reactedIdsLoaded = false;
+    resetReadPoints();
+    refreshUnreadReactions();
+    if (!m_currentConvId.isEmpty()) m_messageModel->loadConversation(m_currentConvId);
+    emit currentConversationChanged();
+    emit conversationStatusChanged();
+    return freed;
+}
+
 bool ZaloClient::loadOfflineCache() {
     if (!m_offlineStore || m_cachedUid.isEmpty() || m_offlineStore->ownerUid() != m_cachedUid) return false;
     if (m_myUid.isEmpty()) m_myUid = m_cachedUid;

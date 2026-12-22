@@ -1886,6 +1886,98 @@ private slots:
     }
 
 
+    void testClearOfflineMessagesPreservesMetaAndRefreshesOpenChat() {
+        using Sen::Core::Models::MessageItem;
+        using Sen::Core::Platform::StorageManager;
+        const QString owner = QStringLiteral("u-clear-owner");
+        const QString peer = QStringLiteral("u-clear-peer");
+        ZaloClient client;
+        QVERIFY(client.offlineStore() != nullptr);
+        auto* store = client.offlineStore();
+        store->bindOwner(owner);
+        store->clearCache();
+        store->bindOwner(owner);
+        store->setMetaValue(QStringLiteral("phone_history_synced"), QStringLiteral("1"));
+        store->setMetaValue(QStringLiteral("last_action_id"), QStringLiteral("111"));
+        store->setMetaValue(QStringLiteral("last_action_id_other"), QStringLiteral("222"));
+        const QHash<QString, qint64> checkpoints{{QStringLiteral("messages"), 9001},
+                                                  {QStringLiteral("reactions"), 9002}};
+        QVERIFY(store->saveSyncCheckpoints(checkpoints));
+        ConversationItem conv;
+        conv.id = peer;
+        conv.name = QStringLiteral("Fixture Clear Peer");
+        conv.lastMessage = QStringLiteral("fixture clear message");
+        conv.lastTs = 2000;
+        QVERIFY(store->saveConversation(conv));
+        MessageItem msg;
+        msg.id = QStringLiteral("8001");
+        msg.text = QStringLiteral("fixture clear message");
+        msg.messageType = QStringLiteral("text");
+        msg.senderName = QStringLiteral("Fixture");
+        msg.ts = 2000;
+        const QJsonObject raw{{"msgId", "8001"}, {"content", "fixture clear message"}};
+        QVERIFY(store->saveMessage(peer, msg, raw, false));
+        QVERIFY(store->addReactionEvent(QStringLiteral("8001"), QStringLiteral("u-other"), QStringLiteral(":>"),
+                                        QStringLiteral("evt-1"), 2000));
+        QVERIFY(store->saveReadPoint(peer, QStringLiteral("8001")));
+        store->saveProfile({peer, QStringLiteral("Fixture Clear Peer"), QString(), false, 0, true});
+        QVERIFY(!store->searchMessages(QStringLiteral("fixture clear")).isEmpty());
+
+        client.setMyUidForTesting(owner);
+        QVERIFY(client.openOfflineCacheForTesting(owner));
+        client.selectConversation(peer, QStringLiteral("Fixture Clear Peer"), QString());
+        QCOMPARE(client.messageModel()->rowCount(), 1);
+
+        QSignalSpy usageSpy(client.storage(), &StorageManager::usageReady);
+        client.storage()->usage();
+        QVERIFY(usageSpy.wait(5000));
+        const QVariantList usage = usageSpy.last().at(0).value<QVariantList>();
+        QCOMPARE(usage.size(), 7);
+        QVariantMap offlineRow;
+        for (const QVariant& v : usage) {
+            const QVariantMap m = v.toMap();
+            if (m.value(QStringLiteral("key")).toString() == QLatin1String("offline")) offlineRow = m;
+        }
+        QCOMPARE(offlineRow.value(QStringLiteral("key")).toString(), QStringLiteral("offline"));
+        QCOMPARE(offlineRow.value(QStringLiteral("clearable")).toBool(), true);
+        qint64 diskBytes = 0;
+        const QString base = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+                                 .filePath(QStringLiteral("offline.db"));
+        for (const char* suffix : {"", "-wal", "-shm"}) {
+            const QFileInfo fi(base + QLatin1String(suffix));
+            if (fi.exists()) diskBytes += fi.size();
+        }
+        QVERIFY(diskBytes > 0);
+        QCOMPARE(offlineRow.value(QStringLiteral("bytes")).toLongLong(), diskBytes);
+
+        QSignalSpy convSpy(&client, &ZaloClient::currentConversationChanged);
+        QSignalSpy clearSpy(client.storage(), &StorageManager::cleared);
+        client.storage()->clear(QStringLiteral("offline"));
+        QVERIFY(clearSpy.wait(5000));
+        QCOMPARE(clearSpy.last().at(0).toString(), QStringLiteral("offline"));
+        QVERIFY(clearSpy.last().at(1).toLongLong() >= 0);
+        QVERIFY(convSpy.count() >= 1);
+        QCOMPARE(client.currentConversationId(), peer);
+        QCOMPARE(client.messageModel()->rowCount(), 0);
+
+        QVERIFY(store->loadMessages(peer).isEmpty());
+        QVERIFY(store->loadConversations().isEmpty());
+        QVERIFY(store->loadReadPoints().isEmpty());
+        QVERIFY(store->unreadReactionsOf(peer).isEmpty());
+        QVERIFY(store->searchMessages(QStringLiteral("fixture clear")).isEmpty());
+        QVERIFY(!store->loadProfiles().isEmpty());
+        QCOMPARE(store->ownerUid(), owner);
+        QCOMPARE(store->metaValue(QStringLiteral("phone_history_synced")), QStringLiteral("1"));
+        QCOMPARE(store->metaValue(QStringLiteral("last_action_id")), QStringLiteral("111"));
+        QCOMPARE(store->metaValue(QStringLiteral("last_action_id_other")), QStringLiteral("222"));
+        QCOMPARE(store->syncCheckpoints(), checkpoints);
+        QCOMPARE(store->pragmaForTesting(QStringLiteral("freelist_count")), QStringLiteral("0"));
+        client.restoreFetchCursor();
+        QCOMPARE(client.apiClient()->session()->fetchCursor(), QStringLiteral("111"));
+        QCOMPARE(client.apiClient()->session()->fetchCursorOther(), QStringLiteral("222"));
+        store->clearCache();
+    }
+
     void testOfflineOwnerlessCacheIsAdopted() {
         {
             ZaloOfflineStore store;
@@ -6505,7 +6597,7 @@ private slots:
             QVERIFY(spy.wait(5000));
             usage = spy.last().at(0).value<QVariantList>();
         }
-        QCOMPARE(usage.size(), 6);
+        QCOMPARE(usage.size(), 7);
         for (const QVariant& v : usage) {
             const QVariantMap m = v.toMap();
             QCOMPARE(m.value("clearable").toBool(), m.value("key").toString() != "downloads");

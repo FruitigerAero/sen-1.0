@@ -260,6 +260,7 @@ ZaloClient::ZaloClient(QObject* parent)
     m_shortcuts = new Platform::ShortcutMap(this);
     m_appLock = new Platform::AppLock(this);
     m_storage = new Platform::StorageManager(this);
+    m_storage->setOfflineCleaner([this]() { return clearOfflineMessages(); });
     {
         GroupAdmin::Hooks hooks;
         hooks.session = [this]() { return m_isLoggedIn ? m_apiClient->session() : nullptr; };

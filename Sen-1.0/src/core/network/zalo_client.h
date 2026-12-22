@@ -399,6 +399,9 @@ public:
     Q_INVOKABLE void openConversationWithContact(const QString& id, const QString& name, const QString& avatarUrl);
     Call::ZCallEngine* callEngine() const { return m_callEngine; }
     Offline::ZaloOfflineStore* offlineStore() const { return m_offlineStore; }
+    // Clears stored message data only (keeps owner id, sync flags and cursor)
+    // and refreshes the open chat from the now-empty cache.
+    Q_INVOKABLE qint64 clearOfflineMessages();
     // Feeds the persisted lastActionId replay cursor back into the session so
     // the startup preload replays actions missed while Sen was closed
     // instead of returning only a per-thread snapshot.
