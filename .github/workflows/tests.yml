@@ -42,4 +42,5 @@ jobs:
               cmake --build build --parallel "$(nproc)" &&
               test -f build/libchatplus_core.so &&
               cd build &&
-              ctest --output-on-failure'
+              ctest --output-on-failure &&
+              CHATPLUS_RUST_LIB=/nonexistent ctest --output-on-failure'
