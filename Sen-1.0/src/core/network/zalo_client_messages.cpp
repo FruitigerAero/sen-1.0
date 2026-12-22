@@ -1043,7 +1043,20 @@ void ZaloClient::fetchCloudHistoryPage(const QString& convId, bool isGroup, bool
                 const qint64 targetTs = gapIt.value();
                 m_gapFillTarget.remove(convId);
                 m_gapFillPages.remove(convId);
-                if (oldestTs > targetTs && targetTs > 0) {
+                if (msgs.isEmpty()) {
+                    // A successful empty page has no oldest message to prove
+                    // overlap (oldestTs stays 0), so it must not read as
+                    // "gap filled" — unless the cache already ends at the
+                    // conversation's latest message and nothing is missing.
+                    qint64 cachedNewestTs = targetTs;
+                    if (cacheUsable()) {
+                        const auto cached = m_offlineStore->loadMessages(convId, nullptr, 1);
+                        if (!cached.isEmpty()) cachedNewestTs = qMax(cachedNewestTs, cached.first().ts);
+                    }
+                    if (m_conversationModel->conversation(convId).lastTs > cachedNewestTs) {
+                        recordGapUnresolved(convId);
+                    }
+                } else if (oldestTs > targetTs && targetTs > 0) {
                     recordGapUnresolved(convId);
                 }
             }
