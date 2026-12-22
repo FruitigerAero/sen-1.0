@@ -18,8 +18,8 @@ using namespace Sen::Core::Platform;
 namespace Sen::Core::Platform {
 struct BrowserSessionReaderTestAccess {
     static QByteArray deriveAesKey(const QByteArray& password) { return BrowserSessionReader::deriveAesKey(password); }
-    static QByteArray decryptAesCbc(const QByteArray& key, const QByteArray& ciphertext) {
-        return BrowserSessionReader::decryptAesCbc(key, ciphertext);
+    static QByteArray decryptAesCbc(const QByteArray& key, const QByteArray& ciphertext, bool* ok = nullptr) {
+        return BrowserSessionReader::decryptAesCbc(key, ciphertext, ok);
     }
 };
 }
@@ -158,10 +158,20 @@ private slots:
 
     void aesCbcDecryptRejectsShortOrGarbageCiphertext() {
         const QByteArray k = key(kPeanuts);
-        QVERIFY(BrowserSessionReaderTestAccess::decryptAesCbc(k, QByteArray(15, 'x')).isEmpty());
+        bool ok = true;
+        QVERIFY(BrowserSessionReaderTestAccess::decryptAesCbc(k, QByteArray(15, 'x'), &ok).isEmpty());
+        QVERIFY(!ok);
         const QByteArray cipher = encrypt(k, "hello zalo");
         const QByteArray wrongKey = key("notpeanuts");
-        QVERIFY(BrowserSessionReaderTestAccess::decryptAesCbc(wrongKey, cipher) != QByteArray("hello zalo"));
+        QVERIFY(BrowserSessionReaderTestAccess::decryptAesCbc(wrongKey, cipher, &ok) != QByteArray("hello zalo"));
+        QVERIFY(!ok);
+    }
+
+    void aesCbcDecryptReportsEmptyPlaintextAsSuccess() {
+        bool ok = false;
+        const QByteArray plain = BrowserSessionReaderTestAccess::decryptAesCbc(key(kPeanuts), encrypt(key(kPeanuts), QByteArray()), &ok);
+        QVERIFY(ok);
+        QVERIFY(plain.isEmpty());
     }
 
     void v10CookieDecryptsWithPeanutsKey() {
@@ -231,6 +241,24 @@ private slots:
         const BrowserSessionResult r = BrowserSessionReader::readSession();
         QVERIFY(!r.success);
         QCOMPARE(r.reason, QStringLiteral("no_browser_session"));
+    }
+
+    void v20UndecryptableSingleBlockIsRejected() {
+        Cookie c;
+        c.encrypted = "v10" + QByteArray(16, '\xff'); // wrong key and invalid padding
+        makeProfile(20, {c});
+        const BrowserSessionResult r = BrowserSessionReader::readSession();
+        QVERIFY(!r.success);
+        QCOMPARE(r.reason, QStringLiteral("no_browser_session"));
+    }
+
+    void v20EncryptedEmptyValueIsAccepted() {
+        Cookie c;
+        c.encrypted = "v10" + encrypt(key(kPeanuts), QByteArray()); // 16 bytes, decrypts to ""
+        makeProfile(20, {c});
+        const BrowserSessionResult r = BrowserSessionReader::readSession();
+        QVERIFY2(r.success, qPrintable(r.reason));
+        QCOMPARE(r.cookies.at(0).toObject().value("value").toString(), QString());
     }
 
     void truncatedCiphertextRejectsSession() {

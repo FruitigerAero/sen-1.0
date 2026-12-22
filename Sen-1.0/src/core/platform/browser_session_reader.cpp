@@ -171,7 +171,8 @@ QByteArray BrowserSessionReader::deriveAesKey(const QByteArray& password) {
     return {};
 }
 
-QByteArray BrowserSessionReader::decryptAesCbc(const QByteArray& key, const QByteArray& ciphertext) {
+QByteArray BrowserSessionReader::decryptAesCbc(const QByteArray& key, const QByteArray& ciphertext, bool* ok) {
+    if (ok) *ok = false;
     if (ciphertext.size() < 16) return {};
 
     EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
@@ -202,6 +203,7 @@ QByteArray BrowserSessionReader::decryptAesCbc(const QByteArray& key, const QByt
 
     EVP_CIPHER_CTX_free(ctx);
     plaintext.resize(outLen1 + outLen2);
+    if (ok) *ok = true;
     return plaintext;
 }
 
@@ -358,15 +360,16 @@ BrowserSessionResult BrowserSessionReader::readSession() {
                         const QByteArray hostHash = QCryptographicHash::hash(rc.host.toUtf8(), QCryptographicHash::Sha256);
                         auto tryKey = [&](const QByteArray& key, QByteArray* out) {
                             if (key.isEmpty()) return false;
-                            const QByteArray raw = decryptAesCbc(key, cipher);
-                            if (raw.isEmpty() && cipher.size() != 16) return false;
+                            bool decrypted = false;
+                            const QByteArray raw = decryptAesCbc(key, cipher, &decrypted);
+                            if (!decrypted) return false;
                             if (hasHostHash) {
                                 if (raw.size() < 32 || !raw.startsWith(hostHash)) return false;
                                 *out = raw.mid(32);
                                 return true;
                             }
                             *out = raw;
-                            return !out->isEmpty() || cipher.size() == 16;
+                            return true;
                         };
                         QByteArray plainBytes;
                         bool decryptedOk = tryKey(firstKey, &plainBytes);

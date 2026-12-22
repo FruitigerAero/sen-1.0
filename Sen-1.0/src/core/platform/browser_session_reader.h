@@ -23,7 +23,8 @@ private:
     friend struct BrowserSessionReaderTestAccess;
     static QByteArray readSafeStorageKey(const QString& appAttr, const QString& folderName);
     static QByteArray deriveAesKey(const QByteArray& password);
-    static QByteArray decryptAesCbc(const QByteArray& key, const QByteArray& ciphertext);
+    // ok distinguishes a failed decrypt from a successfully decrypted empty value.
+    static QByteArray decryptAesCbc(const QByteArray& key, const QByteArray& ciphertext, bool* ok = nullptr);
     static QString findImeiInDir(const QString& storageDir);
     static QString extractImeiFromBytes(const QByteArray& data);
 };
