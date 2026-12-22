@@ -3698,11 +3698,21 @@ private slots:
         QVERIFY(disk.contains("available"));
         QVERIFY(disk.contains("total"));
 
-        QVariantMap dir = client.getDirectorySize("/tmp");
+        QTemporaryDir sizedDir;
+        QVERIFY(sizedDir.isValid());
+        {
+            QFile a(sizedDir.filePath(QStringLiteral("a.bin")));
+            QVERIFY(a.open(QIODevice::WriteOnly));
+            a.write(QByteArray(100, 'a'));
+            QFile b(sizedDir.filePath(QStringLiteral("b.bin")));
+            QVERIFY(b.open(QIODevice::WriteOnly));
+            b.write(QByteArray(200, 'b'));
+        }
+        QVariantMap dir = client.getDirectorySize(sizedDir.path());
         QVERIFY(dir.contains("totalSize"));
 
         QSignalSpy sizeSpy(&client, &ZaloClient::directorySizeReady);
-        client.getDirectorySizeAsync("/tmp");
+        client.getDirectorySizeAsync(sizedDir.path());
         QVERIFY2(sizeSpy.wait(5000), "directorySizeReady was not emitted");
         QVERIFY(sizeSpy.count() >= 1);
         QVERIFY(sizeSpy.first().first().toMap().contains("totalSize"));
