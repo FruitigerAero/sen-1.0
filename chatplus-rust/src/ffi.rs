@@ -315,50 +315,6 @@ mod updater {
     }
 }
 
-/// Sync V2 crypto. All byte fields are hex strings.
-#[no_mangle]
-pub extern "C" fn cp_sync_crypto(json: *const c_char) -> *mut c_char {
-    use crate::sync_crypto as sc;
-    fn unhex(text: &str) -> Vec<u8> {
-        crate::crypto::hex_decode(text).unwrap_or_default()
-    }
-    fn as_hex(bytes: &[u8]) -> String {
-        bytes.iter().map(|b| format!("{b:02x}")).collect()
-    }
-    let text = unsafe { read_str(json) };
-    let value = serde_json::from_str::<serde_json::Value>(&text).unwrap_or(serde_json::Value::Null);
-    let get = |k: &str| value.get(k).and_then(serde_json::Value::as_str).unwrap_or("");
-    let out = match get("op") {
-        "keypair" => {
-            let (public, private) = sc::generate_key_pair();
-            json!({ "pubHex": as_hex(&public), "privHex": as_hex(&private) })
-        }
-        "agree" => {
-            let secret = sc::calculate_agreement(&unhex(get("privHex")), &unhex(get("pubHex")));
-            json!({ "value": secret.map(|s| as_hex(&s)).unwrap_or_default() })
-        }
-        "open_message" => {
-            let (status, plain) = sc::open_message(
-                &unhex(get("sessionHex")), &unhex(get("keyHex")),
-                value.get("recordId").and_then(serde_json::Value::as_str)
-                    .and_then(|s| s.parse().ok()).unwrap_or(0),
-                &unhex(get("sealedHex")));
-            json!({ "status": status, "plainHex": as_hex(&plain) })
-        }
-        "open_metadata" => {
-            let r = sc::open_metadata(&unhex(get("envelopeHex")), &unhex(get("ikPubHex")),
-                                      &unhex(get("ikPrivHex")), &unhex(get("ekPrivHex")));
-            json!({
-                "status": r.status, "plainHex": as_hex(&r.plaintext),
-                "sessionHex": as_hex(&r.session_id), "keyHex": as_hex(&r.key),
-                "recordId": r.record_id.to_string(),
-            })
-        }
-        _ => json!({ "status": sc::STATUS_BAD_INPUT }),
-    };
-    into_ptr(out.to_string())
-}
-
 /// Offline-store pure helpers:
 /// {"op":"session_key","value":"<cookie>"} -> {"value":"<hex>"}
 /// {"op":"fts","value":"..."} -> {"value":"..."}
@@ -433,46 +389,6 @@ pub extern "C" fn cp_error_phone(json: *const c_char) -> *mut c_char {
     }).to_string())
 }
 
-/// Phone-sync V2 frames: {"op":"split"|"chunk"|"conversation","data":"<base64>"}
-#[no_mangle]
-pub extern "C" fn cp_sync_frames(json: *const c_char) -> *mut c_char {
-    use base64::Engine;
-    let text = unsafe { read_str(json) };
-    let value = serde_json::from_str::<serde_json::Value>(&text).unwrap_or(serde_json::Value::Null);
-    let op = value.get("op").and_then(serde_json::Value::as_str).unwrap_or("");
-    let encoded = value.get("data").and_then(serde_json::Value::as_str).unwrap_or("");
-    let data = base64::engine::general_purpose::STANDARD.decode(encoded).unwrap_or_default();
-    let result = match op {
-        "split" => crate::sync_frames::split_frames(&data)
-            .map(|frames| json!(frames.into_iter()
-                .map(|f| base64::engine::general_purpose::STANDARD.encode(f))
-                .collect::<Vec<_>>())),
-        "chunk" => crate::sync_frames::parse_chunk(&data),
-        "conversation" => crate::sync_frames::parse_conversation_chunk(&data),
-        _ => None,
-    };
-    match result {
-        Some(v) => into_ptr(json!({ "ok": true, "value": v }).to_string()),
-        None => into_ptr(json!({ "ok": false }).to_string()),
-    }
-}
-
-/// Universal JSON dispatcher for the Android protocol client.
-/// Input/output are both JSON strings; see `net.rs` for supported ops.
-#[no_mangle]
-pub extern "C" fn cp_net_call(json: *const c_char) -> *mut c_char {
-    let input = unsafe { read_str(json) };
-    into_ptr(crate::net::call(&input))
-}
-
-/// Universal JSON dispatcher for the TRUE Zalo Mobile protocol client.
-/// Input/output are both JSON strings; see `mobile_protocol::ffi` for supported ops.
-#[no_mangle]
-pub extern "C" fn cp_mobile_call(json: *const c_char) -> *mut c_char {
-    let input = unsafe { read_str(json) };
-    into_ptr(crate::mobile_protocol::ffi::call(&input))
-}
-
 /// Free a string returned by this library.
 #[no_mangle]
 pub unsafe extern "C" fn cp_free_string(ptr: *mut c_char) {
@@ -526,17 +442,6 @@ mod tests {
     #[test]
     fn material_scheme_short_seed_falls_back_to_default() {
         assert_eq!(scheme_for("#12"), scheme_for("#6750A4"));
-    }
-
-    #[test]
-    fn sync_crypto_odd_hex_does_not_panic() {
-        let json = serde_json::json!({ "op": "agree", "privHex": "abc", "pubHex": "00" }).to_string();
-        let input = CString::new(json).unwrap();
-        let ptr = cp_sync_crypto(input.as_ptr());
-        let out = unsafe { CStr::from_ptr(ptr) }.to_string_lossy().into_owned();
-        unsafe { cp_free_string(ptr) };
-        let value: serde_json::Value = serde_json::from_str(&out).unwrap();
-        assert_eq!(value["value"].as_str(), Some(""));
     }
 
     #[test]
