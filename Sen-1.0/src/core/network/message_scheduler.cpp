@@ -259,6 +259,7 @@ void MessageScheduler::clear() {
     updateTimer();
     emit changed();
     save();
+    m_key.clear();
 }
 
 bool MessageScheduler::schedule(const QString& convId, bool isGroup, const QString& text, qint64 sendAtMs,

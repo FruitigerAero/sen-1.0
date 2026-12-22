@@ -4,7 +4,11 @@
 #include "zalo_crypto.h"
 #include "zalo_session_helpers.h"
 
+#include "core/platform/secret_store.h"
+
 #include <QCoreApplication>
+#include <QEventLoop>
+#include <QFileInfo>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -26,6 +30,17 @@ constexpr auto kTagAttr = QNetworkRequest::Attribute(QNetworkRequest::User + 1);
 constexpr auto kGenAttr = QNetworkRequest::Attribute(QNetworkRequest::User + 2);
 constexpr int kTransferTimeoutMs = 45000;
 constexpr int kLongPollTimeoutMs = 180000;
+
+void deleteSecretSync(const QString& purpose) {
+    bool done = false;
+    QEventLoop loop;
+    Platform::SecretStore::deleteAsync(QStringLiteral("settings-key"), purpose, &loop,
+                                       [&](bool) {
+                                           done = true;
+                                           loop.quit();
+                                       });
+    if (!done) loop.exec();
+}
 
 void applyIdHeaders(QNetworkRequest& req, const QString& referer, bool navigate = false) {
     req.setHeader(QNetworkRequest::UserAgentHeader, ZaloSession::kDefaultUserAgent);
@@ -164,6 +179,14 @@ void ZaloApiClient::forgetSession() {
     m_session->reset();
     m_jar->replaceCookies({});
     QFile::remove(credentialsPath());
+    // Removing session.json is not enough: a surviving encryption key
+    // would keep a backup copy of it decryptable. Delete both keyring
+    // entries and both fallback key files.
+    deleteSecretSync(QStringLiteral("session_credentials"));
+    deleteSecretSync(QStringLiteral("scheduled_messages"));
+    const QString appData = QFileInfo(credentialsPath()).absolutePath();
+    QFile::remove(QDir(appData).filePath(QStringLiteral("session.key")));
+    QFile::remove(QDir(appData).filePath(QStringLiteral("scheduler.key")));
 }
 
 void ZaloApiClient::syncFromBrowserSession() {

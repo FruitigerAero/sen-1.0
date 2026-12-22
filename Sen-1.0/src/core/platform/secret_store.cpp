@@ -33,6 +33,7 @@ const QString kKWalletFolder = QStringLiteral("Sen");
 QMutex g_hookMutex;
 SecretStore::ReadHook g_readHook;
 SecretStore::WriteHook g_writeHook;
+SecretStore::DeleteHook g_deleteHook;
 
 SecretStore::ReadHook readHookCopy() {
     QMutexLocker lock(&g_hookMutex);
@@ -52,6 +53,16 @@ bool hasReadHook() {
 bool hasWriteHook() {
     QMutexLocker lock(&g_hookMutex);
     return static_cast<bool>(g_writeHook);
+}
+
+SecretStore::DeleteHook deleteHookCopy() {
+    QMutexLocker lock(&g_hookMutex);
+    return g_deleteHook;
+}
+
+bool hasDeleteHook() {
+    QMutexLocker lock(&g_hookMutex);
+    return static_cast<bool>(g_deleteHook);
 }
 #endif
 
@@ -77,6 +88,11 @@ void cacheReadResult(const QString& account, const QString& purpose,
     if (result.status != SecretStore::ReadStatus::Found) return;
     QMutexLocker lock(&g_cacheMutex);
     g_cache.insert(cacheKey(account, purpose), result);
+}
+
+void evictCache(const QString& account, const QString& purpose) {
+    QMutexLocker lock(&g_cacheMutex);
+    g_cache.remove(cacheKey(account, purpose));
 }
 
 void cacheWrittenValue(const QString& account, const QString& purpose, const QByteArray& value) {
@@ -316,6 +332,107 @@ bool kwalletWrite(const QDBusConnection& bus, const QString& service, const QStr
     return wrote.arguments().at(0).toInt() == 0;
 }
 
+bool secretServiceDelete(const QDBusConnection& bus, const QString& account, const QString& purpose,
+                         const QDeadlineTimer& deadline) {
+    qDBusRegisterMetaType<QMap<QString, QString>>();
+    qDBusRegisterMetaType<QList<QDBusObjectPath>>();
+    const QString service = QStringLiteral("org.freedesktop.secrets");
+    QDBusInterface secrets(service, QStringLiteral("/org/freedesktop/secrets"),
+                           QStringLiteral("org.freedesktop.Secret.Service"), bus);
+    if (!applyTimeout(secrets, deadline)) return false;
+    const QMap<QString, QString> attributes = secretAttributes(account, purpose);
+    const QDBusMessage found = secrets.call(QStringLiteral("SearchItems"), QVariant::fromValue(attributes));
+    if (found.type() != QDBusMessage::ReplyMessage || found.arguments().isEmpty()) return false;
+
+    QList<QDBusObjectPath> items = qdbus_cast<QList<QDBusObjectPath>>(found.arguments().at(0));
+    const QList<QDBusObjectPath> locked = found.arguments().size() >= 2
+        ? qdbus_cast<QList<QDBusObjectPath>>(found.arguments().at(1))
+        : QList<QDBusObjectPath>{};
+    if (items.isEmpty() && locked.isEmpty()) return true;
+
+    if (!locked.isEmpty()) {
+        if (!applyTimeout(secrets, deadline)) return false;
+        const QDBusMessage unlockedReply = secrets.call(QStringLiteral("Unlock"), QVariant::fromValue(locked));
+        if (unlockedReply.type() != QDBusMessage::ReplyMessage || unlockedReply.arguments().size() < 2) {
+            return false;
+        }
+        const QList<QDBusObjectPath> nowUnlocked =
+            qdbus_cast<QList<QDBusObjectPath>>(unlockedReply.arguments().at(0));
+        const QDBusObjectPath prompt = qdbus_cast<QDBusObjectPath>(unlockedReply.arguments().at(1));
+        if (!prompt.path().isEmpty() && prompt.path() != QLatin1String("/")) return false;
+        items += nowUnlocked;
+        if (items.isEmpty()) return false;
+    }
+
+    for (const QDBusObjectPath& item : items) {
+        if (!applyTimeout(secrets, deadline)) return false;
+        QDBusInterface entry(service, item.path(), QStringLiteral("org.freedesktop.Secret.Item"), bus);
+        if (!applyTimeout(entry, deadline)) return false;
+        const QDBusMessage reply = entry.call(QStringLiteral("Delete"));
+        if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty()
+            || !reply.arguments().at(0).toBool()) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool kwalletDelete(const QDBusConnection& bus, const QString& service, const QString& path,
+                   const QString& account, const QString& purpose, const QDeadlineTimer& deadline) {
+    const QString appId = QString::fromLatin1(kApplication);
+    QDBusInterface wallet(service, path, QStringLiteral("org.kde.KWallet"), bus);
+    if (!applyTimeout(wallet, deadline)) return false;
+    const QDBusMessage nameReply = wallet.call(QStringLiteral("networkWallet"));
+    if (nameReply.type() != QDBusMessage::ReplyMessage || nameReply.arguments().isEmpty()) return false;
+    const QString walletName = nameReply.arguments().at(0).toString();
+    if (!applyTimeout(wallet, deadline)) return false;
+    const QDBusMessage openReply = wallet.call(QStringLiteral("open"),
+                                               walletName.isEmpty() ? QStringLiteral("kdewallet") : walletName,
+                                               qlonglong(0), appId);
+    if (openReply.type() != QDBusMessage::ReplyMessage || openReply.arguments().isEmpty()) return false;
+    bool ok = false;
+    const int handle = openReply.arguments().at(0).toInt(&ok);
+    if (!ok || handle < 0) return false;
+    auto closeWallet = qScopeGuard([&]() {
+        wallet.call(QDBus::NoBlock, QStringLiteral("close"), handle, false, appId);
+    });
+    if (!applyTimeout(wallet, deadline)) return false;
+    const QDBusMessage hasFolder = wallet.call(QStringLiteral("hasFolder"), handle, kKWalletFolder, appId);
+    if (hasFolder.type() != QDBusMessage::ReplyMessage || hasFolder.arguments().isEmpty()) return false;
+    if (!hasFolder.arguments().at(0).toBool()) return true;
+    if (!applyTimeout(wallet, deadline)) return false;
+    const QDBusMessage removed = wallet.call(QStringLiteral("removePassword"), handle, kKWalletFolder,
+                                             purpose + QLatin1Char('/') + account, appId);
+    if (removed.type() != QDBusMessage::ReplyMessage || removed.arguments().isEmpty()) return false;
+    return removed.arguments().at(0).toInt() == 0;
+}
+
+bool deleteFromBackends(const QString& account, const QString& purpose, const QDeadlineTimer& deadline) {
+#ifdef SEN_TESTING
+    if (const auto hook = deleteHookCopy()) return hook(account, purpose, remainingMs(deadline));
+#endif
+    const QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) return false;
+
+    if (servicePresence(bus, QStringLiteral("org.freedesktop.secrets"), deadline) == ServicePresence::Present
+        && secretServiceDelete(bus, account, purpose, deadline)) {
+        return true;
+    }
+
+    const std::pair<const char*, const char*> wallets[] = {
+        {"org.kde.kwalletd6", "/modules/kwalletd6"},
+        {"org.kde.kwalletd5", "/modules/kwalletd5"},
+    };
+    for (const auto& [serviceName, path] : wallets) {
+        const QString service = QString::fromLatin1(serviceName);
+        if (servicePresence(bus, service, deadline) != ServicePresence::Present) continue;
+        if (kwalletDelete(bus, service, QString::fromLatin1(path), account, purpose, deadline)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 SecretStore::ReadResult readFromBackends(const QString& account, const QString& purpose,
                                          const QDeadlineTimer& deadline) {
 #ifdef SEN_TESTING
@@ -437,10 +554,11 @@ void runAsync(QObject* context, int timeoutMs, std::function<T()> work,
 } // namespace
 
 #ifdef SEN_TESTING
-void SecretStore::setBackendForTesting(ReadHook readHook, WriteHook writeHook) {
+void SecretStore::setBackendForTesting(ReadHook readHook, WriteHook writeHook, DeleteHook deleteHook) {
     QMutexLocker lock(&g_hookMutex);
     g_readHook = std::move(readHook);
     g_writeHook = std::move(writeHook);
+    g_deleteHook = std::move(deleteHook);
 }
 
 void SecretStore::clearCacheForTesting() {
@@ -498,6 +616,28 @@ void SecretStore::writeAsync(const QString& account, const QByteArray& value, co
         [account, value, purpose, deadline]() { return writeToBackends(account, value, purpose, deadline); },
         [account, purpose, value](const bool& ok) {
             if (ok) cacheWrittenValue(account, purpose, value);
+        },
+        [done](bool ok) { done(ok); },
+        false);
+}
+
+void SecretStore::deleteAsync(const QString& account, const QString& purpose, QObject* context,
+                              std::function<void(bool)> done, int timeoutMs) {
+    bool useHook = false;
+#ifdef SEN_TESTING
+    useHook = hasDeleteHook();
+#endif
+    if (!useHook && !QDBusConnection::sessionBus().isConnected()) {
+        done(false);
+        return;
+    }
+
+    const QDeadlineTimer deadline(timeoutMs);
+    runAsync<bool>(
+        context, timeoutMs,
+        [account, purpose, deadline]() { return deleteFromBackends(account, purpose, deadline); },
+        [account, purpose](const bool& ok) {
+            if (ok) evictCache(account, purpose);
         },
         [done](bool ok) { done(ok); },
         false);

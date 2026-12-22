@@ -5628,6 +5628,47 @@ private slots:
         SecretStore::clearCacheForTesting();
     }
 
+    void testForgetSessionDeletesEncryptionKeys() {
+        using Sen::Core::Platform::SecretStore;
+        SecretStore::clearCacheForTesting();
+        QStringList deletedPurposes;
+        SecretStore::setBackendForTesting(
+            [](const QString&, const QString&, int) {
+                return SecretStore::ReadResult{SecretStore::ReadStatus::Missing, {}};
+            },
+            {},
+            [&deletedPurposes](const QString&, const QString& purpose, int) {
+                deletedPurposes.append(purpose);
+                return true;
+            });
+        auto hooksGuard = qScopeGuard([]() {
+            SecretStore::setBackendForTesting({}, {});
+            SecretStore::clearCacheForTesting();
+        });
+
+        const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+        QDir().mkpath(appData);
+        const QString sessionKeyPath = QDir(appData).filePath(QStringLiteral("session.key"));
+        const QString schedulerKeyPath = QDir(appData).filePath(QStringLiteral("scheduler.key"));
+        for (const QString& path : {sessionKeyPath, schedulerKeyPath}) {
+            QFile f(path);
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            f.write(QByteArray(32, 'k'));
+            f.close();
+            QVERIFY(QFile::exists(path));
+        }
+
+        Sen::Core::Network::ZaloApiClient client;
+        client.forgetSession();
+
+        QVERIFY2(deletedPurposes.contains(QStringLiteral("session_credentials")),
+                 "logout must delete the session key from the keyring");
+        QVERIFY2(deletedPurposes.contains(QStringLiteral("scheduled_messages")),
+                 "logout must delete the scheduler key from the keyring");
+        QVERIFY2(!QFile::exists(sessionKeyPath), "logout must remove the session.key fallback file");
+        QVERIFY2(!QFile::exists(schedulerKeyPath), "logout must remove the scheduler.key fallback file");
+    }
+
     void testMessageSchedulerOverdueBatchSequencing() {
         using Sen::Core::Network::MessageScheduler;
         const QString uid = QStringLiteral("u-sched-batch");
