@@ -27,9 +27,10 @@ jobs:
             file: Sen-1.0/Dockerfile.nix
             tag: latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           clean: true
+          persist-credentials: false
       - name: Use a job-private DOCKER_CONFIG
         run: echo "DOCKER_CONFIG=$RUNNER_TEMP/docker" >> "$GITHUB_ENV"
       - name: Lowercase owner (GHCR requires lowercase)
