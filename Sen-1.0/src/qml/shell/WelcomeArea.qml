@@ -12,7 +12,11 @@ Rectangle {
     readonly property bool windowShowing: Window.window
                                            ? (Window.window.visible && Window.window.visibility !== Window.Minimized)
                                            : true
-    color: Theme.surface
+    color: Theme.panel
+    radius: Theme.shapeExtraLarge
+    border.color: Theme.pondBorder
+    border.width: 1
+    clip: true
 
     readonly property int sideMargin: width >= 640 ? 48 : 20
 

@@ -10,7 +10,11 @@ Rectangle {
     id: root
     readonly property bool windowShowing: Window.window ? (Window.window.visible && Window.window.visibility !== Window.Minimized) : true
     objectName: "chatArea"
-    color: ThemeManager.chatBackgroundColor
+    color: Theme.panel
+    radius: Theme.shapeExtraLarge
+    border.color: Theme.pondBorder
+    border.width: 1
+    clip: true
 
     property bool showInChatSearch: false
     property bool isFormattingActive: false
@@ -608,8 +612,8 @@ Rectangle {
             Rectangle {
                 Layout.fillWidth: true
                 height: 56
-                color: Theme.surface
-                border.color: Theme.outlineVariant
+                color: Theme.panel
+                border.color: Theme.pondBorder
                 border.width: 1
 
                 RowLayout {
@@ -1875,7 +1879,7 @@ Rectangle {
             Behavior on Layout.preferredHeight {
                 NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
             }
-            color: Theme.surface
+            color: Theme.panel
 
             Rectangle {
                 anchors.left: parent.left
@@ -1883,7 +1887,7 @@ Rectangle {
                 anchors.top: parent.top
                 height: 1
                 z: 60
-                color: Theme.outlineVariant
+                color: Theme.pondBorder
             }
 
             Rectangle {

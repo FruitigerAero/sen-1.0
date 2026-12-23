@@ -11,7 +11,11 @@ Rectangle {
     readonly property bool windowShowing: Window.window ? (Window.window.visible && Window.window.visibility !== Window.Minimized) : true
     objectName: "sidebar"
     width: Theme.sidebarWidth
-    color: Theme.surface
+    color: Theme.panel
+    radius: Theme.shapeExtraLarge
+    border.color: Theme.pondBorder
+    border.width: 1
+    clip: true
 
     property var menuConv: ({})
 
@@ -149,14 +153,6 @@ Rectangle {
         sequences: ZaloClient.shortcuts.keys("chat.search")
         enabled: root.visible
         onActivated: { searchInput.forceActiveFocus(); searchInput.selectAll(); }
-    }
-
-    Rectangle {
-        anchors.right: parent.right
-        width: 1
-        height: parent.height
-        color: Theme.outlineVariant
-        z: 5
     }
 
     ColumnLayout {

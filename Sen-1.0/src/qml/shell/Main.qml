@@ -12,7 +12,7 @@ ApplicationWindow {
     minimumWidth: 480
     minimumHeight: 440
     title: "Sen"
-    color: Theme.surface
+    color: Theme.appBackground
     font.family: Theme.fontFamily
 
     readonly property bool isCompactMode: width < 720
@@ -283,14 +283,14 @@ ApplicationWindow {
     RowLayout {
         visible: ZaloClient.isLoggedIn || ZaloClient.isOfflineMode
         anchors.fill: parent
-        spacing: 0
+        spacing: 10
 
         NavigationRail {
             id: navigationRail
-            Layout.preferredWidth: mainWindow.isCompactMode ? 52 : Theme.railWidth
+            Layout.preferredWidth: Theme.railWidth
             z: 10
-            Layout.minimumWidth: mainWindow.isCompactMode ? 52 : Theme.railWidth
-            Layout.maximumWidth: mainWindow.isCompactMode ? 52 : Theme.railWidth
+            Layout.minimumWidth: Theme.railWidth
+            Layout.maximumWidth: Theme.railWidth
             Layout.fillHeight: true
         }
 
@@ -298,7 +298,7 @@ ApplicationWindow {
             visible: ZaloClient.currentNavigationTab === "messages"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 0
+            spacing: 10
 
             Sidebar {
                 id: sidebar
@@ -310,6 +310,9 @@ ApplicationWindow {
                 Layout.minimumWidth: mainWindow.isCompactMode ? 200 : 260
                 Layout.maximumWidth: mainWindow.isCompactMode ? -1 : 390
                 Layout.fillHeight: true
+                Layout.topMargin: 10
+                Layout.bottomMargin: 10
+                Layout.rightMargin: mainWindow.isCompactMode ? 10 : 0
             }
 
             Loader {
@@ -318,6 +321,9 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.minimumWidth: 260
+                Layout.topMargin: 10
+                Layout.bottomMargin: 10
+                Layout.rightMargin: 10
                 sourceComponent: WelcomeArea {}
             }
 
@@ -328,6 +334,9 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.minimumWidth: 260
+                Layout.topMargin: 10
+                Layout.bottomMargin: 10
+                Layout.rightMargin: 10
                 sourceComponent: ChatArea {}
             }
         }
@@ -337,6 +346,9 @@ ApplicationWindow {
             visible: active
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.topMargin: 10
+            Layout.bottomMargin: 10
+            Layout.rightMargin: 10
             sourceComponent: ContactsView {}
         }
 
@@ -345,6 +357,9 @@ ApplicationWindow {
             visible: active
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.topMargin: 10
+            Layout.bottomMargin: 10
+            Layout.rightMargin: 10
             sourceComponent: CloudView {}
         }
 

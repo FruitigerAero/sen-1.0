@@ -53,8 +53,8 @@ QtObject {
     // Lotus Pond palette roles (exact colours live in ThemeManager::lotusScheme).
     readonly property bool lotusPond: ThemeManager.themeMode === 4
     readonly property color appBackground: surface
-    readonly property color panel: surfaceContainerLow
-    readonly property color raised: surfaceContainerHigh
+    readonly property color panel: surfaceLow
+    readonly property color raised: surfaceHigh
     readonly property color pondBorder: outlineVariant
     readonly property color pond: primary
     readonly property color bloom: lotusPond ? tertiary : primary
@@ -136,7 +136,7 @@ QtObject {
     readonly property int elevation5: 12
 
     // --------------------------------------------------------------- layout
-    readonly property int railWidth: 80
+    readonly property int railWidth: 56
     readonly property int sidebarWidth: 300
     readonly property int titleBarHeight: 40
 

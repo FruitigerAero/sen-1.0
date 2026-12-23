@@ -7,7 +7,11 @@ import "../widgets/MediaSource.js" as MediaSource
 
 Rectangle {
     id: root
-    color: ThemeManager.chatBackgroundColor
+    color: Theme.panel
+    radius: Theme.shapeExtraLarge
+    border.color: Theme.pondBorder
+    border.width: 1
+    clip: true
 
     property int activeTab: 0
     readonly property var tabs: [

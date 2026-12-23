@@ -7,7 +7,11 @@ import Sen
 
 Rectangle {
     id: root
-    color: Theme.surface
+    color: Theme.panel
+    radius: Theme.shapeExtraLarge
+    border.color: Theme.pondBorder
+    border.width: 1
+    clip: true
 
     readonly property string activeCategory: ZaloClient.contactModel.activeCategory
     readonly property bool compact: width < 620
