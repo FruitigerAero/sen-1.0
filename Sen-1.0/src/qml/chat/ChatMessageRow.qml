@@ -1789,7 +1789,8 @@ Item {
                                     ZaloClient.setReplyTarget(msgRow.msgId);
                                     msgRow.focusComposerRequested();
                                 } else if (actionBtn.modelData.act === "later") {
-                                    ZaloClient.saveReplyLater(msgRow.msgId);
+                                    if (ZaloClient.isReplyLater(msgRow.msgId)) ZaloClient.removeReplyLater(msgRow.msgId);
+                                    else ZaloClient.saveReplyLater(msgRow.msgId);
                                 } else {
                                     msgRow.openMessageMenuRequested(actMouse, msgRow.menuInfo, mouse.x, mouse.y);
                                 }

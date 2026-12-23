@@ -382,6 +382,8 @@ ZaloClient::ZaloClient(QObject* parent)
         m_hiddenRefreshTimer->setInterval(24 * 60 * 60 * 1000);
         connect(m_hiddenRefreshTimer, &QTimer::timeout, this, &ZaloClient::loadHiddenConversations);
         connect(m_pinBoard, &PinBoard::pinsChanged, this, &ZaloClient::pinnedMessageChanged);
+        connect(this, &ZaloClient::userProfileChanged, this, [this]() { loadReplyLater(); });
+        loadReplyLater();
         connect(this, &ZaloClient::currentConversationChanged, this, [this]() {
             m_pinBoard->setCurrent(m_currentConvId);
             if (m_currentConvId == m_remindersConvId) return;

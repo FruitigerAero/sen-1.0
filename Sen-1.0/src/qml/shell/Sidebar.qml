@@ -636,6 +636,98 @@ Rectangle {
         }
 
         Text {
+            visible: !root.searching && ZaloClient.replyLater.length > 0
+            Layout.fillWidth: true
+            Layout.leftMargin: 16
+            Layout.topMargin: 8
+            Layout.bottomMargin: 4
+            text: I18n.t("Trả lời sau (%1)", "Reply later (%1)").arg(ZaloClient.replyLater.length)
+            font.family: Theme.fontFamily
+            font.pixelSize: 13
+            font.weight: Font.Medium
+            color: Theme.surfaceText
+        }
+        ColumnLayout {
+            visible: !root.searching && ZaloClient.replyLater.length > 0
+            Layout.fillWidth: true
+            spacing: 2
+            Repeater {
+                model: ZaloClient.replyLater
+                delegate: Rectangle {
+                    id: laterRow
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 8
+                    Layout.rightMargin: 8
+                    implicitHeight: 56
+                    radius: Theme.shapeMedium
+                    color: laterHover.hovered ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
+                    HoverHandler { id: laterHover }
+                    MouseArea {
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: ZaloClient.openMessageFromSearch(laterRow.modelData.convId, laterRow.modelData.msgId)
+                    }
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        spacing: 8
+                        ZAvatar {
+                            size: 36
+                            avatarUrl: laterRow.modelData.avatar || ""
+                            name: laterRow.modelData.convName || ""
+                            isGroup: !!laterRow.modelData.isGroup
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            Text {
+                                Layout.fillWidth: true
+                                text: laterRow.modelData.convName || ""
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 13
+                                font.weight: Font.Medium
+                                color: Theme.surfaceText
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: (laterRow.modelData.senderName && laterRow.modelData.senderName.length > 0
+                                       ? laterRow.modelData.senderName + ": " : "") + (laterRow.modelData.text || "")
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                maximumLineCount: 1
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 12
+                                color: Theme.surfaceVariantText
+                            }
+                        }
+                        Rectangle {
+                            Layout.preferredWidth: 24
+                            Layout.preferredHeight: 24
+                            radius: Theme.shapeSmall
+                            color: laterRemoveMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
+                            ZIcon { anchors.centerIn: parent; name: "close"; size: 14; color: Theme.surfaceVariantText }
+                            MouseArea {
+                                id: laterRemoveMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                ToolTip.visible: containsMouse
+                                ToolTip.delay: 350
+                                ToolTip.text: I18n.t("Bỏ khỏi trả lời sau", "Remove from reply later")
+                                onClicked: ZaloClient.removeReplyLater(laterRow.modelData.msgId)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Text {
             visible: root.searching && ZaloClient.hiddenSearch.count > 0
             Layout.fillWidth: true
             Layout.leftMargin: 16

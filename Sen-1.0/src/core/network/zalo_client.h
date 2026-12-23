@@ -193,6 +193,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool autoSyncOnStartup READ autoSyncOnStartup WRITE setAutoSyncOnStartup NOTIFY settingsChanged FINAL)
 
     Q_PROPERTY(QVariantMap replyTarget READ replyTarget NOTIFY replyTargetChanged FINAL)
+    Q_PROPERTY(QVariantList replyLater READ replyLater NOTIFY replyLaterChanged FINAL)
     Q_PROPERTY(QVariantList scheduledMessages READ scheduledMessages NOTIFY scheduledMessagesChanged FINAL)
     Q_PROPERTY(bool historyExhausted READ historyExhausted NOTIFY historyLoadingChanged FINAL)
     Q_PROPERTY(bool notifyNewMessage READ notifyNewMessage WRITE setNotifyNewMessage NOTIFY settingsChanged FINAL)
@@ -551,6 +552,7 @@ public:
     Q_INVOKABLE void setAntiPeeking(bool val);
     Q_INVOKABLE void confirmAntiPeeking(bool val);
     QVariantMap replyTarget() const { return m_replyTarget; }
+    QVariantList replyLater() const { return m_replyLater; }
     QVariantList scheduledMessages() const;
     bool historyExhausted() const { return m_historyExhausted.contains(m_currentConvId); }
     void setNotifySound(bool val);
@@ -910,6 +912,8 @@ public:
     Q_INVOKABLE void setReplyTarget(const QString& msgId);
     Q_INVOKABLE void clearReplyTarget();
     Q_INVOKABLE bool saveReplyLater(const QString& msgId);
+    Q_INVOKABLE bool removeReplyLater(const QString& msgId);
+    Q_INVOKABLE bool isReplyLater(const QString& msgId) const;
 
     Q_INVOKABLE bool scheduleMessage(const QString& text, qint64 sendAtMs);
     Q_INVOKABLE void cancelScheduledMessage(const QString& id);
@@ -1049,6 +1053,7 @@ signals:
     void attachmentStateChanged();
     void stickersFound(const QVariantList& stickers);
     void replyTargetChanged();
+    void replyLaterChanged();
     void scheduledMessagesChanged();
     void requestHideForScreenshot();
     void requestRestoreAfterScreenshot();
@@ -1367,6 +1372,10 @@ private:
     void fetchCloudHistoryPage(const QString& convId, bool isGroup, bool isMyCloud, const QString& cursor,
                                bool useOld, bool initialOpen, bool allowOldFollowup);
     QVariantMap m_replyTarget;
+    QVariantList m_replyLater;
+    QString m_replyLaterAccount;
+    void loadReplyLater();
+    void persistReplyLater();
     class MessageScheduler* m_scheduler{nullptr};
     Platform::DesktopNotifications* m_notifications{nullptr};
     Media::VoiceRecorder* m_voiceRecorder{nullptr};

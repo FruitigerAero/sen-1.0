@@ -1183,7 +1183,11 @@ void ZaloClient::sendTextTo(const QString& convId, bool isGroup, const QString& 
     m_conversationModel->recordMessage(convId, cleanText, L("Bạn: ", "You: "), now, false);
     setDraft(convId, QString());
     if (convId == m_currentConvId) m_messageModel->clearUnreadMarker();
-    if (!quoted.isEmpty()) clearReplyTarget();
+    if (!quoted.isEmpty()) {
+        const QString repliedId = m_replyTarget.value(QStringLiteral("id")).toString();
+        clearReplyTarget();
+        removeReplyLater(repliedId);
+    }
     emit messageSent(cleanText);
 
     if (!m_isLoggedIn) {
@@ -1283,8 +1287,92 @@ void ZaloClient::clearReplyTarget() {
     emit replyTargetChanged();
 }
 
+void ZaloClient::loadReplyLater() {
+    const QString account = m_myUid.isEmpty() ? QStringLiteral("anon") : m_myUid;
+    if (account == m_replyLaterAccount) return;
+    m_replyLaterAccount = account;
+    m_replyLater.clear();
+    const QString json = QSettings().value(QStringLiteral("replyLater/") + account).toString();
+    const QJsonArray arr = QJsonDocument::fromJson(json.toUtf8()).array();
+    for (const QJsonValue& v : arr) {
+        const QJsonObject o = v.toObject();
+        if (o.value(QStringLiteral("msgId")).toString().isEmpty()) continue;
+        m_replyLater.append(QVariantMap{{"msgId", o.value(QStringLiteral("msgId")).toString()},
+                                        {"convId", o.value(QStringLiteral("convId")).toString()},
+                                        {"convName", o.value(QStringLiteral("convName")).toString()},
+                                        {"avatar", o.value(QStringLiteral("avatar")).toString()},
+                                        {"isGroup", o.value(QStringLiteral("isGroup")).toBool()},
+                                        {"senderName", o.value(QStringLiteral("senderName")).toString()},
+                                        {"text", o.value(QStringLiteral("text")).toString()},
+                                        {"ts", o.value(QStringLiteral("ts")).toDouble()}});
+    }
+    emit replyLaterChanged();
+}
+
+void ZaloClient::persistReplyLater() {
+    QJsonArray arr;
+    for (const QVariant& v : m_replyLater) {
+        const QVariantMap m = v.toMap();
+        arr.append(QJsonObject{{"msgId", m.value(QStringLiteral("msgId")).toString()},
+                               {"convId", m.value(QStringLiteral("convId")).toString()},
+                               {"convName", m.value(QStringLiteral("convName")).toString()},
+                               {"avatar", m.value(QStringLiteral("avatar")).toString()},
+                               {"isGroup", m.value(QStringLiteral("isGroup")).toBool()},
+                               {"senderName", m.value(QStringLiteral("senderName")).toString()},
+                               {"text", m.value(QStringLiteral("text")).toString()},
+                               {"ts", m.value(QStringLiteral("ts")).toDouble()}});
+    }
+    const QString account = m_myUid.isEmpty() ? QStringLiteral("anon") : m_myUid;
+    QSettings().setValue(QStringLiteral("replyLater/") + account,
+                         QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact)));
+}
+
+bool ZaloClient::isReplyLater(const QString& msgId) const {
+    for (const QVariant& v : m_replyLater)
+        if (v.toMap().value(QStringLiteral("msgId")).toString() == msgId) return true;
+    return false;
+}
+
 bool ZaloClient::saveReplyLater(const QString& msgId) {
-    Q_UNUSED(msgId);
+    if (msgId.isEmpty() || isReplyLater(msgId)) return false;
+    const QVariantMap msg = m_messageModel->getMessageById(msgId);
+    if (msg.isEmpty()) return false;
+    QString convId;
+    if (m_offlineStore) m_offlineStore->messageTs(msgId, &convId);
+    if (convId.isEmpty()) convId = m_currentConvId;
+    if (convId.isEmpty()) return false;
+    const Models::ConversationItem conv = m_conversationModel->conversation(convId);
+    QString text = msg.value(QStringLiteral("text")).toString();
+    if (text.isEmpty()) {
+        const QString type = msg.value(QStringLiteral("messageType")).toString();
+        text = type == QLatin1String("image") ? L("[Hình ảnh]", "[Photo]") : type == QLatin1String("sticker") ? L("[Sticker]", "[Sticker]")
+             : type == QLatin1String("file") ? L("[Tệp]", "[File]") : L("[Tin nhắn]", "[Message]");
+    }
+    QString sender = msg.value(QStringLiteral("isMine")).toBool() ? L("Bạn", "You") : msg.value(QStringLiteral("senderName")).toString();
+    if (sender.isEmpty()) sender = m_users.value(msg.value(QStringLiteral("senderId")).toString()).name;
+    m_replyLater.append(QVariantMap{{"msgId", msgId},
+                                    {"convId", convId},
+                                    {"convName", !conv.id.isEmpty() ? conv.name : m_currentConvName},
+                                    {"avatar", !conv.id.isEmpty() ? conv.avatarUrl : m_currentConvAvatar},
+                                    {"isGroup", !conv.id.isEmpty() ? conv.isGroup : currentConversationIsGroup()},
+                                    {"senderName", sender},
+                                    {"text", text},
+                                    {"ts", msg.value(QStringLiteral("ts")).toDouble()}});
+    persistReplyLater();
+    emit replyLaterChanged();
+    emit notice(L("Đã lưu để trả lời sau.", "Saved to reply later."));
+    return true;
+}
+
+bool ZaloClient::removeReplyLater(const QString& msgId) {
+    for (int i = 0; i < m_replyLater.size(); ++i) {
+        if (m_replyLater.at(i).toMap().value(QStringLiteral("msgId")).toString() == msgId) {
+            m_replyLater.removeAt(i);
+            persistReplyLater();
+            emit replyLaterChanged();
+            return true;
+        }
+    }
     return false;
 }
 
