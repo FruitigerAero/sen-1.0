@@ -371,6 +371,7 @@ public:
     Q_INVOKABLE void acceptSyncPrompt();
     Q_INVOKABLE void dismissSyncPrompt(bool permanently);
     bool shouldOfferMobileSync() const;
+    bool hasPartialSyncMarker() const;
     void maybeOfferMobileSync();
     void maybeOfferGapSync();
     void maybeAutoStartMobileSync();

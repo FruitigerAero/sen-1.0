@@ -23,6 +23,9 @@ QString lastIncrementalSyncKey(const QString& uid) {
 QString lastAutoSyncKey(const QString& uid) {
     return QStringLiteral("mobileSync/lastAuto/") + uid;
 }
+QString partialSyncKey(const QString& uid) {
+    return QStringLiteral("mobileSync/partial/") + uid;
+}
 } // namespace
 
 void ZaloClient::setShowSettingsModal(bool show) {
@@ -1187,6 +1190,12 @@ void ZaloClient::setMobileSyncState(int state, const QString& status, int progre
         m_autoSyncAttempted = false;
         m_autoSyncRetryAfterMs = QDateTime::currentMSecsSinceEpoch() + kAutoSyncRetryCooldownMs;
     }
+    // A partial first sync leaves messages behind but no phone_history_synced
+    // flag, so persist a marker the prompt/auto-sync can retry from after a
+    // restart; only a full Done clears it.
+    if (state == Sync::MobileHistorySync::PartialDone && !m_myUid.isEmpty()) {
+        QSettings().setValue(partialSyncKey(m_myUid), true);
+    }
     if (state == Sync::MobileHistorySync::Done) {
         m_gapUnresolved.clear();
         m_autoSyncRetryAfterMs = 0;
@@ -1195,11 +1204,16 @@ void ZaloClient::setMobileSyncState(int state, const QString& status, int progre
             QSettings settings;
             settings.setValue(lastIncrementalSyncKey(m_myUid), nowMs);
             settings.setValue(lastAutoSyncKey(m_myUid), nowMs);
+            settings.remove(partialSyncKey(m_myUid));
         }
     }
     emit mobileSyncStateChanged();
     emit mobileSyncProgressChanged();
     if (m_autoSyncFailed) maybeOfferGapSync();
+}
+
+bool ZaloClient::hasPartialSyncMarker() const {
+    return !m_myUid.isEmpty() && QSettings().value(partialSyncKey(m_myUid)).toBool();
 }
 
 bool ZaloClient::shouldOfferMobileSync() const {
@@ -1209,6 +1223,9 @@ bool ZaloClient::shouldOfferMobileSync() const {
     if (settings.value(QStringLiteral("mobileSync/neverAsk/") + m_myUid).toBool()) return false;
     if (m_mobileSyncState != 0 && m_mobileSyncState != 5
         && m_mobileSyncState != Sync::MobileHistorySync::PartialDone) return false;
+    // A restarted partial sync is Idle with imported messages already present;
+    // the marker alone keeps the prompt coming until a sync finishes.
+    if (settings.value(partialSyncKey(m_myUid)).toBool()) return true;
     if (m_messageModel && m_messageModel->hasAnyMessages()) return false;
     if (m_offlineStore && m_offlineStore->isDatabaseOpen() && m_offlineStore->hasAnyMessages()) return false;
 
@@ -1258,8 +1275,9 @@ bool ZaloClient::shouldAutoStartMobileSync(bool enabled, bool loggedIn, bool syn
 }
 
 void ZaloClient::maybeAutoStartMobileSync() {
-    const bool phoneSynced = cacheUsable() && m_offlineStore
-        && m_offlineStore->metaValue(QStringLiteral("phone_history_synced")) == QLatin1String("1");
+    const bool phoneSynced = hasPartialSyncMarker()
+        || (cacheUsable() && m_offlineStore
+            && m_offlineStore->metaValue(QStringLiteral("phone_history_synced")) == QLatin1String("1"));
     const bool syncRunning = (m_historySync && m_historySync->isBusy())
         || (m_mobileSyncState >= Sync::MobileHistorySync::WaitingConfirm
             && m_mobileSyncState <= Sync::MobileHistorySync::Importing);

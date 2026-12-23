@@ -7634,6 +7634,8 @@ private slots:
         client.setLoggedInForTesting(true);
         QSettings settings;
         settings.remove(QStringLiteral("mobileSync/done/u-partial-sync"));
+        settings.remove(QStringLiteral("mobileSync/partial/u-partial-sync"));
+        settings.remove(QStringLiteral("mobileSync/neverAsk/u-partial-sync"));
         settings.remove(QStringLiteral("mobileSync/lastIncremental/u-partial-sync"));
         settings.remove(QStringLiteral("mobileSync/lastAuto/u-partial-sync"));
 
@@ -7655,6 +7657,47 @@ private slots:
         QCOMPARE(settings.value(QStringLiteral("mobileSync/lastIncremental/u-partial-sync"), 0).toLongLong(), qint64(0));
         QCOMPARE(settings.value(QStringLiteral("mobileSync/lastAuto/u-partial-sync"), 0).toLongLong(), qint64(0));
         QVERIFY2(client.shouldOfferMobileSync(), "partial sync must stay retryable/offered");
+        QVERIFY2(settings.value(QStringLiteral("mobileSync/partial/u-partial-sync")).toBool(),
+                 "partial sync must persist the per-account partial marker");
+
+        // Restart: a fresh client is Idle again and the partial import left
+        // messages behind, so only the persisted marker can re-offer the sync.
+        ZaloClient restarted;
+        restarted.setMyUidForTesting(QStringLiteral("u-partial-sync"));
+        if (restarted.offlineStore()) {
+            restarted.offlineStore()->bindOwner(QStringLiteral("u-partial-sync"));
+            Sen::Core::Models::MessageItem m;
+            m.id = "p1";
+            m.text = "hi";
+            m.ts = 1700000000000LL;
+            m.senderId = "u-peer";
+            QVERIFY(restarted.offlineStore()->saveMessage("conv-gap", m, {}, false));
+        }
+        restarted.setLoggedInForTesting(true);
+        Sen::Core::Models::ConversationItem conv;
+        conv.id = QStringLiteral("conv-gap");
+        conv.name = QStringLiteral("Fixture Partial Group");
+        conv.isGroup = true;
+        conv.lastMessage = QStringLiteral("Hello");
+        conv.lastTs = 1700000000000LL;
+        restarted.conversationModel()->upsertConversation(conv);
+
+        QCOMPARE(restarted.mobileSyncState(), 0);
+        QVERIFY2(restarted.shouldOfferMobileSync(),
+                 "partial marker must re-offer the sync after a restart despite imported messages");
+        restarted.maybeOfferMobileSync();
+        QVERIFY2(restarted.showSyncPrompt(), "partial marker must show the sync prompt after a restart");
+        restarted.dismissSyncPrompt(false);
+
+        settings.setValue(QStringLiteral("mobileSync/neverAsk/u-partial-sync"), true);
+        QVERIFY2(!restarted.shouldOfferMobileSync(), "neverAsk must still suppress the partial-sync prompt");
+        settings.remove(QStringLiteral("mobileSync/neverAsk/u-partial-sync"));
+        QVERIFY2(restarted.shouldOfferMobileSync(), "partial sync must stay offered once neverAsk is cleared");
+
+        restarted.setMobileSyncStateForTesting(MSC::Done, QStringLiteral("done"), 100);
+        QVERIFY2(!settings.value(QStringLiteral("mobileSync/partial/u-partial-sync")).toBool(),
+                 "Done must clear the partial marker");
+        settings.remove(QStringLiteral("mobileSync/partial/u-partial-sync"));
     }
 
     void clearOfflineMessagesCancelsSync() {
