@@ -117,7 +117,8 @@ public:
         ZaloLight = 0,
         ZaloDark = 1,
         SystemTheme = 2,
-        MaterialYou = 3
+        MaterialYou = 3,
+        LotusPond = 4
     };
     Q_ENUM(ThemeMode)
 

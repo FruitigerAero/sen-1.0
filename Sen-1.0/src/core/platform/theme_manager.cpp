@@ -59,7 +59,7 @@ ThemeManager::ThemeManager(QObject* parent)
 
     if (m_themeMode == 0) {
         setDarkMode(false);
-    } else if (m_themeMode == 1) {
+    } else if (m_themeMode == 1 || m_themeMode == LotusPond) {
         setDarkMode(true);
     } else {
         setDarkMode(m_systemIsDark);
@@ -76,7 +76,7 @@ void ThemeManager::setThemeMode(int mode) {
 
     if (m_themeMode == 0) {
         setDarkMode(false);
-    } else if (m_themeMode == 1) {
+    } else if (m_themeMode == 1 || m_themeMode == LotusPond) {
         setDarkMode(true);
     } else {
         detectGnomeOrPortalTheme();
@@ -372,7 +372,8 @@ void ThemeManager::syncApplicationPalette() {
     pal.setColor(QPalette::PlaceholderText, placeholder);
     pal.setColor(QPalette::Highlight, accent);
     pal.setColor(QPalette::HighlightedText, Qt::white);
-    pal.setColor(QPalette::ToolTipBase, m_isDarkMode ? QColor("#25272A") : QColor("#FFFFFF"));
+    pal.setColor(QPalette::ToolTipBase,
+                 m_themeMode == LotusPond ? m3().surfaceContainerLow : (m_isDarkMode ? QColor("#25272A") : QColor("#FFFFFF")));
     pal.setColor(QPalette::ToolTipText, txt);
     pal.setColor(QPalette::Mid, borderColor());
 
@@ -380,7 +381,8 @@ void ThemeManager::syncApplicationPalette() {
     pal.setColor(QPalette::Disabled, QPalette::WindowText, disabledTxt);
     pal.setColor(QPalette::Disabled, QPalette::Text, disabledTxt);
     pal.setColor(QPalette::Disabled, QPalette::ButtonText, disabledTxt);
-    pal.setColor(QPalette::Disabled, QPalette::Highlight, m_isDarkMode ? QColor("#2A313A") : QColor("#DCE8FF"));
+    pal.setColor(QPalette::Disabled, QPalette::Highlight,
+                 m_themeMode == LotusPond ? m3().surfaceContainerHigh : (m_isDarkMode ? QColor("#2A313A") : QColor("#DCE8FF")));
 
     QGuiApplication::setPalette(pal);
 }
@@ -518,13 +520,64 @@ Material::Scheme zaloScheme(bool dark) {
     return s;
 }
 
+// Lotus Pond: deep pond greens with a soft pink bloom as the single accent.
+// Every role is one of the eight palette colours; nothing is brightened.
+Material::Scheme lotusScheme() {
+    const QColor bg("#0E1615");
+    const QColor panel("#15201F");
+    const QColor raised("#1C2A28");
+    const QColor border("#283835");
+    const QColor pond("#24564C");
+    const QColor pink("#D6A1AD");
+    const QColor text("#E5ECEA");
+    const QColor muted("#94A7A2");
+    Material::Scheme s;
+    s.primary = pond;
+    s.onPrimary = text;
+    s.primaryContainer = pond;
+    s.onPrimaryContainer = text;
+    s.secondary = pink;
+    s.onSecondary = bg;
+    s.secondaryContainer = pond;
+    s.onSecondaryContainer = text;
+    s.tertiary = pink;
+    s.onTertiary = bg;
+    s.tertiaryContainer = raised;
+    s.onTertiaryContainer = pink;
+    s.error = pink;
+    s.onError = bg;
+    s.errorContainer = panel;
+    s.onErrorContainer = pink;
+    s.background = bg;
+    s.onBackground = text;
+    s.surface = bg;
+    s.onSurface = text;
+    s.surfaceVariant = panel;
+    s.onSurfaceVariant = muted;
+    s.outline = border;
+    s.outlineVariant = border;
+    s.surfaceDim = bg;
+    s.surfaceBright = raised;
+    s.surfaceContainerLowest = bg;
+    s.surfaceContainerLow = panel;
+    s.surfaceContainer = panel;
+    s.surfaceContainerHigh = raised;
+    s.surfaceContainerHighest = raised;
+    s.inverseSurface = text;
+    s.inverseOnSurface = bg;
+    s.inversePrimary = pond;
+    s.scrim = bg;
+    s.shadow = bg;
+    return s;
+}
+
 }
 
 const Material::Scheme& ThemeManager::m3() const {
     if (!m_m3CacheValid) {
-        m_m3Cache = m_themeMode == MaterialYou
-                        ? Material::buildScheme(seedColor(), m_isDarkMode)
-                        : zaloScheme(m_isDarkMode);
+        m_m3Cache = m_themeMode == LotusPond     ? lotusScheme()
+                    : m_themeMode == MaterialYou ? Material::buildScheme(seedColor(), m_isDarkMode)
+                                                 : zaloScheme(m_isDarkMode);
         m_m3CacheValid = true;
     }
     return m_m3Cache;
@@ -576,10 +629,11 @@ QColor ThemeManager::primaryColor() const {
 }
 
 QColor ThemeManager::accentColor() const {
-    return m3().primary;
+    return m_themeMode == LotusPond ? m3().tertiary : m3().primary;
 }
 
 QColor ThemeManager::accentHoverColor() const {
+    if (m_themeMode == LotusPond) return Material::blend(m3().tertiary, m3().onTertiary, 0.16);
     return Material::blend(m3().primary, m3().onPrimary, m_isDarkMode ? 0.16 : 0.10);
 }
 
@@ -664,7 +718,7 @@ QColor ThemeManager::iconColor() const {
 }
 
 QColor ThemeManager::linkColor() const {
-    return m3().primary;
+    return m_themeMode == LotusPond ? m3().tertiary : m3().primary;
 }
 
 QColor ThemeManager::badgeColor() const {
@@ -704,15 +758,15 @@ QColor ThemeManager::reactionBackgroundColor() const {
 }
 
 QColor ThemeManager::uiAccentColor() const {
-    return m3().primary;
+    return m_themeMode == LotusPond ? m3().tertiary : m3().primary;
 }
 
 QColor ThemeManager::activenessColor() const {
-    return m3().primary;
+    return m_themeMode == LotusPond ? m3().tertiary : m3().primary;
 }
 
 QColor ThemeManager::uiLinkColor() const {
-    return m3().primary;
+    return m_themeMode == LotusPond ? m3().tertiary : m3().primary;
 }
 
 QColor ThemeManager::reactionSurfaceColor() const {
@@ -728,7 +782,7 @@ QColor ThemeManager::inactiveDisabledColor() const {
 }
 
 QColor ThemeManager::activeDisabledColor() const {
-    return Material::withAlpha(m3().primary, 0.55);
+    return Material::withAlpha(m_themeMode == LotusPond ? m3().tertiary : m3().primary, 0.55);
 }
 
 QColor ThemeManager::dropOverlayColor() const {
@@ -848,7 +902,7 @@ void ThemeManager::applySystemAccentColor(const QColor& detectedAccent) {
         m_systemAccentColor = next;
         m_m3CacheValid = false;
         emit systemAccentColorChanged(m_systemAccentColor);
-        if (m_themeMode >= 2) {
+        if ((m_themeMode == 2 || m_themeMode == MaterialYou)) {
             emit themeColorsChanged();
         }
     }
@@ -1008,9 +1062,9 @@ void ThemeManager::detectKdeTheme() {
     if (known) {
         m_systemIsDark = dark;
         QSettings().setValue("appearance/cachedSystemDark", m_systemIsDark);
-        if (m_themeMode >= 2) setDarkMode(m_systemIsDark);
+        if ((m_themeMode == 2 || m_themeMode == MaterialYou)) setDarkMode(m_systemIsDark);
     }
-    if (m_themeMode >= 2) {
+    if ((m_themeMode == 2 || m_themeMode == MaterialYou)) {
         syncApplicationPalette();
         emit themeColorsChanged();
     }
@@ -1019,7 +1073,7 @@ void ThemeManager::detectKdeTheme() {
 void ThemeManager::applyPortalDarkMode(bool dark) {
     m_systemIsDark = dark;
     QSettings().setValue("appearance/cachedSystemDark", m_systemIsDark);
-    if (m_themeMode >= 2) setDarkMode(m_systemIsDark);
+    if ((m_themeMode == 2 || m_themeMode == MaterialYou)) setDarkMode(m_systemIsDark);
 }
 
 bool ThemeManager::fallbackLocalDarkMode() {

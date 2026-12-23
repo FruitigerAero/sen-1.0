@@ -50,6 +50,16 @@ QtObject {
     readonly property color inversePrimary: ThemeManager.m3InversePrimary
     readonly property color scrim: ThemeManager.m3Scrim
 
+    // Lotus Pond palette roles (exact colours live in ThemeManager::lotusScheme).
+    readonly property bool lotusPond: ThemeManager.themeMode === 4
+    readonly property color appBackground: surface
+    readonly property color panel: surfaceContainerLow
+    readonly property color raised: surfaceContainerHigh
+    readonly property color pondBorder: outlineVariant
+    readonly property color pond: primary
+    readonly property color bloom: lotusPond ? tertiary : primary
+    readonly property color focusRing: bloom
+
     // State layer opacities (M3).
     readonly property real stateHover: 0.08
     readonly property real stateFocus: 0.10
@@ -66,13 +76,13 @@ QtObject {
     readonly property color badgeRed: error
     readonly property color goldStar: "#F5A623"
 
-    readonly property color accent: primary
-    readonly property color activeness: primary
+    readonly property color accent: lotusPond ? tertiary : primary
+    readonly property color activeness: accent
     readonly property color inactiveSubtle: ThemeManager.inactiveSubtleColor
     readonly property color inactiveDisabled: ThemeManager.inactiveDisabledColor
     readonly property color activeDisabled: ThemeManager.activeDisabledColor
     readonly property color textOnColor: primaryText
-    readonly property color linkColor: primary
+    readonly property color linkColor: lotusPond ? tertiary : primary
     readonly property color mediaPlaceholder: surfaceHigh
     readonly property color mediaHover: Qt.rgba(0, 0, 0, 0.2)
     readonly property color timestampPill: dark ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0, 0, 0, 0.2)

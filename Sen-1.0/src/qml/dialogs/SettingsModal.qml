@@ -1015,12 +1015,54 @@ Item {
                                         }
                                     }
 
+                                    PreviewOption {
+                                        label: I18n.t("Lotus Pond", "Lotus Pond")
+                                        selected: ThemeManager.themeMode === 4
+                                        previewColor: "#15201F"
+                                        onChosen: ThemeManager.setThemeMode(4)
+
+                                        Rectangle {
+                                            x: 4; y: 4
+                                            width: 22
+                                            height: parent.height - 8
+                                            radius: 4
+                                            color: "#1C2A28"
+
+                                            Rectangle {
+                                                width: 3; height: 14; radius: 1.5
+                                                color: "#D6A1AD"
+                                                anchors.top: parent.top
+                                                anchors.topMargin: 4
+                                                anchors.horizontalCenter: parent.horizontalCenter
+                                            }
+                                        }
+                                        Rectangle {
+                                            x: 30; y: 4
+                                            width: parent.width - 34
+                                            height: parent.height - 8
+                                            radius: 4
+                                            color: "#0E1615"
+
+                                            Rectangle {
+                                                width: Math.min(44, parent.width - 16); height: 18; radius: 8
+                                                color: "#24564C"
+                                                anchors.bottom: parent.bottom
+                                                anchors.bottomMargin: 8
+                                                anchors.right: parent.right
+                                                anchors.rightMargin: 8
+                                            }
+                                        }
+                                    }
+
                                     Item { Layout.fillWidth: true }
                                 }
 
                                 Text {
                                     Layout.fillWidth: true
-                                    text: ThemeManager.themeMode === 3
+                                    text: ThemeManager.themeMode === 4
+                                        ? I18n.t("Đang áp dụng Lotus Pond: xanh ao sâu với điểm nhấn hồng sen.",
+                                                 "Applying Lotus Pond: deep pond green with a soft lotus pink accent.")
+                                        : (ThemeManager.themeMode === 3
                                         ? I18n.t("Đang áp dụng Material You: bảng màu sinh tự động từ màu nhấn (accent) của hệ thống.",
                                                  "Applying Material You: the palette is generated from your system accent colour.")
                                         : (ThemeManager.themeMode === 2
@@ -1030,7 +1072,7 @@ Item {
                                            ? I18n.t("Đang áp dụng giao diện tối giấy mực của Sen (độc lập với theme hệ thống).",
                                                     "Applying Sen's dark paper theme (independent of system theme).")
                                            : I18n.t("Đang áp dụng giao diện sáng giấy mực của Sen (độc lập với theme hệ thống).",
-                                                    "Applying Sen's light paper theme (independent of system theme).")))
+                                                    "Applying Sen's light paper theme (independent of system theme)."))))
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 12
                                     color: Theme.surfaceVariantText
