@@ -24,6 +24,7 @@
 #include <fstream>
 #include <string>
 
+#include "core/platform/private_temp.h"
 #include "core/media/media_utils.h"
 #include "core/models/emoji_catalog.h"
 #include "core/network/zalo_crypto.h"
@@ -893,9 +894,14 @@ Window {
 }
 )QML";
         QTimer::singleShot(4000, &app, [&engine]() {
+            const QString path = Sen::Core::Platform::privateTempFilePath(
+                QStringLiteral("sen-avatar-test"), QStringLiteral(".png"));
             for (QObject* obj : engine.rootObjects())
-                if (auto* w = qobject_cast<QQuickWindow*>(obj))
-                    w->grabWindow().save(QStringLiteral("/tmp/opencode/avatar-test.png"));
+                if (auto* w = qobject_cast<QQuickWindow*>(obj)) {
+                    const bool saved = w->grabWindow().save(path);
+                    std::cerr << "[sen] diagnostic screenshot " << (saved ? "saved: " : "FAILED: ")
+                              << path.toStdString() << std::endl;
+                }
             QGuiApplication::quit();
         });
         engine.loadData(avatarQml);
@@ -918,7 +924,13 @@ Window {
                 if (!window) {
                     if (auto* item = qobject_cast<QQuickItem*>(obj)) window = item->window();
                 }
-                if (window) window->grabWindow().save(QStringLiteral("/tmp/opencode/imageviewer-test.png"));
+                if (window) {
+                    const QString path = Sen::Core::Platform::privateTempFilePath(
+                        QStringLiteral("sen-imageviewer-test"), QStringLiteral(".png"));
+                    const bool saved = window->grabWindow().save(path);
+                    std::cerr << "[sen] diagnostic screenshot " << (saved ? "saved: " : "FAILED: ")
+                              << path.toStdString() << std::endl;
+                }
             }
             QGuiApplication::quit();
         });
