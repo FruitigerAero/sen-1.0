@@ -39,7 +39,7 @@ public:
 
     bool restoreSavedSession(const QString& language);
     void startSessionLogin(const QString& imei, const QString& userAgent, const QString& language);
-    void forgetSession();
+    void forgetSession(bool explicitLogout = true);
     static QString credentialsPath();
 
     void setLanguage(const QString& lang) { m_language = lang; }

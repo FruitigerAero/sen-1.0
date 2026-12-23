@@ -5671,6 +5671,48 @@ private slots:
         QVERIFY2(!QFile::exists(schedulerKeyPath), "logout must remove the scheduler.key fallback file");
     }
 
+    void testForgetSessionKeepsSchedulerKeyOnExpiry() {
+        using Sen::Core::Platform::SecretStore;
+        SecretStore::clearCacheForTesting();
+        QStringList deletedPurposes;
+        SecretStore::setBackendForTesting(
+            [](const QString&, const QString&, int) {
+                return SecretStore::ReadResult{SecretStore::ReadStatus::Missing, {}};
+            },
+            {},
+            [&deletedPurposes](const QString&, const QString& purpose, int) {
+                deletedPurposes.append(purpose);
+                return true;
+            });
+        auto hooksGuard = qScopeGuard([]() {
+            SecretStore::setBackendForTesting({}, {});
+            SecretStore::clearCacheForTesting();
+        });
+
+        const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+        QDir().mkpath(appData);
+        const QString sessionKeyPath = QDir(appData).filePath(QStringLiteral("session.key"));
+        const QString schedulerKeyPath = QDir(appData).filePath(QStringLiteral("scheduler.key"));
+        for (const QString& path : {sessionKeyPath, schedulerKeyPath}) {
+            QFile f(path);
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            f.write(QByteArray(32, 'k'));
+            f.close();
+            QVERIFY(QFile::exists(path));
+        }
+
+        Sen::Core::Network::ZaloApiClient client;
+        client.forgetSession(false);
+
+        QVERIFY2(deletedPurposes.contains(QStringLiteral("session_credentials")),
+                 "session expiry must still delete the session key from the keyring");
+        QVERIFY2(!deletedPurposes.contains(QStringLiteral("scheduled_messages")),
+                 "session expiry must keep the scheduler key so scheduled messages survive");
+        QVERIFY2(!QFile::exists(sessionKeyPath), "session expiry must remove the session.key fallback file");
+        QVERIFY2(QFile::exists(schedulerKeyPath), "session expiry must keep the scheduler.key fallback file");
+        QFile::remove(schedulerKeyPath);
+    }
+
     void testMessageSchedulerOverdueBatchSequencing() {
         using Sen::Core::Network::MessageScheduler;
         const QString uid = QStringLiteral("u-sched-batch");

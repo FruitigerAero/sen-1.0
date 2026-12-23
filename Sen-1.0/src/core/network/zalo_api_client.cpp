@@ -174,19 +174,20 @@ bool ZaloApiClient::restoreSavedSession(const QString& language) {
     return true;
 }
 
-void ZaloApiClient::forgetSession() {
+void ZaloApiClient::forgetSession(bool explicitLogout) {
     cancelQrLogin();
     m_session->reset();
     m_jar->replaceCookies({});
     QFile::remove(credentialsPath());
     // Removing session.json is not enough: a surviving encryption key
-    // would keep a backup copy of it decryptable. Delete both keyring
-    // entries and both fallback key files.
+    // would keep a backup copy of it decryptable. Delete the session key
+    // always; the scheduler key only on explicit logout, so scheduled
+    // messages stay decryptable after a session-expiry re-login.
     deleteSecretSync(QStringLiteral("session_credentials"));
-    deleteSecretSync(QStringLiteral("scheduled_messages"));
+    if (explicitLogout) deleteSecretSync(QStringLiteral("scheduled_messages"));
     const QString appData = QFileInfo(credentialsPath()).absolutePath();
     QFile::remove(QDir(appData).filePath(QStringLiteral("session.key")));
-    QFile::remove(QDir(appData).filePath(QStringLiteral("scheduler.key")));
+    if (explicitLogout) QFile::remove(QDir(appData).filePath(QStringLiteral("scheduler.key")));
 }
 
 void ZaloApiClient::syncFromBrowserSession() {
