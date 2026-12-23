@@ -4,7 +4,7 @@ Native Qt6/C++/QML desktop Zalo client with a Rust core. No Electron/webview.
 
 ## Layout
 - `Sen-1.0/` — Qt application source, assets, packaging scripts
-- `chatplus-rust/` — Rust core crate (FFI `libsen_core.so`)
+- `chatplus-rust/` — Rust core crate (FFI `libchatplus_core.so`)
 
 CMake expects the Rust crate as a sibling: `${CMAKE_SOURCE_DIR}/../chatplus-rust`.
 
