@@ -6,7 +6,6 @@ struct Msg {
     vi: String,
     en: String,
     show_code: bool,
-    trace_raw: bool,
 }
 
 impl Msg {
@@ -20,7 +19,6 @@ fn make(vi: &str, en: &str, show_code: bool) -> Msg {
         vi: vi.to_owned(),
         en: en.to_owned(),
         show_code,
-        trace_raw: false,
     }
 }
 
@@ -102,7 +100,7 @@ fn transport_error(raw: &str) -> Option<Msg> {
         return None;
     }
     if let Some(rest) = raw.strip_prefix("HTTP ") {
-        let mut m = match rest.trim().parse::<i32>() {
+        let m = match rest.trim().parse::<i32>() {
             Ok(status) => match status {
                 400 => make("Máy chủ Zalo từ chối yêu cầu.", "Zalo's server rejected the request.", true),
                 401 | 403 => make(
@@ -134,7 +132,6 @@ fn transport_error(raw: &str) -> Option<Msg> {
             },
             Err(_) => return None,
         };
-        m.trace_raw = true;
         return Some(m);
     }
     match raw {
@@ -167,7 +164,7 @@ fn transport_error(raw: &str) -> Option<Msg> {
     if has("host") || has("refused") || has("timed out") || has("timeout") || has("network")
         || has("unreachable") || has("closed") || has("temporary failure") || has("session")
     {
-        let mut m = if has("host") && has("found") {
+        let m = if has("host") && has("found") {
             make(
                 "không tìm thấy máy chủ Zalo, kiểm tra kết nối mạng",
                 "Zalo's server could not be found, check your network",
@@ -188,25 +185,21 @@ fn transport_error(raw: &str) -> Option<Msg> {
         } else {
             make("lỗi kết nối mạng", "network error", false)
         };
-        m.trace_raw = true;
         return Some(m);
     }
     if has("ssl") || has("tls") || has("certificate") {
-        let mut m = make(
+        let m = make(
             "không thiết lập được kết nối an toàn tới máy chủ Zalo",
             "a secure connection to Zalo's servers couldn't be established",
             false,
         );
-        m.trace_raw = true;
         return Some(m);
     }
     None
 }
 
 fn fallback_server() -> Msg {
-    let mut m = make("lỗi từ máy chủ Zalo", "an error from Zalo's servers", true);
-    m.trace_raw = true;
-    m
+    make("lỗi từ máy chủ Zalo", "an error from Zalo's servers", true)
 }
 
 fn unknown_error() -> Msg {

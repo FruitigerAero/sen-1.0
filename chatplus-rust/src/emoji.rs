@@ -1,8 +1,6 @@
 // Emoji autocomplete engine, migrated from the Qt catalog.
 use crate::english_words::ENGLISH_WORDS;
 use crate::emoji_data::EMOJIS;
-use std::collections::HashSet;
-
 fn is_english_word(word: &str) -> bool {
     ENGLISH_WORDS.iter().any(|w| *w == word)
 }
@@ -27,9 +25,6 @@ pub fn suggest(query: &str, limit: usize, language: &str) -> String {
     }
     let english = !language.to_lowercase().starts_with("vi");
     let prefix = format!(":{q}");
-    let english_set: HashSet<&str> = ENGLISH_WORDS.iter().copied().collect();
-    let _ = &english_set;
-
     let mut hits: Vec<(u8, String, String, String)> = Vec::new();
     for (_cat, glyph, code, keywords) in EMOJIS {
         let label = localized_keywords(keywords, english);

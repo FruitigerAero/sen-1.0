@@ -27,10 +27,3 @@ pub fn fold_for_search(text: &str) -> String {
     out
 }
 
-pub fn fold_terms(query: &str) -> Vec<String> {
-    fold_for_search(query)
-        .split_whitespace()
-        .filter(|s| !s.is_empty())
-        .map(str::to_owned)
-        .collect()
-}

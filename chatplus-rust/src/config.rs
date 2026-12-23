@@ -1,6 +1,5 @@
 use serde_json::Value;
 use std::collections::HashMap;
-use std::fs;
 
 #[derive(Debug, Default)]
 pub struct ApiConfig {
@@ -9,18 +8,6 @@ pub struct ApiConfig {
 }
 
 impl ApiConfig {
-    /// Load defaults plus an optional user override from external files.
-    pub fn load(default_path: &str, override_path: Option<&str>) -> Result<Self, String> {
-        let mut cfg = ApiConfig::default();
-        cfg.merge_file(default_path)?;
-        if let Some(path) = override_path {
-            if !path.is_empty() {
-                let _ = cfg.merge_file(path);
-            }
-        }
-        Ok(cfg)
-    }
-
     /// Build config from JSON strings (used by the Qt FFI bridge).
     pub fn from_json(default_json: &str, override_json: Option<&str>) -> Result<Self, String> {
         let mut cfg = ApiConfig::default();
@@ -35,13 +22,6 @@ impl ApiConfig {
 
     fn merge_json(&mut self, text: &str) -> Result<(), String> {
         let root: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
-        self.apply_root(&root);
-        Ok(())
-    }
-
-    fn merge_file(&mut self, path: &str) -> Result<(), String> {
-        let bytes = fs::read(path).map_err(|e| format!("{path}: {e}"))?;
-        let root: Value = serde_json::from_slice(&bytes).map_err(|e| format!("{path}: {e}"))?;
         self.apply_root(&root);
         Ok(())
     }

@@ -1,15 +1,6 @@
 // Pure helpers from the offline store, migrated to Rust.
 // Database/filesystem work stays in C++ (Qt SQL).
 
-use sha2::{Digest, Sha256};
-
-pub fn derive_session_key(cookie: &str) -> Vec<u8> {
-    if cookie.is_empty() {
-        return Vec::new();
-    }
-    Sha256::digest(cookie.as_bytes()).to_vec()
-}
-
 /// FTS5 match expression for a folded query: `"term"* "term"*`.
 pub fn fts_query(input: &str) -> String {
     let folded = crate::text_fold::fold_for_search(input);

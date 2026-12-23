@@ -32,17 +32,6 @@ pub fn normalize_shape(variant: &str) -> String {
     }
 }
 
-pub fn crypto_status_name(status: i32) -> String {
-    match status {
-        0 => "ok",
-        1 => "bad_input",
-        2 => "auth_failed",
-        3 => "unsupported",
-        _ => "unknown",
-    }
-    .to_owned()
-}
-
 pub fn package_kind_key(kind: i32) -> String {
     match kind {
         1 => "appimage",

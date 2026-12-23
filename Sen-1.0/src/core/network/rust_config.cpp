@@ -55,11 +55,12 @@ RustConfig::RustConfig() {
         return;
     }
     m_loadJson = reinterpret_cast<LoadFn>(lib.resolve("cp_config_load_json"));
-    m_load = reinterpret_cast<LoadFn>(lib.resolve("cp_config_load"));
     m_route = reinterpret_cast<StringFn>(lib.resolve("cp_config_route"));
     m_value = reinterpret_cast<StringFn>(lib.resolve("cp_config_value"));
     m_free = reinterpret_cast<FreeFn>(lib.resolve("cp_free_string"));
-    m_available = m_load && m_route && m_value && m_free;
+    // Gate on the symbols actually called; the cp_*_call dispatchers are
+    // resolved lazily per call in callJson() and fail soft when missing.
+    m_available = m_route && m_value && m_free;
     if (!qEnvironmentVariableIsEmpty("SEN_RUST_DEBUG"))
         fprintf(stderr, "[rust-core] loaded=%d path=%s\n", m_available ? 1 : 0, qPrintable(path));
 }

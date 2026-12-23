@@ -30,7 +30,6 @@ private:
     using FreeFn = void (*)(char*);
 
     LoadFn m_loadJson{nullptr};
-    LoadFn m_load{nullptr};
     StringFn m_route{nullptr};
     StringFn m_value{nullptr};
     FreeFn m_free{nullptr};

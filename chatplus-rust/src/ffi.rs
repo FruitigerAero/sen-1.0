@@ -37,20 +37,6 @@ pub extern "C" fn cp_config_load_json(default_json: *const c_char, override_json
     }
 }
 
-/// Load the API config. Returns 0 on success, -1 on failure.
-#[no_mangle]
-pub extern "C" fn cp_config_load(default_path: *const c_char, override_path: *const c_char) -> i32 {
-    let default_path = unsafe { read_str(default_path) };
-    let override_path = unsafe { read_str(override_path) };
-    match ApiConfig::load(&default_path, Some(&override_path)) {
-        Ok(cfg) => {
-            let _ = CONFIG.set(cfg);
-            0
-        }
-        Err(_) => -1,
-    }
-}
-
 #[no_mangle]
 pub extern "C" fn cp_config_route(key: *const c_char) -> *mut c_char {
     let key = unsafe { read_str(key) };
@@ -193,21 +179,8 @@ pub extern "C" fn cp_emoji_suggest_json(json: *const c_char) -> *mut c_char {
     into_ptr(crate::emoji::suggest(query, limit, language))
 }
 
-/// Emoji autocomplete: JSON string [{glyph,code,label}, ...].
-#[no_mangle]
-pub extern "C" fn cp_emoji_suggest(
-    query: *const c_char,
-    limit: i32,
-    language: *const c_char,
-) -> *mut c_char {
-    let query = unsafe { read_str(query) };
-    let language = unsafe { read_str(language) };
-    let limit = limit.max(0) as usize;
-    into_ptr(crate::emoji::suggest(&query, limit, &language))
-}
-
-/// Pure UI helpers: {"op":"style_indent"|"style_known"|"style_colors"|
-/// "shape_normalize"|"crypto_status"|"package_kind", "value":"..."}
+/// Pure UI helpers: {"op":"style_known"|"style_colors"|
+/// "shape_normalize"|"package_kind", "value":"..."}
 #[no_mangle]
 pub extern "C" fn cp_ui_helper(json: *const c_char) -> *mut c_char {
     let text = unsafe { read_str(json) };
@@ -215,14 +188,9 @@ pub extern "C" fn cp_ui_helper(json: *const c_char) -> *mut c_char {
     let op = value.get("op").and_then(serde_json::Value::as_str).unwrap_or("");
     let arg = value.get("value").and_then(serde_json::Value::as_str).unwrap_or("");
     let out = match op {
-        "style_indent" => json!({ "value": crate::ui_helpers::parse_indent_level(arg) }),
         "style_known" => json!({ "value": crate::ui_helpers::is_known_style(arg) }),
         "style_colors" => json!({ "value": crate::ui_helpers::color_styles() }),
         "shape_normalize" => json!({ "value": crate::ui_helpers::normalize_shape(arg) }),
-        "crypto_status" => {
-            json!({ "value": crate::ui_helpers::crypto_status_name(
-                value.get("value").and_then(serde_json::Value::as_i64).unwrap_or(-1) as i32) })
-        }
         "package_kind" => {
             json!({ "value": crate::ui_helpers::package_kind_key(
                 value.get("value").and_then(serde_json::Value::as_i64).unwrap_or(-1) as i32) })
@@ -316,7 +284,6 @@ mod updater {
 }
 
 /// Offline-store pure helpers:
-/// {"op":"session_key","value":"<cookie>"} -> {"value":"<hex>"}
 /// {"op":"fts","value":"..."} -> {"value":"..."}
 /// {"op":"expiry","ts":n,"raw":{...}} -> {"value":n}
 /// {"op":"animated","msgType":"...","value":"<href>"} -> {"value":bool}
@@ -327,8 +294,6 @@ pub extern "C" fn cp_offline_helper(json: *const c_char) -> *mut c_char {
     let op = value.get("op").and_then(serde_json::Value::as_str).unwrap_or("");
     let arg = value.get("value").and_then(serde_json::Value::as_str).unwrap_or("");
     let out = match op {
-        "session_key" => json!({ "value": crate::offline_helpers::derive_session_key(arg)
-            .iter().map(|b| format!("{b:02x}")).collect::<String>() }),
         "fts" => json!({ "value": crate::offline_helpers::fts_query(arg) }),
         "expiry" => json!({ "value": crate::offline_helpers::expiry_of(
             value.get("raw").unwrap_or(&serde_json::Value::Null),
