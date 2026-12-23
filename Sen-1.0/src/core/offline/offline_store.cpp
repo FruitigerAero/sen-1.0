@@ -718,7 +718,7 @@ qint64 ZaloOfflineStore::clearMessages() {
         if (!sp.active) return 0;
         QSqlQuery q(m_db);
         for (const char* table : {"messages", "reactions", "reaction_events", "unread_reactions",
-                                  "read_points", "conversations"}) {
+                                  "read_points", "conversations", "sync_checkpoints"}) {
             if (!q.exec(QStringLiteral("DELETE FROM %1;").arg(QLatin1String(table)))) {
                 m_databaseError = q.lastError().text();
                 emit databaseStateChanged();
@@ -726,10 +726,13 @@ qint64 ZaloOfflineStore::clearMessages() {
             }
         }
         if (m_ftsAvailable && !q.exec(QStringLiteral("DELETE FROM messages_fts;"))) return 0;
+        // Drop the sync-done flag (and checkpoints above) so the next phone
+        // sync fetches everything instead of resuming incrementally past the
+        // cleared history. Owner and fetch cursor stay.
+        if (!q.exec(QStringLiteral("DELETE FROM meta WHERE key = 'phone_history_synced';"))) return 0;
         if (!sp.release()) return 0;
     }
-    // VACUUM cannot run inside a transaction; meta (owner, sync flags, cursor)
-    // and sync_checkpoints are left untouched.
+    // VACUUM cannot run inside a transaction.
     QSqlQuery v(m_db);
     if (!v.exec(QStringLiteral("VACUUM;"))) {
         m_databaseError = v.lastError().text();

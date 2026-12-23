@@ -1968,10 +1968,12 @@ private slots:
         QVERIFY(store->searchMessages(QStringLiteral("fixture clear")).isEmpty());
         QVERIFY(!store->loadProfiles().isEmpty());
         QCOMPARE(store->ownerUid(), owner);
-        QCOMPARE(store->metaValue(QStringLiteral("phone_history_synced")), QStringLiteral("1"));
+        QVERIFY2(store->metaValue(QStringLiteral("phone_history_synced")).isEmpty(),
+                 "clear must drop phone_history_synced so the next sync fetches everything");
         QCOMPARE(store->metaValue(QStringLiteral("last_action_id")), QStringLiteral("111"));
         QCOMPARE(store->metaValue(QStringLiteral("last_action_id_other")), QStringLiteral("222"));
-        QCOMPARE(store->syncCheckpoints(), checkpoints);
+        QVERIFY2(store->syncCheckpoints().isEmpty(),
+                 "clear must drop sync checkpoints so the next sync is not incremental");
         QCOMPARE(store->pragmaForTesting(QStringLiteral("freelist_count")), QStringLiteral("0"));
         client.restoreFetchCursor();
         QCOMPARE(client.apiClient()->session()->fetchCursor(), QStringLiteral("111"));
