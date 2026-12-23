@@ -909,6 +909,7 @@ public:
 
     Q_INVOKABLE void setReplyTarget(const QString& msgId);
     Q_INVOKABLE void clearReplyTarget();
+    Q_INVOKABLE bool saveReplyLater(const QString& msgId);
 
     Q_INVOKABLE bool scheduleMessage(const QString& text, qint64 sendAtMs);
     Q_INVOKABLE void cancelScheduledMessage(const QString& id);

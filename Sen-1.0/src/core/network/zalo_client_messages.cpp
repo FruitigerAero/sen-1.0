@@ -1283,6 +1283,11 @@ void ZaloClient::clearReplyTarget() {
     emit replyTargetChanged();
 }
 
+bool ZaloClient::saveReplyLater(const QString& msgId) {
+    Q_UNUSED(msgId);
+    return false;
+}
+
 void ZaloClient::sendAttachment(const QString& type, const QString& name, const QString& url) {
     Q_UNUSED(type);
     Q_UNUSED(name);

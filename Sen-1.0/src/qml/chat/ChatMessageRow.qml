@@ -82,8 +82,7 @@ Item {
     objectName: "messageRow"
     width: msgRow.listWidth
     visible: !msgRow.inMediaRun
-    readonly property real rowGap: 14
-    height: msgRow.inMediaRun ? 0 : rowCol.implicitHeight + (msgRow.lastInGroup ? 10 : 2) + msgRow.rowGap
+    height: msgRow.inMediaRun ? 0 : rowCol.implicitHeight + (msgRow.lastInGroup ? 24 : 8)
     readonly property bool inViewport: {
         const lv = msgRow.ListView.view;
         return !lv || (msgRow.y + msgRow.height >= lv.contentY && msgRow.y <= lv.contentY + lv.height);
@@ -421,23 +420,41 @@ Item {
                 }
                 spacing: 0
 
-                Text {
+                RowLayout {
                     id: senderNameText
-                    visible: !msgRow.mine && ZaloClient.currentConversationIsGroup && msgRow.firstInGroup
-                             && (msgRow.senderName.length > 0 || (msgRow.senderId.length > 0 && msgRow.senderId !== "system"))
+                    visible: !msgRow.mine && msgRow.firstInGroup
+                             && (msgRow.senderName.length > 0 || (msgRow.senderId.length > 0 && msgRow.senderId !== "system")
+                                 || !ZaloClient.currentConversationIsGroup)
                     Layout.bottomMargin: 4
-                    text: msgRow.senderName.length > 0 ? msgRow.senderName : I18n.t("Người dùng Zalo", "Zalo user")
-                    textFormat: Text.PlainText
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 12
-                    color: senderNameMouse.containsMouse ? Theme.zaloBlue : Theme.surfaceVariantText
+                    spacing: 6
 
-                    MouseArea {
-                        id: senderNameMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: { if (msgRow.senderId.length > 0) ZaloClient.viewProfile(msgRow.senderId); }
+                    Text {
+                        text: msgRow.senderName.length > 0 ? msgRow.senderName
+                              : (ZaloClient.currentConversationIsGroup ? I18n.t("Người dùng Zalo", "Zalo user")
+                                                                       : ZaloClient.currentConversationName)
+                        textFormat: Text.PlainText
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 13
+                        font.weight: Font.Medium
+                        color: senderNameMouse.containsMouse ? Theme.linkColor : Theme.surfaceText
+                        elide: Text.ElideRight
+
+                        MouseArea {
+                            id: senderNameMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: { if (msgRow.senderId.length > 0) ZaloClient.viewProfile(msgRow.senderId); }
+                        }
+                    }
+
+                    Text {
+                        visible: msgRow.ts >= 946684800000
+                        text: Qt.formatTime(new Date(msgRow.ts), "HH:mm")
+                        textFormat: Text.PlainText
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 11
+                        color: Theme.surfaceVariantText
                     }
                 }
 
@@ -1749,7 +1766,7 @@ Item {
                 spacing: 2
                 Repeater {
                     model: [ { icon: "reply", vi: "Trả lời", en: "Reply", act: "reply" },
-                             { icon: "forward", vi: "Chuyển tiếp", en: "Forward", act: "forward" },
+                             { icon: "clock", vi: "Trả lời sau", en: "Reply later", act: "later" },
                              { icon: "more_horiz", vi: "Thêm", en: "More", act: "more" } ]
                     Rectangle {
                         id: actionBtn
@@ -1771,8 +1788,8 @@ Item {
                                 if (actionBtn.modelData.act === "reply") {
                                     ZaloClient.setReplyTarget(msgRow.msgId);
                                     msgRow.focusComposerRequested();
-                                } else if (actionBtn.modelData.act === "forward") {
-                                    ZaloClient.openForwardModal(msgRow.msgId, msgRow.text);
+                                } else if (actionBtn.modelData.act === "later") {
+                                    ZaloClient.saveReplyLater(msgRow.msgId);
                                 } else {
                                     msgRow.openMessageMenuRequested(actMouse, msgRow.menuInfo, mouse.x, mouse.y);
                                 }

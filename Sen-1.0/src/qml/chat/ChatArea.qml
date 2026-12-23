@@ -18,6 +18,7 @@ Rectangle {
 
     property bool showInChatSearch: false
     property bool isFormattingActive: false
+    property bool composerExtrasOpen: false
     property bool isEditorExpanded: false
     onIsFormattingActiveChanged: {
         if (messageList.stickToBottom || messageList.distanceToEnd < 48) {
@@ -1948,6 +1949,35 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
+                            scale: tbPlusMouse.pressed ? 0.96 : 1.0
+                            Behavior on scale { NumberAnimation { duration: 100 } }
+
+                            ZIcon {
+                                anchors.centerIn: parent
+                                name: "plus"
+                                size: 18
+                                color: root.composerExtrasOpen ? Theme.bloom
+                                     : (tbPlusMouse.pressed ? Theme.zaloBlueHover
+                                      : (tbPlusMouse.containsMouse ? Theme.zaloBlue : Theme.surfaceVariantText))
+                            }
+
+                            MouseArea {
+                                id: tbPlusMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                ToolTip.visible: containsMouse
+                                ToolTip.delay: 350
+                                ToolTip.text: I18n.t("Thêm công cụ", "More tools")
+                                onClicked: root.composerExtrasOpen = !root.composerExtrasOpen
+                            }
+                        }
+
+                        Rectangle {
+                            width: 28
+                            height: 28
+                            radius: 4
+                            color: "transparent"
                             scale: tbStickerMouse.pressed ? 0.96 : 1.0
                             Behavior on scale { NumberAnimation { duration: 100 } }
 
@@ -2065,6 +2095,7 @@ Rectangle {
                         }
 
                         Rectangle {
+                            visible: root.composerExtrasOpen
                             width: 28
                             height: 28
                             radius: 4
@@ -2094,7 +2125,7 @@ Rectangle {
                         }
 
                         Rectangle {
-                            visible: ZaloClient.currentConversationIsGroup
+                            visible: ZaloClient.currentConversationIsGroup && root.composerExtrasOpen
                             width: 28
                             height: 28
                             radius: 4
@@ -2126,7 +2157,7 @@ Rectangle {
                         }
 
                         Rectangle {
-                            visible: ZaloClient.currentConversationId.length > 0
+                            visible: ZaloClient.currentConversationId.length > 0 && root.composerExtrasOpen
                             width: 28
                             height: 28
                             radius: 4
@@ -2155,7 +2186,7 @@ Rectangle {
                         }
 
                         Rectangle {
-                            visible: ZaloClient.currentConversationIsGroup
+                            visible: ZaloClient.currentConversationIsGroup && root.composerExtrasOpen
                             width: 28
                             height: 28
                             radius: 4
@@ -2184,6 +2215,7 @@ Rectangle {
                         }
 
                         Rectangle {
+                            visible: root.composerExtrasOpen
                             width: 28
                             height: 28
                             radius: 4
@@ -2212,6 +2244,7 @@ Rectangle {
                         }
 
                         Rectangle {
+                            visible: root.composerExtrasOpen
                             width: 28
                             height: 28
                             radius: 4
@@ -2275,6 +2308,7 @@ Rectangle {
                         }
 
                         Rectangle {
+                            visible: root.composerExtrasOpen
                             width: 28
                             height: 28
                             radius: 4
