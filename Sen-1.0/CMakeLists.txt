@@ -486,72 +486,11 @@ if(BUILD_TESTING)
     add_test(NAME test_browser_session COMMAND test_browser_session)
     sen_test_env(test_browser_session)
 
-    add_library(sen_test_core OBJECT
-        src/core/crypto/db_cross.cpp
-        src/core/fs/file_utils.cpp
-        src/core/media/media_utils.cpp
-        src/core/call/zcall_engine.cpp
-        src/core/call/call_bridge.cpp
-        src/core/call/camera_sender.cpp
-        src/core/call/h264_codec.cpp
-        src/core/call/peer_video.cpp
-        src/core/platform/desktop_notifications.cpp
-        src/core/platform/single_instance.cpp
-        src/core/network/message_scheduler.cpp
-        src/core/media/voice_recorder.cpp
-        src/core/platform/shortcut_map.cpp
-        src/core/platform/wheel_boost.cpp
-        src/core/platform/middle_autoscroll.cpp
-        src/core/platform/app_lock.cpp
-        src/core/platform/storage_manager.cpp
-        src/core/platform/private_temp.cpp
-        src/core/network/error_catalog.h
-        src/core/network/error_catalog.cpp
-        src/core/network/group_admin.cpp
-        src/core/network/label_manager.cpp
-        src/core/network/sticker_store.cpp
-        src/core/network/gif_store.cpp
-        src/core/network/pin_board.cpp
-        src/core/models/message_search_model.cpp
-        src/core/models/emoji_catalog.cpp
-        src/core/models/custom_emoji_store.cpp
-        src/core/models/rich_composer.cpp
-        src/core/sync/mobile_history_sync.cpp
-        src/core/sync/v2/sync_v2_crypto.cpp
-        src/core/sync/v2/sync_v2_frames.cpp
-        src/core/offline/offline_store.cpp
-        src/core/network/rust_config.cpp
-        src/core/network/zalo_crypto.cpp
-        src/core/network/zalo_session.cpp
-        src/core/network/zalo_session_upload.cpp
-        src/core/network/api_config.cpp
-        src/core/network/zalo_api_client.cpp
-        src/core/network/zalo_client.cpp
-    src/core/network/zalo_client_messages.cpp
-    src/core/network/zalo_client_cache.cpp
-    src/core/network/zalo_client_media.cpp
-    src/core/network/zalo_client_profile.cpp
-    src/core/network/zalo_client_social.cpp
-        src/core/network/qrcodegen.cpp
-        src/core/models/conversation_model.cpp
-        src/core/models/message_model.cpp
-        src/core/models/contact_model.cpp
-        src/core/platform/theme_manager.cpp
-        src/core/platform/browser_session_reader.cpp
-        src/core/platform/secret_store.cpp
-        src/core/platform/system_tray.cpp
-        src/core/platform/sound_engine.cpp
-        src/core/platform/render_profile.cpp
-        src/core/platform/dependency_report.cpp
-        src/core/platform/multimedia_support.cpp
-        src/core/platform/app_updater.cpp
-        src/core/platform/file_picker.cpp
-        src/core/platform/avatar_image_provider.cpp
-        src/core/platform/shape_utils.cpp
-        src/core/platform/app_icon.cpp
-        src/core/platform/shape_image_provider.cpp
-        src/core/platform/video_surface.cpp
-    )
+    # Derived from SEN_SOURCES so a new source cannot be silently absent
+    # from the tests; only main.cpp (the real main()) is excluded.
+    set(SEN_TEST_SOURCES ${SEN_SOURCES})
+    list(REMOVE_ITEM SEN_TEST_SOURCES src/main.cpp)
+    add_library(sen_test_core OBJECT ${SEN_TEST_SOURCES})
     target_compile_definitions(sen_test_core PUBLIC SEN_TESTING SEN_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
         SEN_APP_VERSION="${PROJECT_VERSION}"
         SEN_CALL_BUILD_PATH="$<TARGET_FILE:sen-call>")
@@ -595,8 +534,6 @@ if(BUILD_TESTING)
     add_executable(test_system
         tests/test_system.cpp
         $<TARGET_OBJECTS:sen_test_core>
-        src/core/platform/icon_image_provider.cpp
-        src/core/platform/qml_singletons.h
         ${SEN_QT_RCC_DIR}/qrc_sen_raw_qml_0.cpp
         ${SEN_QT_RCC_DIR}/qrc_qmake_Sen.cpp
         ${CMAKE_CURRENT_BINARY_DIR}/sen_qmltyperegistrations.cpp
