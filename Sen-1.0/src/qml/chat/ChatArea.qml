@@ -1014,6 +1014,9 @@ Rectangle {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
+                            ToolTip.visible: containsMouse
+                            ToolTip.delay: 350
+                            ToolTip.text: I18n.t("Đóng tìm kiếm", "Close search")
                             onClicked: root.closeSearch()
                         }
                     }
@@ -1291,6 +1294,7 @@ Rectangle {
                     }
                     PinMoreButton {
                         id: pinBarMore
+                        tip: I18n.t("Tùy chọn ghim", "Pinned options")
                         onClicked: root.openPinMenu(pinBar.topPin, 0, pinBarMore)
                     }
                 }
@@ -1671,6 +1675,9 @@ Rectangle {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
+                        ToolTip.visible: containsMouse
+                        ToolTip.delay: 350
+                        ToolTip.text: I18n.t("Hủy trả lời", "Cancel reply")
                         onClicked: ZaloClient.clearReplyTarget()
                     }
                 }
@@ -1768,6 +1775,9 @@ Rectangle {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
+                                ToolTip.visible: containsMouse
+                                ToolTip.delay: 350
+                                ToolTip.text: I18n.t("Xóa tệp đính kèm", "Remove attachment")
                                 onClicked: root.removeDraftAttachment(draftChip.index)
                             }
                         }
@@ -2867,6 +2877,9 @@ Rectangle {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
+                                ToolTip.visible: containsMouse
+                                ToolTip.delay: 350
+                                ToolTip.text: I18n.t("Đóng", "Close")
                                 onClicked: pinDetailPopup.close()
                             }
                         }
@@ -3138,7 +3151,16 @@ Rectangle {
                             radius: Theme.shapeLarge
                             color: reactionCloseMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
                             ZIcon { anchors.centerIn: parent; name: "close"; size: 14; color: Theme.surfaceVariantText }
-                            MouseArea { id: reactionCloseMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: reactionPopup.close() }
+                            MouseArea {
+                                id: reactionCloseMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                ToolTip.visible: containsMouse
+                                ToolTip.delay: 350
+                                ToolTip.text: I18n.t("Đóng", "Close")
+                                onClicked: reactionPopup.close()
+                            }
                         }
                     }
                     Flow {
@@ -3260,7 +3282,16 @@ Rectangle {
                             radius: Theme.shapeLarge
                             color: seenCloseMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
                             ZIcon { anchors.centerIn: parent; name: "close"; size: 14; color: Theme.surfaceVariantText }
-                            MouseArea { id: seenCloseMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: seenPopup.close() }
+                            MouseArea {
+                                id: seenCloseMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                ToolTip.visible: containsMouse
+                                ToolTip.delay: 350
+                                ToolTip.text: I18n.t("Đóng", "Close")
+                                onClicked: seenPopup.close()
+                            }
                         }
                     }
                     ListView {
@@ -3316,6 +3347,7 @@ Rectangle {
 
     component PinMoreButton: Rectangle {
         id: pinMoreBtn
+        property string tip: ""
         signal clicked()
         implicitWidth: 28
         implicitHeight: 28
@@ -3329,6 +3361,9 @@ Rectangle {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
+            ToolTip.visible: containsMouse && pinMoreBtn.tip.length > 0
+            ToolTip.delay: 350
+            ToolTip.text: pinMoreBtn.tip
             onClicked: pinMoreBtn.clicked()
         }
     }
@@ -3469,6 +3504,7 @@ Rectangle {
             PinMoreButton {
                 id: topicRowMore
                 visible: topicRow.showMore
+                tip: I18n.t("Tùy chọn", "Options")
                 onClicked: topicRow.moreClicked(topicRowMore)
             }
         }
@@ -3747,6 +3783,9 @@ Rectangle {
                                         anchors.fill: parent
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
+                                        ToolTip.visible: containsMouse
+                                        ToolTip.delay: 350
+                                        ToolTip.text: I18n.t("Sửa", "Edit")
                                         onClicked: {
                                             quickMsgPopup.editId = qmRow.modelData.id;
                                             quickMsgPopup.editKeyword = qmRow.modelData.keyword;
@@ -3766,6 +3805,9 @@ Rectangle {
                                         anchors.fill: parent
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
+                                        ToolTip.visible: containsMouse
+                                        ToolTip.delay: 350
+                                        ToolTip.text: I18n.t("Xóa", "Delete")
                                         onClicked: ZaloClient.deleteQuickMessage(qmRow.modelData.id)
                                     }
                                 }
@@ -3947,6 +3989,9 @@ Rectangle {
                                 hoverEnabled: true
                                 enabled: reactPrev.usable
                                 cursorShape: Qt.PointingHandCursor
+                                ToolTip.visible: containsMouse && reactPrev.usable
+                                ToolTip.delay: 350
+                                ToolTip.text: I18n.t("Cảm xúc trước", "Previous reactions")
                                 onClicked: reactList.scrollBy(-3)
                             }
                         }
@@ -4000,6 +4045,9 @@ Rectangle {
                                 hoverEnabled: true
                                 enabled: reactNext.usable
                                 cursorShape: Qt.PointingHandCursor
+                                ToolTip.visible: containsMouse && reactNext.usable
+                                ToolTip.delay: 350
+                                ToolTip.text: I18n.t("Cảm xúc tiếp theo", "More reactions")
                                 onClicked: reactList.scrollBy(3)
                             }
                         }

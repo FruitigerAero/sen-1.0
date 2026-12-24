@@ -160,6 +160,9 @@ Item {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     hoverEnabled: true
+                    ToolTip.visible: containsMouse
+                    ToolTip.delay: 350
+                    ToolTip.text: I18n.t("Đóng", "Close")
                     onClicked: ZaloClient.closeUserProfile()
                 }
             }
@@ -461,6 +464,9 @@ Item {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
+                                    ToolTip.visible: containsMouse
+                                    ToolTip.delay: 350
+                                    ToolTip.text: I18n.t("Lưu trạng thái", "Save status")
                                     onClicked: statusCard.save()
                                 }
                             }
@@ -477,6 +483,9 @@ Item {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
+                                    ToolTip.visible: containsMouse
+                                    ToolTip.delay: 350
+                                    ToolTip.text: I18n.t("Hủy", "Cancel")
                                     onClicked: statusCard.editingStatus = false
                                 }
                             }
@@ -804,8 +813,13 @@ Item {
                                     color: "#99000000"
                                     ZIcon { anchors.centerIn: parent; name: "close"; size: 10; color: "#FFFFFF" }
                                     MouseArea {
+                                        id: avatarDeleteMouse
                                         anchors.fill: parent
+                                        hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
+                                        ToolTip.visible: containsMouse
+                                        ToolTip.delay: 350
+                                        ToolTip.text: I18n.t("Xóa ảnh đại diện", "Delete avatar")
                                         onClicked: ZaloClient.deleteMyAvatar(avatarCell.photoIdStr)
                                     }
                                 }

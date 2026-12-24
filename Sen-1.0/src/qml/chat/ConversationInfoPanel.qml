@@ -321,6 +321,9 @@ Rectangle {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
+                        ToolTip.visible: containsMouse
+                        ToolTip.delay: 350
+                        ToolTip.text: I18n.t("Đóng", "Close")
                         onClicked: ZaloClient.toggleConversationInfo()
                     }
                 }
@@ -520,8 +523,13 @@ Rectangle {
                             color: Theme.zaloBlue
                             ZIcon { anchors.centerIn: parent; name: "check"; size: 14; color: "#FFFFFF" }
                             MouseArea {
+                                id: nameEditSaveMouse
                                 anchors.fill: parent
+                                hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
+                                ToolTip.visible: containsMouse
+                                ToolTip.delay: 350
+                                ToolTip.text: I18n.t("Lưu", "Save")
                                 onClicked: nameEditRow.commitRename()
                             }
                         }
@@ -925,6 +933,9 @@ Rectangle {
                                         anchors.fill: parent
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
+                                        ToolTip.visible: containsMouse
+                                        ToolTip.delay: 350
+                                        ToolTip.text: I18n.t("Xóa nhắc hẹn", "Delete reminder")
                                         onClicked: ZaloClient.removeReminder(remRow.remId)
                                     }
                                 }
@@ -1071,6 +1082,9 @@ Rectangle {
                                         anchors.fill: parent
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
+                                        ToolTip.visible: containsMouse
+                                        ToolTip.delay: 350
+                                        ToolTip.text: I18n.t("Tùy chọn thành viên", "Member options")
                                         onClicked: {
                                             memberMenu.targetMemberId = memberRow.memberId
                                             memberMenu.targetMemberName = memberRow.memberName

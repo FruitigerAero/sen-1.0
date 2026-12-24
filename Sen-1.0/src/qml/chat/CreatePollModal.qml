@@ -185,6 +185,9 @@ Item {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
+                        ToolTip.visible: containsMouse
+                        ToolTip.delay: 350
+                        ToolTip.text: I18n.t("Đóng", "Close")
                         onClicked: root.closeModal()
                     }
                 }
@@ -284,6 +287,9 @@ Item {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
+                                    ToolTip.visible: containsMouse
+                                    ToolTip.delay: 350
+                                    ToolTip.text: I18n.t("Xóa lựa chọn", "Remove option")
                                     onClicked: {
                                         const opts = root.pollOptions.slice();
                                         opts.splice(pollOptionRow.index, 1);

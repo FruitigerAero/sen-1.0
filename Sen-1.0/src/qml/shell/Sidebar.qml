@@ -912,8 +912,15 @@ Rectangle {
                     Item { Layout.fillWidth: true }
                 }
                 MouseArea {
+                    id: pinnedHeaderMouse
                     anchors.fill: parent
+                    hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
+                    ToolTip.visible: containsMouse
+                    ToolTip.delay: 350
+                    ToolTip.text: ZaloClient.pinnedSectionCollapsed
+                                  ? I18n.t("Mở rộng mục đã ghim", "Expand pinned chats")
+                                  : I18n.t("Thu gọn mục đã ghim", "Collapse pinned chats")
                     onClicked: ZaloClient.pinnedSectionCollapsed = !ZaloClient.pinnedSectionCollapsed
                 }
             }

@@ -424,6 +424,9 @@ Rectangle {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
+                                ToolTip.visible: containsMouse
+                                ToolTip.delay: 350
+                                ToolTip.text: itemCard.itemType === "link" ? I18n.t("Mở liên kết", "Open link") : I18n.t("Mở tệp", "Open file")
                                 onClicked: {
                                     if (itemCard.itemType === "link") {
                                         ZaloClient.openLink(itemCard.url, itemCard.title);

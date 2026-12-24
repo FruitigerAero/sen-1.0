@@ -507,6 +507,9 @@ Rectangle {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
+                    ToolTip.visible: containsMouse
+                    ToolTip.delay: 350
+                    ToolTip.text: navBtn.step < 0 ? I18n.t("Ảnh trước", "Previous") : I18n.t("Ảnh tiếp theo", "Next")
                     onClicked: root.go(navBtn.step)
                 }
             }
@@ -547,6 +550,9 @@ Rectangle {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
+                    ToolTip.visible: containsMouse
+                    ToolTip.delay: 350
+                    ToolTip.text: root.videoPlaying ? I18n.t("Tạm dừng", "Pause") : I18n.t("Phát", "Play")
                     onClicked: root.toggleVideoPlayback()
                 }
             }
@@ -667,6 +673,9 @@ Rectangle {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
+                    ToolTip.visible: containsMouse
+                    ToolTip.delay: 350
+                    ToolTip.text: root.videoMuted ? I18n.t("Bật tiếng", "Unmute") : I18n.t("Tắt tiếng", "Mute")
                     onClicked: if (videoPlayer) videoPlayer.audioOutput.muted = !videoPlayer.audioOutput.muted
                 }
             }

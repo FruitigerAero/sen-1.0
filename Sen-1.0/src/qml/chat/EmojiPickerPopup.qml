@@ -556,7 +556,11 @@ Rectangle {
                                 }
                                 MouseArea {
                                     anchors.fill: parent
+                                    hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
+                                    ToolTip.visible: containsMouse
+                                    ToolTip.delay: 350
+                                    ToolTip.text: I18n.t("Xóa emoji", "Remove emoji")
                                     onClicked: ZaloClient.customEmojis.remove(customCell.id)
                                 }
                             }
