@@ -146,6 +146,7 @@ Item {
     readonly property bool hasCard: isFile || isLink || isVoice || isCall || isContactCard || isLocation
                                     || isBankCard
     readonly property bool bubbleless: (isPhoto && text.length === 0 && quoteText.length === 0) || isSticker
+    readonly property bool bareText: !hasCard && !isPhoto
     readonly property real maxBubble: Math.min(msgRow.listWidth * 0.7, 560)
     readonly property bool isSearchHit: msgRow.searchFocusId.length > 0 && msgId === msgRow.searchFocusId
     readonly property var menuInfo: ({ id: msgRow.msgId, text: msgRow.text, isMine: msgRow.isMine,
@@ -365,10 +366,7 @@ Item {
             Layout.fillWidth: true
             spacing: 8
 
-            Item { visible: msgRow.mine; Layout.fillWidth: true }
-
             Item {
-                visible: !msgRow.mine
                 Layout.leftMargin: 16
                 Layout.alignment: Qt.AlignTop
                 implicitWidth: 32
@@ -382,9 +380,11 @@ Item {
                             size: 32
                             avatarUrl: (msgRow.senderAvatar && msgRow.senderAvatar.length > 0)
                                        ? msgRow.senderAvatar
-                                       : (ZaloClient.currentConversationIsGroup ? "" : ZaloClient.currentConversationAvatar)
+                                       : (msgRow.mine ? ZaloClient.currentUserAvatar
+                                                      : (ZaloClient.currentConversationIsGroup ? "" : ZaloClient.currentConversationAvatar))
                             name: (msgRow.senderName && msgRow.senderName.length > 0) ? msgRow.senderName
-                                  : (ZaloClient.currentConversationIsGroup ? "" : ZaloClient.currentConversationName)
+                                  : (msgRow.mine ? ZaloClient.currentUserName
+                                                 : (ZaloClient.currentConversationIsGroup ? "" : ZaloClient.currentConversationName))
                             isOnline: ZaloClient.presenceRevision >= 0 && ZaloClient.isUserOnline(msgRow.senderId)
                             isInactive: ZaloClient.presenceRevision >= 0 && ZaloClient.isUserInactive(msgRow.senderId)
                             presencePlatform: ZaloClient.presenceRevision >= 0 ? ZaloClient.onlinePlatform(msgRow.senderId) : ""
@@ -403,7 +403,6 @@ Item {
             ColumnLayout {
                 id: contentCol
                 Layout.maximumWidth: msgRow.maxBubble
-                Layout.rightMargin: msgRow.mine ? 24 : 0
                 // Anti-peeking blurs and dims the bubble; it is only readable
                 // while the cursor is directly over the message/attachment.
                 // Shader blur needs a hardware renderer; near-invisible on software.
@@ -422,21 +421,23 @@ Item {
 
                 RowLayout {
                     id: senderNameText
-                    visible: !msgRow.mine && msgRow.firstInGroup
-                             && (msgRow.senderName.length > 0 || (msgRow.senderId.length > 0 && msgRow.senderId !== "system")
+                    visible: msgRow.firstInGroup
+                             && (msgRow.mine || msgRow.senderName.length > 0 || (msgRow.senderId.length > 0 && msgRow.senderId !== "system")
                                  || !ZaloClient.currentConversationIsGroup)
                     Layout.bottomMargin: 4
                     spacing: 6
 
                     Text {
-                        text: msgRow.senderName.length > 0 ? msgRow.senderName
+                        text: msgRow.mine ? I18n.t("Bạn", "You")
+                              : (msgRow.senderName.length > 0 ? msgRow.senderName
                               : (ZaloClient.currentConversationIsGroup ? I18n.t("Người dùng Zalo", "Zalo user")
-                                                                       : ZaloClient.currentConversationName)
+                                                                       : ZaloClient.currentConversationName))
                         textFormat: Text.PlainText
                         font.family: Theme.fontFamily
                         font.pixelSize: 13
                         font.weight: Font.Medium
-                        color: senderNameMouse.containsMouse ? Theme.linkColor : Theme.surfaceText
+                        color: msgRow.mine ? Theme.bloom
+                             : (senderNameMouse.containsMouse ? Theme.linkColor : Theme.surfaceText)
                         elide: Text.ElideRight
 
                         MouseArea {
@@ -455,6 +456,15 @@ Item {
                         font.family: Theme.fontFamily
                         font.pixelSize: 11
                         color: Theme.surfaceVariantText
+                        MouseArea {
+                            id: timeHoverArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.ArrowCursor
+                        }
+                        ToolTip.visible: timeHoverArea.containsMouse
+                        ToolTip.delay: 300
+                        ToolTip.text: msgRow.fullTimestamp(msgRow.ts, Qt.formatTime(new Date(msgRow.ts), "HH:mm"))
                     }
                 }
 
@@ -462,7 +472,7 @@ Item {
                     id: mediaLoader
                     active: msgRow.isPhoto && msgRow.mediaUrl.length > 0 && !msgRow.runHead
                     visible: active
-                    Layout.alignment: msgRow.mine ? Qt.AlignRight : Qt.AlignLeft
+                    Layout.alignment: Qt.AlignLeft
                     sourceComponent: Item {
                         id: mediaBox
                         readonly property real srcW: mediaImg.implicitImageWidth > 0 ? mediaImg.implicitImageWidth : 240
@@ -546,7 +556,7 @@ Item {
                     id: stickerLoader
                     active: msgRow.isSticker && !msgRow.runHead
                     visible: active
-                    Layout.alignment: msgRow.mine ? Qt.AlignRight : Qt.AlignLeft
+                    Layout.alignment: Qt.AlignLeft
                     sourceComponent: Item {
                         id: stickerBox
                         implicitWidth: 130
@@ -598,7 +608,7 @@ Item {
                     id: runLoader
                     active: msgRow.runHead
                     visible: active
-                    Layout.alignment: msgRow.mine ? Qt.AlignRight : Qt.AlignLeft
+                    Layout.alignment: Qt.AlignLeft
                     sourceComponent: Item {
                         implicitWidth: Math.min(runFlow.maxW, runFlow.naturalW)
                         implicitHeight: runFlow.implicitHeight
@@ -606,7 +616,7 @@ Item {
                         id: runFlow
                         width: parent.width
                         spacing: 4
-                        layoutDirection: msgRow.mine ? Qt.RightToLeft : Qt.LeftToRight
+                        layoutDirection: Qt.LeftToRight
                         readonly property real maxW: Math.max(150, Math.min(msgRow.maxBubble, msgRow.listWidth - 140))
                         readonly property real naturalW: {
                             let w = 0;
@@ -705,17 +715,18 @@ Item {
                     visible: !msgRow.bubbleless
                     readonly property real innerMax: msgRow.maxBubble - 24
                     implicitWidth: msgRow.isPhoto ? mediaLoader.implicitWidth
-                                                  : Math.min(bubbleInner.implicitWidth + 24, msgRow.maxBubble)
-                    implicitHeight: bubbleInner.implicitHeight + (msgRow.isPhoto ? 17 : 16)
+                                                  : Math.min(bubbleInner.implicitWidth + (msgRow.bareText ? 0 : 24), msgRow.maxBubble)
+                    implicitHeight: bubbleInner.implicitHeight + (msgRow.bareText ? 0 : (msgRow.isPhoto ? 17 : 16))
                     Layout.preferredWidth: implicitWidth
                     Layout.preferredHeight: implicitHeight
-                    Layout.alignment: msgRow.mine ? Qt.AlignRight : Qt.AlignLeft
+                    Layout.alignment: Qt.AlignLeft
                     radius: 16
                     topLeftRadius: 16
                     topRightRadius: 16
                     bottomLeftRadius: msgRow.mine ? 16 : 6
                     bottomRightRadius: msgRow.mine ? 6 : 16
-                    color: msgRow.mine ? Theme.primaryContainer : Theme.surfaceHigh
+                    color: msgRow.bareText ? "transparent"
+                         : (msgRow.mine ? Theme.primaryContainer : Theme.surfaceHigh)
                     border.color: msgRow.isSearchHit ? Theme.primary : "transparent"
                     border.width: msgRow.isSearchHit ? 2 : 0
                     Rectangle {
@@ -735,9 +746,9 @@ Item {
 
                     ColumnLayout {
                         id: bubbleInner
-                        x: 12
-                        y: msgRow.isPhoto ? 7 : 8
-                        width: bubbleRect.width - 24
+                        x: msgRow.bareText ? 0 : 12
+                        y: msgRow.bareText ? 0 : (msgRow.isPhoto ? 7 : 8)
+                        width: bubbleRect.width - (msgRow.bareText ? 0 : 24)
                         spacing: 4
 
                         Loader {
@@ -1524,7 +1535,7 @@ Item {
                             text: "<style>a{color:" + Theme.linkColor + ";text-decoration:none}</style>" + msgRow.richText
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.typeBodyLarge
-                            color: msgRow.mine ? Theme.primaryContainerText : Theme.surfaceText
+                            color: Theme.surfaceText
                             selectionColor: Theme.primary
                             selectedTextColor: Theme.primaryText
                             onLinkActivated: function(link) {
@@ -1630,31 +1641,12 @@ Item {
                 }
 
                 Loader {
-                    active: msgRow.lastInGroup || msgRow.showStatus
+                    active: msgRow.showStatus
                     visible: active
-                    Layout.alignment: msgRow.mine ? Qt.AlignRight : Qt.AlignLeft
+                    Layout.alignment: Qt.AlignLeft
                     Layout.topMargin: 4
                     sourceComponent: RowLayout {
                         spacing: 8
-                        Text {
-                            id: messageTimeLabel
-                            visible: msgRow.lastInGroup
-                            text: msgRow.time
-                            font.family: Theme.fontFamily
-                            font.pixelSize: 12
-                            color: Theme.surfaceVariantText
-
-                            MouseArea {
-                                id: timeHoverArea
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.ArrowCursor
-                            }
-
-                            ToolTip.visible: timeHoverArea.containsMouse && messageTimeLabel.text.length > 0
-                            ToolTip.delay: 300
-                            ToolTip.text: msgRow.fullTimestamp(msgRow.ts, msgRow.time)
-                        }
                         Row {
                             id: groupSeenRow
                             readonly property var rawUids: msgRow.seenUids ? msgRow.seenUids : []
@@ -1757,8 +1749,7 @@ Item {
         active: rowHover.hovered && !msgRow.isRecalled && !msgRow.isSystem && !msgRow.isEcard && !msgRow.isPoll && !msgRow.msgId.startsWith("local-")
         y: bubbleRow.y + (senderNameText.visible ? (senderNameText.height + 4) : 0) + 2
         x: Math.max(8, Math.min(msgRow.width - width - 8,
-                                msgRow.mine ? contentCol.x + Math.min(reactionRow.contentLeft, contentCol.width) - width - 8
-                                            : contentCol.x + Math.max(reactionRow.contentEdge, 0) + 8))
+                                contentCol.x + Math.max(reactionRow.contentEdge, 0) + 8))
         sourceComponent: Rectangle {
             width: actionRow.implicitWidth + 8
             height: 28
