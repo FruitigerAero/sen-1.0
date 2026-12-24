@@ -102,8 +102,6 @@ Rectangle {
         property bool active: false
         signal clicked()
 
-        readonly property bool lightDot: (0.299 * folder.dot.r + 0.587 * folder.dot.g + 0.114 * folder.dot.b) > 0.62
-
         function initials(text: string): string {
             var t = (text || "").trim();
             if (typeof t.normalize === "function") t = t.normalize("NFC");
@@ -127,12 +125,8 @@ Rectangle {
             width: root.compact ? 40 : 44
             height: width
             radius: width / 2
-            color: ThemeManager.isDarkMode
-                   ? (folder.active ? Qt.rgba(folder.dot.r, folder.dot.g, folder.dot.b, 0.42)
-                      : (folderMouse.containsMouse ? Qt.rgba(folder.dot.r, folder.dot.g, folder.dot.b, 0.28)
-                                                   : "transparent"))
-                   : (folderMouse.containsMouse ? Qt.lighter(folder.dot, 1.12) : folder.dot)
-            border.color: folder.active ? Theme.surfaceText : Theme.outlineVariant
+            color: folderMouse.containsMouse ? Theme.surfaceHighest : Theme.raised
+            border.color: folder.active ? Theme.bloom : Theme.outlineVariant
             border.width: folder.active ? 2 : 1
             Behavior on color { ColorAnimation { duration: 140 } }
 
@@ -143,10 +137,23 @@ Rectangle {
                 elide: Text.ElideRight
                 text: folder.initials(folder.labelName)
                 textFormat: Text.PlainText
-                color: ThemeManager.isDarkMode ? folder.dot : (folder.lightDot ? "#1F2937" : "#FFFFFF")
+                color: Theme.surfaceText
                 font.family: Theme.fontFamily
                 font.pixelSize: Math.max(11, Math.floor(folderDisc.width * 0.34))
                 font.weight: Font.Medium
+            }
+
+            Rectangle {
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: -2
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.horizontalCenterOffset: 10
+                width: 10
+                height: 10
+                radius: 5
+                color: Qt.rgba(folder.dot.r, folder.dot.g, folder.dot.b, 0.8)
+                border.color: Theme.surface
+                border.width: 2
             }
         }
 
