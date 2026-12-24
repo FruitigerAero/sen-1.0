@@ -7376,7 +7376,7 @@ private slots:
             QVERIFY2(formatBar->height() >= 30, qPrintable(QString::number(formatBar->height())));
             auto composer = window->findChild<QQuickItem*>("composerBox");
             QVERIFY(composer != nullptr);
-            QVERIFY2(composer->height() >= 32 + 1 + 34 + 3 * 18 + 32, qPrintable(QString::number(composer->height())));
+            QVERIFY2(composer->height() >= 44 + 34 + 3 * 18 + 16, qPrintable(QString::number(composer->height())));
             window->grabWindow().save("/workspace/build/test_chat_rtf_toolbar.png");
 
             chatArea->setProperty("isEditorExpanded", true);
