@@ -1070,6 +1070,10 @@ void ZaloClient::openSearchResult(const QString& id, const QString& name, const 
 
 void ZaloClient::openMessageFromSearch(const QString& convId, const QString& msgId) {
     if (convId.isEmpty()) return;
+    if (needsHiddenPin(convId)) {
+        requestHiddenFlow(QStringLiteral("open"), convId, false);
+        return;
+    }
     if (convId != m_currentConvId) {
         const Models::ConversationItem conv = m_conversationModel->conversation(convId);
         selectConversation(convId, conv.name, conv.avatarUrl);
@@ -1336,6 +1340,14 @@ void ZaloClient::loadHiddenConversations() {
 void ZaloClient::applyHiddenSet(const QSet<QString>& ids) {
     m_hiddenThreads = ids;
     m_conversationModel->setHiddenThreads(m_hiddenThreads);
+    const int before = m_replyLater.size();
+    m_replyLater.erase(std::remove_if(m_replyLater.begin(), m_replyLater.end(), [this](const QVariant& v) {
+        return m_hiddenThreads.contains(v.toMap().value(QStringLiteral("convId")).toString());
+    }), m_replyLater.end());
+    if (m_replyLater.size() != before) {
+        persistReplyLater();
+        emit replyLaterChanged();
+    }
     emit conversationFlagsChanged();
 }
 

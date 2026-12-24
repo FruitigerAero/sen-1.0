@@ -1243,6 +1243,116 @@ private slots:
         QSettings().remove(QStringLiteral("replyLater/") + owner);
     }
 
+    void testHiddenChatsNeverLeakThroughReplyLaterOrOpenPaths() {
+        const QString owner = QStringLiteral("u-hidden-reply-owner");
+        const QString hidden = QStringLiteral("u-hidden-reply-secret");
+        const QString visible = QStringLiteral("u-hidden-reply-visible");
+        const QString secretText = QStringLiteral("fixture hidden reply later secret");
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        QSettings().remove(QStringLiteral("replyLater/") + owner);
+        QSettings().remove(QStringLiteral("replyLater/anon"));
+        {
+            ZaloClient client;
+            client.setLoggedInForTesting(true);
+            client.setMyUidForTesting(owner);
+            emit client.userProfileChanged();
+            client.setUserForTesting(hidden, QStringLiteral("Fixture Hidden Chat"), QString());
+            client.setUserForTesting(visible, QStringLiteral("Fixture Visible Chat"), QString());
+            auto* session = client.apiClient()->session();
+            emit session->messagesReceived(QJsonArray{QJsonObject{
+                {"msgId", "99101"}, {"cliMsgId", "99101"}, {"uidFrom", hidden}, {"idTo", owner},
+                {"msgType", "webchat"}, {"content", secretText}, {"ts", QString::number(now)}}}, false, true);
+            emit session->messagesReceived(QJsonArray{QJsonObject{
+                {"msgId", "99102"}, {"cliMsgId", "99102"}, {"uidFrom", visible}, {"idTo", owner},
+                {"msgType", "webchat"}, {"content", QStringLiteral("fixture visible msg")},
+                {"ts", QString::number(now + 1)}}}, false, true);
+            client.selectConversation(hidden, QStringLiteral("Fixture Hidden Chat"), QString());
+            QVERIFY2(client.saveReplyLater(QStringLiteral("99101")), "saving before hide should work");
+            QVERIFY(client.isReplyLater(QStringLiteral("99101")));
+
+            client.handleSyncControlForTesting("hidden_chat", "add_remove", QJsonObject{
+                {"add_items", QJsonArray{QJsonObject{{"thread_id", hidden}, {"is_group", 0}}}},
+                {"del_items", QJsonArray{}}});
+            QVERIFY(client.isConversationHidden(hidden));
+            QVERIFY2(!client.isReplyLater(QStringLiteral("99101")), "hiding a chat must drop its Reply Later entries");
+            QCOMPARE(client.replyLater().size(), 0);
+            const QString stored = QSettings().value(QStringLiteral("replyLater/") + owner).toString();
+            QVERIFY2(!stored.contains(QStringLiteral("99101")), "hidden entry must be removed from persisted Reply Later");
+            QVERIFY2(!stored.contains(secretText), "hidden message text must not remain in settings");
+            QVERIFY2(!client.saveReplyLater(QStringLiteral("99101")), "hidden chats must not be saved to Reply Later");
+
+            client.selectConversation(visible, QStringLiteral("Fixture Visible Chat"), QString());
+            QCOMPARE(client.currentConversationId(), visible);
+
+            auto* notifications = client.notificationsForTesting();
+            QSignalSpy flow(&client, &ZaloClient::hiddenFlowRequested);
+            int expectedFlow = 0;
+            auto expectPin = [&](const char* label) {
+                QCOMPARE(flow.count(), ++expectedFlow);
+                const QList<QVariant> args = flow.last();
+                QCOMPARE(args.at(0).toString(), QStringLiteral("open"));
+                QCOMPARE(args.at(1).toString(), hidden);
+                QCOMPARE(client.currentConversationId(), visible);
+                QVERIFY2(true, label);
+            };
+
+            client.openMessageFromSearch(hidden, QStringLiteral("99101"));
+            expectPin("Reply Later click");
+            QVERIFY2(!client.isConversationHidden(visible) && client.currentConversationId() == visible,
+                     "openMessageFromSearch must not bypass the hidden PIN gate");
+
+            client.selectConversation(hidden, QStringLiteral("Fixture Hidden Chat"), QString());
+            expectPin("direct select");
+
+            client.openSearchResult(hidden, QStringLiteral("Fixture Hidden Chat"), QString(), false);
+            expectPin("search result");
+
+            client.openConversationWithContact(hidden, QStringLiteral("Fixture Hidden Chat"), QString());
+            expectPin("contact open");
+
+            notifications->registerForTesting(QStringLiteral("thread:") + hidden, 201);
+            notifications->invokeForTesting(201, QStringLiteral("default"));
+            expectPin("notification open");
+
+            notifications->registerForTesting(QStringLiteral("reaction:") + hidden + QStringLiteral(":99101"), 202);
+            notifications->invokeForTesting(202, QStringLiteral("default"));
+            expectPin("reaction notification open");
+
+            auto* convs = client.conversationModel();
+            convs->setUnreadCount(hidden, 2);
+            notifications->registerForTesting(QStringLiteral("thread:") + hidden, 203);
+            notifications->invokeForTesting(203, QStringLiteral("mark-read"));
+            QVERIFY2(convs->conversation(hidden).unreadCount > 0,
+                     "notification mark-read must not clear unread on a hidden chat");
+
+            const int hiddenRows = client.messageModel()->threadSize(hidden);
+            notifications->setCapabilitiesForTesting({QStringLiteral("actions"), QStringLiteral("inline-reply")});
+            notifications->registerForTesting(QStringLiteral("thread:") + hidden, 204);
+            notifications->replyForTesting(204, QStringLiteral("hidden inline reply"));
+            QCOMPARE(client.messageModel()->threadSize(hidden), hiddenRows);
+
+            client.openHiddenConversation(hidden);
+            QCOMPARE(client.currentConversationId(), hidden);
+        }
+        {
+            QSettings settings;
+            settings.setValue(QStringLiteral("replyLater/") + owner, QString::fromUtf8(
+                QJsonDocument(QJsonArray{QJsonObject{
+                    {"msgId", "99103"}, {"convId", hidden}, {"convName", "Fixture Hidden Chat"},
+                    {"text", secretText}, {"ts", now}}}).toJson(QJsonDocument::Compact)));
+            settings.sync();
+            ZaloClient filtered;
+            filtered.setLoggedInForTesting(true);
+            filtered.setMyUidForTesting(owner);
+            filtered.setHiddenThreadsForTesting({hidden});
+            emit filtered.userProfileChanged();
+            QVERIFY2(filtered.replyLater().isEmpty(), "loading Reply Later must filter hidden conversations");
+            QVERIFY(!filtered.isReplyLater(QStringLiteral("99103")));
+        }
+        QSettings().remove(QStringLiteral("replyLater/") + owner);
+        QSettings().remove(QStringLiteral("replyLater/anon"));
+    }
+
     void testNoMultimediaBackendDegradesHonestly() {
         qputenv("SEN_NO_MULTIMEDIA", "1");
         QVERIFY(!Sen::Core::Platform::MultimediaSupport::available());

@@ -435,6 +435,7 @@ ZaloClient::ZaloClient(QObject* parent)
     connect(m_notifications, &Platform::DesktopNotifications::replied, this, [this](const QString& key, const QString& text) {
         if (!key.startsWith(QLatin1String("thread:")) || m_appLock->locked()) return;
         const QString convId = key.mid(7);
+        if (needsHiddenPin(convId)) return;
         const QString clean = text.trimmed();
         if (clean.isEmpty()) return;
         sendTextTo(convId, isGroupThread(convId), clean, {}, {}, {});

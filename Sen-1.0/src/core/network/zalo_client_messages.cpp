@@ -793,6 +793,10 @@ void ZaloClient::openWelcomeScreen() {
 }
 
 void ZaloClient::selectConversation(const QString& id, const QString& name, const QString& avatar) {
+    if (needsHiddenPin(id)) {
+        requestHiddenFlow(QStringLiteral("open"), id, false);
+        return;
+    }
     m_currentConvId = id;
     if (!id.isEmpty() && id != myCloudId()) m_lastChatId = id;
     const Models::ConversationItem existing = m_conversationModel->conversation(id);
@@ -1297,6 +1301,7 @@ void ZaloClient::loadReplyLater() {
     for (const QJsonValue& v : arr) {
         const QJsonObject o = v.toObject();
         if (o.value(QStringLiteral("msgId")).toString().isEmpty()) continue;
+        if (m_hiddenThreads.contains(o.value(QStringLiteral("convId")).toString())) continue;
         m_replyLater.append(QVariantMap{{"msgId", o.value(QStringLiteral("msgId")).toString()},
                                         {"convId", o.value(QStringLiteral("convId")).toString()},
                                         {"convName", o.value(QStringLiteral("convName")).toString()},
@@ -1340,7 +1345,7 @@ bool ZaloClient::saveReplyLater(const QString& msgId) {
     QString convId;
     if (m_offlineStore) m_offlineStore->messageTs(msgId, &convId);
     if (convId.isEmpty()) convId = m_currentConvId;
-    if (convId.isEmpty()) return false;
+    if (convId.isEmpty() || m_hiddenThreads.contains(convId)) return false;
     const Models::ConversationItem conv = m_conversationModel->conversation(convId);
     QString text = msg.value(QStringLiteral("text")).toString();
     if (text.isEmpty()) {
@@ -2619,6 +2624,7 @@ void ZaloClient::onNotificationAction(const QString& key, const QString& action,
     if (!key.startsWith(QLatin1String("thread:"))) return;
     const QString convId = key.mid(7);
     if (action == QLatin1String("mark-read")) {
+        if (needsHiddenPin(convId)) return;
         markThreadRead(convId);
         m_notifications->close(key);
         return;
