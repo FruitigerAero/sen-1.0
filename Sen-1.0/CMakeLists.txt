@@ -235,6 +235,7 @@ qt_add_qml_module(sen
         src/qml/chat/EmojiPickerPopup.qml
         src/qml/views/ContactsView.qml
         src/qml/widgets/ZIcon.qml
+        src/qml/widgets/LotusBloom.qml
         src/qml/widgets/ZAvatar.qml
         src/qml/call/CallOverlay.qml
         src/qml/widgets/ZMaskEffect.qml

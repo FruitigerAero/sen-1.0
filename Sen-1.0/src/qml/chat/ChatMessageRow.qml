@@ -1729,6 +1729,12 @@ Item {
                             ToolTip.delay: 200
                             ToolTip.text: msgRow.seenTooltipText(groupSeenRow.uids)
                         }
+                        LotusBloom {
+                            visible: msgRow.showStatus && msgRow.status === "sending"
+                            width: 14
+                            height: 14
+                            running: visible
+                        }
                         Text {
                             visible: msgRow.showStatus && (!ZaloClient.currentConversationIsGroup || !msgRow.seenUids || msgRow.seenUids.length === 0)
                             text: msgRow.statusLabel(msgRow.status)

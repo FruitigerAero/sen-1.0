@@ -1491,7 +1491,7 @@ Rectangle {
                 header: Item {
                     width: messageList.width
                     height: ZaloClient.isLoadingHistory ? 36 : 0
-                    BusyIndicator {
+                    LotusBloom {
                         anchors.centerIn: parent
                         width: 24
                         height: 24

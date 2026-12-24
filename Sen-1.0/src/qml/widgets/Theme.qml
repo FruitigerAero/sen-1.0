@@ -14,6 +14,7 @@ QtObject {
     readonly property bool dark: ThemeManager.isDarkMode
     readonly property bool materialIcons: ThemeManager.materialIcons
     readonly property bool materialShapes: ThemeManager.materialShapes
+    readonly property bool reduceMotion: ThemeManager.reduceMotion
 
     readonly property color primary: ThemeManager.m3Primary
     readonly property color primaryText: ThemeManager.m3OnPrimary

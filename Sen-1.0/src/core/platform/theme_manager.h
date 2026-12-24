@@ -27,6 +27,7 @@ class ThemeManager : public QObject {
     Q_PROPERTY(int themeMode READ themeMode WRITE setThemeMode NOTIFY themeModeChanged FINAL)
     Q_PROPERTY(bool materialIcons READ materialIcons WRITE setMaterialIcons NOTIFY materialStyleChanged FINAL)
     Q_PROPERTY(bool materialShapes READ materialShapes WRITE setMaterialShapes NOTIFY materialStyleChanged FINAL)
+    Q_PROPERTY(bool reduceMotion READ reduceMotion WRITE setReduceMotion NOTIFY reduceMotionChanged FINAL)
     Q_PROPERTY(QString systemFontFamily READ systemFontFamily WRITE setSystemFontFamily NOTIFY systemFontFamilyChanged FINAL)
     Q_PROPERTY(QString uiFontFamily READ uiFontFamily NOTIFY uiFontFamilyChanged FINAL)
     Q_PROPERTY(QColor systemAccentColor READ systemAccentColor NOTIFY systemAccentColorChanged FINAL)
@@ -134,6 +135,8 @@ public:
     Q_INVOKABLE void setMaterialIcons(bool on);
     bool materialShapes() const { return m_materialShapes; }
     Q_INVOKABLE void setMaterialShapes(bool on);
+    bool reduceMotion() const { return m_reduceMotion; }
+    Q_INVOKABLE void setReduceMotion(bool on);
 
     QString systemFontFamily() const { return m_systemFontFamily; }
     Q_INVOKABLE void setSystemFontFamily(const QString& family);
@@ -262,6 +265,7 @@ signals:
     void darkModeChanged(bool isDark);
     void themeModeChanged(int mode);
     void materialStyleChanged();
+    void reduceMotionChanged();
     void themeColorsChanged();
     void systemFontFamilyChanged(const QString& family);
     void uiFontFamilyChanged();
@@ -296,6 +300,7 @@ private:
     bool m_isDarkMode{false};
     bool m_materialIcons{true};
     bool m_materialShapes{true};
+    bool m_reduceMotion{false};
     bool m_systemIsDark{false};
     QColor m_systemAccentColor;
     QPalette m_systemPalette;

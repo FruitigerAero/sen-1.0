@@ -38,6 +38,8 @@ ThemeManager::ThemeManager(QObject* parent)
     m_themeMode = settings.value("appearance/themeMode", 2).toInt();
     m_materialIcons = settings.value("appearance/materialIcons", true).toBool();
     m_materialShapes = settings.value("appearance/materialShapes", true).toBool();
+    m_reduceMotion = settings.value("appearance/reduceMotion", false).toBool()
+                     || qEnvironmentVariable("SEN_REDUCE_MOTION") == QLatin1String("1");
     m_systemIsDark = settings.value("appearance/cachedSystemDark", false).toBool();
     m_systemPalette = QGuiApplication::palette();
     if (paletteIsDark(m_systemPalette)) {
@@ -110,6 +112,13 @@ void ThemeManager::setMaterialShapes(bool on) {
     m_materialShapes = on;
     QSettings().setValue("appearance/materialShapes", on);
     emit materialStyleChanged();
+}
+
+void ThemeManager::setReduceMotion(bool on) {
+    if (m_reduceMotion == on) return;
+    m_reduceMotion = on;
+    QSettings().setValue("appearance/reduceMotion", on);
+    emit reduceMotionChanged();
 }
 
 void ThemeManager::setSystemFontFamily(const QString& family) {
@@ -1285,6 +1294,8 @@ void ThemeManager::onPortalSettingChanged(const QString& ns, const QString& key,
             return;
         }
         detectSystemFont();
+    } else if (key == QLatin1String("reduced-motion")) {
+        if (raw.isValid()) setReduceMotion(raw.toUInt() != 0);
     } else if (ns == QLatin1String("org.freedesktop.appearance")) {
         detectGnomeOrPortalTheme();
         detectSystemAccentColor();
