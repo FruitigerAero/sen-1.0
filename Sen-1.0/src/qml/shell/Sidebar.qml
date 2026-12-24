@@ -18,6 +18,20 @@ Rectangle {
     clip: true
 
     property var menuConv: ({})
+    property int pinnedCount: 0
+
+    function refreshPinnedCount(): void {
+        root.pinnedCount = ZaloClient.conversationModel.pinnedIds().length;
+    }
+    Component.onCompleted: root.refreshPinnedCount()
+    Connections {
+        target: ZaloClient.conversationModel
+        function onRowsInserted() { root.refreshPinnedCount(); }
+        function onRowsRemoved() { root.refreshPinnedCount(); }
+        function onRowsMoved() { root.refreshPinnedCount(); }
+        function onModelReset() { root.refreshPinnedCount(); }
+        function onDataChanged() { root.refreshPinnedCount(); }
+    }
 
     function openConvMenu(id: string, pinned: bool, muted: bool, unread: bool, marked: bool, labelId: int,
                           revealed: bool, p: point): void {
@@ -850,6 +864,46 @@ Rectangle {
             reuseItems: true
             cacheBuffer: 300
 
+            header: Item {
+                width: convList.width
+                height: (!root.searching && root.pinnedCount > 0) ? 30 : 0
+                visible: height > 0
+                clip: true
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 16
+                    anchors.rightMargin: 16
+                    spacing: 4
+
+                    Text {
+                        text: I18n.t("Đã ghim", "Pinned")
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 12
+                        color: Theme.surfaceVariantText
+                    }
+                    Text {
+                        text: root.pinnedCount
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 12
+                        color: Theme.surfaceVariantText
+                    }
+                    ZIcon {
+                        name: "chevron_down"
+                        size: 14
+                        color: Theme.surfaceVariantText
+                        rotation: ZaloClient.pinnedSectionCollapsed ? -90 : 0
+                        Behavior on rotation { NumberAnimation { duration: 140 } }
+                    }
+                    Item { Layout.fillWidth: true }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: ZaloClient.pinnedSectionCollapsed = !ZaloClient.pinnedSectionCollapsed
+                }
+            }
+
             property bool pinnedToTop: true
             onMovementEnded: convList.pinnedToTop = convList.atYBeginning
             Connections {
@@ -884,7 +938,7 @@ Rectangle {
                 return ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2);
             }
 
-            delegate: Rectangle {
+            delegate: ColumnLayout {
                 id: itemDelegate
                 required property string id
                 required property string name
@@ -907,11 +961,41 @@ Rectangle {
                 required property double lastTs
                 required property string timestamp
                 required property int labelId
+                required property int index
                 readonly property bool selectedConv: ZaloClient.currentConversationId === itemDelegate.id
+                readonly property bool sectioned: !root.searching
+                readonly property bool pinnedHidden: sectioned && isPinned
+                    && (ZaloClient.pinnedSectionCollapsed || (!ZaloClient.pinnedSectionExpanded && index >= 3))
+                readonly property bool showMoreRow: sectioned && isPinned && index === 2 && root.pinnedCount > 3
+                    && !ZaloClient.pinnedSectionExpanded && !ZaloClient.pinnedSectionCollapsed
+                readonly property bool recentHeaderRow: sectioned && !isPinned && index === root.pinnedCount
 
                 width: convList.width
-                height: 64
-                color: "transparent"
+                spacing: 0
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: itemDelegate.recentHeaderRow ? 30 : 0
+                    visible: itemDelegate.recentHeaderRow
+                    clip: true
+                    color: "transparent"
+
+                    Text {
+                        anchors.left: parent.left
+                        anchors.leftMargin: 16
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: I18n.t("Gần đây", "Recent")
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 12
+                        color: Theme.surfaceVariantText
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: itemDelegate.pinnedHidden ? 0 : 64
+                    clip: true
+                    color: "transparent"
 
                 Rectangle {
                     anchors.fill: parent
@@ -1055,13 +1139,6 @@ Rectangle {
                                 color: Theme.surfaceVariantText
                             }
 
-                            ZIcon {
-                                name: "pin"
-                                size: 12
-                                visible: itemDelegate.isPinned
-                                color: Theme.surfaceVariantText
-                            }
-
                             Rectangle {
                                 width: Math.max(unreadBadgeText.implicitWidth + 10, 20)
                                 height: 20
@@ -1082,6 +1159,30 @@ Rectangle {
                                 }
                             }
                         }
+                    }
+                }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: itemDelegate.showMoreRow ? 28 : 0
+                    visible: itemDelegate.showMoreRow
+                    clip: true
+                    color: "transparent"
+
+                    Text {
+                        anchors.left: parent.left
+                        anchors.leftMargin: 16
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: I18n.t("Hiển thị thêm %1", "Show %1 more").arg(root.pinnedCount - 3)
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 12
+                        color: Theme.surfaceVariantText
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: ZaloClient.pinnedSectionExpanded = true
                     }
                 }
             }

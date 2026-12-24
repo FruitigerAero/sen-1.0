@@ -659,6 +659,8 @@ void ZaloClient::loadSession() {
     m_notifyNewMessage = settings.value("settings/notifyNewMessage", true).toBool();
     m_notifyReactions = settings.value("settings/notifyReactions", true).toBool();
     m_notifySound = settings.value("settings/notifySound", false).toBool();
+    m_pinnedSectionCollapsed = settings.value("sidebar/pinnedCollapsed", false).toBool();
+    m_pinnedSectionExpanded = settings.value("sidebar/pinnedExpanded", false).toBool();
     if (settings.contains(QLatin1String("settings/chatBackgroundMode"))) {
         const QString mode = settings.value(QLatin1String("settings/chatBackgroundMode")).toString();
         if (mode == QLatin1String("avatar") || mode == QLatin1String("custom") || mode == QLatin1String("none")) {
@@ -715,6 +717,8 @@ void ZaloClient::saveSession() {
     settings.setValue("settings/notifyNewMessage", m_notifyNewMessage);
     settings.setValue("settings/notifyReactions", m_notifyReactions);
     settings.setValue("settings/notifySound", m_notifySound);
+    settings.setValue("sidebar/pinnedCollapsed", m_pinnedSectionCollapsed);
+    settings.setValue("sidebar/pinnedExpanded", m_pinnedSectionExpanded);
     settings.setValue("settings/antiPeeking", m_antiPeeking);
     settings.setValue("settings/chatBackgroundMode", m_chatBackgroundMode);
     settings.setValue("settings/chatBackgroundOpacity", m_chatBackgroundOpacity);

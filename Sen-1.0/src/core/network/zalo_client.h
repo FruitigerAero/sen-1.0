@@ -203,6 +203,8 @@ class ZaloClient : public QObject {
     Q_PROPERTY(int currentUnreadReactionCount READ currentUnreadReactionCount NOTIFY unreadReactionsChanged FINAL)
     Q_PROPERTY(QString currentUnreadReactionIcon READ currentUnreadReactionIcon NOTIFY unreadReactionsChanged FINAL)
     Q_PROPERTY(bool notifySound READ notifySound WRITE setNotifySound NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool pinnedSectionCollapsed READ pinnedSectionCollapsed WRITE setPinnedSectionCollapsed NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool pinnedSectionExpanded READ pinnedSectionExpanded WRITE setPinnedSectionExpanded NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool antiPeeking READ antiPeeking WRITE setAntiPeeking NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString chatBackgroundMode READ chatBackgroundMode WRITE setChatBackgroundMode NOTIFY settingsChanged FINAL)
     Q_PROPERTY(qreal chatBackgroundOpacity READ chatBackgroundOpacity WRITE setChatBackgroundOpacity NOTIFY settingsChanged FINAL)
@@ -550,6 +552,10 @@ public:
     void setNotifyNewMessage(bool val);
 
     bool notifySound() const { return m_notifySound; }
+    bool pinnedSectionCollapsed() const { return m_pinnedSectionCollapsed; }
+    void setPinnedSectionCollapsed(bool val);
+    bool pinnedSectionExpanded() const { return m_pinnedSectionExpanded; }
+    void setPinnedSectionExpanded(bool val);
     bool antiPeeking() const { return m_antiPeeking; }
     Q_INVOKABLE void setAntiPeeking(bool val);
     Q_INVOKABLE void confirmAntiPeeking(bool val);
@@ -1497,6 +1503,8 @@ private:
     QString m_currentUnreadReactionIcon;
     static constexpr qint64 kReactionNotifyWindowMs = 120000;
     bool m_notifySound{false};
+    bool m_pinnedSectionCollapsed{false};
+    bool m_pinnedSectionExpanded{false};
     bool m_antiPeeking{false};
     QString m_chatBackgroundMode{QStringLiteral("none")};
     qreal m_chatBackgroundOpacity{0.15};

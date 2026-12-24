@@ -1356,6 +1356,22 @@ void ZaloClient::setNotifySound(bool val) {
     }
 }
 
+void ZaloClient::setPinnedSectionCollapsed(bool val) {
+    if (m_pinnedSectionCollapsed != val) {
+        m_pinnedSectionCollapsed = val;
+        saveSession();
+        emit settingsChanged();
+    }
+}
+
+void ZaloClient::setPinnedSectionExpanded(bool val) {
+    if (m_pinnedSectionExpanded != val) {
+        m_pinnedSectionExpanded = val;
+        saveSession();
+        emit settingsChanged();
+    }
+}
+
 void ZaloClient::setChatBackgroundMode(const QString& mode) {
     const QString normalized = mode == QLatin1String("avatar") || mode == QLatin1String("custom")
                                   ? mode : QStringLiteral("none");
