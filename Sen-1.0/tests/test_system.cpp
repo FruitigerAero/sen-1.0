@@ -3372,6 +3372,9 @@ private slots:
                 msg("9203", false, "webchat", QString::fromUtf8("Merry Christmas everyone"), nowMs - 60000),
                 msg("9204", true, "chat.photo", QJsonObject{{"thumb", picUrl}, {"href", picUrl},
                                                               {"title", "/storage/emulated/0/DCIM/100ANDRO/DSC_0042.jpg"}}, nowMs - 30000),
+                // U+2764 heavy black heart: in DejaVu too, so the headless
+                // gallery (no colour-emoji font) still shows the glyph.
+                msg("9205", false, "webchat", QString::fromUtf8("\xE2\x9D\xA4"), nowMs - 20000),
             };
             emit session->messagesReceived(extra, false, true);
             client.selectConversation("u-gallery", "Fixture Gallery", "");

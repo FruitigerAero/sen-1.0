@@ -61,6 +61,27 @@ Item {
         return "#8A94A6";
     }
 
+    function isSingleEmojiText(t: string): bool {
+        const s = (t || "").trim();
+        if (s.length === 0) return false;
+        const parts = s.split("\u200D");
+        for (let p = 0; p < parts.length; ++p) {
+            const cps = Array.from(parts[p]).filter(function(ch) {
+                const cp = ch.codePointAt(0);
+                return cp !== 0xFE0F && !(cp >= 0x1F3FB && cp <= 0x1F3FF);
+            });
+            if (cps.length === 2) {
+                const a = cps[0].codePointAt(0), b = cps[1].codePointAt(0);
+                if (a >= 0x1F1E6 && a <= 0x1F1FF && b >= 0x1F1E6 && b <= 0x1F1FF) continue;
+                return false;
+            }
+            if (cps.length !== 1) return false;
+            const cp = cps[0].codePointAt(0);
+            if (!((cp >= 0x203C && cp <= 0x3299) || (cp >= 0x1F000 && cp <= 0x1FAFF) || cp === 0xA9 || cp === 0xAE)) return false;
+        }
+        return true;
+    }
+
     function statusLabel(status: string): string {
         if (status === "sending") return I18n.t("Đang gửi", "Sending");
         if (status === "seen") return I18n.t("Đã xem", "Seen");
@@ -148,7 +169,8 @@ Item {
     // A caption that is purely a device file path (e.g. /storage/emulated/...)
     // is picker noise, not a message — hide it; real captions stay.
     readonly property bool captionIsDevicePath: isPhoto && /^\/storage\/emulated\/\S+$/.test(text.trim())
-    readonly property bool bubbleless: (isPhoto && (text.length === 0 || captionIsDevicePath) && quoteText.length === 0) || isSticker
+    readonly property bool isSingleEmoji: !hasCard && !isPhoto && !isSticker && !isRecalled && isSingleEmojiText(text)
+    readonly property bool bubbleless: (isPhoto && (text.length === 0 || captionIsDevicePath) && quoteText.length === 0) || isSticker || isSingleEmoji
     readonly property bool bareText: !hasCard && !isPhoto
     readonly property real maxBubble: Math.min(msgRow.listWidth * 0.7, 560)
     readonly property bool isSearchHit: msgRow.searchFocusId.length > 0 && msgId === msgRow.searchFocusId
@@ -468,6 +490,25 @@ Item {
                         ToolTip.visible: timeHoverArea.containsMouse
                         ToolTip.delay: 300
                         ToolTip.text: msgRow.fullTimestamp(msgRow.ts, Qt.formatTime(new Date(msgRow.ts), "HH:mm"))
+                    }
+                }
+
+                Loader {
+                    active: msgRow.isSingleEmoji
+                    visible: active
+                    Layout.alignment: Qt.AlignLeft
+                    sourceComponent: Text {
+                        text: msgRow.text.trim()
+                        textFormat: Text.PlainText
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 44
+                        MouseArea {
+                            anchors.fill: parent
+                            acceptedButtons: Qt.RightButton
+                            onClicked: function(mouse) {
+                                msgRow.openMessageMenuRequested(parent, msgRow.menuInfo, mouse.x, mouse.y);
+                            }
+                        }
                     }
                 }
 
