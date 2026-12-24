@@ -30,6 +30,44 @@ Rectangle {
     }
     readonly property bool searching: ZaloClient.conversationModel.searchQuery.trim().length > 0
 
+    function foldText(t: string): string {
+        return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
+    }
+
+    readonly property var commandActions: [
+        { id: "settings", icon: "settings", vi: "Cài đặt", en: "Settings" },
+        { id: "profile", icon: "user", vi: "Hồ sơ của bạn", en: "Your profile" },
+        { id: "addfriend", icon: "user_add", vi: "Thêm bạn", en: "Add friend" },
+        { id: "creategroup", icon: "group_add", vi: "Tạo nhóm", en: "Create group" },
+        { id: "contacts", icon: "contacts", vi: "Danh bạ", en: "Contacts" },
+        { id: "cloud", icon: "my_docs", vi: "My Documents", en: "My Documents" },
+        { id: "screenshot", icon: "screenshot", vi: "Chụp màn hình", en: "Capture screenshot" },
+        { id: "lock", icon: "lock", vi: "Khóa ứng dụng", en: "Lock app" },
+        { id: "antipeek", icon: "eye_off", vi: "Chống nhìn lén", en: "Anti-peeking" },
+        { id: "theme", icon: "palette", vi: "Đổi giao diện", en: "Toggle theme" }
+    ]
+    readonly property var matchedCommands: {
+        const q = root.foldText(ZaloClient.conversationModel.searchQuery.trim());
+        if (q.length === 0) return [];
+        return root.commandActions.filter(function(cmd) {
+            return root.foldText(cmd.vi).indexOf(q) >= 0 || root.foldText(cmd.en).indexOf(q) >= 0;
+        });
+    }
+
+    function runCommand(id: string): void {
+        searchInput.text = "";
+        if (id === "settings") ZaloClient.openSettings("general");
+        else if (id === "profile") ZaloClient.openUserProfile();
+        else if (id === "addfriend") ZaloClient.openAddFriend();
+        else if (id === "creategroup") ZaloClient.openCreateGroup();
+        else if (id === "contacts") ZaloClient.setCurrentNavigationTab("contacts");
+        else if (id === "cloud") ZaloClient.openMyCloud();
+        else if (id === "screenshot") ZaloClient.requestScreenshot(false);
+        else if (id === "lock") ZaloClient.appLock.lock();
+        else if (id === "antipeek") ZaloClient.setAntiPeeking(!ZaloClient.antiPeeking);
+        else if (id === "theme") ThemeManager.toggleTheme();
+    }
+
     component LabelMenuRow: Rectangle {
         id: lrow
         property string labelText: ""
@@ -223,6 +261,7 @@ Rectangle {
                                     ZaloClient.messageSearch.setQuery("");
                                     ZaloClient.peopleSearch.setQuery("");
                                     ZaloClient.hiddenSearch.setQuery("");
+                                    ZaloClient.fileSearch.setQuery("");
                                 } else {
                                     searchDebounce.restart();
                                 }
@@ -240,6 +279,7 @@ Rectangle {
                                     ZaloClient.messageSearch.setQuery(q);
                                     ZaloClient.peopleSearch.setQuery(q);
                                     ZaloClient.hiddenSearch.setQuery(q);
+                                    ZaloClient.fileSearch.setQuery(q);
                                 }
                             }
                             onActiveFocusChanged: if (activeFocus && ZaloClient.hiddenUnread) ZaloClient.dismissHiddenUnread()
@@ -1243,8 +1283,144 @@ Rectangle {
             }
         }
 
+        Text {
+            visible: ZaloClient.fileSearch.count > 0
+            Layout.fillWidth: true
+            Layout.leftMargin: 16
+            Layout.topMargin: 8
+            Layout.bottomMargin: 4
+            text: I18n.t("Tệp (%1)", "Files (%1)").arg(ZaloClient.fileSearch.count)
+            font.family: Theme.fontFamily
+            font.pixelSize: 13
+            font.weight: Font.Medium
+            color: Theme.surfaceText
+        }
+        ListView {
+            id: fileHitList
+            visible: ZaloClient.fileSearch.count > 0
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.maximumHeight: Math.min(contentHeight, 56 * 3)
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            model: ZaloClient.fileSearch
+            delegate: Rectangle {
+                id: fileRow
+                required property string msgId
+                required property string convId
+                required property string convName
+                required property bool isGroup
+                required property string senderName
+                required property string text
+                required property real ts
+                width: ListView.view.width
+                height: 56
+                color: fileHover.hovered ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
+                HoverHandler { id: fileHover }
+                TapHandler {
+                    onTapped: {
+                        ZaloClient.openMessageFromSearch(fileRow.convId, fileRow.msgId);
+                        searchInput.text = "";
+                    }
+                }
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 16
+                    anchors.rightMargin: 12
+                    spacing: 8
+                    Rectangle {
+                        Layout.preferredWidth: 36
+                        Layout.preferredHeight: 36
+                        radius: Theme.shapeSmall
+                        color: Theme.raised
+                        ZIcon { anchors.centerIn: parent; name: "file"; size: 18; color: Theme.surfaceVariantText }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        Text {
+                            Layout.fillWidth: true
+                            text: fileRow.text
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            maximumLineCount: 1
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 13
+                            font.weight: Font.Medium
+                            color: Theme.surfaceText
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: (fileRow.senderName.length > 0 ? fileRow.senderName + " · " : "") + fileRow.convName
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            maximumLineCount: 1
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 12
+                            color: Theme.surfaceVariantText
+                        }
+                    }
+                }
+            }
+        }
+
+        Text {
+            visible: root.matchedCommands.length > 0
+            Layout.fillWidth: true
+            Layout.leftMargin: 16
+            Layout.topMargin: 8
+            Layout.bottomMargin: 4
+            text: I18n.t("Lệnh (%1)", "Commands (%1)").arg(root.matchedCommands.length)
+            font.family: Theme.fontFamily
+            font.pixelSize: 13
+            font.weight: Font.Medium
+            color: Theme.surfaceText
+        }
+        ColumnLayout {
+            visible: root.matchedCommands.length > 0
+            Layout.fillWidth: true
+            spacing: 2
+            Repeater {
+                model: root.matchedCommands
+                delegate: Rectangle {
+                    id: cmdRow
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 8
+                    Layout.rightMargin: 8
+                    implicitHeight: 40
+                    radius: Theme.shapeMedium
+                    color: cmdHover.hovered ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
+                    HoverHandler { id: cmdHover }
+                    MouseArea {
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.runCommand(cmdRow.modelData.id)
+                    }
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
+                        spacing: 10
+                        ZIcon { name: cmdRow.modelData.icon; size: 18; color: Theme.surfaceVariantText }
+                        Text {
+                            Layout.fillWidth: true
+                            text: I18n.t(cmdRow.modelData.vi, cmdRow.modelData.en)
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 13
+                            color: Theme.surfaceText
+                        }
+                    }
+                }
+            }
+        }
+
         Item {
-            visible: convList.count === 0 && ZaloClient.messageSearch.count === 0
+            visible: convList.count === 0 && ZaloClient.messageSearch.count === 0 && ZaloClient.fileSearch.count === 0
+                     && root.matchedCommands.length === 0
                      && !(root.searching && (ZaloClient.peopleSearch.count > 0 || ZaloClient.hiddenSearch.count > 0))
             Layout.fillWidth: true
             Layout.fillHeight: true

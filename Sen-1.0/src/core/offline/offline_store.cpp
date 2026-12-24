@@ -464,6 +464,31 @@ QVector<ZaloOfflineStore::SearchHit> ZaloOfflineStore::searchMessages(const QStr
     return hits;
 }
 
+QVector<ZaloOfflineStore::SearchHit> ZaloOfflineStore::searchFiles(const QString& query, int limit) const {
+    QVector<SearchHit> hits;
+    if (!m_db.isOpen()) return hits;
+    const QStringList terms = Models::foldTerms(query);
+    if (terms.isEmpty()) return hits;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    QSqlQuery q(m_db);
+    q.setForwardOnly(true);
+    q.prepare(QStringLiteral("SELECT id, conv_id, sender_name, text, ts, href FROM messages WHERE is_recalled = 0 "
+                             "AND message_type = 'file' AND (expire_on = 0 OR expire_on > :now) "
+                             "ORDER BY ts DESC LIMIT 20000;"));
+    q.bindValue(":now", now);
+    if (!q.exec()) return hits;
+    while (q.next() && hits.size() < limit) {
+        const QString text = q.value(3).toString();
+        const QString hrefName = QUrl(q.value(5).toString()).fileName();
+        if (!Models::containsAllTerms(Models::foldForSearch(text), terms)
+            && !Models::containsAllTerms(Models::foldForSearch(hrefName), terms))
+            continue;
+        hits.append({q.value(0).toString(), q.value(1).toString(), q.value(2).toString(), text,
+                     q.value(4).toLongLong()});
+    }
+    return hits;
+}
+
 qint64 ZaloOfflineStore::messageTs(const QString& msgId, QString* convId) const {
     if (!m_db.isOpen() || msgId.isEmpty()) return 0;
     QSqlQuery q(m_db);

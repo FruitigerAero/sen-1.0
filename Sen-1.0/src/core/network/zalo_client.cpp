@@ -334,6 +334,17 @@ ZaloClient::ZaloClient(QObject* parent)
             }
             return out;
         }, this);
+        m_fileSearch = new Models::MessageSearchModel([this](const QString& query) {
+            QVector<Models::MessageSearchModel::Hit> out;
+            if (!cacheUsable()) return out;
+            for (const auto& h : m_offlineStore->searchFiles(query, 30)) {
+                if (m_hiddenThreads.contains(h.convId)) continue;
+                const Models::ConversationItem conv = m_conversationModel->conversation(h.convId);
+                if (conv.id.isEmpty()) continue;
+                out.append({h.msgId, h.convId, conv.name, conv.avatarUrl, conv.isGroup, h.senderName, h.text, h.ts});
+            }
+            return out;
+        }, this);
         m_peopleSearch = new Models::MessageSearchModel([this](const QString& query) {
             QVector<Models::MessageSearchModel::Hit> out;
             const QStringList terms = Models::foldTerms(query);

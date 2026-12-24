@@ -98,6 +98,7 @@ public:
         qint64 ts{0};
     };
     QVector<SearchHit> searchMessages(const QString& query, const QString& convId = QString(), int limit = 200) const;
+    QVector<SearchHit> searchFiles(const QString& query, int limit = 30) const;
     static QString ftsQuery(const QString& input);
     bool ftsAvailable() const { return m_ftsAvailable; }
 #ifdef SEN_TESTING

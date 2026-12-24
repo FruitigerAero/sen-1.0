@@ -73,6 +73,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(Sen::Core::Models::MessageSearchModel* messageSearch READ messageSearch CONSTANT FINAL)
     Q_PROPERTY(Sen::Core::Models::MessageSearchModel* peopleSearch READ peopleSearch CONSTANT FINAL)
     Q_PROPERTY(Sen::Core::Models::MessageSearchModel* hiddenSearch READ hiddenSearch CONSTANT FINAL)
+    Q_PROPERTY(Sen::Core::Models::MessageSearchModel* fileSearch READ fileSearch CONSTANT FINAL)
     Q_PROPERTY(bool hasHiddenPin READ hasHiddenPin NOTIFY hiddenPinChanged FINAL)
     Q_PROPERTY(bool hiddenUnread READ hiddenUnread NOTIFY hiddenUnreadChanged FINAL)
     Q_PROPERTY(Sen::Core::Models::RichComposer* composer READ composer CONSTANT FINAL)
@@ -358,6 +359,7 @@ public:
     Models::CustomEmojiStore* customEmojis() const { return m_customEmojiStore; }
     PinBoard* pins() const { return m_pinBoard; }
     Models::MessageSearchModel* messageSearch() const { return m_messageSearch; }
+    Models::MessageSearchModel* fileSearch() const { return m_fileSearch; }
     Models::MessageSearchModel* peopleSearch() const { return m_peopleSearch; }
     Models::MessageSearchModel* hiddenSearch() const { return m_hiddenSearch; }
     bool hasHiddenPin() const { return !m_hiddenPinHash.isEmpty(); }
@@ -1390,6 +1392,7 @@ private:
     Models::CustomEmojiStore* m_customEmojiStore{nullptr};
     PinBoard* m_pinBoard{nullptr};
     Models::MessageSearchModel* m_messageSearch{nullptr};
+    Models::MessageSearchModel* m_fileSearch{nullptr};
     Models::MessageSearchModel* m_peopleSearch{nullptr};
     Models::MessageSearchModel* m_hiddenSearch{nullptr};
     QString m_screenshotRequest;
