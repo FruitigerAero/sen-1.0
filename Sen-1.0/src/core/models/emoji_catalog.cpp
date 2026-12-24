@@ -1214,6 +1214,62 @@ void EmojiCatalog::search(const QString& query) {
     emit itemsChanged();
 }
 
+bool EmojiCatalog::isSingleEmojiText(const QString& text) const {
+    const QString s = text.trimmed();
+    if (s.isEmpty()) return false;
+    const QVector<uint> cps = s.toUcs4();
+    // Default-emoji-presentation BMP code points from the catalog table.
+    static const QSet<uint> kEmojiPresentation = {
+        0x231A, 0x23F0, 0x23F3, 0x2615, 0x2693, 0x26A1, 0x26AA, 0x26AB, 0x26BD, 0x26BE, 0x26C5,
+        0x26D4, 0x26EA, 0x26F3, 0x26F5, 0x26FD, 0x2705, 0x270A, 0x270B, 0x2728, 0x274C, 0x274E,
+        0x2753, 0x2754, 0x2755, 0x2757, 0x2795, 0x2796, 0x2797, 0x2B50, 0x2B55,
+    };
+    // Text-presentation symbols that only become emoji with VS16 (U+FE0F).
+    static const QSet<uint> kTextEmojiPresentation = {
+        0x00A9, 0x00AE, 0x203C, 0x2049, 0x2122, 0x2139, 0x2328, 0x23F8, 0x23F9, 0x25B6, 0x2600,
+        0x2601, 0x2611, 0x261D, 0x2620, 0x2639, 0x263A, 0x265F, 0x267B, 0x2695, 0x2696, 0x2699,
+        0x269C, 0x26A0, 0x26C8, 0x26E9, 0x26F0, 0x2702, 0x2708, 0x2709, 0x270C, 0x270D, 0x270F,
+        0x2714, 0x2716, 0x2744, 0x2763, 0x2764, 0x27A1, 0x2B05, 0x2B06, 0x2B07,
+    };
+    auto isRegionalIndicator = [](uint cp) { return cp >= 0x1F1E6 && cp <= 0x1F1FF; };
+    int i = 0;
+    while (i < cps.size()) {
+        const uint first = cps.at(i);
+        if ((first >= '0' && first <= '9') || first == '#' || first == '*') {
+            int j = i + 1;
+            if (j < cps.size() && cps.at(j) == 0xFE0F) ++j;
+            if (j >= cps.size() || cps.at(j) != 0x20E3) return false;
+            i = j + 1;
+        } else if (isRegionalIndicator(first)) {
+            if (i + 1 >= cps.size() || !isRegionalIndicator(cps.at(i + 1))) return false;
+            i += 2;
+        } else {
+            int j = i + 1;
+            bool hasVs16 = false;
+            if (j < cps.size() && cps.at(j) == 0xFE0F) {
+                hasVs16 = true;
+                ++j;
+            }
+            bool allowed = false;
+            if (first >= 0x1F000 && first <= 0x1FAFF) {
+                allowed = !(first >= 0x1F3FB && first <= 0x1F3FF);
+            } else if (kEmojiPresentation.contains(first)) {
+                allowed = true;
+            } else if (kTextEmojiPresentation.contains(first)) {
+                allowed = hasVs16;
+            }
+            if (!allowed) return false;
+            if (j < cps.size() && cps.at(j) >= 0x1F3FB && cps.at(j) <= 0x1F3FF) ++j;
+            i = j;
+        }
+        if (i == cps.size()) return true;
+        if (cps.at(i) != 0x200D) return false;
+        ++i;
+        if (i >= cps.size()) return false;
+    }
+    return false;
+}
+
 void EmojiCatalog::recordRecent(const QString& glyph) {
     const QString g = glyph.trimmed();
     if (g.isEmpty()) return;

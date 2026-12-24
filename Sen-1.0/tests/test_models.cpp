@@ -124,6 +124,20 @@ private slots:
         QVERIFY(MessageModel::linkify(QStringLiteral("hi =)) ok")).contains(QString::fromUtf8("🤣")));
     }
 
+    void testSingleEmojiTextGate() {
+        EmojiCatalog catalog;
+        for (const char* text : {"→", "✓", "★", "™", "±", "©", "®", "─", "∑", "☐", "A", "1", "#", "", "   ",
+                                 "→ ✓", "❤", "👍👍"}) {
+            const QString s = QString::fromUtf8(text);
+            QVERIFY2(!catalog.isSingleEmojiText(s), qPrintable(QStringLiteral("should stay in bubble: %1").arg(s)));
+        }
+        for (const char* text : {"❤️", "✅", "⭐", "😭", "☕", "✈️", "⚽", "👍", "🇻🇳", "👍🏽",
+                                 "👨‍👩‍👧‍👦", "❤️‍🔥", "1️⃣", "#️⃣", "™️", "©️", "  😭  "}) {
+            const QString s = QString::fromUtf8(text);
+            QVERIFY2(catalog.isSingleEmojiText(s), qPrintable(QStringLiteral("should render big: %1").arg(s)));
+        }
+    }
+
     void testGroupSeenRecording() {
         MessageModel model;
         model.loadConversation("g-1");

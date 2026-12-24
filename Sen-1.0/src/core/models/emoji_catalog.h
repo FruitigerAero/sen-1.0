@@ -51,6 +51,7 @@ public:
     // then keyword prefixes/substrings.
     Q_INVOKABLE QVariantList suggest(const QString& fragment, int limit = 8,
                                       const QString& language = QString()) const;
+    Q_INVOKABLE bool isSingleEmojiText(const QString& text) const;
 
 signals:
     void itemsChanged();

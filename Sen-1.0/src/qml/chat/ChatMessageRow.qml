@@ -62,24 +62,7 @@ Item {
     }
 
     function isSingleEmojiText(t: string): bool {
-        const s = (t || "").trim();
-        if (s.length === 0) return false;
-        const parts = s.split("\u200D");
-        for (let p = 0; p < parts.length; ++p) {
-            const cps = Array.from(parts[p]).filter(function(ch) {
-                const cp = ch.codePointAt(0);
-                return cp !== 0xFE0F && !(cp >= 0x1F3FB && cp <= 0x1F3FF);
-            });
-            if (cps.length === 2) {
-                const a = cps[0].codePointAt(0), b = cps[1].codePointAt(0);
-                if (a >= 0x1F1E6 && a <= 0x1F1FF && b >= 0x1F1E6 && b <= 0x1F1FF) continue;
-                return false;
-            }
-            if (cps.length !== 1) return false;
-            const cp = cps[0].codePointAt(0);
-            if (!((cp >= 0x203C && cp <= 0x3299) || (cp >= 0x1F000 && cp <= 0x1FAFF) || cp === 0xA9 || cp === 0xAE)) return false;
-        }
-        return true;
+        return ZaloClient.emojis.isSingleEmojiText(t || "");
     }
 
     function statusLabel(status: string): string {
