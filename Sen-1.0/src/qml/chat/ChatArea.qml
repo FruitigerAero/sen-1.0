@@ -1850,10 +1850,14 @@ Rectangle {
             objectName: "composerBox"
             visible: ZaloClient.composerLockReason.length === 0
             Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            Layout.bottomMargin: 12
+            Layout.topMargin: 6
             readonly property real textAreaHeight: root.isEditorExpanded
                 ? Math.min(230, Math.max(110, Math.floor(root.height * 0.38)))
                 : Math.max(root.composerMinTextHeight, Math.min(root.composerMaxTextHeight, msgInput.implicitHeight + 16))
-            readonly property real calculatedHeight: 32 + (root.isFormattingActive ? 34 : 0) + textAreaHeight
+            readonly property real calculatedHeight: 44 + (root.isFormattingActive ? 34 : 0) + textAreaHeight
             height: calculatedHeight
             implicitHeight: calculatedHeight
             Layout.preferredHeight: calculatedHeight
@@ -1861,7 +1865,11 @@ Rectangle {
             Behavior on Layout.preferredHeight {
                 NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
             }
-            color: Theme.panel
+            radius: Theme.shapeLarge
+            color: Theme.surfaceHigh
+            border.color: Theme.pondBorder
+            border.width: 1
+            clip: true
 
             Rectangle {
                 anchors.fill: parent
@@ -1906,8 +1914,304 @@ Rectangle {
                 spacing: 0
 
                 Rectangle {
+                    id: rtfToolbar
+                    objectName: "formatToolbar"
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 32
+                    Layout.preferredHeight: root.isFormattingActive ? 34 : 0
+                    visible: root.isFormattingActive || Layout.preferredHeight > 0
+                    clip: true
+                    color: "transparent"
+
+                    Behavior on Layout.preferredHeight {
+                        NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+                    }
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
+                        spacing: 4
+
+                        Repeater {
+                            model: [
+                                { st: "b", icon: "format_bold", vi: "In đậm (Ctrl+B)", en: "Bold (Ctrl+B)" },
+                                { st: "i", icon: "format_italic", vi: "In nghiêng (Ctrl+I)", en: "Italic (Ctrl+I)" },
+                                { st: "u", icon: "format_underlined", vi: "Gạch chân (Ctrl+U)", en: "Underline (Ctrl+U)" },
+                                { st: "s", icon: "format_strikethrough", vi: "Gạch ngang (Ctrl+Shift+X)", en: "Strikethrough (Ctrl+Shift+X)" },
+                                { st: "size", icon: "format_size", vi: "Cỡ chữ", en: "Text size" },
+                                { st: "color", icon: "palette", vi: "Màu chữ", en: "Text colour" },
+                                { st: "lst_1", icon: "format_list_bulleted", vi: "Danh sách gạch đầu dòng", en: "Bulleted list" },
+                                { st: "lst_2", icon: "format_list_numbered", vi: "Danh sách đánh số", en: "Numbered list" },
+                                { st: "ind_inc", icon: "format_indent_increase", vi: "Tăng thụt lề", en: "Increase indent" },
+                                { st: "ind_dec", icon: "format_indent_decrease", vi: "Giảm thụt lề", en: "Decrease indent" },
+                                { st: "undo", icon: "undo", vi: "Hoàn tác (Ctrl+Z)", en: "Undo (Ctrl+Z)" },
+                                { st: "redo", icon: "redo", vi: "Làm lại (Ctrl+Y)", en: "Redo (Ctrl+Y)" },
+                                { st: "clear", icon: "format_clear", vi: "Xóa định dạng", en: "Clear formatting" }
+                            ]
+                            delegate: Rectangle {
+                                id: fmtButton
+                                required property var modelData
+                                readonly property var state: ZaloClient.composer.active
+                                readonly property bool on: fmtButton.modelData.st === "lst_1" || fmtButton.modelData.st === "lst_2"
+                                                           ? fmtButton.state.list === fmtButton.modelData.st
+                                                           : fmtButton.modelData.st === "ind_inc" ? Number(fmtButton.state.indent || 0) > 0
+                                                           : fmtButton.modelData.st === "size" ? (fmtButton.state.size || "").length > 0
+                                                           : fmtButton.modelData.st === "color" ? (fmtButton.state.color || "").length > 0
+                                                           : fmtButton.state[fmtButton.modelData.st] === true
+                                Layout.preferredWidth: 26
+                                Layout.preferredHeight: 26
+                                radius: 4
+                                color: fmtButton.on ? Theme.secondaryContainer
+                                       : fmtMouse.pressed ? Theme.secondaryContainer
+                                       : fmtMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
+                                ZIcon {
+                                    anchors.centerIn: parent
+                                    name: fmtButton.modelData.icon
+                                    size: 16
+                                    color: fmtButton.modelData.st === "color" && (fmtButton.state.color || "").length > 2
+                                           ? "#" + fmtButton.state.color.substring(2)
+                                           : (fmtButton.on ? Theme.surfaceText : Theme.surfaceVariantText)
+                                }
+                                MouseArea {
+                                    id: fmtMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    ToolTip.visible: containsMouse
+                                    ToolTip.delay: 300
+                                    ToolTip.text: I18n.t(fmtButton.modelData.vi, fmtButton.modelData.en)
+                                    onClicked: {
+                                        const st = fmtButton.modelData.st;
+                                        if (st === "size") { fontSizePopup.parent = fmtButton; fontSizePopup.x = 0; fontSizePopup.y = -fontSizePopup.implicitHeight - 6; fontSizePopup.open(); }
+                                        else if (st === "color") { textColorPopup.parent = fmtButton; textColorPopup.x = 0; textColorPopup.y = -textColorPopup.implicitHeight - 6; textColorPopup.open(); }
+                                        else if (st === "lst_1" || st === "lst_2") root.toggleList(st);
+                                        else if (st === "ind_inc") root.changeIndent(1);
+                                        else if (st === "ind_dec") root.changeIndent(-1);
+                                        else if (st === "undo") { msgInput.undo(); msgInput.forceActiveFocus(); }
+                                        else if (st === "redo") { msgInput.redo(); msgInput.forceActiveFocus(); }
+                                        else if (st === "clear") root.clearFormatting();
+                                        else root.applyStyle(st);
+                                    }
+                                }
+                            }
+                        }
+
+                        Item { Layout.fillWidth: true }
+                    }
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.leftMargin: 4
+                    Layout.rightMargin: 4
+                    Layout.topMargin: 2
+                    Layout.bottomMargin: 2
+
+                    Flickable {
+                        id: flickArea
+                        anchors.fill: parent
+                        anchors.leftMargin: 16
+                        anchors.rightMargin: 16
+                        anchors.topMargin: 10
+                        anchors.bottomMargin: 2
+                        contentWidth: width
+                        contentHeight: msgInput.implicitHeight
+                        clip: true
+
+                        TextArea.flickable: TextArea {
+                            id: msgInput
+                            objectName: "msgInput"
+                            wrapMode: TextEdit.Wrap
+                            color: Theme.surfaceText
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 14
+                            persistentSelection: true
+                            Component.onCompleted: ZaloClient.composer.attach(msgInput.textDocument, msgInput)
+                            onCursorRectangleChanged: {
+                                const r = msgInput.cursorRectangle;
+                                if (r.y < flickArea.contentY) flickArea.contentY = r.y;
+                                else if (r.y + r.height > flickArea.contentY + flickArea.height)
+                                    flickArea.contentY = r.y + r.height - flickArea.height;
+                            }
+                            onSelectionStartChanged: ZaloClient.composer.refresh(msgInput.selectionStart, msgInput.selectionEnd)
+                            onSelectionEndChanged: ZaloClient.composer.refresh(msgInput.selectionStart, msgInput.selectionEnd)
+                            padding: 0
+                            background: null
+                            placeholderText: I18n.t("Nhập @, tin nhắn tới ", "Type @, message to ") + ZaloClient.currentConversationName
+                            placeholderTextColor: ThemeManager.placeholderColor
+
+                            Keys.onPressed: function(event) {
+                                if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_V) {
+                                    if (ZaloClient.pasteClipboardToDraft()) {
+                                        event.accepted = true;
+                                        return;
+                                    }
+                                } else if (event.key === Qt.Key_Escape && draftAttachmentsModel.count > 0) {
+                                    draftAttachmentsModel.clear();
+                                    event.accepted = true;
+                                    return;
+                                } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_B) {
+                                    event.accepted = true;
+                                    root.applyStyle("b");
+                                } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_I) {
+                                    event.accepted = true;
+                                    root.applyStyle("i");
+                                } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_U) {
+                                    event.accepted = true;
+                                    root.applyStyle("u");
+                                } else if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier) && event.key === Qt.Key_X) {
+                                    event.accepted = true;
+                                    root.applyStyle("s");
+                                } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Z) {
+                                    event.accepted = true;
+                                    msgInput.undo();
+                                } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Y) {
+                                    event.accepted = true;
+                                    msgInput.redo();
+                                }
+                            }
+
+                            onTextChanged: {
+                                root.updateSuggestions();
+                                if (!root.loadingDraft) {
+                                    draftSaveTimer.restart();
+                                    if (msgInput.activeFocus && (msgInput.text.length > 0 || msgInput.preeditText.length > 0)) {
+                                        ZaloClient.notifyTyping();
+                                    }
+                                }
+                            }
+                            onPreeditTextChanged: {
+                                root.updateSuggestions();
+                                if (!root.loadingDraft && msgInput.activeFocus && msgInput.preeditText.length > 0) {
+                                    ZaloClient.notifyTyping();
+                                }
+                            }
+                            onCursorPositionChanged: {
+                                ZaloClient.composer.refresh(msgInput.selectionStart, msgInput.selectionEnd);
+                                if (root.suggestMode !== "") root.updateSuggestions();
+                            }
+                            Keys.onUpPressed: function(event) {
+                                if (root.suggestItems.length === 0) { event.accepted = false; return; }
+                                root.suggestIndex = (root.suggestIndex + root.suggestItems.length - 1) % root.suggestItems.length;
+                            }
+                            Keys.onDownPressed: function(event) {
+                                if (root.suggestItems.length === 0) { event.accepted = false; return; }
+                                root.suggestIndex = (root.suggestIndex + 1) % root.suggestItems.length;
+                            }
+                            Keys.onTabPressed: function(event) {
+                                if (root.suggestItems.length === 0) { event.accepted = false; return; }
+                                root.acceptSuggestion(root.suggestIndex);
+                            }
+
+                            Keys.onReturnPressed: function(event) {
+                                root.handleComposerReturn(event);
+                            }
+                            Keys.onEnterPressed: function(event) {
+                                root.handleComposerReturn(event);
+                            }
+                            Keys.onEscapePressed: function(event) {
+                                if (root.suggestItems.length > 0) {
+                                    event.accepted = true;
+                                    root.closeSuggestions();
+                                    return;
+                                }
+                                event.accepted = root.handleEscape();
+                            }
+                        }
+                    }
+
+                    Popup {
+                        id: suggestPopup
+                        margins: 8
+                        visible: root.suggestItems.length > 0 && msgInput.activeFocus
+                        x: 12
+                        y: Math.max(-composerBox.y + 8, -height - 8)
+                        width: Math.min(360, parent.width - 24)
+                        height: Math.min(suggestList.contentHeight, Math.max(120, root.height - 96), 8 * 44) + 8
+                        padding: 4
+                        focus: false
+                        closePolicy: Popup.NoAutoClose
+                        background: Rectangle {
+                            color: Theme.surface
+                            border.color: Theme.outlineVariant
+                            border.width: 1
+                            radius: Theme.shapeMedium
+                        }
+                        ListView {
+                            id: suggestList
+                            anchors.fill: parent
+                            clip: true
+                            model: root.suggestItems
+                            currentIndex: root.suggestIndex
+                            delegate: Rectangle {
+                                id: sugRow
+                                required property var modelData
+                                required property int index
+                                width: suggestList.width
+                                height: 44
+                                radius: Theme.shapeSmall
+                                color: sugRow.index === root.suggestIndex || sugMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 8
+                                    anchors.rightMargin: 8
+                                    spacing: 8
+                                    ZAvatar {
+                                        visible: root.suggestMode === "mention"
+                                        Layout.preferredWidth: 28
+                                        Layout.preferredHeight: 28
+                                        size: 28
+                                        avatarUrl: sugRow.modelData.avatar || ""
+                                        name: sugRow.modelData.name || ""
+                                        showStatusDot: false
+                                    }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 0
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: root.suggestMode === "mention" ? "@" + sugRow.modelData.name
+                                                  : root.suggestMode === "emoji"
+                                                    ? ((sugRow.modelData.glyph || "") + "  " + (sugRow.modelData.code || ""))
+                                                    : "/" + sugRow.modelData.keyword
+                                            textFormat: Text.PlainText
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: 13
+                                            font.weight: (root.suggestMode === "quick") ? Font.Medium : Font.Normal
+                                            color: root.suggestMode === "quick" ? Theme.zaloBlue : Theme.surfaceText
+                                            elide: Text.ElideRight
+                                        }
+                                        Text {
+                                            visible: text.length > 0
+                                            Layout.fillWidth: true
+                                            text: root.suggestMode === "mention" ? ((sugRow.modelData && sugRow.modelData.hint) || "")
+                                                  : root.suggestMode === "emoji" ? ((sugRow.modelData && sugRow.modelData.label) || "")
+                                                  : ((sugRow.modelData && sugRow.modelData.text) || "")
+                                            textFormat: Text.PlainText
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: 11
+                                            color: Theme.surfaceVariantText
+                                            elide: Text.ElideRight
+                                        }
+                                    }
+                                }
+                                MouseArea {
+                                    id: sugMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.acceptSuggestion(sugRow.index)
+                                }
+                            }
+                        }
+                    }
+                }
+
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 44
                     color: "transparent"
 
                     RowLayout {
@@ -2337,133 +2641,27 @@ Rectangle {
                                 ToolTip.text: root.isEditorExpanded ? I18n.t("Thu gọn ô soạn thảo", "Collapse editor") : I18n.t("Mở rộng ô soạn thảo", "Expand editor")
                                 onClicked: root.isEditorExpanded = !root.isEditorExpanded
                             }
-                        }
-                    }
-                }
-
-                Rectangle {
-                    id: rtfToolbar
-                    objectName: "formatToolbar"
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: root.isFormattingActive ? 34 : 0
-                    visible: root.isFormattingActive || Layout.preferredHeight > 0
-                    clip: true
-                    color: Theme.surfaceLow
-
-                    Behavior on Layout.preferredHeight {
-                        NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
-                    }
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 12
-                        spacing: 4
-
-                        Repeater {
-                            model: [
-                                { st: "b", icon: "format_bold", vi: "In đậm (Ctrl+B)", en: "Bold (Ctrl+B)" },
-                                { st: "i", icon: "format_italic", vi: "In nghiêng (Ctrl+I)", en: "Italic (Ctrl+I)" },
-                                { st: "u", icon: "format_underlined", vi: "Gạch chân (Ctrl+U)", en: "Underline (Ctrl+U)" },
-                                { st: "s", icon: "format_strikethrough", vi: "Gạch ngang (Ctrl+Shift+X)", en: "Strikethrough (Ctrl+Shift+X)" },
-                                { st: "size", icon: "format_size", vi: "Cỡ chữ", en: "Text size" },
-                                { st: "color", icon: "palette", vi: "Màu chữ", en: "Text colour" },
-                                { st: "lst_1", icon: "format_list_bulleted", vi: "Danh sách gạch đầu dòng", en: "Bulleted list" },
-                                { st: "lst_2", icon: "format_list_numbered", vi: "Danh sách đánh số", en: "Numbered list" },
-                                { st: "ind_inc", icon: "format_indent_increase", vi: "Tăng thụt lề", en: "Increase indent" },
-                                { st: "ind_dec", icon: "format_indent_decrease", vi: "Giảm thụt lề", en: "Decrease indent" },
-                                { st: "undo", icon: "undo", vi: "Hoàn tác (Ctrl+Z)", en: "Undo (Ctrl+Z)" },
-                                { st: "redo", icon: "redo", vi: "Làm lại (Ctrl+Y)", en: "Redo (Ctrl+Y)" },
-                                { st: "clear", icon: "format_clear", vi: "Xóa định dạng", en: "Clear formatting" }
-                            ]
-                            delegate: Rectangle {
-                                id: fmtButton
-                                required property var modelData
-                                readonly property var state: ZaloClient.composer.active
-                                readonly property bool on: fmtButton.modelData.st === "lst_1" || fmtButton.modelData.st === "lst_2"
-                                                           ? fmtButton.state.list === fmtButton.modelData.st
-                                                           : fmtButton.modelData.st === "ind_inc" ? Number(fmtButton.state.indent || 0) > 0
-                                                           : fmtButton.modelData.st === "size" ? (fmtButton.state.size || "").length > 0
-                                                           : fmtButton.modelData.st === "color" ? (fmtButton.state.color || "").length > 0
-                                                           : fmtButton.state[fmtButton.modelData.st] === true
-                                Layout.preferredWidth: 26
-                                Layout.preferredHeight: 26
-                                radius: 4
-                                color: fmtButton.on ? Theme.secondaryContainer
-                                       : fmtMouse.pressed ? Theme.secondaryContainer
-                                       : fmtMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
-                                ZIcon {
-                                    anchors.centerIn: parent
-                                    name: fmtButton.modelData.icon
-                                    size: 16
-                                    color: fmtButton.modelData.st === "color" && (fmtButton.state.color || "").length > 2
-                                           ? "#" + fmtButton.state.color.substring(2)
-                                           : (fmtButton.on ? Theme.surfaceText : Theme.surfaceVariantText)
-                                }
-                                MouseArea {
-                                    id: fmtMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    ToolTip.visible: containsMouse
-                                    ToolTip.delay: 300
-                                    ToolTip.text: I18n.t(fmtButton.modelData.vi, fmtButton.modelData.en)
-                                    onClicked: {
-                                        const st = fmtButton.modelData.st;
-                                        if (st === "size") { fontSizePopup.parent = fmtButton; fontSizePopup.x = 0; fontSizePopup.y = -fontSizePopup.implicitHeight - 6; fontSizePopup.open(); }
-                                        else if (st === "color") { textColorPopup.parent = fmtButton; textColorPopup.x = 0; textColorPopup.y = -textColorPopup.implicitHeight - 6; textColorPopup.open(); }
-                                        else if (st === "lst_1" || st === "lst_2") root.toggleList(st);
-                                        else if (st === "ind_inc") root.changeIndent(1);
-                                        else if (st === "ind_dec") root.changeIndent(-1);
-                                        else if (st === "undo") { msgInput.undo(); msgInput.forceActiveFocus(); }
-                                        else if (st === "redo") { msgInput.redo(); msgInput.forceActiveFocus(); }
-                                        else if (st === "clear") root.clearFormatting();
-                                        else root.applyStyle(st);
-                                    }
-                                }
-                            }
-                        }
-
-                        Item { Layout.fillWidth: true }
-                    }
-                }
-
-                Item {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.leftMargin: 12
-                    Layout.rightMargin: 12
-                    Layout.topMargin: 2
-                    Layout.bottomMargin: 2
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 14
-                        color: msgInput.activeFocus ? Theme.surfaceHighest : Theme.surfaceHigh
-                        Behavior on color { ColorAnimation { duration: Theme.motionShort3 } }
-                    }
-
-                    RowLayout {
-                        anchors.right: parent.right
-                        anchors.rightMargin: 12
-                        anchors.verticalCenter: parent.verticalCenter
+                        }                    RowLayout {
+                        Layout.alignment: Qt.AlignVCenter
                         spacing: 8
 
                         Rectangle {
                             visible: msgInput.text.trim() === "" && msgInput.preeditText.trim() === "" && draftAttachmentsModel.count === 0
-                            width: 36
+                            width: 68
                             height: 36
-                            radius: Theme.shapeFull
-                            color: likeBtnMouse.containsMouse ? Theme.secondaryContainer : Theme.surfaceHigh
+                            radius: Theme.shapeMedium
+                            color: likeBtnMouse.containsMouse ? Theme.zaloBlueHover : Theme.primary
                             scale: likeBtnMouse.pressed ? 0.96 : 1.0
                             Behavior on scale { NumberAnimation { duration: Theme.motionShort2; easing.type: Theme.easingExpressive } }
                             Behavior on color { ColorAnimation { duration: Theme.motionShort2 } }
 
-                            ZIcon {
+                            Text {
                                 anchors.centerIn: parent
-                                name: "thumbs_up"
-                                size: 20
-                                color: Theme.secondaryContainerText
+                                text: I18n.t("Thích", "Like")
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 13
+                                font.weight: Font.Medium
+                                color: Theme.primaryText
                             }
 
                             MouseArea {
@@ -2480,8 +2678,8 @@ Rectangle {
 
                         Rectangle {
                             visible: msgInput.text.trim() !== "" || msgInput.preeditText.trim() !== "" || draftAttachmentsModel.count > 0
-                            width: 40
-                            height: 40
+                            width: 36
+                            height: 36
                             radius: Theme.shapeFull
                             color: sendBtnMouse.pressed ? Qt.darker(Theme.primary, 1.08) : Theme.primary
                             scale: sendBtnMouse.pressed ? 0.96 : 1.0
@@ -2507,207 +2705,8 @@ Rectangle {
                             }
                         }
                     }
-
-                    Flickable {
-                        id: flickArea
-                        anchors.fill: parent
-                        anchors.leftMargin: 16
-                        anchors.rightMargin: 64
-                        anchors.topMargin: 12
-                        anchors.bottomMargin: 12
-                        contentWidth: width
-                        contentHeight: msgInput.implicitHeight
-                        clip: true
-
-                        TextArea.flickable: TextArea {
-                            id: msgInput
-                            objectName: "msgInput"
-                            wrapMode: TextEdit.Wrap
-                            color: Theme.surfaceText
-                            font.family: Theme.fontFamily
-                            font.pixelSize: 14
-                            persistentSelection: true
-                            Component.onCompleted: ZaloClient.composer.attach(msgInput.textDocument, msgInput)
-                            onCursorRectangleChanged: {
-                                const r = msgInput.cursorRectangle;
-                                if (r.y < flickArea.contentY) flickArea.contentY = r.y;
-                                else if (r.y + r.height > flickArea.contentY + flickArea.height)
-                                    flickArea.contentY = r.y + r.height - flickArea.height;
-                            }
-                            onSelectionStartChanged: ZaloClient.composer.refresh(msgInput.selectionStart, msgInput.selectionEnd)
-                            onSelectionEndChanged: ZaloClient.composer.refresh(msgInput.selectionStart, msgInput.selectionEnd)
-                            padding: 0
-                            background: null
-                            placeholderText: I18n.t("Nhập @, tin nhắn tới ", "Type @, message to ") + ZaloClient.currentConversationName
-                            placeholderTextColor: ThemeManager.placeholderColor
-
-                            Keys.onPressed: function(event) {
-                                if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_V) {
-                                    if (ZaloClient.pasteClipboardToDraft()) {
-                                        event.accepted = true;
-                                        return;
-                                    }
-                                } else if (event.key === Qt.Key_Escape && draftAttachmentsModel.count > 0) {
-                                    draftAttachmentsModel.clear();
-                                    event.accepted = true;
-                                    return;
-                                } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_B) {
-                                    event.accepted = true;
-                                    root.applyStyle("b");
-                                } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_I) {
-                                    event.accepted = true;
-                                    root.applyStyle("i");
-                                } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_U) {
-                                    event.accepted = true;
-                                    root.applyStyle("u");
-                                } else if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier) && event.key === Qt.Key_X) {
-                                    event.accepted = true;
-                                    root.applyStyle("s");
-                                } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Z) {
-                                    event.accepted = true;
-                                    msgInput.undo();
-                                } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Y) {
-                                    event.accepted = true;
-                                    msgInput.redo();
-                                }
-                            }
-
-                            onTextChanged: {
-                                root.updateSuggestions();
-                                if (!root.loadingDraft) {
-                                    draftSaveTimer.restart();
-                                    if (msgInput.activeFocus && (msgInput.text.length > 0 || msgInput.preeditText.length > 0)) {
-                                        ZaloClient.notifyTyping();
-                                    }
-                                }
-                            }
-                            onPreeditTextChanged: {
-                                root.updateSuggestions();
-                                if (!root.loadingDraft && msgInput.activeFocus && msgInput.preeditText.length > 0) {
-                                    ZaloClient.notifyTyping();
-                                }
-                            }
-                            onCursorPositionChanged: {
-                                ZaloClient.composer.refresh(msgInput.selectionStart, msgInput.selectionEnd);
-                                if (root.suggestMode !== "") root.updateSuggestions();
-                            }
-                            Keys.onUpPressed: function(event) {
-                                if (root.suggestItems.length === 0) { event.accepted = false; return; }
-                                root.suggestIndex = (root.suggestIndex + root.suggestItems.length - 1) % root.suggestItems.length;
-                            }
-                            Keys.onDownPressed: function(event) {
-                                if (root.suggestItems.length === 0) { event.accepted = false; return; }
-                                root.suggestIndex = (root.suggestIndex + 1) % root.suggestItems.length;
-                            }
-                            Keys.onTabPressed: function(event) {
-                                if (root.suggestItems.length === 0) { event.accepted = false; return; }
-                                root.acceptSuggestion(root.suggestIndex);
-                            }
-
-                            Keys.onReturnPressed: function(event) {
-                                root.handleComposerReturn(event);
-                            }
-                            Keys.onEnterPressed: function(event) {
-                                root.handleComposerReturn(event);
-                            }
-                            Keys.onEscapePressed: function(event) {
-                                if (root.suggestItems.length > 0) {
-                                    event.accepted = true;
-                                    root.closeSuggestions();
-                                    return;
-                                }
-                                event.accepted = root.handleEscape();
-                            }
-                        }
-                    }
-
-                    Popup {
-                        id: suggestPopup
-                        margins: 8
-                        visible: root.suggestItems.length > 0 && msgInput.activeFocus
-                        x: 12
-                        y: Math.max(-composerBox.y + 8, -height - 8)
-                        width: Math.min(360, parent.width - 24)
-                        height: Math.min(suggestList.contentHeight, Math.max(120, root.height - 96), 8 * 44) + 8
-                        padding: 4
-                        focus: false
-                        closePolicy: Popup.NoAutoClose
-                        background: Rectangle {
-                            color: Theme.surface
-                            border.color: Theme.outlineVariant
-                            border.width: 1
-                            radius: Theme.shapeMedium
-                        }
-                        ListView {
-                            id: suggestList
-                            anchors.fill: parent
-                            clip: true
-                            model: root.suggestItems
-                            currentIndex: root.suggestIndex
-                            delegate: Rectangle {
-                                id: sugRow
-                                required property var modelData
-                                required property int index
-                                width: suggestList.width
-                                height: 44
-                                radius: Theme.shapeSmall
-                                color: sugRow.index === root.suggestIndex || sugMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 8
-                                    anchors.rightMargin: 8
-                                    spacing: 8
-                                    ZAvatar {
-                                        visible: root.suggestMode === "mention"
-                                        Layout.preferredWidth: 28
-                                        Layout.preferredHeight: 28
-                                        size: 28
-                                        avatarUrl: sugRow.modelData.avatar || ""
-                                        name: sugRow.modelData.name || ""
-                                        showStatusDot: false
-                                    }
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 0
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: root.suggestMode === "mention" ? "@" + sugRow.modelData.name
-                                                  : root.suggestMode === "emoji"
-                                                    ? ((sugRow.modelData.glyph || "") + "  " + (sugRow.modelData.code || ""))
-                                                    : "/" + sugRow.modelData.keyword
-                                            textFormat: Text.PlainText
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: 13
-                                            font.weight: (root.suggestMode === "quick") ? Font.Medium : Font.Normal
-                                            color: root.suggestMode === "quick" ? Theme.zaloBlue : Theme.surfaceText
-                                            elide: Text.ElideRight
-                                        }
-                                        Text {
-                                            visible: text.length > 0
-                                            Layout.fillWidth: true
-                                            text: root.suggestMode === "mention" ? ((sugRow.modelData && sugRow.modelData.hint) || "")
-                                                  : root.suggestMode === "emoji" ? ((sugRow.modelData && sugRow.modelData.label) || "")
-                                                  : ((sugRow.modelData && sugRow.modelData.text) || "")
-                                            textFormat: Text.PlainText
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: 11
-                                            color: Theme.surfaceVariantText
-                                            elide: Text.ElideRight
-                                        }
-                                    }
-                                }
-                                MouseArea {
-                                    id: sugMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.acceptSuggestion(sugRow.index)
-                                }
-                            }
-                        }
                     }
                 }
-
             }
         }
     }
