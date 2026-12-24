@@ -66,6 +66,29 @@ private slots:
         QVERIFY(theme.railBackgroundColor().isValid());
     }
 
+    void testThemeModeOutOfRangeFallsBackToSystem() {
+        QSettings settings;
+        const QVariant previous = settings.value(QStringLiteral("appearance/themeMode"));
+        settings.setValue(QStringLiteral("appearance/themeMode"), 7);
+        settings.sync();
+
+        ThemeManager theme;
+        QCOMPARE(theme.themeMode(), int(ThemeManager::SystemTheme));
+        QCOMPARE(QSettings().value(QStringLiteral("appearance/themeMode")).toInt(), int(ThemeManager::SystemTheme));
+
+        theme.setThemeMode(-1);
+        QCOMPARE(theme.themeMode(), int(ThemeManager::SystemTheme));
+        QCOMPARE(QSettings().value(QStringLiteral("appearance/themeMode")).toInt(), int(ThemeManager::SystemTheme));
+
+        theme.setThemeMode(5);
+        QCOMPARE(theme.themeMode(), int(ThemeManager::SystemTheme));
+        QCOMPARE(QSettings().value(QStringLiteral("appearance/themeMode")).toInt(), int(ThemeManager::SystemTheme));
+
+        settings.setValue(QStringLiteral("appearance/themeMode"),
+                          previous.isValid() ? previous : QVariant(int(ThemeManager::SystemTheme)));
+        settings.sync();
+    }
+
     void testSystemFontInheritance() {
         ThemeManager theme;
         QSignalSpy spy(&theme, &ThemeManager::systemFontFamilyChanged);

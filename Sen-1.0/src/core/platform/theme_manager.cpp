@@ -36,6 +36,10 @@ ThemeManager::ThemeManager(QObject* parent)
     });
     QSettings settings;
     m_themeMode = settings.value("appearance/themeMode", 2).toInt();
+    if (m_themeMode < ZaloLight || m_themeMode > LotusPond) {
+        m_themeMode = SystemTheme;
+        settings.setValue("appearance/themeMode", m_themeMode);
+    }
     m_materialIcons = settings.value("appearance/materialIcons", true).toBool();
     m_materialShapes = settings.value("appearance/materialShapes", true).toBool();
     m_reduceMotion = settings.value("appearance/reduceMotion", false).toBool()
@@ -70,6 +74,7 @@ ThemeManager::ThemeManager(QObject* parent)
 }
 
 void ThemeManager::setThemeMode(int mode) {
+    if (mode < ZaloLight || mode > LotusPond) mode = SystemTheme;
     m_themeMode = mode;
     m_m3CacheValid = false;
     QSettings settings;
