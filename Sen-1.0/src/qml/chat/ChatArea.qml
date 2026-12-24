@@ -3355,12 +3355,12 @@ Rectangle {
         function typeTitle(): string {
             if (topicRow.topicType === 1) return I18n.t("Ghi chú", "Note");
             if (topicRow.topicType === 3) return I18n.t("Bình chọn", "Poll");
-            return I18n.t("Tin nhắn", "Message");
+            return I18n.t("Đã ghim", "Pinned");
         }
         function typeColor(): color {
             if (topicRow.topicType === 1) return Theme.goldStar;
             if (topicRow.topicType === 3) return Theme.onlineGreen;
-            return Theme.zaloBlue;
+            return Theme.bloom;
         }
         function contentText(): string {
             const title = topicRow.topic.title || "";
@@ -3407,7 +3407,7 @@ Rectangle {
                     font.family: Theme.fontFamily
                     font.pixelSize: 13
                     font.weight: Font.Medium
-                    color: Theme.surfaceText
+                    color: topicRow.topicType === 2 ? Theme.bloom : Theme.surfaceText
                 }
                 RowLayout {
                     Layout.fillWidth: true
