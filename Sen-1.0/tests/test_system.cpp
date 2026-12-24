@@ -1194,6 +1194,55 @@ private slots:
         QTest::qWait(100);
     }
 
+    void testReplyLaterPersists() {
+        const QString owner = QStringLiteral("u-reply-owner");
+        const QString peer = QStringLiteral("u-reply-peer");
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        QSettings().remove(QStringLiteral("replyLater/") + owner);
+        {
+            ZaloClient client;
+            client.setLoggedInForTesting(true);
+            client.setMyUidForTesting(owner);
+            emit client.userProfileChanged();
+            client.setUserForTesting(peer, QStringLiteral("Fixture Reply Peer"), QString());
+            auto* session = client.apiClient()->session();
+            emit session->messagesReceived(QJsonArray{QJsonObject{
+                {"msgId", "99001"}, {"cliMsgId", "99001"}, {"uidFrom", peer}, {"idTo", owner},
+                {"msgType", "webchat"}, {"content", QStringLiteral("Fixture reply later text")},
+                {"ts", QString::number(now)}}}, false, true);
+            client.selectConversation(peer, QStringLiteral("Fixture Reply Peer"), QString());
+            QVERIFY(!client.isReplyLater(QStringLiteral("99001")));
+            QSignalSpy changes(&client, &ZaloClient::replyLaterChanged);
+            QVERIFY(client.saveReplyLater(QStringLiteral("99001")));
+            QVERIFY(!client.saveReplyLater(QStringLiteral("99001")));
+            QVERIFY(client.isReplyLater(QStringLiteral("99001")));
+            QCOMPARE(client.replyLater().size(), 1);
+            QCOMPARE(changes.count(), 1);
+            const QVariantMap item = client.replyLater().first().toMap();
+            QCOMPARE(item.value(QStringLiteral("msgId")).toString(), QStringLiteral("99001"));
+            QCOMPARE(item.value(QStringLiteral("convId")).toString(), peer);
+            QCOMPARE(item.value(QStringLiteral("text")).toString(), QStringLiteral("Fixture reply later text"));
+        }
+        {
+            ZaloClient reloaded;
+            reloaded.setMyUidForTesting(owner);
+            emit reloaded.userProfileChanged();
+            QVERIFY(reloaded.isReplyLater(QStringLiteral("99001")));
+            QCOMPARE(reloaded.replyLater().size(), 1);
+            QVERIFY(reloaded.removeReplyLater(QStringLiteral("99001")));
+            QVERIFY(!reloaded.removeReplyLater(QStringLiteral("99001")));
+            QVERIFY(!reloaded.isReplyLater(QStringLiteral("99001")));
+            QCOMPARE(reloaded.replyLater().size(), 0);
+        }
+        {
+            ZaloClient empty;
+            empty.setMyUidForTesting(owner);
+            emit empty.userProfileChanged();
+            QCOMPARE(empty.replyLater().size(), 0);
+        }
+        QSettings().remove(QStringLiteral("replyLater/") + owner);
+    }
+
     void testNoMultimediaBackendDegradesHonestly() {
         qputenv("SEN_NO_MULTIMEDIA", "1");
         QVERIFY(!Sen::Core::Platform::MultimediaSupport::available());
