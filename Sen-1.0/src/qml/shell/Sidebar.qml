@@ -1084,7 +1084,7 @@ Rectangle {
                                 visible: text.length > 0
                                 text: convList.relativeTime(itemDelegate.lastTs, itemDelegate.timestamp)
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 11
+                                font.pixelSize: 13
                                 color: itemDelegate.selectedConv ? Theme.primaryText
                                      : (itemDelegate.unreadCount > 0 ? Theme.surfaceText : Theme.surfaceVariantText)
                                 Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
