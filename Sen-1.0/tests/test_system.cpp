@@ -3335,6 +3335,51 @@ private slots:
         shot("rail_light");
         client.setShowLabelFolders(false);
 
+        {
+            // Lotus Pond mockup pass: English, grouped chat, pinned/recent
+            // sidebar sections, label folders on the rail.
+            themeMgr.setThemeMode(4);
+            client.setAppLanguage("en");
+            client.setShowLabelFolders(true);
+            client.setCurrentNavigationTab("messages");
+            auto addConv = [&](const QString& id, const QString& name, const QString& last, const QString& tsStr,
+                               int unread, bool pinned, const QString& tag, const QString& tagColor, qint64 ts) {
+                Sen::Core::Models::ConversationItem item;
+                item.id = id;
+                item.name = name;
+                item.lastMessage = last;
+                item.timestampStr = tsStr;
+                item.unreadCount = unread;
+                item.isPinned = pinned;
+                item.tag = tag;
+                item.tagColor = tagColor;
+                item.lastTs = ts;
+                client.conversationModel()->addConversation(item);
+            };
+            const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+            addConv("pc-eng", "English Class", "Sam: Merry Christmas!", "38 min", 2, true, "Study", "#94A7A2", nowMs - 38 * 60000);
+            addConv("pc-bio", "Biology 10", "Ms Lee: Who wants to...", "11 h", 1, true, "", "", nowMs - 11 * 3600000LL);
+            addConv("pc-lit", "Literature", "Jo: Here is the essay...", "13 h", 0, true, "Work", "#D9A441", nowMs - 13 * 3600000LL);
+            addConv("pc-his", "History 8", "An: maps attached", "1 d", 0, true, "", "", nowMs - 86400000LL);
+            addConv("pc-geo", "Geography", "Bo: homework done", "2 d", 0, true, "", "", nowMs - 2 * 86400000LL);
+            addConv("rc-math", "Maths 2", "Riley: [Card] Birthday...", "35 min", 0, false, "", "", nowMs - 35 * 60000);
+            addConv("rc-fam", "Family", "ok", "9 h", 0, false, "Family", "#D6A1AD", nowMs - 9 * 3600000LL);
+            addConv("rc-g1", "Group 1", "Casey: ok", "10 h", 3, false, "", "", nowMs - 10 * 3600000LL);
+            const auto& picUrl = QUrl::fromLocalFile(picPath).toString();
+            QJsonArray extra{
+                msg("9201", true, "webchat", QString::fromUtf8("i like nicknames system in chatting apps"), nowMs - 300000),
+                msg("9202", true, "webchat", QString::fromUtf8("second line from me in the same group"), nowMs - 240000),
+                msg("9203", false, "webchat", QString::fromUtf8("Merry Christmas everyone"), nowMs - 60000),
+                msg("9204", true, "chat.photo", QJsonObject{{"thumb", picUrl}, {"href", picUrl},
+                                                              {"title", "/storage/emulated/0/DCIM/100ANDRO/DSC_0042.jpg"}}, nowMs - 30000),
+            };
+            emit session->messagesReceived(extra, false, true);
+            client.selectConversation("u-gallery", "Fixture Gallery", "");
+            client.setCurrentNavigationTab("messages");
+            window->resize(1600, 980);
+            shot("lotus_chat");
+        }
+
         themeMgr.setThemeMode(0);
         client.setNotifySound(false);
         QFile::remove(picPath);

@@ -188,7 +188,7 @@ Rectangle {
             Qt.callLater(() => root.revealMessageAttempt(row, attempt + 1));
             return;
         }
-        const overlayTop = (pinBar.visible ? pinBar.height : 0) + (root.showInChatSearch ? 42 + 12 : 0) + 12;
+        const overlayTop = (pinBar.visible ? pinBar.height + 12 : 0) + (root.showInChatSearch ? 42 + 12 : 0) + 12;
         const visibleHeight = Math.max(0, messageList.height - overlayTop - messageList.bottomMargin);
         const offset = Math.min(Math.max(0, (visibleHeight - item.height) / 2), visibleHeight / 3);
         const minY = messageList.originY - messageList.topMargin;
@@ -614,8 +614,6 @@ Rectangle {
                 Layout.fillWidth: true
                 height: 56
                 color: Theme.panel
-                border.color: Theme.pondBorder
-                border.width: 1
 
                 RowLayout {
                     anchors.fill: parent
@@ -920,8 +918,6 @@ Rectangle {
                 Layout.fillWidth: true
                 height: 42
                 color: Theme.surface
-                border.color: Theme.outlineVariant
-                border.width: 1
 
                 RowLayout {
                     anchors.fill: parent
@@ -1231,24 +1227,23 @@ Rectangle {
                 property bool expanded: false
                 readonly property var topPin: ZaloClient.pins.pins.length > 0 ? ZaloClient.pins.pins[0] : ({})
                 anchors.top: messageList.top
+                anchors.topMargin: 12
                 anchors.left: messageList.left
+                anchors.leftMargin: 12
                 anchors.right: messageList.right
-                height: 56
-                color: Theme.surface
+                anchors.rightMargin: 12
+                height: 44
+                radius: Theme.shapeMedium
+                color: Theme.raised
                 onVisibleChanged: if (!visible) expanded = false
-                Rectangle {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    height: 1
-                    color: Theme.outlineVariant
-                }
                 PinTopicRow {
                     anchors.left: parent.left
+                    anchors.leftMargin: 8
                     anchors.right: pinBarActions.left
                     anchors.top: parent.top
+                    anchors.topMargin: 2
                     anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 1
+                    anchors.bottomMargin: 2
                     topic: pinBar.topPin
                     hoverable: false
                     showMore: false
@@ -1577,8 +1572,6 @@ Rectangle {
             visible: ZaloClient.scheduledMessages.length > 0
             implicitHeight: schedCol.implicitHeight + 12
             color: Theme.surface
-            border.color: Theme.outlineVariant
-            border.width: 1
             ColumnLayout {
                 id: schedCol
                 anchors.fill: parent
@@ -1625,8 +1618,6 @@ Rectangle {
             visible: ZaloClient.replyTarget.id !== undefined
             implicitHeight: 48
             color: Theme.surface
-            border.color: Theme.outlineVariant
-            border.width: 1
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 14
@@ -1692,8 +1683,6 @@ Rectangle {
             visible: draftAttachmentsModel.count > 0 && ZaloClient.composerLockReason.length === 0
             implicitHeight: 76
             color: Theme.surface
-            border.color: Theme.outlineVariant
-            border.width: 1
 
             RowLayout {
                 anchors.fill: parent
@@ -1833,14 +1822,6 @@ Rectangle {
             Layout.preferredHeight: 64
             color: Theme.surface
 
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                height: 1
-                color: Theme.outlineVariant
-            }
-
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 16
@@ -1872,7 +1853,7 @@ Rectangle {
             readonly property real textAreaHeight: root.isEditorExpanded
                 ? Math.min(230, Math.max(110, Math.floor(root.height * 0.38)))
                 : Math.max(root.composerMinTextHeight, Math.min(root.composerMaxTextHeight, msgInput.implicitHeight + 16))
-            readonly property real calculatedHeight: 32 + 1 + (root.isFormattingActive ? 34 : 0) + textAreaHeight + 32
+            readonly property real calculatedHeight: 32 + (root.isFormattingActive ? 34 : 0) + textAreaHeight
             height: calculatedHeight
             implicitHeight: calculatedHeight
             Layout.preferredHeight: calculatedHeight
@@ -1881,15 +1862,6 @@ Rectangle {
                 NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
             }
             color: Theme.panel
-
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                height: 1
-                z: 60
-                color: Theme.pondBorder
-            }
 
             Rectangle {
                 anchors.fill: parent
@@ -2377,8 +2349,6 @@ Rectangle {
                     visible: root.isFormattingActive || Layout.preferredHeight > 0
                     clip: true
                     color: Theme.surfaceLow
-                    border.color: Theme.outlineVariant
-                    border.width: 1
 
                     Behavior on Layout.preferredHeight {
                         NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
@@ -2738,37 +2708,6 @@ Rectangle {
                     }
                 }
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 1
-                    color: Theme.outlineVariant
-                }
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 32
-                    color: "transparent"
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 12
-                        spacing: 8
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: I18n.t("Nhấn Enter để gửi, Shift + Enter để xuống dòng", "Press Enter to send, Shift + Enter for new line")
-                            elide: Text.ElideRight
-                            font.family: Theme.fontFamily
-                            font.pixelSize: 11
-                            color: Theme.surfaceVariantText
-                            visible: root.width >= 420 && (msgInput.activeFocus || msgInput.text.length > 0 || msgInput.preeditText.length > 0)
-                        }
-
-                        Item { Layout.fillWidth: true }
-
-                    }
-                }
             }
         }
     }
