@@ -127,15 +127,7 @@ Rectangle {
             font.family: Theme.fontFamily
             font.weight: ctab.selected ? Font.Medium : Font.Normal
             font.pixelSize: 13
-            color: ctab.selected ? Theme.surfaceText : Theme.surfaceVariantText
-        }
-
-        Rectangle {
-            anchors.bottom: parent.bottom
-            width: parent.width
-            height: 3
-            radius: 1.5
-            color: ctab.selected ? Theme.zaloBlue : "transparent"
+            color: ctab.selected ? Theme.bloom : Theme.surfaceVariantText
         }
 
         MouseArea {
@@ -146,14 +138,6 @@ Rectangle {
                 ZaloClient.conversationModel.setCategoryFilter(ctab.categoryKey);
             }
         }
-    }
-
-    component TabDivider: Rectangle {
-        anchors.verticalCenter: parent.verticalCenter
-        width: 1
-        height: 12
-        color: Theme.outlineVariant
-        opacity: 0.85
     }
 
     component ViewTab: Item {
@@ -171,14 +155,7 @@ Rectangle {
             font.family: Theme.fontFamily
             font.weight: vtab.selected ? Font.Medium : Font.Normal
             font.pixelSize: 13
-            color: vtab.selected ? Theme.surfaceText : Theme.surfaceVariantText
-        }
-        Rectangle {
-            anchors.bottom: parent.bottom
-            width: parent.width
-            height: 3
-            radius: 1.5
-            color: vtab.selected ? Theme.zaloBlue : "transparent"
+            color: vtab.selected ? Theme.bloom : Theme.surfaceVariantText
         }
         MouseArea {
             anchors.fill: parent
@@ -295,6 +272,17 @@ Rectangle {
                             }
                         }
                     }
+
+                    Text {
+                        anchors.right: parent.right
+                        anchors.rightMargin: 14
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: ((ZaloClient.shortcuts.keys("chat.search")[0] || "Ctrl+K").replace("+", " "))
+                        color: Theme.surfaceVariantText
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.typeBodyMedium
+                        visible: !searchInput.text && !searchInput.preeditText && !searchInput.activeFocus
+                    }
                 }
 
                 Rectangle {
@@ -401,35 +389,29 @@ Rectangle {
                 Row {
                     id: tabRow
                     height: parent.height
-                    spacing: 8
+                    spacing: 10
 
                 ViewCategoryTab {
                     categoryKey: ""
                     title: I18n.t("Tất cả", "All")
                 }
 
-                TabDivider {}
-
                 ViewCategoryTab {
                     categoryKey: "unread"
                     title: I18n.t("Chưa đọc", "Unread")
                 }
 
-                TabDivider {}
+                ViewTab {
+                    viewKey: "direct"
+                    title: I18n.t("Nhắn tôi", "Direct")
+                    onClicked: ZaloClient.conversationModel.setViewMode("direct")
+                }
 
                 ViewTab {
                     viewKey: "archived"
                     title: I18n.t("Khác", "Other")
                     onClicked: ZaloClient.conversationModel.setViewMode("archived")
                 }
-
-                TabDivider {}
-
-                    ViewTab {
-                        viewKey: "direct"
-                        title: I18n.t("Nhắn tôi", "Direct")
-                        onClicked: ZaloClient.conversationModel.setViewMode("direct")
-                    }
                 }
             }
 
@@ -646,12 +628,6 @@ Rectangle {
             }
         }
 
-
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 1
-            color: Theme.outlineVariant
-        }
 
         Rectangle {
             Layout.fillWidth: true
@@ -931,32 +907,23 @@ Rectangle {
                 required property double lastTs
                 required property string timestamp
                 required property int labelId
+                readonly property bool selectedConv: ZaloClient.currentConversationId === itemDelegate.id
 
                 width: convList.width
-                height: 72
+                height: 64
                 color: "transparent"
 
                 Rectangle {
                     anchors.fill: parent
                     anchors.leftMargin: 8
                     anchors.rightMargin: 8
-                    anchors.topMargin: 2
-                    anchors.bottomMargin: 2
+                    anchors.topMargin: 1
+                    anchors.bottomMargin: 1
                     radius: Theme.shapeMedium
-                    color: ZaloClient.currentConversationId === itemDelegate.id ? Theme.surfaceHigh
+                    color: ZaloClient.currentConversationId === itemDelegate.id ? Theme.primary
                          : mouseArea.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover)
-                         : itemDelegate.isPinned ? ThemeManager.pinnedColor : "transparent"
+                         : "transparent"
                     Behavior on color { ColorAnimation { duration: 130 } }
-
-                    Rectangle {
-                        visible: ZaloClient.currentConversationId === itemDelegate.id
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 3
-                        height: 28
-                        radius: 1.5
-                        color: Theme.zaloBlue
-                    }
                 }
 
                 MouseArea {
@@ -985,7 +952,7 @@ Rectangle {
 
                     ZAvatar {
                         Layout.alignment: Qt.AlignVCenter
-                        size: 48
+                        size: 40
                         avatarUrl: (itemDelegate.avatarUrl && itemDelegate.avatarUrl.length > 0) ? itemDelegate.avatarUrl : ""
                         name: itemDelegate.name
                         isOnline: itemDelegate.isOnline
@@ -1015,9 +982,18 @@ Rectangle {
                                 font.family: Theme.fontFamily
                                 font.weight: (itemDelegate.unreadCount > 0) ? Font.Medium : Font.Normal
                                 font.pixelSize: 14
-                                color: Theme.surfaceText
+                                color: itemDelegate.selectedConv ? Theme.primaryText : Theme.surfaceText
                                 elide: Text.ElideRight
                                 Layout.fillWidth: true
+                            }
+
+                            Rectangle {
+                                visible: itemDelegate.tag && itemDelegate.tag.length > 0
+                                Layout.preferredWidth: 8
+                                Layout.preferredHeight: 8
+                                Layout.alignment: Qt.AlignVCenter
+                                radius: 4
+                                color: (itemDelegate.tagColor && itemDelegate.tagColor.length > 0) ? itemDelegate.tagColor : Theme.primary
                             }
 
                             Text {
@@ -1025,7 +1001,8 @@ Rectangle {
                                 text: convList.relativeTime(itemDelegate.lastTs, itemDelegate.timestamp)
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 11
-                                color: itemDelegate.unreadCount > 0 ? Theme.surfaceText : Theme.surfaceVariantText
+                                color: itemDelegate.selectedConv ? Theme.primaryText
+                                     : (itemDelegate.unreadCount > 0 ? Theme.surfaceText : Theme.surfaceVariantText)
                                 Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                             }
                         }
@@ -1061,31 +1038,14 @@ Rectangle {
                                 font.italic: itemDelegate.isTyping
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 13
-                                color: itemDelegate.isTyping ? Theme.zaloBlue
+                                color: itemDelegate.selectedConv ? Theme.primaryText
+                                     : itemDelegate.isTyping ? Theme.zaloBlue
                                      : (itemDelegate.draft.length > 0 && itemDelegate.id !== ZaloClient.currentConversationId) ? Theme.badgeRed
                                      : (!itemDelegate.lastMessage && itemDelegate.isOnline) ? Theme.onlineGreen
                                      : (itemDelegate.unreadCount > 0 ? Theme.surfaceText : Theme.surfaceVariantText)
                                 font.weight: Font.Normal
                                 elide: Text.ElideRight
                                 Layout.fillWidth: true
-                            }
-
-                            Rectangle {
-                                visible: itemDelegate.tag && itemDelegate.tag.length > 0
-                                height: 16
-                                width: tagText.implicitWidth + 8
-                                radius: 3
-                                color: (itemDelegate.tagColor && itemDelegate.tagColor.length > 0) ? itemDelegate.tagColor : Theme.zaloBlue
-
-                                Text {
-                                    id: tagText
-                                    anchors.centerIn: parent
-                                    text: itemDelegate.tag ? itemDelegate.tag : ""
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: 11
-                                    font.weight: Font.Medium
-                                    color: "#FFFFFF"
-                                }
                             }
 
                             ZIcon {
