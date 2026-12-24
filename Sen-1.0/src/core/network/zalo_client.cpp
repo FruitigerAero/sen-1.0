@@ -1013,6 +1013,20 @@ void ZaloClient::logout() {
     m_userName.clear();
     m_userPhone.clear();
     m_userAvatar.clear();
+    {
+        QSettings settings;
+        if (!m_myUid.isEmpty()) {
+            settings.remove(QStringLiteral("drafts/") + m_myUid);
+            settings.remove(QStringLiteral("replyLater/") + m_myUid);
+        }
+        settings.remove(QStringLiteral("replyLater/anon"));
+        settings.sync();
+    }
+    if (!m_replyLater.isEmpty()) {
+        m_replyLater.clear();
+        emit replyLaterChanged();
+    }
+    m_replyLaterAccount.clear();
     m_myUid.clear();
     m_myProfile = {};
     m_activeProfile = {};

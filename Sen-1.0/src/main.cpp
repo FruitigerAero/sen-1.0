@@ -379,6 +379,15 @@ int main(int argc, char* argv[]) {
     QCoreApplication::setOrganizationName("Sen");
     QCoreApplication::setApplicationName("Sen");
     migrateLegacySettings();
+    {
+        QSettings settings;
+        settings.sync();
+        const QString path = settings.fileName();
+        QDir().mkpath(QFileInfo(path).absolutePath());
+        QFile file(path);
+        if (!file.exists() && file.open(QIODevice::WriteOnly)) file.close();
+        QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    }
     for (int i = 1; i < argc; ++i) {
         if (QByteArray(argv[i]) != "--check-deps") continue;
         if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "offscreen");

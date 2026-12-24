@@ -1292,7 +1292,15 @@ void ZaloClient::clearReplyTarget() {
 }
 
 void ZaloClient::loadReplyLater() {
-    const QString account = m_myUid.isEmpty() ? QStringLiteral("anon") : m_myUid;
+    if (m_myUid.isEmpty()) {
+        if (!m_replyLaterAccount.isEmpty()) {
+            m_replyLaterAccount.clear();
+            m_replyLater.clear();
+            emit replyLaterChanged();
+        }
+        return;
+    }
+    const QString account = m_myUid;
     if (account == m_replyLaterAccount) return;
     m_replyLaterAccount = account;
     m_replyLater.clear();
@@ -1327,7 +1335,8 @@ void ZaloClient::persistReplyLater() {
                                {"text", m.value(QStringLiteral("text")).toString()},
                                {"ts", m.value(QStringLiteral("ts")).toDouble()}});
     }
-    const QString account = m_myUid.isEmpty() ? QStringLiteral("anon") : m_myUid;
+    if (m_myUid.isEmpty()) return;
+    const QString account = m_myUid;
     QSettings().setValue(QStringLiteral("replyLater/") + account,
                          QString::fromUtf8(QJsonDocument(arr).toJson(QJsonDocument::Compact)));
 }

@@ -1353,6 +1353,86 @@ private slots:
         QSettings().remove(QStringLiteral("replyLater/anon"));
     }
 
+    void testLogoutRemovesPrivateStateAndSettingsFileIsPrivate() {
+        const QString owner = QStringLiteral("u-logout-private");
+        const QString peer = QStringLiteral("u-logout-peer");
+        const QString draftKey = QStringLiteral("drafts/") + owner;
+        const QString draftConvKey = draftKey + QStringLiteral("/") + peer;
+        const QString laterKey = QStringLiteral("replyLater/") + owner;
+        QSettings cleanup;
+        cleanup.remove(draftKey);
+        cleanup.remove(laterKey);
+        cleanup.remove(QStringLiteral("replyLater/anon"));
+        cleanup.sync();
+        {
+            ZaloClient client;
+            client.setLoggedInForTesting(true);
+            client.setMyUidForTesting(owner);
+            emit client.userProfileChanged();
+            client.setUserForTesting(peer, QStringLiteral("Fixture Logout Peer"), QString());
+            emit client.apiClient()->session()->messagesReceived(QJsonArray{QJsonObject{
+                {"msgId", "99201"}, {"cliMsgId", "99201"}, {"uidFrom", peer}, {"idTo", owner},
+                {"msgType", "webchat"}, {"content", QStringLiteral("fixture reply later private")},
+                {"ts", QString::number(QDateTime::currentMSecsSinceEpoch())}}}, false, true);
+            client.selectConversation(peer, QStringLiteral("Fixture Logout Peer"), QString());
+            QVERIFY(client.saveReplyLater(QStringLiteral("99201")));
+            client.setDraft(peer, QStringLiteral("fixture private draft"));
+            QSettings settings;
+            settings.setValue(QStringLiteral("replyLater/anon"), QStringLiteral("fixture anon stale"));
+            settings.sync();
+            QVERIFY(settings.contains(draftConvKey));
+            QVERIFY(settings.contains(laterKey));
+
+            client.logout();
+
+            QSettings after;
+            QVERIFY2(!after.contains(draftConvKey), "explicit logout must delete drafts for the user");
+            QVERIFY2(!after.contains(laterKey), "explicit logout must delete Reply Later for the user");
+            QVERIFY2(!after.contains(QStringLiteral("replyLater/anon")),
+                     "explicit logout must delete the anonymous Reply Later bucket");
+            QVERIFY2(client.replyLater().isEmpty(), "logged-out Reply Later must be empty");
+        }
+        {
+            QSettings settings;
+            settings.setValue(draftConvKey, QStringLiteral("fixture expiry draft"));
+            settings.setValue(laterKey, QStringLiteral("fixture expiry reply later"));
+            settings.sync();
+            ZaloClient client;
+            client.setLoggedInForTesting(true);
+            client.setMyUidForTesting(owner);
+            client.apiClient()->forgetSession(false);
+            QSettings after;
+            QVERIFY2(after.contains(draftConvKey), "session expiry must keep drafts");
+            QVERIFY2(after.contains(laterKey), "session expiry must keep Reply Later");
+        }
+        cleanup.remove(draftKey);
+        cleanup.remove(laterKey);
+        cleanup.remove(QStringLiteral("replyLater/anon"));
+        cleanup.sync();
+
+        QTemporaryDir configHome;
+        QVERIFY(configHome.isValid());
+        const QString senPath = QCoreApplication::applicationDirPath() + QStringLiteral("/sen");
+        QVERIFY2(QFileInfo::exists(senPath), qPrintable(senPath));
+        const mode_t oldUmask = ::umask(022);
+        auto restoreUmask = qScopeGuard([oldUmask]() { ::umask(oldUmask); });
+        QProcess process;
+        QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+        env.insert(QStringLiteral("XDG_CONFIG_HOME"), configHome.filePath(QStringLiteral("config")));
+        env.insert(QStringLiteral("XDG_DATA_HOME"), configHome.filePath(QStringLiteral("data")));
+        env.insert(QStringLiteral("XDG_CACHE_HOME"), configHome.filePath(QStringLiteral("cache")));
+        env.insert(QStringLiteral("QT_QPA_PLATFORM"), QStringLiteral("offscreen"));
+        process.setProcessEnvironment(env);
+        process.start(senPath, {QStringLiteral("--version")});
+        QVERIFY2(process.waitForFinished(15000), "sen --version should exit promptly");
+        QCOMPARE(process.exitCode(), 0);
+        const QString settingsPath = configHome.filePath(QStringLiteral("config/Sen/Sen.conf"));
+        QVERIFY2(QFile::exists(settingsPath), qPrintable(settingsPath));
+        struct stat st {};
+        QCOMPARE(::stat(settingsPath.toUtf8().constData(), &st), 0);
+        QCOMPARE(int(st.st_mode & 0777), 0600);
+    }
+
     void testNoMultimediaBackendDegradesHonestly() {
         qputenv("SEN_NO_MULTIMEDIA", "1");
         QVERIFY(!Sen::Core::Platform::MultimediaSupport::available());
