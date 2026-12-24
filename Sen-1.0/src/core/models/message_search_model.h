@@ -30,7 +30,10 @@ public:
                  TextRole, TsRole };
 
     using Provider = std::function<QVector<Hit>(const QString& query)>;
+    using ResultCallback = std::function<void(QVector<Hit> hits)>;
+    using AsyncProvider = std::function<void(const QString& query, ResultCallback done)>;
     explicit MessageSearchModel(Provider provider, QObject* parent = nullptr, int minLength = 2);
+    explicit MessageSearchModel(AsyncProvider provider, QObject* parent = nullptr, int minLength = 2);
 
     int rowCount(const QModelIndex& parent = QModelIndex()) const override;
     QVariant data(const QModelIndex& index, int role) const override;
@@ -46,11 +49,14 @@ signals:
 
 private:
     void run();
+    void applyHits(QVector<Hit> hits);
     Provider m_provider;
+    AsyncProvider m_asyncProvider;
     QVector<Hit> m_hits;
     QString m_query;
     QTimer m_debounce;
     int m_minLength{2};
+    int m_generation{0};
 };
 
 }

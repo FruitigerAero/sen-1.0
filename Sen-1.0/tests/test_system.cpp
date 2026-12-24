@@ -639,6 +639,51 @@ private slots:
         QCOMPARE(client.currentConversationId(), QString("g-search"));
     }
 
+    void testFileSearchRunsInBackgroundAndIgnoresStaleResults() {
+        QVector<MessageSearchModel::ResultCallback> pending;
+        MessageSearchModel model([&pending](const QString&, MessageSearchModel::ResultCallback done) {
+            pending.append(std::move(done));
+        }, nullptr, 1);
+        model.setQuery("first");
+        model.runNow();
+        model.setQuery("second");
+        model.runNow();
+        QCOMPARE(pending.size(), 2);
+        MessageSearchModel::Hit stale;
+        stale.msgId = "stale";
+        stale.convId = "u-stale";
+        pending.at(0)(QVector<MessageSearchModel::Hit>{stale});
+        QCOMPARE(model.count(), 0);
+        MessageSearchModel::Hit fresh;
+        fresh.msgId = "fresh";
+        fresh.convId = "u-fresh";
+        pending.at(1)(QVector<MessageSearchModel::Hit>{fresh});
+        QCOMPARE(model.count(), 1);
+        QCOMPARE(model.data(model.index(0), MessageSearchModel::MsgIdRole).toString(), "fresh");
+
+        {
+            ZaloOfflineStore owner;
+            owner.bindOwner("u-file-search-owner");
+            owner.clearCache();
+            owner.bindOwner("u-file-search-owner");
+        }
+        ZaloClient client;
+        client.openOfflineCacheForTesting("u-file-search-owner");
+        const qint64 now = 1700000000000LL;
+        emit client.apiClient()->session()->messagesReceived(QJsonArray{QJsonObject{
+            {"msgId", "7801"}, {"cliMsgId", "7801"}, {"uidFrom", "u-file-a"}, {"idTo", "u-me"},
+            {"msgType", "share.file"},
+            {"content", QJsonObject{{"title", QString::fromUtf8("Fixture Báo Cáo.pdf")},
+                                    {"href", "https://files.example.vn/Fixture-Bao-Cao.pdf"}}},
+            {"ts", QString::number(now)}}}, false, true);
+        auto* files = client.fileSearch();
+        files->setQuery("bao cao");
+        files->runNow();
+        QTRY_COMPARE_WITH_TIMEOUT(files->count(), 1, 2000);
+        QCOMPARE(files->data(files->index(0), MessageSearchModel::MsgIdRole).toString(), "7801");
+        QCOMPARE(files->data(files->index(0), MessageSearchModel::ConvIdRole).toString(), "u-file-a");
+    }
+
     void testHiddenConversationsZaloStyle() {
         QCOMPARE(ZaloClient::hiddenPinDigest("1234"), QString("81dc9bdb52d04dc20036dbd8313ed055"));
         ZaloClient client;

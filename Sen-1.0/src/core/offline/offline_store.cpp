@@ -13,7 +13,9 @@
 #include <QSqlQuery>
 #include <QSqlError>
 #include <QUrl>
+#include <QUuid>
 #include <QDebug>
+#include <QtConcurrent>
 #include <QtEndian>
 
 namespace Sen::Core::Offline {
@@ -464,13 +466,14 @@ QVector<ZaloOfflineStore::SearchHit> ZaloOfflineStore::searchMessages(const QStr
     return hits;
 }
 
-QVector<ZaloOfflineStore::SearchHit> ZaloOfflineStore::searchFiles(const QString& query, int limit) const {
-    QVector<SearchHit> hits;
-    if (!m_db.isOpen()) return hits;
+namespace {
+QVector<ZaloOfflineStore::SearchHit> searchFilesOnDatabase(const QSqlDatabase& db, const QString& query, int limit) {
+    QVector<ZaloOfflineStore::SearchHit> hits;
+    if (!db.isOpen()) return hits;
     const QStringList terms = Models::foldTerms(query);
     if (terms.isEmpty()) return hits;
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    QSqlQuery q(m_db);
+    QSqlQuery q(db);
     q.setForwardOnly(true);
     q.prepare(QStringLiteral("SELECT id, conv_id, sender_name, text, ts, href FROM messages WHERE is_recalled = 0 "
                              "AND message_type = 'file' AND (expire_on = 0 OR expire_on > :now) "
@@ -487,6 +490,31 @@ QVector<ZaloOfflineStore::SearchHit> ZaloOfflineStore::searchFiles(const QString
                      q.value(4).toLongLong()});
     }
     return hits;
+}
+}
+
+QVector<ZaloOfflineStore::SearchHit> ZaloOfflineStore::searchFiles(const QString& query, int limit) const {
+    return searchFilesOnDatabase(m_db, query, limit);
+}
+
+QFuture<QVector<ZaloOfflineStore::SearchHit>> ZaloOfflineStore::searchFilesAsync(const QString& query, int limit) const {
+    const QString dbPath = m_dbPath;
+    return QtConcurrent::run([dbPath, query, limit]() -> QVector<ZaloOfflineStore::SearchHit> {
+        if (dbPath.isEmpty()) return {};
+        const QString connName = QStringLiteral("sen_file_search_%1").arg(QUuid::createUuid().toString(QUuid::Id128));
+        QVector<ZaloOfflineStore::SearchHit> hits;
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connName);
+            db.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY"));
+            db.setDatabaseName(dbPath);
+            if (db.open()) {
+                hits = searchFilesOnDatabase(db, query, limit);
+                db.close();
+            }
+        }
+        QSqlDatabase::removeDatabase(connName);
+        return hits;
+    });
 }
 
 qint64 ZaloOfflineStore::messageTs(const QString& msgId, QString* convId) const {

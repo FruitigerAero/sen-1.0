@@ -1,6 +1,8 @@
 #include "api_config.h"
 #include "zalo_client_internal.h"
 
+#include <QFutureWatcher>
+
 namespace Sen::Core::Network {
 
 using namespace Detail;
@@ -334,17 +336,32 @@ ZaloClient::ZaloClient(QObject* parent)
             }
             return out;
         }, this);
-        m_fileSearch = new Models::MessageSearchModel([this](const QString& query) {
-            QVector<Models::MessageSearchModel::Hit> out;
-            if (!cacheUsable()) return out;
-            for (const auto& h : m_offlineStore->searchFiles(query, 30)) {
-                if (m_hiddenThreads.contains(h.convId)) continue;
-                const Models::ConversationItem conv = m_conversationModel->conversation(h.convId);
-                if (conv.id.isEmpty()) continue;
-                out.append({h.msgId, h.convId, conv.name, conv.avatarUrl, conv.isGroup, h.senderName, h.text, h.ts});
-            }
-            return out;
-        }, this);
+        m_fileSearch = new Models::MessageSearchModel(
+            [this](const QString& query, Models::MessageSearchModel::ResultCallback done) {
+                if (!cacheUsable()) {
+                    done({});
+                    return;
+                }
+                using FileHits = QVector<Offline::ZaloOfflineStore::SearchHit>;
+                auto* watcher = new QFutureWatcher<FileHits>(this);
+                connect(watcher, &QFutureWatcher<FileHits>::finished, this,
+                        [this, watcher, done = std::move(done)]() {
+                    const FileHits raw = watcher->result();
+                    watcher->deleteLater();
+                    QVector<Models::MessageSearchModel::Hit> out;
+                    if (cacheUsable()) {
+                        for (const auto& h : raw) {
+                            if (m_hiddenThreads.contains(h.convId)) continue;
+                            const Models::ConversationItem conv = m_conversationModel->conversation(h.convId);
+                            if (conv.id.isEmpty()) continue;
+                            out.append({h.msgId, h.convId, conv.name, conv.avatarUrl, conv.isGroup, h.senderName,
+                                        h.text, h.ts});
+                        }
+                    }
+                    done(std::move(out));
+                });
+                watcher->setFuture(m_offlineStore->searchFilesAsync(query, 30));
+            }, this);
         m_peopleSearch = new Models::MessageSearchModel([this](const QString& query) {
             QVector<Models::MessageSearchModel::Hit> out;
             const QStringList terms = Models::foldTerms(query);

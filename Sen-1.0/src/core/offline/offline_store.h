@@ -6,6 +6,7 @@
 #include <QString>
 #include <QHash>
 #include <QSet>
+#include <QFuture>
 #include <QJsonObject>
 #include <QPair>
 #include <functional>
@@ -99,6 +100,7 @@ public:
     };
     QVector<SearchHit> searchMessages(const QString& query, const QString& convId = QString(), int limit = 200) const;
     QVector<SearchHit> searchFiles(const QString& query, int limit = 30) const;
+    QFuture<QVector<SearchHit>> searchFilesAsync(const QString& query, int limit = 30) const;
     static QString ftsQuery(const QString& input);
     bool ftsAvailable() const { return m_ftsAvailable; }
 #ifdef SEN_TESTING
