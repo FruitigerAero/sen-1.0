@@ -677,6 +677,20 @@ Rectangle {
             font.weight: Font.Medium
             color: Theme.surfaceText
         }
+        Text {
+            visible: !root.searching && ZaloClient.replyLater.length === 0
+            Layout.fillWidth: true
+            Layout.leftMargin: 16
+            Layout.rightMargin: 16
+            Layout.topMargin: 8
+            Layout.bottomMargin: 4
+            objectName: "replyLaterEmptyHint"
+            text: I18n.t("Trả lời sau: bấm đồng hồ trên tin để lưu", "Reply later: click the clock on a message")
+            font.family: Theme.fontFamily
+            font.pixelSize: 12
+            color: Theme.surfaceVariantText
+            elide: Text.ElideRight
+        }
         ColumnLayout {
             visible: !root.searching && ZaloClient.replyLater.length > 0
             Layout.fillWidth: true
