@@ -145,7 +145,10 @@ Item {
     readonly property bool isBankCard: messageType === "bankcard"
     readonly property bool hasCard: isFile || isLink || isVoice || isCall || isContactCard || isLocation
                                     || isBankCard
-    readonly property bool bubbleless: (isPhoto && text.length === 0 && quoteText.length === 0) || isSticker
+    // A caption that is purely a device file path (e.g. /storage/emulated/...)
+    // is picker noise, not a message — hide it; real captions stay.
+    readonly property bool captionIsDevicePath: isPhoto && /^\/storage\/emulated\/\S+$/.test(text.trim())
+    readonly property bool bubbleless: (isPhoto && (text.length === 0 || captionIsDevicePath) && quoteText.length === 0) || isSticker
     readonly property bool bareText: !hasCard && !isPhoto
     readonly property real maxBubble: Math.min(msgRow.listWidth * 0.7, 560)
     readonly property bool isSearchHit: msgRow.searchFocusId.length > 0 && msgId === msgRow.searchFocusId
