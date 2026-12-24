@@ -3432,6 +3432,7 @@ private slots:
             shot("lotus_chat");
         }
 
+        client.setShowLabelFolders(false);
         themeMgr.setThemeMode(0);
         client.setNotifySound(false);
         QFile::remove(picPath);
