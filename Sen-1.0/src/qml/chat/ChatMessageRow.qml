@@ -483,10 +483,12 @@ Item {
                 }
 
                 Loader {
+                    id: emojiLoader
                     active: msgRow.isSingleEmoji
                     visible: active
                     Layout.alignment: Qt.AlignLeft
                     sourceComponent: Text {
+                        objectName: "singleEmojiText"
                         text: msgRow.text.trim()
                         textFormat: Text.PlainText
                         font.family: Theme.fontFamily
@@ -1599,24 +1601,29 @@ Item {
                         bubbleRect.visible ? bubbleRect.x + bubbleRect.width : 0,
                         mediaLoader.visible ? mediaLoader.x + mediaLoader.width : 0,
                         stickerLoader.visible ? stickerLoader.x + stickerLoader.width : 0,
-                        runLoader.visible ? runLoader.x + runLoader.width : 0)
+                        runLoader.visible ? runLoader.x + runLoader.width : 0,
+                        emojiLoader.visible ? emojiLoader.x + emojiLoader.width : 0)
                     readonly property real contentLeft: Math.min(
                         bubbleRect.visible ? bubbleRect.x : 1e6,
                         mediaLoader.visible ? mediaLoader.x : 1e6,
                         stickerLoader.visible ? stickerLoader.x : 1e6,
-                        runLoader.visible ? runLoader.x : 1e6)
+                        runLoader.visible ? runLoader.x : 1e6,
+                        emojiLoader.visible ? emojiLoader.x : 1e6)
                     Layout.fillWidth: true
-                    implicitHeight: msgRow.reaction.length > 0 ? 12 : 0
+                    // Reactions sit below the bubble in their own reserved row,
+                    // never straddling (and covering) the message text.
+                    implicitHeight: msgRow.reaction.length > 0 ? 24 : 0
                     z: 2
                     Row {
                         id: reactionPills
                         x: Math.max(0, reactionRow.contentEdge - width - 6)
-                        y: -10
+                        y: 2
                         spacing: 4
                         Loader {
                             active: msgRow.reaction.length > 0
                             visible: active
                             sourceComponent: Rectangle {
+                                objectName: "reactionPill"
                                 implicitHeight: 22
                                 implicitWidth: reactionText.implicitWidth + 14
                                 radius: 11
@@ -1640,33 +1647,6 @@ Item {
                                 ToolTip.visible: reactionPillMouse.containsMouse
                                 ToolTip.delay: 400
                                 ToolTip.text: I18n.t("Xem ai đã thả cảm xúc", "See who reacted")
-                            }
-                        }
-                        Loader {
-                            active: reactionRow.canReact && rowHover.hovered
-                            visible: active
-                            sourceComponent: Rectangle {
-                                implicitWidth: 22
-                                implicitHeight: 22
-                                radius: 11
-                                color: quickLikeMouse.containsMouse ? Theme.surfaceHighest : Theme.reactionBackground
-                                border.color: Theme.outlineVariant
-                                border.width: 1
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "👍"
-                                    font.pixelSize: 11
-                                }
-                                MouseArea {
-                                    id: quickLikeMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: ZaloClient.reactToMessage(msgRow.msgId, "like")
-                                }
-                                ToolTip.visible: quickLikeMouse.containsMouse
-                                ToolTip.delay: 400
-                                ToolTip.text: I18n.t("Thích", "Like")
                             }
                         }
                     }
@@ -1794,17 +1774,28 @@ Item {
                 anchors.centerIn: parent
                 spacing: 2
                 Repeater {
-                    model: [ { icon: "reply", vi: "Trả lời", en: "Reply", act: "reply" },
+                    // Quick-like lives here, beside the message, so it never
+                    // has to straddle (and cover) the message text.
+                    model: [ { icon: "like", vi: "Thích", en: "Like", act: "like" },
+                             { icon: "reply", vi: "Trả lời", en: "Reply", act: "reply" },
                              { icon: "clock", vi: "Trả lời sau", en: "Reply later", act: "later" },
                              { icon: "more_horiz", vi: "Thêm", en: "More", act: "more" } ]
                     Rectangle {
                         id: actionBtn
                         required property var modelData
+                        visible: modelData.act !== "like" || reactionRow.canReact
                         width: 26
                         height: 24
                         radius: 4
                         color: actMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
-                        ZIcon { anchors.centerIn: parent; name: actionBtn.modelData.icon; size: 16; color: Theme.surfaceVariantText }
+                        ZIcon { anchors.centerIn: parent; visible: actionBtn.modelData.act !== "like"; name: actionBtn.modelData.icon; size: 16; color: Theme.surfaceVariantText }
+                        Text {
+                            anchors.centerIn: parent
+                            visible: actionBtn.modelData.act === "like"
+                            text: "👍"
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 13
+                        }
                         MouseArea {
                             id: actMouse
                             anchors.fill: parent
@@ -1814,7 +1805,9 @@ Item {
                             ToolTip.delay: 400
                             ToolTip.text: I18n.t(actionBtn.modelData.vi, actionBtn.modelData.en)
                             onClicked: function(mouse) {
-                                if (actionBtn.modelData.act === "reply") {
+                                if (actionBtn.modelData.act === "like") {
+                                    ZaloClient.reactToMessage(msgRow.msgId, "like");
+                                } else if (actionBtn.modelData.act === "reply") {
                                     ZaloClient.setReplyTarget(msgRow.msgId);
                                     msgRow.focusComposerRequested();
                                 } else if (actionBtn.modelData.act === "later") {

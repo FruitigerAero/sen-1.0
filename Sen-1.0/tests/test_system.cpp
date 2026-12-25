@@ -3472,6 +3472,81 @@ private slots:
         QVERIFY(sawRoundedTop);  // ordinary bubble keeps all-round corners
     }
 
+    void testReactionsNeverCoverTextAndHoverBarSitsBeside() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        auto* session = client.apiClient()->session();
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        auto msg = [&](const QString& id, qint64 ts, const QString& text) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", "u-peer"}, {"idTo", "u-me"},
+                               {"msgType", "webchat"}, {"content", text}, {"ts", QString::number(ts)}};
+        };
+        QJsonArray msgs{
+            msg("9701", now - 120000, QStringLiteral("a reaction lands here")),
+            msg("9702", now - 60000, QString::fromUtf8("😀")),
+        };
+        client.setUserForTesting("u-peer", "Fixture Peer", "");
+        emit session->messagesReceived(msgs, false, true);
+        client.selectConversation("u-peer", "Fixture Peer", "");
+        client.setMyUidForTesting("u-me");
+        const QJsonObject content{{"rIcon", "/-heart"}, {"rType", 5},
+                                  {"rMsg", QJsonArray{QJsonObject{{"gMsgID", "9701"}}}}};
+        client.handleReactionsForTesting(QJsonArray{QJsonObject{{"uidFrom", "u-peer"}, {"idTo", "u-me"}, {"content", content}}},
+                                         false);
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QTest::qWait(600);
+
+        std::function<QQuickItem*(QQuickItem*, const QString&)> findFirst = [&](QQuickItem* root, const QString& name) -> QQuickItem* {
+            if (!root) return nullptr;
+            if (root->objectName() == name && root->isVisible()) return root;
+            for (QQuickItem* child : root->childItems())
+                if (QQuickItem* hit = findFirst(child, name)) return hit;
+            return nullptr;
+        };
+
+        QQuickItem* pill = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((pill = findFirst(window->contentItem(), QStringLiteral("reactionPill"))) != nullptr, 5000);
+        QQuickItem* bubble = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((bubble = findFirst(window->contentItem(), QStringLiteral("messageBubble"))) != nullptr, 5000);
+        const qreal pillTop = pill->mapToScene(QPointF(0, 0)).y();
+        const qreal bubbleBottom = bubble->mapToScene(QPointF(0, bubble->height())).y();
+        QVERIFY2(pillTop >= bubbleBottom - 1,
+                 qPrintable(QStringLiteral("reaction pill top %1 covers bubble ending %2").arg(pillTop).arg(bubbleBottom)));
+
+        QQuickItem* emoji = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((emoji = findFirst(window->contentItem(), QStringLiteral("singleEmojiText"))) != nullptr, 5000);
+        const QPointF emojiCenter = emoji->mapToScene(QPointF(emoji->width() / 2.0, emoji->height() / 2.0));
+        const qreal emojiRight = emoji->mapToScene(QPointF(emoji->width(), 0)).x();
+        QTest::mouseMove(window, QPoint(0, 0));
+        QTest::qWait(100);
+        QTest::mouseMove(window, emojiCenter.toPoint());
+        QTest::qWait(300);
+        // Every row carries a messageActions loader; pick the one loaded by hover.
+        std::function<QQuickItem*(QQuickItem*)> findActions = [&](QQuickItem* root) -> QQuickItem* {
+            if (!root) return nullptr;
+            if (root->objectName() == QLatin1String("messageActions") && root->width() > 0 && root->isVisible())
+                return root;
+            for (QQuickItem* child : root->childItems())
+                if (QQuickItem* hit = findActions(child)) return hit;
+            return nullptr;
+        };
+        QQuickItem* actions = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((actions = findActions(window->contentItem())) != nullptr, 3000);
+        const qreal actionsLeft = actions->mapToScene(QPointF(0, 0)).x();
+        QVERIFY2(actionsLeft >= emojiRight - 1,
+                 qPrintable(QStringLiteral("hover bar left %1 overlaps emoji ending %2").arg(actionsLeft).arg(emojiRight)));
+    }
+
     void testUiGalleryScreenshots() {
         ZaloClient client;
         ThemeManager themeMgr;
