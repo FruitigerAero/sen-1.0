@@ -3401,6 +3401,77 @@ private slots:
                  qPrintable(QStringLiteral("group break gap %1 not looser than grouped %2").arg(groupBreakGap).arg(groupedGap2)));
     }
 
+    void testBubbleCornersHaveNoStripOrNotch() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        auto* session = client.apiClient()->session();
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const QString dead = QStringLiteral("https://expired.invalid/sen-bubble.jpg");
+        QJsonArray msgs{
+            QJsonObject{{"msgId", "9601"}, {"cliMsgId", "9601"}, {"uidFrom", "u-peer"}, {"idTo", "u-me"},
+                        {"msgType", "chat.photo"},
+                        {"content", QJsonObject{{"thumb", dead}, {"href", dead}, {"title", "bubble caption"}}},
+                        {"ts", QString::number(now - 120000)}},
+            QJsonObject{{"msgId", "9602"}, {"cliMsgId", "9602"}, {"uidFrom", "u-peer"}, {"idTo", "u-me"},
+                        {"msgType", "share.file"},
+                        {"content", QJsonObject{{"title", "bubble-file.pdf"}, {"href", "https://example.com/f.pdf"},
+                                                 {"params", "{\"fileSize\":\"1234\",\"fileExt\":\"pdf\"}"}}},
+                        {"ts", QString::number(now - 60000)}},
+        };
+        client.setUserForTesting("u-peer", "Fixture Peer", "");
+        emit session->messagesReceived(msgs, false, true);
+        client.selectConversation("u-peer", "Fixture Peer", "");
+        client.setMyUidForTesting("u-me");
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QTest::qWait(600);
+
+        std::function<void(QQuickItem*, QList<QQuickItem*>&)> collectBubbles = [&](QQuickItem* root, QList<QQuickItem*>& out) {
+            if (!root) return;
+            if (root->objectName() == QLatin1String("messageBubble") && root->isVisible())
+                out.append(root);
+            for (QQuickItem* child : root->childItems()) collectBubbles(child, out);
+        };
+        QList<QQuickItem*> bubbles;
+        QTRY_VERIFY_WITH_TIMEOUT(([&]() {
+                                      bubbles.clear();
+                                      collectBubbles(window->contentItem(), bubbles);
+                                      return bubbles.size() >= 2;
+                                  })(), 5000);
+
+        bool sawSquareTop = false;
+        bool sawRoundedTop = false;
+        for (QQuickItem* bubble : std::as_const(bubbles)) {
+            const double bl = bubble->property("bottomLeftRadius").toDouble();
+            const double br = bubble->property("bottomRightRadius").toDouble();
+            const double tl = bubble->property("topLeftRadius").toDouble();
+            const double tr = bubble->property("topRightRadius").toDouble();
+            QVERIFY2(qFuzzyCompare(bl, 16.0) && qFuzzyCompare(br, 16.0),
+                     qPrintable(QStringLiteral("notched bubble corner: bottom %1/%2").arg(bl).arg(br)));
+            QVERIFY2(qFuzzyCompare(tl, tr) && (qFuzzyCompare(tl, 16.0) || qFuzzyCompare(tl, 0.0)),
+                     qPrintable(QStringLiteral("uneven bubble top corners: %1/%2").arg(tl).arg(tr)));
+            sawSquareTop = sawSquareTop || qFuzzyCompare(tl, 0.0);
+            sawRoundedTop = sawRoundedTop || qFuzzyCompare(tl, 16.0);
+            // No protruding strip child: a full-width 8px square rectangle at y=0.
+            for (QQuickItem* child : bubble->childItems()) {
+                QVERIFY2(!(qFuzzyCompare(child->width(), bubble->width()) && qFuzzyCompare(child->height(), 8.0)
+                           && qFuzzyCompare(child->y(), 0.0) && child->property("color").value<QColor>() == bubble->property("color").value<QColor>()),
+                         "bubble still carries the protruding top strip");
+            }
+        }
+        QVERIFY(sawSquareTop);   // photo caption bubble joins the square-bottom image
+        QVERIFY(sawRoundedTop);  // ordinary bubble keeps all-round corners
+    }
+
     void testUiGalleryScreenshots() {
         ZaloClient client;
         ThemeManager themeMgr;

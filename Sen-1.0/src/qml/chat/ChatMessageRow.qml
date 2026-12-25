@@ -754,21 +754,19 @@ Item {
                     Layout.preferredWidth: implicitWidth
                     Layout.preferredHeight: implicitHeight
                     Layout.alignment: Qt.AlignLeft
+                    // Uniform corners (no notch). A photo caption bubble has a
+                    // square top so it joins the image's square bottom edge
+                    // seamlessly; the old full-width strip child poked square
+                    // corners out past the rounded bubble instead.
                     radius: 16
-                    topLeftRadius: 16
-                    topRightRadius: 16
-                    bottomLeftRadius: msgRow.mine ? 16 : 6
-                    bottomRightRadius: msgRow.mine ? 6 : 16
+                    topLeftRadius: msgRow.isPhoto ? 0 : 16
+                    topRightRadius: msgRow.isPhoto ? 0 : 16
+                    bottomLeftRadius: 16
+                    bottomRightRadius: 16
                     color: msgRow.bareText ? "transparent"
                          : (msgRow.mine ? Theme.primaryContainer : Theme.surfaceHigh)
                     border.color: msgRow.isSearchHit ? Theme.primary : "transparent"
                     border.width: msgRow.isSearchHit ? 2 : 0
-                    Rectangle {
-                        visible: msgRow.isPhoto
-                        width: parent.width
-                        height: 8
-                        color: parent.color
-                    }
 
                     MouseArea {
                         anchors.fill: parent
