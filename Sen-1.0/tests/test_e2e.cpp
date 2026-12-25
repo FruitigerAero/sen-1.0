@@ -89,6 +89,36 @@ private slots:
         settings.sync();
     }
 
+    void testUiScaleClampsAndPersists() {
+        QSettings settings;
+        const QVariant previous = settings.value(QStringLiteral("appearance/uiScale"));
+        settings.setValue(QStringLiteral("appearance/uiScale"), 250);
+        settings.sync();
+
+        ThemeManager theme;
+        QCOMPARE(theme.uiScale(), 200);
+        QCOMPARE(QSettings().value(QStringLiteral("appearance/uiScale")).toInt(), 200);
+
+        theme.setUiScale(50);
+        QCOMPARE(theme.uiScale(), 80);
+        QCOMPARE(QSettings().value(QStringLiteral("appearance/uiScale")).toInt(), 80);
+
+        theme.setUiScale(150);
+        QCOMPARE(theme.uiScale(), 150);
+        QCOMPARE(QSettings().value(QStringLiteral("appearance/uiScale")).toInt(), 150);
+
+        QCOMPARE(ThemeManager::clampUiScale(0), 80);
+        QCOMPARE(ThemeManager::clampUiScale(500), 200);
+        QCOMPARE(ThemeManager::uiScaleFactor(80), QByteArray("0.8"));
+        QCOMPARE(ThemeManager::uiScaleFactor(100), QByteArray("1"));
+        QCOMPARE(ThemeManager::uiScaleFactor(125), QByteArray("1.25"));
+        QCOMPARE(ThemeManager::uiScaleFactor(200), QByteArray("2"));
+
+        settings.setValue(QStringLiteral("appearance/uiScale"),
+                          previous.isValid() ? previous : QVariant(100));
+        settings.sync();
+    }
+
     void testSystemFontInheritance() {
         ThemeManager theme;
         QSignalSpy spy(&theme, &ThemeManager::systemFontFamilyChanged);

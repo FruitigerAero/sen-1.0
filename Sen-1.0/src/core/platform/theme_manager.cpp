@@ -40,6 +40,9 @@ ThemeManager::ThemeManager(QObject* parent)
         m_themeMode = SystemTheme;
         settings.setValue("appearance/themeMode", m_themeMode);
     }
+    m_uiScale = clampUiScale(settings.value("appearance/uiScale", 100).toInt());
+    if (settings.value("appearance/uiScale").toInt() != m_uiScale)
+        settings.setValue("appearance/uiScale", m_uiScale);
     m_materialIcons = settings.value("appearance/materialIcons", true).toBool();
     m_materialShapes = settings.value("appearance/materialShapes", true).toBool();
     m_reduceMotion = settings.value("appearance/reduceMotion", false).toBool()
@@ -93,6 +96,25 @@ void ThemeManager::setThemeMode(int mode) {
     }
     syncApplicationPalette();
     emit themeColorsChanged();
+}
+
+void ThemeManager::setUiScale(int percent) {
+    percent = clampUiScale(percent);
+    if (m_uiScale == percent) return;
+    m_uiScale = percent;
+    QSettings settings;
+    settings.setValue("appearance/uiScale", m_uiScale);
+    emit uiScaleChanged(m_uiScale);
+}
+
+QByteArray ThemeManager::uiScaleFactor(int percent) {
+    // percent is clamped to 80..200, so at most two decimal places.
+    const int p = clampUiScale(percent);
+    if (p == 100) return QByteArrayLiteral("1");
+    if (p % 100 == 0) return QByteArray::number(p / 100);
+    const int frac = p % 100;
+    if (frac % 10 == 0) return QStringLiteral("%1.%2").arg(p / 100).arg(frac / 10).toLatin1();
+    return QStringLiteral("%1.%2").arg(p / 100).arg(frac, 2, 10, QLatin1Char('0')).toLatin1();
 }
 
 void ThemeManager::setDarkMode(bool dark) {

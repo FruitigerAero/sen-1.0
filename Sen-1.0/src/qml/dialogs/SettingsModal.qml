@@ -1079,6 +1079,65 @@ Item {
                                     wrapMode: Text.WordWrap
                                 }
 
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 4
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        Text {
+                                            text: I18n.t("Tỷ lệ giao diện", "UI scale")
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: 13
+                                            color: Theme.surfaceText
+                                        }
+                                        Item { Layout.fillWidth: true }
+                                        Text {
+                                            text: ThemeManager.uiScale + "%"
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: 13
+                                            color: Theme.surfaceVariantText
+                                        }
+                                    }
+
+                                    Slider {
+                                        id: uiScaleSlider
+                                        Layout.fillWidth: true
+                                        from: 80
+                                        to: 200
+                                        stepSize: 5
+                                        snapMode: Slider.SnapAlways
+                                        value: ThemeManager.uiScale
+                                        onMoved: ThemeManager.setUiScale(Math.round(value))
+                                        background: Rectangle {
+                                            x: uiScaleSlider.leftPadding
+                                            y: uiScaleSlider.topPadding + uiScaleSlider.availableHeight / 2 - height / 2
+                                            implicitWidth: 200
+                                            implicitHeight: 4
+                                            width: uiScaleSlider.availableWidth
+                                            height: implicitHeight
+                                            radius: 2
+                                            color: Theme.outlineVariant
+                                            Rectangle {
+                                                width: uiScaleSlider.visualPosition * parent.width
+                                                height: parent.height
+                                                color: Theme.zaloBlue
+                                                radius: 2
+                                            }
+                                        }
+                                    }
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: I18n.t("Áp dụng khi khởi động lại Sen.",
+                                                 "Takes effect when Sen is restarted.")
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: 12
+                                        color: Theme.surfaceVariantText
+                                        wrapMode: Text.WordWrap
+                                    }
+                                }
+
                                 Rectangle {
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 1

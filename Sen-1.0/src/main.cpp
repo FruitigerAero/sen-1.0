@@ -437,6 +437,17 @@ int main(int argc, char* argv[]) {
     configureInputMethod();
     setupMinimalPluginPath();
 
+    // UI scale (Appearance, 80-200%) is applied on restart via QT_SCALE_FACTOR,
+    // which Qt reads when the GUI application is created below. An explicitly
+    // set environment value wins over the stored preference.
+    if (qEnvironmentVariableIsEmpty("QT_SCALE_FACTOR")) {
+        QSettings settings;
+        const int uiScale = Sen::Core::Platform::ThemeManager::clampUiScale(
+            settings.value(QStringLiteral("appearance/uiScale"), 100).toInt());
+        if (uiScale != 100)
+            qputenv("QT_SCALE_FACTOR", Sen::Core::Platform::ThemeManager::uiScaleFactor(uiScale));
+    }
+
     QGuiApplication app(argc, argv);
     QImageReader::setAllocationLimit(64);
     if (qEnvironmentVariableIsSet("SEN_IM_DEBUG")) {

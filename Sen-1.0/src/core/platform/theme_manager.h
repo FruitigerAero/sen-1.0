@@ -25,6 +25,7 @@ class ThemeManager : public QObject {
 
     Q_PROPERTY(bool isDarkMode READ isDarkMode WRITE setDarkMode NOTIFY darkModeChanged FINAL)
     Q_PROPERTY(int themeMode READ themeMode WRITE setThemeMode NOTIFY themeModeChanged FINAL)
+    Q_PROPERTY(int uiScale READ uiScale WRITE setUiScale NOTIFY uiScaleChanged FINAL)
     Q_PROPERTY(bool materialIcons READ materialIcons WRITE setMaterialIcons NOTIFY materialStyleChanged FINAL)
     Q_PROPERTY(bool materialShapes READ materialShapes WRITE setMaterialShapes NOTIFY materialStyleChanged FINAL)
     Q_PROPERTY(bool reduceMotion READ reduceMotion WRITE setReduceMotion NOTIFY reduceMotionChanged FINAL)
@@ -130,6 +131,12 @@ public:
 
     int themeMode() const { return m_themeMode; }
     Q_INVOKABLE void setThemeMode(int mode);
+
+    int uiScale() const { return m_uiScale; }
+    Q_INVOKABLE void setUiScale(int percent);
+    static int clampUiScale(int percent) { return qBound(80, percent, 200); }
+    // QT_SCALE_FACTOR value for a percent, e.g. 125 -> "1.25" (read at startup).
+    static QByteArray uiScaleFactor(int percent);
 
     bool materialIcons() const { return m_materialIcons; }
     Q_INVOKABLE void setMaterialIcons(bool on);
@@ -264,6 +271,7 @@ public:
 signals:
     void darkModeChanged(bool isDark);
     void themeModeChanged(int mode);
+    void uiScaleChanged(int percent);
     void materialStyleChanged();
     void reduceMotionChanged();
     void themeColorsChanged();
@@ -297,6 +305,7 @@ private:
     mutable bool m_m3CacheValid{false};
 
     int m_themeMode{2};
+    int m_uiScale{100};
     bool m_isDarkMode{false};
     bool m_materialIcons{true};
     bool m_materialShapes{true};
