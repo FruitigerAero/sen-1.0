@@ -3334,6 +3334,73 @@ private slots:
         window->grabWindow().save(QStringLiteral("/workspace/build/test_expired_video_actions.png"));
     }
 
+    void testGroupedMessagesAreTightAndAligned() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        auto* session = client.apiClient()->session();
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        auto msg = [&](const QString& id, const QString& from, qint64 ts, const QString& text) {
+            return QJsonObject{{"msgId", id}, {"cliMsgId", id}, {"uidFrom", from},
+                               {"idTo", QStringLiteral("g-peer")},
+                               {"msgType", "webchat"}, {"content", text}, {"ts", QString::number(ts)}};
+        };
+        QJsonArray msgs{
+            msg("9501", "u-peer", now - 180000, QStringLiteral("grouped one")),
+            msg("9502", "u-peer", now - 120000, QStringLiteral("grouped two")),
+            msg("9503", "u-peer", now - 60000, QStringLiteral("grouped three")),
+            msg("9504", "u-other", now - 30000, QStringLiteral("next group")),
+        };
+        client.setUserForTesting("u-peer", "Fixture Peer", "");
+        client.setUserForTesting("u-other", "Fixture Other", "");
+        emit session->messagesReceived(msgs, true, true);
+        client.selectConversation("g-peer", "Fixture Group", "");
+        client.setMyUidForTesting("u-me");
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QTest::qWait(600);
+
+        std::function<void(QQuickItem*, QList<QQuickItem*>&)> collectBubbles = [&](QQuickItem* root, QList<QQuickItem*>& out) {
+            if (!root) return;
+            if (root->objectName() == QLatin1String("messageBubble") && root->isVisible())
+                out.append(root);
+            for (QQuickItem* child : root->childItems()) collectBubbles(child, out);
+        };
+        QList<QQuickItem*> bubbles;
+        QTRY_VERIFY_WITH_TIMEOUT(([&]() {
+                                      bubbles.clear();
+                                      collectBubbles(window->contentItem(), bubbles);
+                                      return bubbles.size() >= 4;
+                                  })(), 5000);
+        std::sort(bubbles.begin(), bubbles.end(), [](QQuickItem* a, QQuickItem* b) {
+            return a->mapToScene(QPointF(0, 0)).y() < b->mapToScene(QPointF(0, 0)).y();
+        });
+        QVERIFY(bubbles.size() >= 4);
+        auto top = [](QQuickItem* i) { return i->mapToScene(QPointF(0, 0)).y(); };
+        auto bottom = [](QQuickItem* i) { return i->mapToScene(QPointF(0, i->height())).y(); };
+        auto left = [](QQuickItem* i) { return i->mapToScene(QPointF(0, 0)).x(); };
+        // Same indent for every bubble in the group (avatar slot is reserved).
+        QVERIFY2(qAbs(left(bubbles[1]) - left(bubbles[0])) <= 1
+                     && qAbs(left(bubbles[2]) - left(bubbles[0])) <= 1,
+                 qPrintable(QStringLiteral("grouped bubble indents differ: %1 %2 %3")
+                                .arg(left(bubbles[0])).arg(left(bubbles[1])).arg(left(bubbles[2]))));
+        const qreal groupedGap1 = top(bubbles[1]) - bottom(bubbles[0]);
+        const qreal groupedGap2 = top(bubbles[2]) - bottom(bubbles[1]);
+        const qreal groupBreakGap = top(bubbles[3]) - bottom(bubbles[2]);
+        QVERIFY2(groupedGap1 <= 6 && groupedGap2 <= 6,
+                 qPrintable(QStringLiteral("grouped gaps %1 %2 exceed 6px").arg(groupedGap1).arg(groupedGap2)));
+        QVERIFY2(groupBreakGap > groupedGap2 + 8,
+                 qPrintable(QStringLiteral("group break gap %1 not looser than grouped %2").arg(groupBreakGap).arg(groupedGap2)));
+    }
+
     void testUiGalleryScreenshots() {
         ZaloClient client;
         ThemeManager themeMgr;

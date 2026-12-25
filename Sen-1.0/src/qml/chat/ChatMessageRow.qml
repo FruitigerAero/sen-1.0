@@ -86,7 +86,9 @@ Item {
     objectName: "messageRow"
     width: msgRow.listWidth
     visible: !msgRow.inMediaRun
-    height: msgRow.inMediaRun ? 0 : rowCol.implicitHeight + (msgRow.lastInGroup ? 24 : 8)
+    // Tight spacing inside a group (the list itself has no spacing); the
+    // avatar slot above is always reserved, so grouped bubbles keep one indent.
+    height: msgRow.inMediaRun ? 0 : rowCol.implicitHeight + (msgRow.lastInGroup ? 20 : 4)
     readonly property bool inViewport: {
         const lv = msgRow.ListView.view;
         return !lv || (msgRow.y + msgRow.height >= lv.contentY && msgRow.y <= lv.contentY + lv.height);
@@ -378,7 +380,10 @@ Item {
                 Layout.leftMargin: 16
                 Layout.alignment: Qt.AlignTop
                 implicitWidth: 32
-                implicitHeight: 32
+                // Width is always reserved (same indent for grouped bubbles);
+                // height collapses when no avatar is shown so it does not
+                // pad grouped rows taller than their content.
+                implicitHeight: msgRow.firstInGroup ? 32 : 0
                 Loader {
                     anchors.fill: parent
                     active: msgRow.firstInGroup
@@ -410,6 +415,7 @@ Item {
 
             ColumnLayout {
                 id: contentCol
+                Layout.alignment: Qt.AlignTop
                 Layout.maximumWidth: msgRow.maxBubble
                 // Anti-peeking blurs and dims the bubble; it is only readable
                 // while the cursor is directly over the message/attachment.
@@ -739,6 +745,7 @@ Item {
 
                 Rectangle {
                     id: bubbleRect
+                    objectName: "messageBubble"
                     visible: !msgRow.bubbleless
                     readonly property real innerMax: msgRow.maxBubble - 24
                     implicitWidth: msgRow.isPhoto ? mediaLoader.implicitWidth

@@ -1416,7 +1416,9 @@ Rectangle {
                 model: ZaloClient.messageModel
                 reuseItems: true
                 cacheBuffer: 280
-                spacing: 16
+                // No list spacing: each row carries its own top/bottom padding
+                // so grouped messages can sit tight (see ChatMessageRow height).
+                spacing: 0
                 topMargin: pinBar.visible ? 16 + 56 : 16
                 bottomMargin: 20
 
