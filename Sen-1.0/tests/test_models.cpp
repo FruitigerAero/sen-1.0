@@ -572,6 +572,15 @@ private slots:
         catalog.search(QStringLiteral("cà phê"));
         QVERIFY(!catalog.items().isEmpty());
 
+        catalog.search(QStringLiteral("mèo"), QStringLiteral("vi"));
+        QVERIFY(!catalog.items().isEmpty());
+        catalog.search(QStringLiteral("mèo"), QStringLiteral("en"));
+        QVERIFY(catalog.items().isEmpty());
+        catalog.search(QStringLiteral("smiley"), QStringLiteral("en"));
+        QVERIFY(!catalog.items().isEmpty());
+        catalog.search(QStringLiteral("smiley"), QStringLiteral("vi"));
+        QVERIFY(catalog.items().isEmpty());
+
         catalog.search(QString());
         catalog.recordRecent(QStringLiteral("🚀"));
         catalog.recordRecent(QStringLiteral("🎉"));

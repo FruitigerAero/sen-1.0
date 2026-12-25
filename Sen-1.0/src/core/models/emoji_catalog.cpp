@@ -933,16 +933,21 @@ QVariantList buildRecentItems(const QStringList& recent) {
     return out;
 }
 
-QVariantList buildSearchItems(const QString& rawQuery) {
+QString localizedKeywords(const QString& all, bool english);
+
+QVariantList buildSearchItems(const QString& rawQuery, const QString& language = QString()) {
     QVariantList out;
     const QString trimmed = rawQuery.trimmed();
     const QString q = stripAccents(trimmed);
     if (q.isEmpty()) return out;
+    const bool filterLanguage = !language.trimmed().isEmpty();
+    const bool english = !language.trimmed().startsWith(QStringLiteral("vi"), Qt::CaseInsensitive);
     for (const EmojiDef& e : kEmojis) {
         if (out.size() >= EmojiCatalog::kMaxSearch) break;
         const QString code = QString::fromLatin1(e.code).toLower();
         const QString kw = QString::fromLatin1(e.keywords);
-        if (code.contains(q) || kw.contains(q) || QString::fromUtf8(e.glyph) == trimmed)
+        const QString localized = filterLanguage ? stripAccents(localizedKeywords(kw, english)) : kw;
+        if (code.contains(q) || localized.contains(q) || QString::fromUtf8(e.glyph) == trimmed)
             out.append(makeItem(e));
     }
     return out;
@@ -1139,7 +1144,7 @@ void EmojiCatalog::saveRecent() const {
 }
 
 QVariantList EmojiCatalog::items() const {
-    if (!m_searchQuery.trimmed().isEmpty()) return buildSearchItems(m_searchQuery);
+    if (!m_searchQuery.trimmed().isEmpty()) return buildSearchItems(m_searchQuery, m_searchLanguage);
 
     if (m_currentCategory == QLatin1String("recent")) {
         ensureRecentLoaded();
@@ -1154,7 +1159,7 @@ QVariantList EmojiCatalog::items() const {
 QVariantList EmojiCatalog::sections() const {
     QVariantList out;
     if (!m_searchQuery.trimmed().isEmpty()) {
-        const QVariantList matched = buildSearchItems(m_searchQuery);
+        const QVariantList matched = buildSearchItems(m_searchQuery, m_searchLanguage);
         if (!matched.isEmpty())
             out.append(makeSection("search", "Kết quả tìm kiếm", "Search results", matched));
         return out;
@@ -1207,9 +1212,10 @@ void EmojiCatalog::selectCategory(const QString& categoryId) {
     emit itemsChanged();
 }
 
-void EmojiCatalog::search(const QString& query) {
-    if (m_searchQuery == query) return;
+void EmojiCatalog::search(const QString& query, const QString& language) {
+    if (m_searchQuery == query && m_searchLanguage == language) return;
     m_searchQuery = query;
+    m_searchLanguage = language;
     ++m_revision;
     emit itemsChanged();
 }

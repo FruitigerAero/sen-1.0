@@ -7,8 +7,8 @@ import "../widgets/MediaSource.js" as MediaSource
 
 Rectangle {
     id: root
-    width: parent ? Math.min(380, parent.width - 32) : 380
-    height: Math.min(parent ? parent.height - 32 : 420, 420)
+    width: parent ? parent.width : 380
+    height: parent ? parent.height : 420
     radius: Theme.shapeLarge
     color: Theme.surface
     border.color: Theme.outlineVariant
@@ -23,19 +23,46 @@ Rectangle {
 
     property int tab: 0
 
-    onVisibleChanged: if (visible) root.activateTab()
+    onVisibleChanged: {
+        if (visible) root.activateTab();
+        else root.stopSearchTimers();
+    }
     onTabChanged: root.activateTab()
 
     // The expanded emoji table is only needed while this popup exists.
     Component.onDestruction: ZaloClient.emojis.releaseCaches()
 
+    Connections {
+        target: ZaloClient
+        function onAppLanguageChanged(): void {
+            if (root.visible && root.tab === 0)
+                ZaloClient.emojis.search(emojiSearch.text, ZaloClient.appLanguage);
+        }
+    }
+
+    function stopSearchTimers(): void {
+        emojiSearchTimer.stop();
+        stickerSearchTimer.stop();
+        gifSearchTimer.stop();
+    }
+
     function activateTab(): void {
+        stopSearchTimers();
         if (!visible) return;
-        if (root.tab === 0) emojiSectionList.positionViewAtBeginning();
-        else if (root.tab === 1) ZaloClient.stickers.load();
-        else if (root.tab === 2) ZaloClient.gifs.loadTrending();
-        else if (root.tab === 3) ZaloClient.stickers.loadPersonal();
-        else if (root.tab === 4) ZaloClient.customEmojis.refresh();
+        if (root.tab === 0) {
+            emojiSectionList.positionViewAtBeginning();
+            if (emojiSearch.text.length > 0)
+                ZaloClient.emojis.search(emojiSearch.text, ZaloClient.appLanguage);
+        } else if (root.tab === 1) {
+            ZaloClient.stickers.load();
+            stickerSearch.forceActiveFocus();
+        } else if (root.tab === 2) {
+            ZaloClient.gifs.loadTrending();
+        } else if (root.tab === 3) {
+            ZaloClient.stickers.loadPersonal();
+        } else if (root.tab === 4) {
+            ZaloClient.customEmojis.refresh();
+        }
     }
 
     ColumnLayout {
@@ -76,19 +103,7 @@ Rectangle {
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            root.tab = tabItem.index;
-                            if (tabItem.index === 1) {
-                                ZaloClient.stickers.load();
-                                stickerSearch.forceActiveFocus();
-                            } else if (tabItem.index === 2) {
-                                ZaloClient.gifs.loadTrending();
-                            } else if (tabItem.index === 3) {
-                                ZaloClient.stickers.loadPersonal();
-                            } else if (tabItem.index === 4) {
-                                ZaloClient.customEmojis.refresh();
-                            }
-                        }
+                        onClicked: root.tab = tabItem.index
                     }
                 }
             }
@@ -104,7 +119,7 @@ Rectangle {
         Timer {
             id: emojiSearchTimer
             interval: 150
-            onTriggered: ZaloClient.emojis.search(emojiSearch.text)
+            onTriggered: ZaloClient.emojis.search(emojiSearch.text, ZaloClient.appLanguage)
         }
 
         ZTextField {
@@ -115,7 +130,7 @@ Rectangle {
             onTextChanged: {
                 if (text.length === 0) {
                     emojiSearchTimer.stop();
-                    ZaloClient.emojis.search("");
+                    ZaloClient.emojis.search("", ZaloClient.appLanguage);
                 } else {
                     emojiSearchTimer.restart();
                 }

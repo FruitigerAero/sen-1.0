@@ -38,7 +38,7 @@ public:
     int revision() const { return m_revision; }
 
     Q_INVOKABLE void selectCategory(const QString& categoryId);
-    Q_INVOKABLE void search(const QString& query);
+    Q_INVOKABLE void search(const QString& query, const QString& language = QString());
     Q_INVOKABLE void recordRecent(const QString& glyph);
     Q_INVOKABLE QVariantList flatRows(int columns, int revision = 0) const;
 
@@ -62,6 +62,7 @@ private:
 
     QString m_currentCategory{QStringLiteral("zalo")};
     QString m_searchQuery;
+    QString m_searchLanguage;
     mutable bool m_recentLoaded{false};
     mutable QStringList m_recent;
     int m_revision{0};

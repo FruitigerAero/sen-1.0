@@ -580,6 +580,15 @@ Rectangle {
         function onSubmitRequested() { root.handleComposerSubmit(); }
     }
 
+    function insertAtSelection(text: string): void {
+        const start = Math.min(msgInput.selectionStart, msgInput.selectionEnd);
+        const end = Math.max(msgInput.selectionStart, msgInput.selectionEnd);
+        if (end > start) msgInput.remove(start, end);
+        msgInput.insert(start, text);
+        msgInput.cursorPosition = start + text.length;
+        msgInput.forceActiveFocus();
+    }
+
     function applyStyle(st: string): void {
         if (!ZaloClient.composer.apply(st, msgInput.selectionStart, msgInput.selectionEnd))
             ZaloClient.showNotice(I18n.t("Chọn đoạn chữ cần định dạng", "Select the text to format"));
@@ -606,6 +615,7 @@ Rectangle {
         spacing: 0
 
         ColumnLayout {
+            id: chatColumn
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 0
@@ -2271,7 +2281,7 @@ Rectangle {
                                 anchors.centerIn: parent
                                 name: "sticker"
                                 size: 18
-                                color: root.emojiPickerOpen ? Theme.zaloBlue
+                                color: (root.emojiPickerOpen && root.emojiPickerTab === 0) ? Theme.zaloBlue
                                      : (tbStickerMouse.pressed ? Theme.zaloBlueHover
                                      : (tbStickerMouse.containsMouse ? Theme.zaloBlue : Theme.surfaceVariantText))
                             }
@@ -2281,15 +2291,14 @@ Rectangle {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                property bool wasOpenOnPress: false
                                 ToolTip.visible: containsMouse
                                 ToolTip.delay: 350
                                 ToolTip.text: I18n.t("Biểu tượng cảm xúc (Emoji/Stickers)", "Stickers & Emojis")
-                                onPressed: wasOpenOnPress = root.emojiPickerOpen
                                 onClicked: {
-                                    if (!wasOpenOnPress) {
+                                    if (root.emojiPickerOpen && root.emojiPickerTab === 0)
+                                        root.emojiPickerOpen = false;
+                                    else
                                         root.openEmojiPicker(0);
-                                    }
                                 }
                             }
                         }
@@ -2306,8 +2315,7 @@ Rectangle {
                                 anchors.centerIn: parent
                                 name: "gif"
                                 size: 18
-                                color: (root.emojiPickerOpen && emojiPickerLoader.item
-                                        && emojiPickerLoader.item.tab === 2) ? Theme.zaloBlue
+                                color: (root.emojiPickerOpen && root.emojiPickerTab === 2) ? Theme.zaloBlue
                                      : (tbGifMouse.pressed ? Theme.zaloBlueHover
                                      : (tbGifMouse.containsMouse ? Theme.zaloBlue : Theme.surfaceVariantText))
                             }
@@ -2320,7 +2328,12 @@ Rectangle {
                                 ToolTip.visible: containsMouse
                                 ToolTip.delay: 350
                                 ToolTip.text: I18n.t("Tìm và gửi GIF (KLIPY)", "Find and send a GIF (KLIPY)")
-                                onClicked: root.openEmojiPicker(2)
+                                onClicked: {
+                                    if (root.emojiPickerOpen && root.emojiPickerTab === 2)
+                                        root.emojiPickerOpen = false;
+                                    else
+                                        root.openEmojiPicker(2);
+                                }
                             }
                         }
 
@@ -2435,10 +2448,7 @@ Rectangle {
                                 ToolTip.visible: containsMouse
                                 ToolTip.delay: 350
                                 ToolTip.text: I18n.t("Nhắc tên thành viên (@)", "Mention a member (@)")
-                                onClicked: {
-                                    msgInput.forceActiveFocus();
-                                    msgInput.insert(msgInput.cursorPosition, "@");
-                                }
+                                onClicked: root.insertAtSelection("@")
                             }
                         }
 
@@ -2768,13 +2778,15 @@ Rectangle {
         if (emojiPickerOpen) emojiPopup.open();
         else emojiPopup.close();
     }
+    readonly property real emojiPopupWidth: Math.min(380, Math.max(0, chatColumn.width - 24))
+    readonly property real emojiPopupHeight: Math.min(420, Math.max(0, composerBox.y - 24))
     Popup {
         id: emojiPopup
         parent: root
-        x: 16
-        y: Math.max(16, root.height - composerBox.height - 6 - height)
-        width: Math.min(380, root.width - 32)
-        height: Math.min(root.height - 32, 420)
+        x: chatColumn.x + 12
+        y: Math.max(16, chatColumn.y + composerBox.y - 8 - emojiPopupHeight)
+        width: root.emojiPopupWidth
+        height: root.emojiPopupHeight
         padding: 0
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         onClosed: root.emojiPickerOpen = false
@@ -2791,8 +2803,11 @@ Rectangle {
         target: emojiPickerLoader.item
         ignoreUnknownSignals: true
         function onEmojiSelected(emoji: string): void {
-            msgInput.insert(msgInput.cursorPosition, emoji);
-            msgInput.forceActiveFocus();
+            root.insertAtSelection(emoji);
+        }
+        function onTabChanged(): void {
+            if (root.emojiPickerTab !== emojiPickerLoader.item.tab)
+                root.emojiPickerTab = emojiPickerLoader.item.tab;
         }
         function onStickerSelected(sticker: var): void {
             ZaloClient.stickers.send(sticker);
