@@ -521,6 +521,33 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
             item.text = L("[Tin nhắn chưa hỗ trợ ở phiên bản hiện tại]", "[Message not supported in this version]");
         label = item.text;
     }
+    // Pin/unpin notices ("<name> pinned a message") arrive as webcontent or
+    // plain text in the server's language; normalize them to a translated
+    // system notice so they render small and centred like other notices.
+    if (item.messageType == QLatin1String("text") || item.messageType == QLatin1String("system")
+        || item.messageType == QLatin1String("link")) {
+        static const QRegularExpression pinNoticeRe(
+            QString::fromUtf8(R"(^(?:(.+?)\s+)?(?:đã ghim\s+(?:một\s+|1\s+)?tin nhắn|pinned\s+(?:a\s+|1\s+)?message)\.?$)"),
+            QRegularExpression::CaseInsensitiveOption);
+        static const QRegularExpression unpinNoticeRe(
+            QString::fromUtf8(R"(^(?:(.+?)\s+)?(?:đã bỏ ghim\s+(?:một\s+|1\s+)?tin nhắn|unpinned\s+(?:a\s+|1\s+)?message)\.?$)"),
+            QRegularExpression::CaseInsensitiveOption);
+        const QString body = item.text.trimmed();
+        const QRegularExpressionMatch pinMatch = pinNoticeRe.match(body);
+        const QRegularExpressionMatch unpinMatch = unpinNoticeRe.match(body);
+        if (pinMatch.hasMatch() || unpinMatch.hasMatch()) {
+            const bool pinned = pinMatch.hasMatch();
+            const QString actor = (pinned ? pinMatch : unpinMatch).captured(1).trimmed();
+            item.messageType = QStringLiteral("system");
+            item.mediaUrl.clear();
+            item.href.clear();
+            item.text = actor.isEmpty()
+                ? (pinned ? L("Đã ghim tin nhắn", "Pinned a message") : L("Đã bỏ ghim tin nhắn", "Unpinned a message"))
+                : (pinned ? L("%1 đã ghim một tin nhắn", "%1 pinned a message").arg(actor)
+                          : L("%1 đã bỏ ghim tin nhắn", "%1 unpinned a message").arg(actor));
+            label = item.text;
+        }
+    }
     if (type == QLatin1String("chat.undo") || type == QLatin1String("chat.delete.everyone")) {
         item.isRecalled = true;
         item.messageType = QStringLiteral("text");

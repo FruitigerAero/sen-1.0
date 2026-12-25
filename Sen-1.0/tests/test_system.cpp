@@ -3994,6 +3994,32 @@ private slots:
             {"params", QString::fromUtf8(QJsonDocument(QJsonObject{{"type", 34}}).toJson(QJsonDocument::Compact))}}, 0).text,
             QString::fromUtf8("Zalo gửi thông báo về an toàn tài khoản của bạn"));
 
+        // Pin/unpin notices arrive as server webcontent/text in either
+        // language; they must render as small centred system notices in the
+        // app's language, never as a link/text bubble.
+        auto pinNotice = [&](const QString& viText) {
+            return parseOne("chat.webcontent", QJsonObject{{"title", "Fixture"}, {"href", ""},
+                {"params", customParams(2, "", viText)}}, 0);
+        };
+        const MessageItem pinVi = pinNotice(QString::fromUtf8("Fixture Member đã ghim một tin nhắn"));
+        QCOMPARE(pinVi.messageType, QString("system"));
+        QCOMPARE(pinVi.text, QString::fromUtf8("Fixture Member đã ghim một tin nhắn"));
+        client.setAppLanguage(QStringLiteral("en"));
+        QCOMPARE(pinNotice(QString::fromUtf8("Fixture Member đã ghim một tin nhắn")).text,
+                 QStringLiteral("Fixture Member pinned a message"));
+        QCOMPARE(pinNotice(QString::fromUtf8("Fixture Member đã bỏ ghim tin nhắn")).text,
+                 QStringLiteral("Fixture Member unpinned a message"));
+        const MessageItem pinEnAsText = parseOne("webchat", QStringLiteral("Fixture Member pinned a message"), 0);
+        QCOMPARE(pinEnAsText.messageType, QString("system"));
+        QCOMPARE(pinEnAsText.text, QStringLiteral("Fixture Member pinned a message"));
+        client.setAppLanguage(QStringLiteral("vi"));
+        QCOMPARE(parseOne("webchat", QStringLiteral("Fixture Member pinned a message"), 0).text,
+                 QString::fromUtf8("Fixture Member đã ghim một tin nhắn"));
+        const MessageItem merelyMentioningPin = parseOne("webchat",
+            QString::fromUtf8("Lan đã ghim một tin nhắn hôm qua"), 0);
+        QCOMPARE(merelyMentioningPin.messageType, QString("text"));
+        QCOMPARE(merelyMentioningPin.text, QString::fromUtf8("Lan đã ghim một tin nhắn hôm qua"));
+
         QCOMPARE(ZaloOfflineStore::expiryOf(QJsonObject{{"msgType", "chat.webcontent"}, {"ttl", 86400000}}, 1000), qint64(0));
         QCOMPARE(ZaloOfflineStore::expiryOf(QJsonObject{{"msgType", "chat.list.action"}, {"ttl", 17459000}}, 1000), qint64(0));
         QCOMPARE(ZaloOfflineStore::expiryOf(QJsonObject{{"msgType", "chat.ecard"}, {"ttl", 86400000}}, 1000), qint64(0));
