@@ -3727,6 +3727,59 @@ private slots:
         QVERIFY(!typingText->property("font.italic").toBool());
     }
 
+    void testUploadTrayShowsProgressAndCancel() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        auto* session = client.apiClient()->session();
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        emit session->messagesReceived(QJsonArray{
+            QJsonObject{{"msgId", "9951"}, {"cliMsgId", "9951"}, {"uidFrom", "u-peer"}, {"idTo", "u-me"},
+                        {"msgType", "webchat"}, {"content", "hi"}, {"ts", QString::number(now - 60000)}}},
+            false, true);
+        client.setUserForTesting("u-peer", "Fixture Peer", "");
+        client.selectConversation("u-peer", "Fixture Peer", "");
+        client.setMyUidForTesting("u-me");
+        client.addUploadForTesting(QStringLiteral("local-up1"), QStringLiteral("Trip photos.zip"),
+                                   25165824, 15099494, QStringLiteral("u-peer"));
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QTest::qWait(600);
+
+        std::function<QQuickItem*(QQuickItem*, const QString&)> findFirst = [&](QQuickItem* root, const QString& name) -> QQuickItem* {
+            if (!root) return nullptr;
+            if (root->objectName() == name && root->isVisible()) return root;
+            for (QQuickItem* child : root->childItems())
+                if (QQuickItem* hit = findFirst(child, name)) return hit;
+            return nullptr;
+        };
+        QQuickItem* tray = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((tray = findFirst(window->contentItem(), QStringLiteral("uploadTray"))) != nullptr, 5000);
+        QQuickItem* percent = findFirst(window->contentItem(), QStringLiteral("uploadPercentText"));
+        QVERIFY(percent != nullptr);
+        QCOMPARE(percent->property("text").toString(), QStringLiteral("60%"));
+        QQuickItem* name = findFirst(window->contentItem(), QStringLiteral("uploadNameText"));
+        QVERIFY(name != nullptr);
+        QVERIFY(name->property("text").toString().contains(QStringLiteral("Trip photos.zip")));
+
+        window->grabWindow().save(QStringLiteral("/workspace/build/ui_upload_tray.png"));
+        QQuickItem* cancelBtn = findFirst(window->contentItem(), QStringLiteral("uploadCancelBtn"));
+        QVERIFY(cancelBtn != nullptr);
+        const QPointF center = cancelBtn->mapToScene(QPointF(cancelBtn->width() / 2.0, cancelBtn->height() / 2.0));
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, center.toPoint());
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, center.toPoint());
+        QTest::qWait(200);
+        QVERIFY(client.uploadCancelledForTesting(QStringLiteral("local-up1")));
+    }
+
     void testUiGalleryScreenshots() {
         ZaloClient client;
         ThemeManager themeMgr;

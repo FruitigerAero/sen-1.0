@@ -126,6 +126,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool currentConversationIsTyping READ currentConversationIsTyping NOTIFY conversationStatusChanged FINAL)
     Q_PROPERTY(bool currentConversationHasPresence READ currentConversationHasPresence NOTIFY conversationStatusChanged FINAL)
     Q_PROPERTY(bool isSendingAttachment READ isSendingAttachment NOTIFY attachmentStateChanged FINAL)
+    Q_PROPERTY(QVariantList uploads READ uploads NOTIFY uploadsChanged FINAL)
     Q_PROPERTY(bool isConnected READ isConnected NOTIFY connectionStateChanged FINAL)
     Q_PROPERTY(int brokenMediaRevision READ brokenMediaRevision NOTIFY brokenMediaChanged FINAL)
     Q_PROPERTY(int stickerRevision READ stickerRevision NOTIFY stickerRevisionChanged FINAL)
@@ -347,6 +348,8 @@ public:
     bool currentConversationIsTyping() const;
     bool currentConversationHasPresence() const;
     bool isSendingAttachment() const { return m_pendingAttachments > 0; }
+    QVariantList uploads() const { return m_uploads; }
+    Q_INVOKABLE void cancelUpload(const QString& localId);
     Platform::SoundEngine* soundEngine() const { return m_sound; }
     Call::CallBridge* calls() const { return m_calls; }
     Media::VoiceRecorder* voiceRecorder() const { return m_voiceRecorder; }
@@ -660,6 +663,9 @@ public:
         return deliveredCandidates(msgs, isGroup);
     }
     void setMyUidForTesting(const QString& uid) { m_myUid = uid; }
+    void addUploadForTesting(const QString& localId, const QString& name, qint64 size, qint64 sentBytes,
+                             const QString& convId) { registerUpload(localId, name, size, convId); updateUploadProgress(localId, sentBytes); }
+    bool uploadCancelledForTesting(const QString& localId) const { return m_cancelledUploads.contains(localId); }
     void captureGapFillBaselineForTesting() { captureGapFillBaseline(); }
     void preloadRecentThreadsForTesting() { preloadRecentThreads(); }
     bool isGapUnresolvedForTesting(const QString& convId) const { return m_gapUnresolved.contains(convId); }
@@ -1059,6 +1065,7 @@ signals:
     void currentConversationBackgroundChanged();
     void chatBackgroundImageChanged();
     void attachmentStateChanged();
+    void uploadsChanged();
     void stickersFound(const QVariantList& stickers);
     void replyTargetChanged();
     void replyLaterChanged();
@@ -1262,6 +1269,11 @@ private:
     qint64 m_currentLastOnline{0};
     qint64 m_lastTypingSent{0};
     int m_pendingAttachments{0};
+    QVariantList m_uploads;
+    QSet<QString> m_cancelledUploads;
+    void registerUpload(const QString& localId, const QString& name, qint64 size, const QString& convId);
+    void updateUploadProgress(const QString& localId, qint64 sentBytes);
+    void finishUpload(const QString& localId);
     quint64 m_localSeq{0};
     QTimer* m_presenceTimer{nullptr};
     bool m_windowVisible{true};

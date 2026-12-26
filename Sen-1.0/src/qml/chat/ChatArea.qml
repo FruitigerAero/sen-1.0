@@ -36,6 +36,12 @@ Rectangle {
     function followEndIfSticky(): void {
         if (messageList && messageList.stickToBottom) root.followEnd();
     }
+    function formatFileSize(bytes: real): string {
+        if (!bytes || bytes <= 0) return "0 B";
+        if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KB";
+        if (bytes < 1073741824) return (bytes / 1048576).toFixed(1) + " MB";
+        return (bytes / 1073741824).toFixed(2) + " GB";
+    }
     readonly property int infoPanelWidth: Math.min(280, width)
     // The info/Shared panel docks only on wide chat areas; below this it
     // overlays the chat instead of squeezing the message list.
@@ -1936,7 +1942,9 @@ Rectangle {
             readonly property real textAreaHeight: root.isEditorExpanded
                 ? Math.min(230, Math.max(110, Math.floor(root.height * 0.38)))
                 : Math.max(root.composerMinTextHeight, Math.min(root.composerMaxTextHeight, msgInput.implicitHeight + 16))
-            readonly property real calculatedHeight: 44 + (root.isFormattingActive ? 34 : 0) + textAreaHeight
+            readonly property var activeUploads: ZaloClient.uploads.filter(function(u) { return u.convId === ZaloClient.currentConversationId; })
+            readonly property real trayHeight: activeUploads.length > 0 ? activeUploads.length * 36 + 16 : 0
+            readonly property real calculatedHeight: 44 + (root.isFormattingActive ? 34 : 0) + textAreaHeight + trayHeight
             height: calculatedHeight
             implicitHeight: calculatedHeight
             Layout.preferredHeight: calculatedHeight
@@ -1991,6 +1999,84 @@ Rectangle {
             ColumnLayout {
                 anchors.fill: parent
                 spacing: 0
+
+                Rectangle {
+                    id: uploadTray
+                    objectName: "uploadTray"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: composerBox.trayHeight
+                    visible: Layout.preferredHeight > 0
+                    clip: true
+                    color: Theme.surface
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 8
+                        spacing: 4
+
+                        Repeater {
+                            model: composerBox.activeUploads
+                            delegate: ColumnLayout {
+                                id: uploadDelegate
+                                required property var modelData
+                                readonly property int pct: modelData.size > 0 ? Math.round(100 * modelData.sent / modelData.size) : 0
+                                Layout.fillWidth: true
+                                spacing: 4
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+                                    Text {
+                                        objectName: "uploadNameText"
+                                        Layout.fillWidth: true
+                                        text: modelData.name + "  " + root.formatFileSize(modelData.size)
+                                        elide: Text.ElideMiddle
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: 13
+                                        color: Theme.surfaceText
+                                    }
+                                    Text {
+                                        objectName: "uploadPercentText"
+                                        text: uploadDelegate.pct + "%"
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: 13
+                                        color: Theme.surfaceVariantText
+                                    }
+                                    Rectangle {
+                                        objectName: "uploadCancelBtn"
+                                        Layout.preferredWidth: 24
+                                        Layout.preferredHeight: 24
+                                        radius: Theme.shapeLarge
+                                        color: uploadCancelMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
+                                        ZIcon { anchors.centerIn: parent; name: "close"; size: 14; color: Theme.surfaceVariantText }
+                                        MouseArea {
+                                            id: uploadCancelMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            ToolTip.visible: containsMouse
+                                            ToolTip.delay: 350
+                                            ToolTip.text: I18n.t("Hủy tải lên", "Cancel upload")
+                                            onClicked: ZaloClient.cancelUpload(modelData.localId)
+                                        }
+                                    }
+                                }
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 4
+                                    radius: 2
+                                    color: Theme.outlineVariant
+                                    Rectangle {
+                                        height: parent.height
+                                        radius: 2
+                                        color: Theme.bloom
+                                        width: parent.width * (modelData.size > 0 ? modelData.sent / modelData.size : 0)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
 
                 Rectangle {
                     id: rtfToolbar

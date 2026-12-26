@@ -61,6 +61,41 @@ bool ZaloClient::isGroupThread(const QString& threadId) const {
     return m_groupIds.contains(threadId) || m_conversationModel->conversation(threadId).isGroup;
 }
 
+void ZaloClient::registerUpload(const QString& localId, const QString& name, qint64 size, const QString& convId) {
+    m_uploads.append(QVariantMap{{QStringLiteral("localId"), localId},
+                                 {QStringLiteral("name"), name},
+                                 {QStringLiteral("size"), size},
+                                 {QStringLiteral("sent"), qint64(0)},
+                                 {QStringLiteral("convId"), convId}});
+    emit uploadsChanged();
+}
+
+void ZaloClient::updateUploadProgress(const QString& localId, qint64 sentBytes) {
+    for (QVariant& entry : m_uploads) {
+        QVariantMap map = entry.toMap();
+        if (map.value(QStringLiteral("localId")).toString() == localId) {
+            map.insert(QStringLiteral("sent"), sentBytes);
+            entry = map;
+            emit uploadsChanged();
+            return;
+        }
+    }
+}
+
+void ZaloClient::finishUpload(const QString& localId) {
+    for (int i = 0; i < m_uploads.size(); ++i) {
+        if (m_uploads.at(i).toMap().value(QStringLiteral("localId")).toString() == localId) {
+            m_uploads.removeAt(i);
+            emit uploadsChanged();
+            return;
+        }
+    }
+}
+
+void ZaloClient::cancelUpload(const QString& localId) {
+    if (!localId.isEmpty()) m_cancelledUploads.insert(localId);
+}
+
 void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) {
     const QUrl url(fileUrlOrPath);
     const QString path = url.isLocalFile() ? url.toLocalFile() : fileUrlOrPath;
@@ -126,12 +161,21 @@ void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) 
     m_pendingAttachments++;
     emit attachmentStateChanged();
     const QString localId = local.id;
+    registerUpload(localId, info.fileName(), info.size(), convId);
     const QString cliMsgId = local.cliMsgId;
     const qint64 ttl = m_autoDeleteTtl.value(convId, 0);
     m_apiClient->session()->sendAttachment(convId, isGroup, path, (isImage || isVideo) ? caption.trimmed() : QString(),
         [this, convId, localId, cliMsgId, ephemeral, path, thumbPath, isImage, isVideo, isGif](bool ok, const QJsonValue& data, const QString& error, int code) {
             m_pendingAttachments = qMax(0, m_pendingAttachments - 1);
             emit attachmentStateChanged();
+            const bool cancelled = m_cancelledUploads.remove(localId) > 0;
+            finishUpload(localId);
+            if (cancelled) {
+                if (ephemeral) QFile::remove(path);
+                if (!thumbPath.isEmpty()) QFile::remove(thumbPath);
+                m_messageModel->removeMessage(convId, localId);
+                return;
+            }
             if (!ok) {
                 if (!qEnvironmentVariableIsEmpty("SEN_PRESENCE_DEBUG")) {
                     const Models::MessageItem item = m_messageModel->message(convId, localId);
@@ -186,7 +230,12 @@ void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) 
                         qPrintable(item.messageType), qPrintable(stripUrlQueryForDebug(item.mediaUrl)),
                         qPrintable(stripUrlQueryForDebug(item.href)));
             }
-        }, cliMsgId, ttl);
+        }, cliMsgId, ttl,
+        [this, localId](qint64 sentBytes, qint64) {
+            if (m_cancelledUploads.contains(localId)) return false;
+            updateUploadProgress(localId, sentBytes);
+            return true;
+        });
     handedOff = true;
 }
 

@@ -37,6 +37,8 @@ public:
     static const QString kDefaultUserAgent;
 
     using Callback = std::function<void(bool ok, const QJsonValue& data, const QString& error, int errorCode)>;
+    // Upload progress: (bytes sent, total bytes); return false to cancel.
+    using ProgressCallback = std::function<bool(qint64 sentBytes, qint64 totalBytes)>;
 
     explicit ZaloSession(QNetworkAccessManager* nam, SessionCookieJar* jar, QObject* parent = nullptr);
 
@@ -97,10 +99,11 @@ public:
     void sendTyping(const QString& threadId, bool isGroup, Callback cb);
 
     void sendAttachment(const QString& threadId, bool isGroup, const QString& filePath, const QString& caption,
-                        Callback cb, const QString& sendClientId = QString(), qint64 ttl = 0);
+                        Callback cb, const QString& sendClientId = QString(), qint64 ttl = 0,
+                        ProgressCallback progress = {});
     void sendGif(const QString& threadId, bool isGroup, const QString& filePath, const QString& fileName,
                  int width, int height, const QString& caption, Callback cb,
-                 const QString& sendClientId = QString(), qint64 ttl = 0);
+                 const QString& sendClientId = QString(), qint64 ttl = 0, ProgressCallback progress = {});
     void sendVoice(const QString& threadId, bool isGroup, const QString& filePath, const QString& clientId, Callback cb, qint64 ttl = 0);
     void sendSticker(const QString& threadId, bool isGroup, qint64 stickerId, qint64 cateId, int type, Callback cb,
                      const QString& cliMsgId = QString(), qint64 ttl = 0);
@@ -357,7 +360,7 @@ private:
     void uploadChunks(const QString& threadId, bool isGroup, const QString& filePath, const QString& fileName,
                       UploadKind kind, int width, int height, const QString& caption, Callback cb,
                       const QString& sendClientId = QString(), qint64 ttl = 0, qint64 durationMs = 0,
-                      const QString& thumbPath = QString());
+                      const QString& thumbPath = QString(), ProgressCallback progress = {});
     static QJsonObject globalIdDecryptParams(const QStringList& globalIds);
     void sendVideoForward(const QString& threadId, bool isGroup, const QString& videoUrl, const QString& thumbPath,
                           int width, int height, qint64 durationMs, qint64 fileSize, const QString& caption,

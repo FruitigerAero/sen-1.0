@@ -65,7 +65,8 @@ int ZaloSession::sharefileSetting(const char* key, int fallback) const {
 }
 
 void ZaloSession::sendAttachment(const QString& threadId, bool isGroup, const QString& filePath,
-                                 const QString& caption, Callback cb, const QString& sendClientId, qint64 ttl) {
+                                 const QString& caption, Callback cb, const QString& sendClientId, qint64 ttl,
+                                 ProgressCallback progress) {
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly)) {
         cb(false, {}, QStringLiteral("file_unreadable"), -1);
@@ -96,7 +97,8 @@ void ZaloSession::sendAttachment(const QString& threadId, bool isGroup, const QS
     if (isImage || isGif) size = QImageReader(filePath).size();
     file.close();
     if (isGif) {
-        sendGif(threadId, isGroup, filePath, info.fileName(), size.width(), size.height(), caption, cb, sendClientId, ttl);
+        sendGif(threadId, isGroup, filePath, info.fileName(), size.width(), size.height(), caption, cb, sendClientId, ttl,
+                progress);
         return;
     }
     const UploadKind kind = isImage ? UploadKind::Photo : (isVideo ? UploadKind::Video : UploadKind::File);
@@ -109,29 +111,29 @@ void ZaloSession::sendAttachment(const QString& threadId, bool isGroup, const QS
         };
         QPointer<ZaloSession> self(this);
         Sen::Core::Media::MediaUtils::videoInfoAsync(
-            filePath, [self, threadId, isGroup, filePath, fileName, caption, cleanupCb, sendClientId, ttl, thumbPath](
+            filePath, [self, threadId, isGroup, filePath, fileName, caption, cleanupCb, sendClientId, ttl, thumbPath, progress](
                           bool, int vw, int vh, qint64 durationMs) {
                 if (!self) return;
                 Sen::Core::Media::MediaUtils::extractVideoThumbnailAsync(
                     filePath, thumbPath, 1000,
                     [self, threadId, isGroup, filePath, fileName, caption, cleanupCb, sendClientId, ttl, vw, vh,
-                     durationMs, thumbPath](bool ok) {
+                     durationMs, thumbPath, progress](bool ok) {
                         if (!self) return;
                         if (!ok && !thumbPath.isEmpty()) QFile::remove(thumbPath);
                         self->uploadChunks(threadId, isGroup, filePath, fileName, UploadKind::Video,
                                            vw > 0 ? vw : 1280, vh > 0 ? vh : 720, caption, cleanupCb, sendClientId,
-                                           ttl, durationMs, thumbPath);
+                                           ttl, durationMs, thumbPath, progress);
                     });
             });
         return;
     }
     uploadChunks(threadId, isGroup, filePath, info.fileName(), kind,
-                 size.width(), size.height(), caption, cb, sendClientId, ttl);
+                 size.width(), size.height(), caption, cb, sendClientId, ttl, 0, QString(), progress);
 }
 
 void ZaloSession::sendGif(const QString& threadId, bool isGroup, const QString& filePath, const QString& fileName,
                           int width, int height, const QString& caption, Callback cb,
-                          const QString& sendClientId, qint64 ttl) {
+                          const QString& sendClientId, qint64 ttl, ProgressCallback progress) {
     const QString base = serviceUrl("file");
     if (base.isEmpty() || m_secretKey.isEmpty()) {
         cb(false, {}, QStringLiteral("not_logged_in"), -1);
@@ -241,7 +243,21 @@ void ZaloSession::sendGif(const QString& threadId, bool isGroup, const QString& 
             QNetworkReply* reply = m_nam->post(req, multi);
             Detail::capReplySize(reply, Detail::kMaxJsonReplyBytes);
             multi->setParent(reply);
-            connect(reply, &QNetworkReply::finished, this, [this, reply, cb, gen, thumbUrl]() {
+            auto gifCancelled = std::make_shared<bool>(false);
+            if (progress && !progress(0, totalSize)) *gifCancelled = true;
+            connect(reply, &QNetworkReply::uploadProgress, this,
+                    [reply, progress, gifCancelled, totalSize](qint64 sentBytes, qint64) {
+                        if (progress && !progress(sentBytes, totalSize)) {
+                            *gifCancelled = true;
+                            reply->abort();
+                        }
+                    });
+            connect(reply, &QNetworkReply::finished, this, [this, reply, cb, gen, thumbUrl, gifCancelled]() {
+                if (*gifCancelled) {
+                    reply->deleteLater();
+                    cb(false, {}, QStringLiteral("upload_cancelled"), -4);
+                    return;
+                }
                 if (gen != m_sessionGen) {
                     reply->deleteLater();
                     cb(false, {}, QStringLiteral("not_logged_in"), -1);
@@ -271,7 +287,7 @@ void ZaloSession::sendVoice(const QString& threadId, bool isGroup, const QString
 void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QString& filePath,
                                const QString& fileName, UploadKind kind, int width, int height, const QString& caption,
                                Callback cb, const QString& sendClientId, qint64 ttl, qint64 durationMs,
-                               const QString& thumbPath) {
+                               const QString& thumbPath, ProgressCallback progress) {
     const bool isImage = kind == UploadKind::Photo || kind == UploadKind::PhotoRaw;
     auto source = std::make_shared<QFile>(filePath);
     if (!source->open(QIODevice::ReadOnly) || source->size() <= 0) {
@@ -306,6 +322,11 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
     if (kind == UploadKind::Voice) baseParams["fileType"] = fileName.endsWith(".amr") ? "amr" : "aac";
 
     const quint64 gen = m_sessionGen;
+    auto uploadCancelled = std::make_shared<bool>(false);
+    if (progress && !progress(0, totalSize)) {
+        cb(false, {}, QStringLiteral("upload_cancelled"), -4);
+        return;
+    }
     auto md5 = std::make_shared<QCryptographicHash>(QCryptographicHash::Md5);
     auto hashedChunk = std::make_shared<int>(0);
     auto uploadOne = std::make_shared<std::function<void(int)>>();
@@ -348,7 +369,21 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
         QNetworkReply* reply = m_nam->post(req, multi);
         Detail::capReplySize(reply, Detail::kMaxJsonReplyBytes);
         multi->setParent(reply);
+        connect(reply, &QNetworkReply::uploadProgress, this,
+                [reply, progress, uploadCancelled, index, chunkSize, totalSize](qint64 sentBytes, qint64) {
+                    if (!progress) return;
+                    const qint64 sent = qMin(totalSize, qint64(index) * chunkSize + sentBytes);
+                    if (!progress(sent, totalSize)) {
+                        *uploadCancelled = true;
+                        reply->abort();
+                    }
+                });
         connect(reply, &QNetworkReply::finished, this, [=, this]() {
+            if (*uploadCancelled) {
+                reply->deleteLater();
+                cb(false, {}, QStringLiteral("upload_cancelled"), -4);
+                return;
+            }
             if (gen != m_sessionGen) {
                 reply->deleteLater();
                 cb(false, {}, QStringLiteral("not_logged_in"), -1);
