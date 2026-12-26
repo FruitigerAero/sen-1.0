@@ -37,7 +37,9 @@ Rectangle {
         if (messageList && messageList.stickToBottom) root.followEnd();
     }
     readonly property int infoPanelWidth: Math.min(280, width)
-    readonly property bool infoOverlay: ZaloClient.showConversationInfo && width < 620
+    // The info/Shared panel docks only on wide chat areas; below this it
+    // overlays the chat instead of squeezing the message list.
+    readonly property bool infoOverlay: ZaloClient.showConversationInfo && width < 760
     readonly property int composerLineHeight: Math.ceil(composerMetrics.height)
     readonly property real composerMinTextHeight: composerLineHeight * 3 + 16
     readonly property real composerMaxTextHeight: composerLineHeight * 8 + 16

@@ -3547,6 +3547,83 @@ private slots:
                  qPrintable(QStringLiteral("hover bar left %1 overlaps emoji ending %2").arg(actionsLeft).arg(emojiRight)));
     }
 
+    void testSharedPanelIsFirstCollapsibleAndDockedOnlyWhenWide() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        auto* session = client.apiClient()->session();
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        QJsonArray msgs{
+            QJsonObject{{"msgId", "9801"}, {"cliMsgId", "9801"}, {"uidFrom", "u-peer"}, {"idTo", "g-shared"},
+                        {"msgType", "chat.photo"},
+                        {"content", QJsonObject{{"thumb", "https://expired.invalid/shared.jpg"},
+                                                 {"href", "https://expired.invalid/shared.jpg"}, {"title", ""}}},
+                        {"ts", QString::number(now - 120000)}},
+            QJsonObject{{"msgId", "9802"}, {"cliMsgId", "9802"}, {"uidFrom", "u-peer"}, {"idTo", "g-shared"},
+                        {"msgType", "share.file"},
+                        {"content", QJsonObject{{"title", "shared-notes.pdf"}, {"href", "https://example.com/n.pdf"},
+                                                 {"params", "{\"fileSize\":\"1234\",\"fileExt\":\"pdf\"}"}}},
+                        {"ts", QString::number(now - 60000)}},
+        };
+        client.setUserForTesting("u-peer", "Fixture Peer", "");
+        emit session->messagesReceived(msgs, true, true);
+        client.selectConversation("g-shared", "Fixture Shared", "");
+        client.setMyUidForTesting("u-me");
+        client.setShowConversationInfo(true);
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1600, 900);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QTest::qWait(800);
+
+        std::function<QQuickItem*(QQuickItem*, const QString&)> findFirst = [&](QQuickItem* root, const QString& name) -> QQuickItem* {
+            if (!root) return nullptr;
+            if (root->objectName() == name && root->isVisible()) return root;
+            for (QQuickItem* child : root->childItems())
+                if (QQuickItem* hit = findFirst(child, name)) return hit;
+            return nullptr;
+        };
+        QQuickItem* section = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((section = findFirst(window->contentItem(), QStringLiteral("sharedSection"))) != nullptr, 5000);
+        auto* panel = window->findChild<QQuickItem*>(QStringLiteral("conversationInfoPanel"));
+        QVERIFY(panel != nullptr);
+        // Shared sits at the top of the panel body, not buried below members.
+        QVERIFY2(section->mapToScene(QPointF(0, 0)).y() <= panel->mapToScene(QPointF(0, 0)).y() + 140,
+                 qPrintable(QStringLiteral("shared section starts at %1, panel at %2")
+                                .arg(section->mapToScene(QPointF(0, 0)).y()).arg(panel->mapToScene(QPointF(0, 0)).y())));
+
+        QQuickItem* fileRow = findFirst(window->contentItem(), QStringLiteral("sharedFileRow"));
+        QVERIFY(fileRow != nullptr);
+        QVERIFY2(qAbs(fileRow->height() - 36) <= 1,
+                 qPrintable(QStringLiteral("shared file row height %1").arg(fileRow->height())));
+
+        // Docked while wide: the info slot reserves panel width in the layout.
+        auto* slot = window->findChild<QQuickItem*>(QStringLiteral("conversationInfoSlot"));
+        QVERIFY(slot != nullptr);
+        QVERIFY2(slot->width() > 200, qPrintable(QStringLiteral("wide slot width %1").arg(slot->width())));
+
+        // Collapse hides the shared content.
+        QQuickItem* collapseBtn = findFirst(window->contentItem(), QStringLiteral("sharedCollapseBtn"));
+        QVERIFY(collapseBtn != nullptr);
+        const QPointF btnCenter = collapseBtn->mapToScene(QPointF(collapseBtn->width() / 2.0, collapseBtn->height() / 2.0));
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, btnCenter.toPoint());
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, btnCenter.toPoint());
+        QTest::qWait(300);
+        QQuickItem* photosAfter = findFirst(window->contentItem(), QStringLiteral("sharedPhotosLabel"));
+        QVERIFY2(photosAfter == nullptr || !photosAfter->isVisible(), "shared content still visible after collapse");
+
+        // Narrow window: panel overlays instead of docking (slot width 0).
+        window->resize(700, 800);
+        QTest::qWait(800);
+        QVERIFY2(!slot->isVisible(), "narrow window still docks the panel instead of overlaying it");
+    }
+
     void testUiGalleryScreenshots() {
         ZaloClient client;
         ThemeManager themeMgr;

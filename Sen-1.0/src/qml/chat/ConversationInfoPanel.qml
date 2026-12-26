@@ -24,6 +24,7 @@ Rectangle {
     property var sharedMedia: []
     property var sharedFiles: []
     property var sharedLinks: []
+    property bool sharedExpanded: true
 
     function refreshMembers(): void {
         if (!root.visible || !ZaloClient.currentConversationIsGroup) {
@@ -352,6 +353,225 @@ Rectangle {
                 spacing: 16
 
                 Item { Layout.preferredHeight: 4 }
+                ColumnLayout {
+                    objectName: "sharedSection"
+                    visible: root.hasConversation
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 16
+                    Layout.rightMargin: 16
+                    spacing: 8
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Text {
+                            Layout.fillWidth: true
+                            text: I18n.t("Đã chia sẻ", "Shared")
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 13
+                            font.weight: Font.Medium
+                            color: Theme.surfaceText
+                            elide: Text.ElideRight
+                        }
+                        Rectangle {
+                            objectName: "sharedCollapseBtn"
+                            Layout.preferredWidth: 24
+                            Layout.preferredHeight: 24
+                            radius: Theme.shapeLarge
+                            color: sharedCollapseMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
+                            ZIcon {
+                                anchors.centerIn: parent
+                                name: "chevron_down"
+                                size: 14
+                                color: Theme.surfaceVariantText
+                                rotation: root.sharedExpanded ? 0 : -90
+                            }
+                            MouseArea {
+                                id: sharedCollapseMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                ToolTip.visible: containsMouse
+                                ToolTip.delay: 350
+                                ToolTip.text: root.sharedExpanded ? I18n.t("Thu gọn", "Collapse") : I18n.t("Mở rộng", "Expand")
+                                onClicked: root.sharedExpanded = !root.sharedExpanded
+                            }
+                        }
+                    }
+
+                    ColumnLayout {
+                    visible: root.sharedExpanded
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Text {
+                        objectName: "sharedPhotosLabel"
+                        visible: root.sharedMedia.length > 0
+                        text: I18n.t("Ảnh", "Photos")
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 12
+                        color: Theme.surfaceVariantText
+                    }
+                    GridLayout {
+                        visible: root.sharedMedia.length > 0
+                        Layout.fillWidth: true
+                        columns: 2
+                        columnSpacing: 8
+                        rowSpacing: 8
+                        Repeater {
+                            model: root.sharedMedia.slice(0, 6)
+                            delegate: Item {
+                                id: mediaCell
+                                required property string thumb
+                                required property bool isVideo
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: width
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: Theme.shapeMedium
+                                    color: Theme.mediaPlaceholder
+                                    ZIcon {
+                                        objectName: "sharedMediaGlyph"
+                                        anchors.centerIn: parent
+                                        visible: !(mediaThumb.status === Image.Ready && mediaThumb.source.toString().length > 0)
+                                                 && !mediaCell.isVideo
+                                        name: "image"
+                                        size: 20
+                                        color: Theme.surfaceVariantText
+                                    }
+                                }
+                                Image {
+                                    id: mediaThumb
+                                    anchors.fill: parent
+                                    source: (mediaCell.thumb || "").length > 0 ? MediaSource.toSource(mediaCell.thumb) : ""
+                                    asynchronous: true
+                                    fillMode: Image.PreserveAspectCrop
+                                    sourceSize.width: 160
+                                    clip: true
+                                }
+                                ZIcon {
+                                    visible: mediaCell.isVideo
+                                    anchors.centerIn: parent
+                                    name: "play"
+                                    size: 20
+                                    color: "#FFFFFF"
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.openViewer(mediaCell.msgId)
+                                }
+                            }
+                        }
+                    }
+                    Text {
+                        visible: root.sharedMedia.length === 0
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: I18n.t("Chưa có ảnh/video trong các tin nhắn đã tải", "No photos or videos in the loaded messages")
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 11
+                        color: Theme.surfaceVariantText
+                    }
+
+                    Text {
+                        Layout.topMargin: 8
+                        text: I18n.t("Tệp", "Files")
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 12
+                        color: Theme.surfaceVariantText
+                    }
+                    Repeater {
+                        model: root.sharedFiles.slice(0, 5)
+                        delegate: Rectangle {
+                            id: fileLine
+                            objectName: "sharedFileRow"
+                            required property string title
+                            required property string url
+                            Layout.fillWidth: true
+                            implicitHeight: 36
+                            radius: Theme.shapeSmall
+                            color: fileRowMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : Theme.surfaceHigh
+                            Text {
+                                anchors.left: parent.left
+                                anchors.leftMargin: 12
+                                anchors.right: parent.right
+                                anchors.rightMargin: 12
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: fileLine.title
+                                elide: Text.ElideMiddle
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 13
+                                color: Theme.surfaceText
+                            }
+                            MouseArea {
+                                id: fileRowMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: ZaloClient.openFileMessage(fileLine.url, fileLine.title)
+                            }
+                        }
+                    }
+                    Text {
+                        visible: root.sharedFiles.length === 0
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: I18n.t("Chưa có file trong các tin nhắn đã tải", "No files in the loaded messages")
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 11
+                        color: Theme.surfaceVariantText
+                    }
+
+                    Text {
+                        Layout.topMargin: 8
+                        text: I18n.t("Liên kết", "Links")
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 12
+                        color: Theme.surfaceVariantText
+                    }
+                    Repeater {
+                        model: root.sharedLinks.slice(0, 5)
+                        delegate: Rectangle {
+                            id: linkLine
+                            required property string title
+                            required property string url
+                            Layout.fillWidth: true
+                            implicitHeight: 36
+                            radius: Theme.shapeSmall
+                            color: linkRowMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : Theme.surfaceHigh
+                            Text {
+                                anchors.left: parent.left
+                                anchors.leftMargin: 12
+                                anchors.right: parent.right
+                                anchors.rightMargin: 12
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: linkLine.title
+                                elide: Text.ElideRight
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 13
+                                color: Theme.linkColor
+                            }
+                            MouseArea {
+                                id: linkRowMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: ZaloClient.openLink(linkLine.url)
+                            }
+                        }
+                    }
+                    Text {
+                        visible: root.sharedLinks.length === 0
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: I18n.t("Chưa có link trong các tin nhắn đã tải", "No links in the loaded messages")
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 11
+                        color: Theme.surfaceVariantText
+                    }
+                    }
+                }
 
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -1133,168 +1353,6 @@ Rectangle {
                     }
                 }
 
-                ColumnLayout {
-                    visible: root.hasConversation
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 16
-                    Layout.rightMargin: 16
-                    spacing: 8
-
-                    RowLayout {
-                        spacing: 8
-                        ZIcon { name: "image"; size: 16; color: Theme.zaloBlue }
-                        Text {
-                            text: I18n.t("Ảnh/Video", "Photos/Videos") + (root.sharedMedia.length > 0 ? " (" + root.sharedMedia.length + ")" : "")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: 13
-                            font.weight: Font.Medium
-                            color: Theme.surfaceText
-                        }
-                    }
-                    GridLayout {
-                        visible: root.sharedMedia.length > 0
-                        Layout.fillWidth: true
-                        columns: 4
-                        columnSpacing: 4
-                        rowSpacing: 4
-                        Repeater {
-                            model: root.sharedMedia.slice(0, 12)
-                            delegate: Item {
-                                id: mediaCell
-                                required property string thumb
-                                required property bool isVideo
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: width
-                                Rectangle {
-                                    anchors.fill: parent
-                                    radius: 4
-                                    color: Theme.mediaPlaceholder
-                                    ZIcon {
-                                        objectName: "sharedMediaGlyph"
-                                        anchors.centerIn: parent
-                                        visible: !(mediaThumb.status === Image.Ready && mediaThumb.source.toString().length > 0)
-                                                 && !mediaCell.isVideo
-                                        name: "image"
-                                        size: 20
-                                        color: Theme.surfaceVariantText
-                                    }
-                                }
-                                Image {
-                                    id: mediaThumb
-                                    anchors.fill: parent
-                                    source: (mediaCell.thumb || "").length > 0 ? MediaSource.toSource(mediaCell.thumb) : ""
-                                    asynchronous: true
-                                    fillMode: Image.PreserveAspectCrop
-                                    sourceSize.width: 160
-                                    clip: true
-                                }
-                                ZIcon {
-                                    visible: mediaCell.isVideo
-                                    anchors.centerIn: parent
-                                    name: "play"
-                                    size: 20
-                                    color: "#FFFFFF"
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.openViewer(mediaCell.msgId)
-                                }
-                            }
-                        }
-                    }
-                    Text {
-                        visible: root.sharedMedia.length === 0
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        text: I18n.t("Chưa có ảnh/video trong các tin nhắn đã tải", "No photos or videos in the loaded messages")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 11
-                        color: Theme.surfaceVariantText
-                    }
-
-                    RowLayout {
-                        Layout.topMargin: 8
-                        spacing: 8
-                        ZIcon { name: "file"; size: 16; color: Theme.zaloBlue }
-                        Text {
-                            text: I18n.t("File", "Files") + (root.sharedFiles.length > 0 ? " (" + root.sharedFiles.length + ")" : "")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: 13
-                            font.weight: Font.Medium
-                            color: Theme.surfaceText
-                        }
-                    }
-                    Repeater {
-                        model: root.sharedFiles.slice(0, 5)
-                        delegate: Text {
-                            id: fileLine
-                            required property string title
-                            required property string url
-                            Layout.fillWidth: true
-                            text: fileLine.title
-                            elide: Text.ElideMiddle
-                            font.family: Theme.fontFamily
-                            font.pixelSize: 12
-                            color: Theme.surfaceText
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: ZaloClient.openFileMessage(fileLine.url, fileLine.title)
-                            }
-                        }
-                    }
-                    Text {
-                        visible: root.sharedFiles.length === 0
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        text: I18n.t("Chưa có file trong các tin nhắn đã tải", "No files in the loaded messages")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 11
-                        color: Theme.surfaceVariantText
-                    }
-
-                    RowLayout {
-                        Layout.topMargin: 8
-                        spacing: 8
-                        ZIcon { name: "link"; size: 16; color: Theme.zaloBlue }
-                        Text {
-                            text: I18n.t("Link", "Links") + (root.sharedLinks.length > 0 ? " (" + root.sharedLinks.length + ")" : "")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: 13
-                            font.weight: Font.Medium
-                            color: Theme.surfaceText
-                        }
-                    }
-                    Repeater {
-                        model: root.sharedLinks.slice(0, 5)
-                        delegate: Text {
-                            id: linkLine
-                            required property string title
-                            required property string url
-                            Layout.fillWidth: true
-                            text: linkLine.title
-                            elide: Text.ElideRight
-                            font.family: Theme.fontFamily
-                            font.pixelSize: 12
-                            color: Theme.linkColor
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: ZaloClient.openLink(linkLine.url)
-                            }
-                        }
-                    }
-                    Text {
-                        visible: root.sharedLinks.length === 0
-                        Layout.fillWidth: true
-                        wrapMode: Text.Wrap
-                        text: I18n.t("Chưa có link trong các tin nhắn đã tải", "No links in the loaded messages")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 11
-                        color: Theme.surfaceVariantText
-                    }
-                }
 
                 Item { Layout.preferredHeight: 12 }
             }
