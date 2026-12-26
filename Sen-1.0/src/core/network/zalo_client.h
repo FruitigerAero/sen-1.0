@@ -663,6 +663,7 @@ public:
         return deliveredCandidates(msgs, isGroup);
     }
     void setMyUidForTesting(const QString& uid) { m_myUid = uid; }
+    void setLoadingHistoryForTesting(bool loading) { m_loadingHistory = loading; emit historyLoadingChanged(); }
     void addUploadForTesting(const QString& localId, const QString& name, qint64 size, qint64 sentBytes,
                              const QString& convId) { registerUpload(localId, name, size, convId); updateUploadProgress(localId, sentBytes); }
     bool uploadCancelledForTesting(const QString& localId) const { return m_cancelledUploads.contains(localId); }

@@ -1620,13 +1620,22 @@ Rectangle {
 
                 header: Item {
                     width: messageList.width
-                    height: ZaloClient.isLoadingHistory ? 36 : 0
+                    height: ZaloClient.isLoadingHistory ? Math.max(36, historyPlaceholder.implicitHeight) : 0
                     LotusBloom {
                         anchors.centerIn: parent
                         width: 24
                         height: 24
-                        visible: ZaloClient.isLoadingHistory
+                        visible: ZaloClient.isLoadingHistory && !historyPlaceholder.slow
                         running: visible && root.visible && root.windowShowing
+                    }
+                    ZDelayedLoading {
+                        id: historyPlaceholder
+                        objectName: "historyPlaceholder"
+                        anchors.top: parent.top
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: Math.min(parent.width - 48, 560)
+                        loading: ZaloClient.isLoadingHistory
+                        skeletonRows: 3
                     }
                 }
 

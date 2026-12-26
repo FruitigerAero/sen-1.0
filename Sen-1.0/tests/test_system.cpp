@@ -3837,6 +3837,46 @@ private slots:
         QFile::remove(dropPath);
     }
 
+    void testDelayedLoadingPlaceholderAppearsAfter300ms() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        auto* session = client.apiClient()->session();
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        emit session->messagesReceived(QJsonArray{
+            QJsonObject{{"msgId", "9971"}, {"cliMsgId", "9971"}, {"uidFrom", "u-peer"}, {"idTo", "u-me"},
+                        {"msgType", "webchat"}, {"content", "hi"}, {"ts", QString::number(now - 60000)}}},
+            false, true);
+        client.setUserForTesting("u-peer", "Fixture Peer", "");
+        client.selectConversation("u-peer", "Fixture Peer", "");
+        client.setMyUidForTesting("u-me");
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QTest::qWait(400);
+
+        auto* placeholder = window->findChild<QQuickItem*>(QStringLiteral("historyPlaceholder"));
+        QVERIFY(placeholder != nullptr);
+        QVERIFY(!placeholder->isVisible());
+
+        client.setLoadingHistoryForTesting(true);
+        QTest::qWait(120);
+        QVERIFY2(!placeholder->isVisible(), "placeholder flashed before 300ms");
+        QTRY_VERIFY_WITH_TIMEOUT(placeholder->isVisible(), 3000);
+        QVERIFY(placeholder->height() > 60);
+
+        client.setLoadingHistoryForTesting(false);
+        QTest::qWait(200);
+        QVERIFY(!placeholder->isVisible());
+    }
+
     void testUiGalleryScreenshots() {
         ZaloClient client;
         ThemeManager themeMgr;

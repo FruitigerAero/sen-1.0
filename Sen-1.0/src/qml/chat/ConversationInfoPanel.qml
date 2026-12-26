@@ -1210,8 +1210,14 @@ Rectangle {
                         }
                     }
 
+                    ZDelayedLoading {
+                        id: membersLoader
+                        Layout.fillWidth: true
+                        loading: root.members.length === 0 && ZaloClient.isLoggedIn
+                        skeletonRows: 3
+                    }
                     Text {
-                        visible: root.members.length === 0
+                        visible: root.members.length === 0 && (!ZaloClient.isLoggedIn || membersLoader.slow)
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                         text: ZaloClient.isLoggedIn ? I18n.t("Đang tải danh sách thành viên…", "Loading members…")

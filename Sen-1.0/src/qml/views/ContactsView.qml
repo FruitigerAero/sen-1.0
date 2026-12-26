@@ -927,12 +927,13 @@ Rectangle {
                         visible: !root.showingSentRequests && contactsList.count === 0 && !(root.activeCategory === "invites" && (root.invitesTab === "group_invites" || root.invitesTab === "recommended"))
                         spacing: 8
 
-                        BusyIndicator {
+                        ZDelayedLoading {
+                            id: syncLoader
                             Layout.alignment: Qt.AlignHCenter
-                            visible: ZaloClient.isSyncing
-                            running: visible && (Window.window ? (Window.window.visible && Window.window.visibility !== Window.Minimized) : true)
+                            loading: ZaloClient.isSyncing
                         }
                         Text {
+                            visible: !ZaloClient.isSyncing || syncLoader.slow
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.Wrap
