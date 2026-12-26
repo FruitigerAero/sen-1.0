@@ -324,6 +324,13 @@ Rectangle {
     }
 
     property var mentionPicks: []
+    // First members for the header face stack (mock-up: faces + "+N").
+    property var headerMembers: []
+    function refreshHeaderMembers(): void {
+        root.headerMembers = ZaloClient.currentConversationIsGroup
+            ? ZaloClient.groupMembers(ZaloClient.currentConversationId) : [];
+    }
+    Component.onCompleted: root.refreshHeaderMembers()
     property string suggestMode: ""
     property int suggestStart: -1
     property var suggestItems: []
@@ -541,6 +548,7 @@ Rectangle {
                                               "This message could not be found on Zalo's servers."));
         }
         function onCurrentConversationChanged(): void {
+            root.refreshHeaderMembers();
             if (ZaloClient.currentConversationId.length > 0 && ZaloClient.currentConversationId === root.draftConvId) return;
             root.closeSearch();
             root.mentionPicks = [];
@@ -565,6 +573,7 @@ Rectangle {
             }
         }
         function onGroupMembersChanged(groupId: string) {
+            if (groupId === ZaloClient.currentConversationId) root.refreshHeaderMembers();
             if (root.suggestMode === "mention" && groupId === ZaloClient.currentConversationId) {
                 root.lastSuggestText = "";
                 root.lastSuggestCursor = -1;
@@ -764,6 +773,52 @@ Rectangle {
                                 }
                             }
                         }
+                    }
+
+                    RowLayout {
+                        objectName: "memberFaces"
+                        visible: ZaloClient.currentConversationIsGroup && root.headerMembers.length > 0
+                        spacing: 4
+
+                        Repeater {
+                            model: root.headerMembers.slice(0, 3)
+                            delegate: ZAvatar {
+                                required property var modelData
+                                size: 28
+                                avatarUrl: modelData.avatar || ""
+                                name: modelData.name || ""
+                                isOnline: ZaloClient.presenceRevision >= 0 && ZaloClient.isUserOnline(modelData.id || "")
+                                isInactive: ZaloClient.presenceRevision >= 0 && ZaloClient.isUserInactive(modelData.id || "")
+                                showStatusDot: false
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: ZaloClient.showConversationInfo = true
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            visible: Math.max(ZaloClient.currentConversationMemberCount, root.headerMembers.length) > 3
+                            width: 28
+                            height: 28
+                            radius: Theme.shapeSmall
+                            color: Theme.surfaceHigh
+                            Text {
+                                objectName: "memberFacesMore"
+                                anchors.centerIn: parent
+                                text: "+" + (Math.max(ZaloClient.currentConversationMemberCount, root.headerMembers.length) - 3)
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 11
+                                color: Theme.surfaceVariantText
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: ZaloClient.showConversationInfo = true
+                            }
+                        }
+
                     }
 
                     RowLayout {

@@ -26,9 +26,8 @@ Item {
         const day = new Date(d);
         day.setHours(0, 0, 0, 0);
         const diff = Math.round((today - day) / 86400000);
-        const hm = Qt.formatTime(d, "HH:mm");
-        if (diff === 0) return hm + " " + I18n.t("Hôm nay", "Today");
-        if (diff === 1) return hm + " " + I18n.t("Hôm qua", "Yesterday");
+        if (diff === 0) return I18n.t("Hôm nay", "Today");
+        if (diff === 1) return I18n.t("Hôm qua", "Yesterday");
         return hm + " " + Qt.formatDate(d, "dd/MM/yyyy");
     }
 
@@ -185,22 +184,15 @@ Item {
             Layout.fillWidth: true
             Layout.topMargin: 8
             sourceComponent: Item {
-                id: datePill
-                implicitHeight: 30
-                Rectangle {
+                implicitHeight: 22
+                Text {
+                    id: dateText
+                    objectName: "dateDividerText"
                     anchors.centerIn: parent
-                    width: dateText.implicitWidth + 20
-                    height: 22
-                    radius: Theme.shapeMedium
-                    color: Theme.timestampPill
-                    Text {
-                        id: dateText
-                        anchors.centerIn: parent
-                        text: msgRow.dateLabel(msgRow.ts)
-                        color: "#FFFFFF"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 12
-                    }
+                    text: msgRow.dateLabel(msgRow.ts)
+                    color: Theme.surfaceVariantText
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 12
                 }
             }
         }
@@ -653,14 +645,19 @@ Item {
                         spacing: 4
                         layoutDirection: Qt.LeftToRight
                         readonly property real maxW: Math.max(150, Math.min(msgRow.maxBubble, msgRow.listWidth - 140))
+                        // Runs longer than three show two tiles plus a "+N" tile.
+                        readonly property bool overflow: msgRow.mediaRun.length > 3
                         readonly property real naturalW: {
                             let w = 0;
-                            for (let i = 0; i < msgRow.mediaRun.length; ++i)
+                            const shown = runFlow.overflow ? 2 : msgRow.mediaRun.length;
+                            for (let i = 0; i < shown; ++i)
                                 w += (msgRow.mediaRun[i].messageType === "sticker" ? 130 : 150) + (i > 0 ? spacing : 0);
+                            if (runFlow.overflow)
+                                w += (msgRow.mediaRun[2].messageType === "sticker" ? 130 : 150) + (shown > 0 ? spacing : 0);
                             return w;
                         }
                         Repeater {
-                            model: msgRow.mediaRun
+                            model: runFlow.overflow ? msgRow.mediaRun.slice(0, 2) : msgRow.mediaRun
                             delegate: Item {
                                 id: tile
                                 objectName: "mediaRunTile"
@@ -738,6 +735,39 @@ Item {
                                             msgRow.openViewerRequested(t.msgId);
                                         }
                                     }
+                                }
+                            }
+                        }
+                        Item {
+                            visible: runFlow.overflow
+                            width: msgRow.mediaRun.length > 2 && msgRow.mediaRun[2].messageType === "sticker" ? 130 : 150
+                            height: width
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: Theme.shapeMedium
+                                color: Theme.surfaceHigh
+                            }
+                            Text {
+                                objectName: "mediaRunMoreText"
+                                anchors.centerIn: parent
+                                text: "+" + (msgRow.mediaRun.length - 2)
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 20
+                                font.weight: Font.Medium
+                                color: Theme.surfaceText
+                            }
+                            MouseArea {
+                                id: runMoreMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    const t = msgRow.mediaRun[2];
+                                    if (t.messageType === "sticker")
+                                        ImageViewerState.show([{ msgId: t.msgId, url: t.mediaUrl, thumb: t.mediaUrl,
+                                                                 senderName: t.senderName, isMine: t.isMine, ts: t.ts }], 0);
+                                    else
+                                        msgRow.openViewerRequested(t.msgId);
                                 }
                             }
                         }
@@ -903,13 +933,21 @@ Item {
                                     ZIcon { anchors.centerIn: parent; name: "play"; size: 20; color: Theme.primary }
                                 }
                                 Rectangle {
-                                    Layout.preferredWidth: 32
+                                    Layout.preferredWidth: fileDownloadLabel.implicitWidth + 20
                                     Layout.preferredHeight: 32
-                                    radius: 4
+                                    radius: Theme.shapeSmall
                                     z: 2
-                                    color: (fileCardBox.isVideoFile ? fileDownloadMouse.containsMouse : fileOpenMouse.containsMouse)
-                                        ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
-                                    ZIcon { anchors.centerIn: parent; name: "download"; size: 20; color: Theme.surfaceVariantText }
+                                    color: ThemeManager.accentTonalColor
+                                    Text {
+                                        id: fileDownloadLabel
+                                        objectName: "fileDownloadLabel"
+                                        anchors.centerIn: parent
+                                        text: I18n.t("Tải xuống", "Download")
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: 12
+                                        font.weight: Font.Medium
+                                        color: ThemeManager.accentTonalTextColor
+                                    }
                                     MouseArea {
                                         id: fileDownloadMouse
                                         anchors.fill: parent
@@ -1062,7 +1100,18 @@ Item {
                             active: msgRow.isLink && !msgRow.isRecalled
                             visible: active
                             Layout.preferredWidth: Math.min(320, bubbleRect.innerMax)
-                            sourceComponent: ColumnLayout {
+                            sourceComponent: RowLayout {
+                                spacing: 10
+                                Rectangle {
+                                    objectName: "linkCardAccent"
+                                    Layout.preferredWidth: 3
+                                    Layout.fillHeight: true
+                                    Layout.alignment: Qt.AlignVCenter
+                                    radius: 2
+                                    color: Theme.bloom
+                                }
+                                ColumnLayout {
+                                Layout.fillWidth: true
                                 spacing: 4
                                 Image {
                                     visible: msgRow.mediaUrl.length > 0 && status !== Image.Error
@@ -1121,6 +1170,7 @@ Item {
                                     onTapped: ZaloClient.openLink(msgRow.href, msgRow.text, msgRow.mediaUrl)
                                 }
                                 HoverHandler { cursorShape: msgRow.href.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                                }
                             }
                         }
 

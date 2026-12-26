@@ -1118,11 +1118,12 @@ Rectangle {
                             spacing: 8
 
                             Text {
+                                objectName: "convPreviewText"
                                 text: {
                                     // Anti-peeking hides conversation previews until switched off.
                                     if (ZaloClient.antiPeeking || ZaloClient.appLock.locked) return "";
                                     if (itemDelegate.isHidden) return I18n.t("Trò chuyện ẩn", "Hidden conversation");
-                                    if (itemDelegate.isTyping) return I18n.t("Đang soạn tin...", "Typing...");
+                                    if (itemDelegate.isTyping) return I18n.t("đang soạn tin...", "typing...");
                                     if (itemDelegate.draft.length > 0 && itemDelegate.id !== ZaloClient.currentConversationId) {
                                         return I18n.t("[Bản nháp] ", "[Draft] ") + itemDelegate.draft.replace(/\n/g, " ");
                                     }
@@ -1140,11 +1141,10 @@ Rectangle {
                                     return I18n.t("Chưa có tin nhắn", "No messages yet");
                                 }
                                 textFormat: Text.PlainText
-                                font.italic: itemDelegate.isTyping
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 13
-                                color: itemDelegate.selectedConv ? Theme.primaryText
-                                     : itemDelegate.isTyping ? Theme.zaloBlue
+                                color: itemDelegate.isTyping ? Theme.onlineGreen
+                                     : itemDelegate.selectedConv ? Theme.primaryText
                                      : (itemDelegate.draft.length > 0 && itemDelegate.id !== ZaloClient.currentConversationId) ? Theme.badgeRed
                                      : (!itemDelegate.lastMessage && itemDelegate.isOnline) ? Theme.onlineGreen
                                      : (itemDelegate.unreadCount > 0 ? Theme.surfaceText : Theme.surfaceVariantText)

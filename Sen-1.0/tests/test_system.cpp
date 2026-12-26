@@ -3624,6 +3624,109 @@ private slots:
         QVERIFY2(!slot->isVisible(), "narrow window still docks the panel instead of overlaying it");
     }
 
+    void testMockupChatElements() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        themeMgr.setThemeMode(4); // Lotus Pond, as in the mock-up
+        client.setAppLanguage(QStringLiteral("en"));
+        client.setLoggedInForTesting(true);
+        auto* session = client.apiClient()->session();
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const QString dead = QStringLiteral("https://expired.invalid/mock.jpg");
+        QJsonArray msgs;
+        for (int i = 0; i < 5; ++i) {
+            msgs.append(QJsonObject{{"msgId", QString("990%1").arg(i)}, {"cliMsgId", QString("990%1").arg(i)},
+                                    {"uidFrom", "u-peer"}, {"idTo", "g-mock"}, {"msgType", "chat.photo"},
+                                    {"content", QJsonObject{{"thumb", dead}, {"href", dead}, {"title", ""}}},
+                                    {"ts", QString::number(now - 120000 + i * 10000)}});
+        }
+        msgs.append(QJsonObject{{"msgId", "9910"}, {"cliMsgId", "9910"}, {"uidFrom", "u-peer"}, {"idTo", "g-mock"},
+                                {"msgType", "chat.list.action"},
+                                {"content", QJsonObject{{"title", "School timetable"}, {"href", "https://example.com/timetable"},
+                                                         {"thumb", ""}, {"description", "Lessons this week"}}},
+                                {"ts", QString::number(now - 50000)}});
+        msgs.append(QJsonObject{{"msgId", "9911"}, {"cliMsgId", "9911"}, {"uidFrom", "u-peer"}, {"idTo", "g-mock"},
+                                {"msgType", "share.file"},
+                                {"content", QJsonObject{{"title", "Timetable.pdf"}, {"href", "https://example.com/f.pdf"},
+                                                         {"params", "{\"fileSize\":\"498688\",\"fileExt\":\"pdf\"}"}}},
+                                {"ts", QString::number(now - 40000)}});
+        msgs.append(QJsonObject{{"msgId", "9912"}, {"cliMsgId", "9912"}, {"uidFrom", "u-peer"}, {"idTo", "u-me"},
+                                {"msgType", "webchat"}, {"content", "older chat"},
+                                {"ts", QString::number(now - 200000)}});
+        for (int i = 1; i <= 5; ++i)
+            client.setUserForTesting(QStringLiteral("u-m%1").arg(i), QStringLiteral("Member %1").arg(i), "");
+        client.setUserForTesting("u-peer", "Fixture Peer", "");
+        emit session->messagesReceived(msgs, true, true);
+        emit session->messagesReceived(QJsonArray{msgs.at(7).toObject()}, false, true);
+        client.applyGroupInfoForTesting(QJsonObject{{"g-mock", QJsonObject{
+            {"name", "English Class"}, {"totalMember", 35},
+            {"memVerList", QJsonArray{"u-m1_0", "u-peer_0", "u-m2_0", "u-m3_0", "u-m4_0", "u-me_0"}},
+            {"creatorId", "u-me"},
+            {"setting", QJsonObject{{"joinAppr", 1}, {"lockCreatePoll", 1}, {"signAdminMsg", 1}}}}}});
+        client.selectConversation("g-mock", "English Class", "");
+        client.setMyUidForTesting("u-me");
+        emit session->typingReceived(QStringLiteral("u-peer"), QStringLiteral("u-peer"), false, QStringLiteral("mobile"));
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1600, 900);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QTest::qWait(800);
+
+        std::function<void(QQuickItem*, const QString&, QList<QQuickItem*>&)> collect = [&](QQuickItem* root, const QString& name, QList<QQuickItem*>& out) {
+            if (!root) return;
+            if (root->objectName() == name && root->isVisible()) out.append(root);
+            for (QQuickItem* child : root->childItems()) collect(child, name, out);
+        };
+        auto findAll = [&](const QString& name) {
+            QList<QQuickItem*> out;
+            collect(window->contentItem(), name, out);
+            return out;
+        };
+
+        // Member faces in the header with a "+N" overflow tile.
+        QList<QQuickItem*> faces = findAll(QStringLiteral("memberFaces"));
+        QVERIFY(!faces.isEmpty());
+        QList<QQuickItem*> facesMore = findAll(QStringLiteral("memberFacesMore"));
+        QVERIFY(facesMore.size() == 1);
+        QCOMPARE(facesMore.first()->property("text").toString(), QStringLiteral("+32"));
+
+        // Photo run: two tiles plus a "+3" tile for the remaining three.
+        QCOMPARE(findAll(QStringLiteral("mediaRunTile")).size(), 2);
+        QList<QQuickItem*> runMore = findAll(QStringLiteral("mediaRunMoreText"));
+        QVERIFY(runMore.size() == 1);
+        QCOMPARE(runMore.first()->property("text").toString(), QStringLiteral("+3"));
+
+        // Date divider: plain centred muted text, no pill.
+        QList<QQuickItem*> dividers = findAll(QStringLiteral("dateDividerText"));
+        QVERIFY(!dividers.isEmpty());
+        QCOMPARE(dividers.first()->property("text").toString(), QStringLiteral("Today"));
+        QCOMPARE(dividers.first()->property("color").value<QColor>(), QColor("#94A7A2"));
+
+        // Link card accent strip and labelled file download button.
+        QList<QQuickItem*> accents = findAll(QStringLiteral("linkCardAccent"));
+        QVERIFY(accents.size() == 1);
+        QVERIFY(qAbs(accents.first()->width() - 3) <= 1);
+        QList<QQuickItem*> downloadLabels = findAll(QStringLiteral("fileDownloadLabel"));
+        QVERIFY(downloadLabels.size() == 1);
+        QCOMPARE(downloadLabels.first()->property("text").toString(), QStringLiteral("Download"));
+
+        // Sidebar typing preview: lowercase, green, not italic.
+        QList<QQuickItem*> previews = findAll(QStringLiteral("convPreviewText"));
+        QQuickItem* typingText = nullptr;
+        for (QQuickItem* item : std::as_const(previews))
+            if (item->property("text").toString() == QStringLiteral("typing...")) typingText = item;
+        QVERIFY(typingText != nullptr);
+        QCOMPARE(typingText->property("color").value<QColor>(), QColor("#7ADB9B"));
+        QVERIFY(!typingText->property("font.italic").toBool());
+    }
+
     void testUiGalleryScreenshots() {
         ZaloClient client;
         ThemeManager themeMgr;
