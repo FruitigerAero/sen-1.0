@@ -533,8 +533,12 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
             QString::fromUtf8(R"(^(?:(.+?)\s+)?(?:đã bỏ ghim\s+(?:một\s+|1\s+)?tin nhắn|unpinned\s+(?:a\s+|1\s+)?message)\.?$)"),
             QRegularExpression::CaseInsensitiveOption);
         const QString body = item.text.trimmed();
-        const QRegularExpressionMatch pinMatch = pinNoticeRe.match(body);
-        const QRegularExpressionMatch unpinMatch = unpinNoticeRe.match(body);
+        // Cheap guard first: the regexes run per incoming text/link message,
+        // so bulk history import must not pay for them on ordinary messages.
+        const bool maybePinNotice = body.contains(QStringLiteral("ghim"), Qt::CaseInsensitive)
+            || body.contains(QStringLiteral("pinned"), Qt::CaseInsensitive);
+        const QRegularExpressionMatch pinMatch = maybePinNotice ? pinNoticeRe.match(body) : QRegularExpressionMatch();
+        const QRegularExpressionMatch unpinMatch = maybePinNotice ? unpinNoticeRe.match(body) : QRegularExpressionMatch();
         if (pinMatch.hasMatch() || unpinMatch.hasMatch()) {
             const bool pinned = pinMatch.hasMatch();
             const QString actor = (pinned ? pinMatch : unpinMatch).captured(1).trimmed();
