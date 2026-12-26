@@ -3780,6 +3780,63 @@ private slots:
         QVERIFY(client.uploadCancelledForTesting(QStringLiteral("local-up1")));
     }
 
+    void testDropFilesAskBeforeSending() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        auto* session = client.apiClient()->session();
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        emit session->messagesReceived(QJsonArray{
+            QJsonObject{{"msgId", "9961"}, {"cliMsgId", "9961"}, {"uidFrom", "u-peer"}, {"idTo", "u-me"},
+                        {"msgType", "webchat"}, {"content", "hi"}, {"ts", QString::number(now - 60000)}}},
+            false, true);
+        client.setUserForTesting("u-peer", "Fixture Peer", "");
+        client.selectConversation("u-peer", "Fixture Peer", "");
+        client.setMyUidForTesting("u-me");
+
+        const QString dropPath = QDir::temp().filePath(QStringLiteral("sen-drop-test-%1.txt").arg(QRandomGenerator::global()->generate()));
+        {
+            QFile f(dropPath);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("dropped hello");
+        }
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QTest::qWait(600);
+        auto* chatArea = window->findChild<QQuickItem*>(QStringLiteral("chatArea"));
+        QVERIFY(chatArea != nullptr);
+        const int rowsBefore = client.messageModel()->rowCount();
+
+        const QStringList urls{QUrl::fromLocalFile(dropPath).toString()};
+        QVERIFY(QMetaObject::invokeMethod(chatArea, "stageDroppedFiles", Q_ARG(QVariant, QVariant(urls))));
+        QTest::qWait(300);
+        // Staged only: nothing sent until the user confirms.
+        QCOMPARE(client.messageModel()->rowCount(), rowsBefore);
+        auto* dialog = window->findChild<QObject*>(QStringLiteral("dropConfirmDialog"));
+        QVERIFY(dialog != nullptr);
+        QTRY_VERIFY(dialog->property("visible").toBool());
+
+        QVERIFY(QMetaObject::invokeMethod(dialog, "accept"));
+        QTest::qWait(300);
+        QCOMPARE(client.messageModel()->rowCount(), rowsBefore + 1);
+
+        // Rejecting a second drop sends nothing.
+        QVERIFY(QMetaObject::invokeMethod(chatArea, "stageDroppedFiles", Q_ARG(QVariant, QVariant(urls))));
+        QTest::qWait(300);
+        QVERIFY(QMetaObject::invokeMethod(dialog, "reject"));
+        QTest::qWait(200);
+        QCOMPARE(client.messageModel()->rowCount(), rowsBefore + 1);
+        QFile::remove(dropPath);
+    }
+
     void testUiGalleryScreenshots() {
         ZaloClient client;
         ThemeManager themeMgr;

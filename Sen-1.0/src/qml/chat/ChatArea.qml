@@ -36,6 +36,21 @@ Rectangle {
     function followEndIfSticky(): void {
         if (messageList && messageList.stickToBottom) root.followEnd();
     }
+    // Dropped files wait here until the user confirms sending them.
+    property var dropPendingUrls: []
+    function stageDroppedFiles(urls: var): void {
+        const list = [];
+        for (let i = 0; i < urls.length; ++i) list.push(String(urls[i]));
+        if (list.length === 0) return;
+        root.dropPendingUrls = list;
+        dropConfirmDialog.open();
+    }
+    function dropFileName(urlText: string): string {
+        let p = urlText.replace(/^file:\/\//, "");
+        try { p = decodeURIComponent(p); } catch (e) { }
+        const parts = p.split("/");
+        return parts.length > 0 ? parts[parts.length - 1] : p;
+    }
     function formatFileSize(bytes: real): string {
         if (!bytes || bytes <= 0) return "0 B";
         if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KB";
@@ -1229,7 +1244,9 @@ Rectangle {
                 z: 50
                 keys: ["text/uri-list"]
                 onDropped: function(drop) {
-                    for (let i = 0; i < drop.urls.length; ++i) ZaloClient.sendFile(drop.urls[i].toString());
+                    const urls = [];
+                    for (let i = 0; i < drop.urls.length; ++i) urls.push(drop.urls[i].toString());
+                    root.stageDroppedFiles(urls);
                     drop.acceptProposedAction();
                 }
                 Rectangle {
@@ -1243,13 +1260,52 @@ Rectangle {
                     border.color: Theme.zaloBlue
                     Text {
                         anchors.centerIn: parent
-                        text: I18n.t("Thả tệp hoặc ảnh vào đây để gửi nhanh", "Drop files or photos here to send")
+                        text: I18n.t("Thả tệp vào đây để xem lại trước khi gửi", "Drop files here to review before sending")
                         font.family: Theme.fontFamily
                         font.pixelSize: 16
                         font.weight: Font.Medium
                         color: Theme.zaloBlue
                     }
                 }
+            }
+
+            ZConfirmDialog {
+                id: dropConfirmDialog
+                objectName: "dropConfirmDialog"
+                title: I18n.t("Gửi tệp đã thả?", "Send dropped files?")
+                okText: I18n.t("Gửi", "Send")
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+                    Text {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: I18n.t("Các tệp sau sẽ được gửi trong cuộc trò chuyện này.",
+                                     "These files will be sent in this conversation.")
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 13
+                        color: Theme.surfaceVariantText
+                    }
+                    Repeater {
+                        model: root.dropPendingUrls
+                        delegate: Text {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            text: "•  " + root.dropFileName(String(modelData))
+                            elide: Text.ElideMiddle
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 13
+                            color: Theme.surfaceText
+                        }
+                    }
+                }
+                onAccepted: {
+                    const urls = root.dropPendingUrls;
+                    root.dropPendingUrls = [];
+                    for (let i = 0; i < urls.length; ++i) ZaloClient.sendFile(String(urls[i]));
+                }
+                onRejected: root.dropPendingUrls = []
+                // No onClosed clear: accept() closes before emitting accepted().
             }
 
             Image {
