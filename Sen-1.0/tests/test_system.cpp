@@ -3844,6 +3844,107 @@ private slots:
         QVERIFY(client.removeReplyLater(QStringLiteral("w1")));
     }
 
+    void testProfileBentoShowsOnlyRealDetails() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        themeMgr.setThemeMode(4);
+        client.setAppLanguage(QStringLiteral("en"));
+        client.setLoggedInForTesting(true);
+        auto* session = client.apiClient()->session();
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        client.setUserForTesting("u-peer", "Fixture Peer", "");
+        emit session->messagesReceived(QJsonArray{
+            QJsonObject{{"msgId", "p1"}, {"cliMsgId", "p1"}, {"uidFrom", "u-peer"}, {"idTo", "u-me"},
+                        {"msgType", "chat.photo"},
+                        {"content", QJsonObject{{"thumb", "https://expired.invalid/shared.jpg"},
+                                                 {"href", "https://expired.invalid/shared.jpg"}, {"title", ""}}},
+                        {"ts", QString::number(now - 120000)}},
+            QJsonObject{{"msgId", "f1"}, {"cliMsgId", "f1"}, {"uidFrom", "u-peer"}, {"idTo", "u-me"},
+                        {"msgType", "share.file"},
+                        {"content", QJsonObject{{"title", "fixture-notes.pdf"}, {"href", "https://example.com/n.pdf"},
+                                                 {"params", "{\"fileSize\":\"1234\",\"fileExt\":\"pdf\"}"}}},
+                        {"ts", QString::number(now - 60000)}}},
+            false, true);
+        client.selectConversation("u-peer", "Fixture Peer", "");
+        client.setMyUidForTesting("u-me");
+        client.setOnlineIdsForTesting({"u-peer"});
+        client.conversationModel()->setPinned("u-peer", true);
+        client.updateMyProfile("Alex Kim", 0, "15/03/1995", "");
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1600, 900);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QTest::qWait(800);
+
+        auto visibleProp = [&](const QString& name) -> bool {
+            auto* item = window->findChild<QQuickItem*>(name);
+            return item != nullptr && item->property("visible").toBool();
+        };
+        std::function<int(QQuickItem*, const QString&)> countNamed = [&](QQuickItem* root, const QString& name) -> int {
+            int n = (root && root->objectName() == name && root->isVisible()) ? 1 : 0;
+            if (root)
+                for (QQuickItem* child : root->childItems()) n += countNamed(child, name);
+            return n;
+        };
+
+        client.viewProfile("u-peer");
+        QTest::qWait(700);
+
+        auto* presence = window->findChild<QQuickItem*>(QStringLiteral("profilePresenceText"));
+        QVERIFY(presence != nullptr);
+        QCOMPARE(presence->property("text").toString(), QStringLiteral("Active now"));
+        QVERIFY(visibleProp(QStringLiteral("profileMessageBtn")));
+        QVERIFY(visibleProp(QStringLiteral("profileCallBtn")));
+        QVERIFY(visibleProp(QStringLiteral("profileVideoBtn")));
+        QVERIFY(visibleProp(QStringLiteral("profileHideBtn")));
+        QVERIFY(visibleProp(QStringLiteral("profileChatSettingsTile")));
+        auto* pinSwitch = window->findChild<QQuickItem*>(QStringLiteral("profilePinSwitch"));
+        QVERIFY(pinSwitch != nullptr);
+        QVERIFY(pinSwitch->property("checked").toBool());
+        auto* muteSwitch = window->findChild<QQuickItem*>(QStringLiteral("profileMuteSwitch"));
+        QVERIFY(muteSwitch != nullptr);
+        QVERIFY(!muteSwitch->property("checked").toBool());
+        QVERIFY(visibleProp(QStringLiteral("profileSharedPhotosTile")));
+        QVERIFY(countNamed(window->contentItem(), QStringLiteral("profileSharedPhotoCell")) >= 1);
+        QVERIFY(visibleProp(QStringLiteral("profileFilesTile")));
+        QVERIFY(countNamed(window->contentItem(), QStringLiteral("profileSharedFileRow")) >= 1);
+        // No phone in the fixture profile: the row must not be shown at all.
+        QVERIFY(!visibleProp(QStringLiteral("profilePhoneRow")));
+        QTest::qWait(300);
+        window->grabWindow().save(QStringLiteral("test_chat_profile.png"));
+
+        // Hidden chat: shared media and chat settings must disappear.
+        client.setHiddenThreadsForTesting({"u-peer"});
+        client.viewProfile("u-peer");
+        QTest::qWait(600);
+        QVERIFY(!visibleProp(QStringLiteral("profileSharedPhotosTile")));
+        QVERIFY(!visibleProp(QStringLiteral("profileFilesTile")));
+        QVERIFY(!visibleProp(QStringLiteral("profileChatSettingsTile")));
+        auto* hideBtn = window->findChild<QQuickItem*>(QStringLiteral("profileHideBtn"));
+        QVERIFY(hideBtn != nullptr);
+        QVERIFY(hideBtn->property("text").toString().contains(QStringLiteral("Unhide")));
+
+        // Own profile: no call/hide/chat-settings/shared tiles; real birthday shown.
+        client.setHiddenThreadsForTesting({});
+        client.openUserProfile();
+        QTest::qWait(600);
+        QVERIFY(!visibleProp(QStringLiteral("profileCallBtn")));
+        QVERIFY(!visibleProp(QStringLiteral("profileVideoBtn")));
+        QVERIFY(!visibleProp(QStringLiteral("profileChatSettingsTile")));
+        QVERIFY(!visibleProp(QStringLiteral("profileSharedPhotosTile")));
+        QVERIFY(visibleProp(QStringLiteral("profileBirthdayRow")));
+        auto* birthday = window->findChild<QQuickItem*>(QStringLiteral("profileBirthdayValue"));
+        QVERIFY(birthday != nullptr);
+        QCOMPARE(birthday->property("text").toString(), QStringLiteral("15 March"));
+    }
+
     void testUploadTrayShowsProgressAndCancel() {
         ZaloClient client;
         client.setLoggedInForTesting(true);

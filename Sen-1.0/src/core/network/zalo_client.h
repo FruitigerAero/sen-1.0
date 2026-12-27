@@ -904,7 +904,9 @@ public:
     Q_INVOKABLE void deleteMyAvatar(const QString& photoId);
 
     Q_INVOKABLE void pinConversation(const QString& id);
+    Q_INVOKABLE bool conversationPinned(const QString& id) const { return m_conversationModel->conversation(id).isPinned; }
     Q_INVOKABLE void muteConversation(const QString& id);
+    Q_INVOKABLE bool conversationMuted(const QString& id) const { return m_conversationModel->conversation(id).isMuted; }
     Q_INVOKABLE void muteConversationFor(const QString& id, int seconds);
     Q_INVOKABLE void toggleUnreadMark(const QString& id);
     Q_INVOKABLE bool isMarkedUnread(const QString& id) const { return m_markedUnread.contains(id); }

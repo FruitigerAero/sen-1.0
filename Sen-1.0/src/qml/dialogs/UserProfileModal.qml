@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Sen
+import "../widgets/MediaSource.js" as MediaSource
 
 Item {
     id: root
@@ -13,6 +14,90 @@ Item {
     property bool isEditing: false
     property bool detailsExpanded: false
     property int editGender: ZaloClient.profileGender
+
+    // Bento profile state: only details Sen actually has are shown below.
+    property var sharedMedia: []
+    property var sharedFiles: []
+    property bool chatHidden: false
+    property bool chatCanHide: false
+    property bool chatPinned: false
+    property bool chatMuted: false
+    readonly property bool hasDirectChat: ZaloClient.profileUserId.length > 0
+        && !ZaloClient.profileIsSelf && !ZaloClient.profileIsOfficial
+        && ZaloClient.profileUserId !== ZaloClient.myCloudId
+        && ZaloClient.conversationModel.contains(ZaloClient.profileUserId)
+    readonly property bool showShared: root.hasDirectChat && !root.chatHidden
+    readonly property bool canCallProfile: ZaloClient.profileUserId.length > 0
+        && !ZaloClient.profileIsSelf && !ZaloClient.profileIsOfficial
+        && ZaloClient.profileUserId !== ZaloClient.myCloudId
+
+    function refreshChatState(): void {
+        root.chatHidden = ZaloClient.isConversationHidden(ZaloClient.profileUserId);
+        root.chatCanHide = ZaloClient.canHideConversation(ZaloClient.profileUserId);
+        root.chatPinned = ZaloClient.conversationPinned(ZaloClient.profileUserId);
+        root.chatMuted = ZaloClient.conversationMuted(ZaloClient.profileUserId);
+    }
+    function refreshShared(): void {
+        if (!root.showShared) {
+            root.sharedMedia = [];
+            root.sharedFiles = [];
+            return;
+        }
+        root.sharedMedia = ZaloClient.sharedItemsForConversation(ZaloClient.profileUserId, "media", 6);
+        root.sharedFiles = ZaloClient.sharedItemsForConversation(ZaloClient.profileUserId, "file", 5);
+    }
+    function refreshProfileExtras(): void {
+        root.refreshChatState();
+        root.refreshShared();
+        if (root.showShared) ZaloClient.fetchConversationSharedMedia(ZaloClient.profileUserId);
+    }
+    function presenceText(): string {
+        if (ZaloClient.profileIsInactive)
+            return I18n.t("Tài khoản đã ngừng hoạt động", "Account no longer active");
+        if (ZaloClient.presenceRevision >= 0 && ZaloClient.isUserOnline(ZaloClient.profileUserId))
+            return I18n.t("Đang hoạt động", "Active now");
+        return "";
+    }
+    function birthdayText(): string {
+        var raw = (ZaloClient.profileDob || "").trim();
+        var parts = raw.split("/");
+        if (parts.length === 3) {
+            var day = parseInt(parts[0]);
+            var month = parseInt(parts[1]);
+            if (day >= 1 && day <= 31 && month >= 1 && month <= 12) {
+                var monthsEn = ["January", "February", "March", "April", "May", "June",
+                                "July", "August", "September", "October", "November", "December"];
+                if (ZaloClient.appLanguage === "vi")
+                    return day + " tháng " + month;
+                return day + " " + monthsEn[month - 1];
+            }
+        }
+        return raw;
+    }
+    function callProfile(video: bool): void {
+        const uid = ZaloClient.profileUserId;
+        const name = ZaloClient.profileDisplayName;
+        const avatar = ZaloClient.profileAvatar;
+        ZaloClient.closeUserProfile();
+        ZaloClient.openConversationWithContact(uid, name, avatar);
+        if (video) ZaloClient.startVideoCall(); else ZaloClient.startVoiceCall();
+    }
+    function openSharedViewer(msgId: string): void {
+        const list = ZaloClient.messageModel.mediaItems();
+        let found = -1;
+        for (let i = 0; i < list.length; ++i) {
+            if (list[i].msgId === msgId) { found = i; break; }
+        }
+        if (found >= 0) {
+            ImageViewerState.show(list, found);
+            return;
+        }
+        let sharedIdx = -1;
+        for (let i = 0; i < root.sharedMedia.length; ++i) {
+            if (root.sharedMedia[i].msgId === msgId) { sharedIdx = i; break; }
+        }
+        if (root.sharedMedia.length > 0) ImageViewerState.show(root.sharedMedia, Math.max(0, sharedIdx));
+    }
 
     function formatPhone(raw: string): string {
         var digits = "";
@@ -49,6 +134,7 @@ Item {
             if (dobEdit) dobEdit.text = ZaloClient.profileDob;
             if (bioEdit) bioEdit.text = ZaloClient.profileBio;
             if (ZaloClient.profileIsSelf) ZaloClient.loadMyAvatarHistory();
+            root.refreshProfileExtras();
         }
     }
 
@@ -61,7 +147,13 @@ Item {
                 if (dobEdit) dobEdit.text = ZaloClient.profileDob;
                 if (bioEdit) bioEdit.text = ZaloClient.profileBio;
             }
+            root.refreshProfileExtras();
         }
+        function onSharedMediaUpdated(convId: string) {
+            if (convId === ZaloClient.profileUserId) root.refreshShared();
+        }
+        function onConversationFlagsChanged() { root.refreshChatState(); }
+        function onCurrentConversationChanged() { root.refreshChatState(); }
     }
 
     Rectangle {
@@ -79,9 +171,8 @@ Item {
     Rectangle {
         id: card
         anchors.centerIn: parent
-        width: Math.max(0, Math.min(parent.width - 32, 380))
-        height: Math.max(0, Math.min(parent.height - 40,
-                avatarBorder.y + avatarBorder.height + 8 + bodyColumn.implicitHeight + 16))
+        width: Math.max(0, Math.min(parent.width - 32, 740))
+        height: Math.max(0, Math.min(parent.height - 40, 680))
         scale: root.visible ? 1.0 : 0.96
         opacity: root.visible ? 1.0 : 0.0
         Behavior on scale { NumberAnimation { duration: 160; easing.type: Theme.easingExpressive } }
@@ -99,12 +190,15 @@ Item {
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            height: 120
+            height: heroCol.implicitHeight + 44
             clip: true
 
             Rectangle {
                 anchors.fill: parent
-                color: Theme.surfaceHigh
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: Theme.tertiaryContainer }
+                    GradientStop { position: 1.0; color: Theme.surfaceContainer }
+                }
             }
 
             Image {
@@ -135,6 +229,204 @@ Item {
                 ToolTip.visible: containsMouse && (ZaloClient.profileCover || "").length > 0
                 ToolTip.delay: 600
                 ToolTip.text: I18n.t("Xem ảnh bìa", "View cover photo")
+            }
+
+            ColumnLayout {
+                id: heroCol
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.leftMargin: 48
+                anchors.rightMargin: 48
+                anchors.topMargin: 22
+                spacing: 8
+
+                Item {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.preferredWidth: 96
+                    Layout.preferredHeight: 96
+
+                    Image {
+                        anchors.fill: parent
+                        source: profileAvatar.shapeSource(profileAvatar.shapeVariant, 96, Theme.surface)
+                        sourceSize.width: 96
+                        sourceSize.height: 96
+                        fillMode: Image.PreserveAspectFit
+                        cache: true
+                        asynchronous: false
+                    }
+
+                    ZAvatar {
+                        id: profileAvatar
+                        anchors.centerIn: parent
+                        size: 88
+                        avatarUrl: ZaloClient.profileAvatar
+                        name: ZaloClient.profileDisplayName
+                        isVerified: ZaloClient.profileIsOfficial || ZaloClient.profileUserId === ZaloClient.myCloudId
+                        showStatusDot: !ZaloClient.profileIsSelf && !ZaloClient.profileIsOfficial && ZaloClient.profileUserId !== ZaloClient.myCloudId
+                        isOnline: ZaloClient.presenceRevision >= 0 && ZaloClient.isUserOnline(ZaloClient.profileUserId)
+                        isInactive: ZaloClient.presenceRevision >= 0 && ZaloClient.isUserInactive(ZaloClient.profileUserId)
+                        presencePlatform: ZaloClient.presenceRevision >= 0 ? ZaloClient.onlinePlatform(ZaloClient.profileUserId) : ""
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: (ZaloClient.profileAvatar || "").length > 0
+                        hoverEnabled: true
+                        cursorShape: (ZaloClient.profileAvatar || "").length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: {
+                            if ((ZaloClient.profileAvatar || "").length > 0) {
+                                ImageViewerState.show([{
+                                    url: ZaloClient.profileAvatar,
+                                    thumb: ZaloClient.profileAvatar,
+                                    senderName: ZaloClient.profileDisplayName,
+                                    isVideo: false
+                                }], 0);
+                            }
+                        }
+                        ToolTip.visible: containsMouse && (ZaloClient.profileAvatar || "").length > 0
+                        ToolTip.delay: 600
+                        ToolTip.text: I18n.t("Xem ảnh đại diện", "View avatar")
+                    }
+
+                    Rectangle {
+                        visible: ZaloClient.profileIsSelf
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        width: 28
+                        height: 28
+                        radius: Theme.shapeControl
+                        color: avatarEditMouse.containsMouse ? Theme.surfaceHighest : Theme.surfaceHigh
+                        border.color: Theme.surface
+                        border.width: 2
+                        ZIcon { anchors.centerIn: parent; name: "camera"; size: 15; color: Theme.surfaceText }
+                        MouseArea {
+                            id: avatarEditMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: avatarDialog.open()
+                            ToolTip.visible: containsMouse
+                            ToolTip.text: I18n.t("Đổi ảnh đại diện", "Change avatar")
+                        }
+                    }
+                }
+
+                TextEdit {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    readOnly: true
+                    selectByMouse: true
+                    text: ZaloClient.profileDisplayName.length > 0
+                          ? ZaloClient.profileDisplayName
+                          : I18n.t("Người dùng Zalo", "Zalo User")
+                    font.family: Theme.fontFamily
+                    font.weight: Font.DemiBold
+                    font.pixelSize: 20
+                    color: Theme.surfaceText
+                    selectionColor: Theme.zaloBlueLight
+                    wrapMode: TextEdit.Wrap
+                }
+
+                RowLayout {
+                    Layout.alignment: Qt.AlignHCenter
+                    spacing: 8
+
+                    Text {
+                        objectName: "profilePresenceText"
+                        visible: root.presenceText().length > 0
+                        text: root.presenceText()
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.typeBodySmall
+                        color: Theme.surfaceVariantText
+                    }
+
+                    Rectangle {
+                        Layout.preferredHeight: 22
+                        Layout.preferredWidth: badgeTxt.implicitWidth + 12
+                        radius: 11
+                        color: ZaloClient.profileIsSelf
+                               ? Theme.zaloBlueLight
+                               : Theme.stateLayer(Theme.surfaceText, Theme.stateHover)
+
+                        Text {
+                            id: badgeTxt
+                            anchors.centerIn: parent
+                            text: ZaloClient.profileIsSelf
+                                  ? I18n.t("Bạn", "You")
+                                  : ZaloClient.profileIsInactive ? I18n.t("Tài khoản đã ngừng hoạt động", "Account no longer active")
+                                  : (ZaloClient.profileIsOfficial ? I18n.t("Tài khoản chính thức", "Official account")
+                                     : (ZaloClient.profileIsFriend ? I18n.t("Bạn bè", "Friend") : I18n.t("Người lạ", "Stranger")))
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 11
+                            font.weight: Font.Medium
+                            color: ZaloClient.profileIsSelf ? Theme.zaloBlueTonalText : Theme.surfaceVariantText
+                        }
+                    }
+                }
+
+                TextEdit {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    visible: ZaloClient.profileZaloName.length > 0 && ZaloClient.profileZaloName !== ZaloClient.profileDisplayName
+                    readOnly: true
+                    selectByMouse: true
+                    text: I18n.t("Tên Zalo: ", "Zalo Name: ") + ZaloClient.profileZaloName
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 12
+                    color: Theme.surfaceVariantText
+                    selectionColor: Theme.zaloBlueLight
+                    wrapMode: TextEdit.Wrap
+                }
+
+                RowLayout {
+                    objectName: "profileActionPills"
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.topMargin: 4
+                    visible: !root.isEditing
+                    spacing: 8
+
+                    ZButton {
+                        objectName: "profileMessageBtn"
+                        variant: "primary"
+                        iconName: "chat"
+                        text: I18n.t("Nhắn tin", "Message")
+                        onClicked: {
+                            ZaloClient.openConversationWithContact(ZaloClient.profileUserId, ZaloClient.profileDisplayName, ZaloClient.profileAvatar)
+                            ZaloClient.closeUserProfile()
+                        }
+                    }
+
+                    ZButton {
+                        objectName: "profileCallBtn"
+                        variant: "tonal"
+                        iconName: "phone"
+                        text: I18n.t("Gọi thoại", "Call")
+                        visible: root.canCallProfile
+                        onClicked: root.callProfile(false)
+                    }
+
+                    ZButton {
+                        objectName: "profileVideoBtn"
+                        variant: "tonal"
+                        iconName: "video"
+                        text: I18n.t("Gọi video", "Video")
+                        visible: root.canCallProfile
+                        onClicked: root.callProfile(true)
+                    }
+
+                    ZButton {
+                        objectName: "profileHideBtn"
+                        variant: "tonal"
+                        iconName: "eye_off"
+                        text: root.chatHidden
+                              ? I18n.t("Bỏ ẩn trò chuyện", "Unhide chat")
+                              : I18n.t("Ẩn bằng PIN", "Hide with PIN")
+                        visible: root.hasDirectChat && (root.chatCanHide || root.chatHidden)
+                        onClicked: ZaloClient.requestHiddenFlow(root.chatHidden ? "unhide" : "hide",
+                                                                 ZaloClient.profileUserId, true)
+                    }
+                }
             }
 
             Rectangle {
@@ -191,82 +483,6 @@ Item {
             }
         }
 
-        Item {
-            id: avatarBorder
-            anchors.left: parent.left
-            anchors.leftMargin: 20
-            anchors.top: coverArea.bottom
-            anchors.topMargin: -38
-            width: 76
-            height: 76
-            z: 2
-
-            Image {
-                anchors.fill: parent
-                source: profileAvatar.shapeSource(profileAvatar.shapeVariant, 76, Theme.surface)
-                sourceSize.width: 76
-                sourceSize.height: 76
-                fillMode: Image.PreserveAspectFit
-                cache: true
-                asynchronous: false
-            }
-
-            ZAvatar {
-                id: profileAvatar
-                anchors.centerIn: parent
-                size: 70
-                avatarUrl: ZaloClient.profileAvatar
-                name: ZaloClient.profileDisplayName
-                isVerified: ZaloClient.profileIsOfficial || ZaloClient.profileUserId === ZaloClient.myCloudId
-                showStatusDot: !ZaloClient.profileIsSelf && !ZaloClient.profileIsOfficial && ZaloClient.profileUserId !== ZaloClient.myCloudId
-                isOnline: ZaloClient.presenceRevision >= 0 && ZaloClient.isUserOnline(ZaloClient.profileUserId)
-                isInactive: ZaloClient.presenceRevision >= 0 && ZaloClient.isUserInactive(ZaloClient.profileUserId)
-                presencePlatform: ZaloClient.presenceRevision >= 0 ? ZaloClient.onlinePlatform(ZaloClient.profileUserId) : ""
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                enabled: (ZaloClient.profileAvatar || "").length > 0
-                hoverEnabled: true
-                cursorShape: (ZaloClient.profileAvatar || "").length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onClicked: {
-                    if ((ZaloClient.profileAvatar || "").length > 0) {
-                        ImageViewerState.show([{
-                            url: ZaloClient.profileAvatar,
-                            thumb: ZaloClient.profileAvatar,
-                            senderName: ZaloClient.profileDisplayName,
-                            isVideo: false
-                        }], 0);
-                    }
-                }
-                ToolTip.visible: containsMouse && (ZaloClient.profileAvatar || "").length > 0
-                ToolTip.delay: 600
-                ToolTip.text: I18n.t("Xem ảnh đại diện", "View avatar")
-            }
-
-            Rectangle {
-                visible: ZaloClient.profileIsSelf
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                width: 28
-                height: 28
-                radius: Theme.shapeControl
-                color: avatarEditMouse.containsMouse ? Theme.surfaceHighest : Theme.surfaceHigh
-                border.color: Theme.surface
-                border.width: 2
-                ZIcon { anchors.centerIn: parent; name: "camera"; size: 15; color: Theme.surfaceText }
-                MouseArea {
-                    id: avatarEditMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: avatarDialog.open()
-                    ToolTip.visible: containsMouse
-                    ToolTip.text: I18n.t("Đổi ảnh đại diện", "Change avatar")
-                }
-            }
-        }
-
         ZFilePicker {
             id: avatarDialog
             title: I18n.t("Chọn ảnh đại diện", "Choose your avatar")
@@ -274,15 +490,30 @@ Item {
             onAccepted: ZaloClient.changeMyAvatar(selectedFile.toString())
         }
 
+        ZFilePicker {
+            id: sendFilePicker
+            title: I18n.t("Chọn tệp để gửi", "Choose a file to send")
+            fileMode: ZFilePicker.OpenFile
+            nameFilters: [I18n.t("Tất cả các tệp (*.*)", "All files (*.*)")]
+            onAccepted: {
+                const uid = ZaloClient.profileUserId;
+                if (ZaloClient.currentConversationId !== uid) {
+                    ZaloClient.openConversationWithContact(uid, ZaloClient.profileDisplayName, ZaloClient.profileAvatar);
+                }
+                ZaloClient.sendFile(selectedFile.toString());
+                ZaloClient.closeUserProfile();
+            }
+        }
+
         ScrollView {
             id: bodyScroll
-            anchors.top: avatarBorder.bottom
-            anchors.topMargin: 8
+            anchors.top: coverArea.bottom
+            anchors.topMargin: 12
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.leftMargin: 20
-            anchors.rightMargin: 20
+            anchors.leftMargin: 16
+            anchors.rightMargin: 16
             anchors.bottomMargin: 16
             clip: true
             contentWidth: availableWidth
@@ -295,62 +526,6 @@ Item {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 4
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
-
-                        TextEdit {
-                            Layout.fillWidth: true
-                            readOnly: true
-                            selectByMouse: true
-                            text: ZaloClient.profileDisplayName.length > 0
-                                  ? ZaloClient.profileDisplayName
-                                  : I18n.t("Người dùng Zalo", "Zalo User")
-                            font.family: Theme.fontFamily
-                            font.weight: Font.Medium
-                            font.pixelSize: 16
-                            color: Theme.surfaceText
-                            selectionColor: Theme.zaloBlueLight
-                            wrapMode: TextEdit.Wrap
-                        }
-
-                        Rectangle {
-                            Layout.preferredHeight: 22
-                            Layout.preferredWidth: badgeTxt.implicitWidth + 12
-                            radius: 11
-                            color: ZaloClient.profileIsSelf
-                                   ? Theme.zaloBlueLight
-                                   : Theme.stateLayer(Theme.surfaceText, Theme.stateHover)
-
-                            Text {
-                                id: badgeTxt
-                                anchors.centerIn: parent
-                                text: ZaloClient.profileIsSelf
-                                      ? I18n.t("Bạn", "You")
-                                      : ZaloClient.profileIsInactive ? I18n.t("Tài khoản đã ngừng hoạt động", "Account no longer active")
-                                      : (ZaloClient.profileIsOfficial ? I18n.t("Tài khoản chính thức", "Official account")
-                                         : (ZaloClient.profileIsFriend ? I18n.t("Bạn bè", "Friend") : I18n.t("Người lạ", "Stranger")))
-                                font.family: Theme.fontFamily
-                                font.pixelSize: 11
-                                font.weight: Font.Medium
-                                color: ZaloClient.profileIsSelf ? Theme.zaloBlueTonalText : Theme.surfaceVariantText
-                            }
-                        }
-                    }
-
-                    TextEdit {
-                        visible: ZaloClient.profileZaloName.length > 0 && ZaloClient.profileZaloName !== ZaloClient.profileDisplayName
-                        Layout.fillWidth: true
-                        readOnly: true
-                        selectByMouse: true
-                        text: I18n.t("Tên Zalo: ", "Zalo Name: ") + ZaloClient.profileZaloName
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 12
-                        color: Theme.surfaceVariantText
-                        selectionColor: Theme.zaloBlueLight
-                        wrapMode: TextEdit.Wrap
-                    }
 
                     Rectangle {
                         id: statusCard
@@ -493,89 +668,377 @@ Item {
                     }
                 }
 
-                // Compact primary actions, always visible.
-                RowLayout {
+                GridLayout {
                     visible: !root.isEditing
                     Layout.fillWidth: true
-                    spacing: 8
+                    columns: bodyScroll.availableWidth > 560 ? 2 : 1
+                    columnSpacing: 12
+                    rowSpacing: 12
 
+                    // About: only rows Sen actually has data for.
                     Rectangle {
+                        objectName: "profileAboutTile"
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 38
-                        radius: Theme.shapeControl
-                        color: Theme.primary
+                        Layout.alignment: Qt.AlignTop
+                        implicitHeight: aboutCol.implicitHeight + 32
+                        radius: Theme.shapeLarge
+                        color: Theme.surfaceLow
+                        border.color: Theme.outlineVariant
+                        border.width: 1
 
-                        RowLayout {
-                            anchors.centerIn: parent
-                            spacing: 8
-                            ZIcon { name: "chat"; size: 15; color: Theme.primaryText }
+                        ColumnLayout {
+                            id: aboutCol
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 16
+                            spacing: 10
+
                             Text {
-                                text: I18n.t("Nhắn tin", "Message")
+                                text: I18n.t("Giới thiệu", "About")
                                 font.family: Theme.fontFamily
-                                font.weight: Font.Medium
-                                font.pixelSize: 13
-                                color: Theme.primaryText
+                                font.pixelSize: Theme.typeBodySmall
+                                color: Theme.surfaceVariantText
                             }
-                        }
 
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                ZaloClient.openConversationWithContact(ZaloClient.profileUserId, ZaloClient.profileDisplayName, ZaloClient.profileAvatar)
-                                ZaloClient.closeUserProfile()
+                            RowLayout {
+                                objectName: "profilePhoneRow"
+                                visible: (ZaloClient.profilePhone || "").length > 0
+                                Layout.fillWidth: true
+                                spacing: 12
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: I18n.t("Điện thoại", "Phone")
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.typeBodyMedium
+                                    color: Theme.surfaceVariantText
+                                }
+                                Text {
+                                    text: root.formatPhone(ZaloClient.profilePhone || "")
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.typeBodyMedium
+                                    color: Theme.surfaceText
+                                }
+                            }
+
+                            RowLayout {
+                                objectName: "profileBirthdayRow"
+                                visible: (ZaloClient.profileDob || "").length > 0
+                                Layout.fillWidth: true
+                                spacing: 12
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: I18n.t("Ngày sinh", "Birthday")
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.typeBodyMedium
+                                    color: Theme.surfaceVariantText
+                                }
+                                Text {
+                                    objectName: "profileBirthdayValue"
+                                    text: root.birthdayText()
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.typeBodyMedium
+                                    color: Theme.surfaceText
+                                }
+                            }
+
+                            RowLayout {
+                                objectName: "profileGroupsRow"
+                                visible: !ZaloClient.profileIsSelf && ZaloClient.profileRelatedGroups.length > 0
+                                Layout.fillWidth: true
+                                spacing: 12
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: I18n.t("Nhóm chung", "Groups in common")
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.typeBodyMedium
+                                    color: Theme.surfaceVariantText
+                                }
+                                Text {
+                                    text: String(ZaloClient.profileRelatedGroups.length)
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.typeBodyMedium
+                                    color: Theme.surfaceText
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.detailsExpanded = true
+                                }
+                            }
+
+                            Text {
+                                objectName: "profileAboutEmpty"
+                                visible: (ZaloClient.profilePhone || "").length === 0
+                                         && (ZaloClient.profileDob || "").length === 0
+                                         && (ZaloClient.profileIsSelf || ZaloClient.profileRelatedGroups.length === 0)
+                                Layout.fillWidth: true
+                                text: I18n.t("Chưa công khai thông tin nào", "No public details yet")
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.typeBodySmall
+                                color: Theme.surfaceVariantText
                             }
                         }
                     }
 
+                    // Chat settings for the 1-1 conversation with this person.
                     Rectangle {
-                        visible: !root.isMe && !ZaloClient.profileIsOfficial && ZaloClient.profileUserId !== ZaloClient.myCloudId
-                        Layout.preferredWidth: 42
-                        Layout.preferredHeight: 38
-                        radius: Theme.shapeControl
-                        color: compactVoiceMouse.containsMouse ? Theme.surfaceHighest : Theme.surfaceHigh
+                        objectName: "profileChatSettingsTile"
+                        visible: root.hasDirectChat && !root.chatHidden
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignTop
+                        implicitHeight: chatSettingsCol.implicitHeight + 32
+                        radius: Theme.shapeLarge
+                        color: Theme.surfaceLow
                         border.color: Theme.outlineVariant
                         border.width: 1
 
-                        ZIcon { anchors.centerIn: parent; name: "phone"; size: 16; color: Theme.surfaceText }
+                        ColumnLayout {
+                            id: chatSettingsCol
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 16
+                            spacing: 10
 
-                        MouseArea {
-                            id: compactVoiceMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                ZaloClient.closeUserProfile()
-                                ZaloClient.startVoiceCall()
+                            Text {
+                                text: I18n.t("Cài đặt trò chuyện", "Chat settings")
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.typeBodySmall
+                                color: Theme.surfaceVariantText
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 12
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: I18n.t("Tắt thông báo", "Mute")
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.typeBodyMedium
+                                    color: Theme.surfaceText
+                                }
+                                ZSwitch {
+                                    objectName: "profileMuteSwitch"
+                                    checked: root.chatMuted
+                                    onToggled: (value) => ZaloClient.muteConversation(ZaloClient.profileUserId)
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 12
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: I18n.t("Ghim lên đầu", "Pin to top")
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.typeBodyMedium
+                                    color: Theme.surfaceText
+                                }
+                                ZSwitch {
+                                    objectName: "profilePinSwitch"
+                                    checked: root.chatPinned
+                                    onToggled: (value) => ZaloClient.pinConversation(ZaloClient.profileUserId)
+                                }
                             }
                         }
-                        ToolTip.visible: compactVoiceMouse.containsMouse
-                        ToolTip.text: I18n.t("Gọi thoại", "Voice call")
                     }
 
+                    // Shared photos in the 1-1 conversation.
                     Rectangle {
-                        visible: !root.isMe && !ZaloClient.profileIsOfficial && ZaloClient.profileUserId !== ZaloClient.myCloudId
-                        Layout.preferredWidth: 42
-                        Layout.preferredHeight: 38
-                        radius: Theme.shapeControl
-                        color: compactVideoMouse.containsMouse ? Theme.surfaceHighest : Theme.surfaceHigh
+                        objectName: "profileSharedPhotosTile"
+                        visible: root.showShared
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignTop
+                        implicitHeight: sharedPhotosCol.implicitHeight + 32
+                        radius: Theme.shapeLarge
+                        color: Theme.surfaceLow
                         border.color: Theme.outlineVariant
                         border.width: 1
 
-                        ZIcon { anchors.centerIn: parent; name: "video"; size: 16; color: Theme.surfaceText }
+                        ColumnLayout {
+                            id: sharedPhotosCol
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 16
+                            spacing: 10
 
-                        MouseArea {
-                            id: compactVideoMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                ZaloClient.closeUserProfile()
-                                ZaloClient.startVideoCall()
+                            Text {
+                                text: I18n.t("Ảnh đã chia sẻ", "Shared photos")
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.typeBodySmall
+                                color: Theme.surfaceVariantText
+                            }
+
+                            Flow {
+                                id: sharedPhotosRow
+                                visible: root.sharedMedia.length > 0
+                                Layout.fillWidth: true
+                                spacing: 8
+                                Repeater {
+                                    model: root.sharedMedia.slice(0, 6)
+                                    delegate: Item {
+                                        id: mediaCell
+                                        objectName: "profileSharedPhotoCell"
+                                        required property string thumb
+                                        required property bool isVideo
+                                        required property string msgId
+                                        width: Math.max(0, (sharedPhotosRow.width - 16) / 3)
+                                        height: width * 0.72
+                                        Rectangle {
+                                            anchors.fill: parent
+                                            radius: Theme.shapeMedium
+                                            color: Theme.mediaPlaceholder
+                                            ZIcon {
+                                                anchors.centerIn: parent
+                                                visible: !(mediaThumb.status === Image.Ready && mediaThumb.source.toString().length > 0)
+                                                         && !mediaCell.isVideo
+                                                name: "image"
+                                                size: 20
+                                                color: Theme.surfaceVariantText
+                                            }
+                                        }
+                                        Image {
+                                            id: mediaThumb
+                                            anchors.fill: parent
+                                            source: (mediaCell.thumb || "").length > 0 ? MediaSource.toSource(mediaCell.thumb) : ""
+                                            asynchronous: true
+                                            fillMode: Image.PreserveAspectCrop
+                                            sourceSize.width: 160
+                                            clip: true
+                                        }
+                                        ZIcon {
+                                            visible: mediaCell.isVideo
+                                            anchors.centerIn: parent
+                                            name: "play"
+                                            size: 20
+                                            color: "#FFFFFF"
+                                        }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: root.openSharedViewer(mediaCell.msgId)
+                                        }
+                                    }
+                                }
+                            }
+
+                            Text {
+                                visible: root.sharedMedia.length === 0
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                text: I18n.t("Chưa có ảnh nào được chia sẻ", "No shared photos yet")
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.typeBodySmall
+                                color: Theme.surfaceVariantText
                             }
                         }
-                        ToolTip.visible: compactVideoMouse.containsMouse
-                        ToolTip.text: I18n.t("Gọi video", "Video call")
+                    }
+
+                    // Shared files in the 1-1 conversation.
+                    Rectangle {
+                        objectName: "profileFilesTile"
+                        visible: root.showShared
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignTop
+                        implicitHeight: filesCol.implicitHeight + 32
+                        radius: Theme.shapeLarge
+                        color: Theme.surfaceLow
+                        border.color: Theme.outlineVariant
+                        border.width: 1
+
+                        ColumnLayout {
+                            id: filesCol
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 16
+                            spacing: 10
+
+                            Text {
+                                text: I18n.t("Tệp", "Files")
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.typeBodySmall
+                                color: Theme.surfaceVariantText
+                            }
+
+                            Repeater {
+                                model: root.sharedFiles.slice(0, 5)
+                                delegate: Rectangle {
+                                    id: fileLine
+                                    objectName: "profileSharedFileRow"
+                                    required property string title
+                                    required property string url
+                                    Layout.fillWidth: true
+                                    implicitHeight: 36
+                                    radius: Theme.shapeSmall
+                                    color: fileRowMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : Theme.surfaceHigh
+                                    Text {
+                                        anchors.left: parent.left
+                                        anchors.leftMargin: 12
+                                        anchors.right: parent.right
+                                        anchors.rightMargin: 12
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: fileLine.title
+                                        elide: Text.ElideMiddle
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: 13
+                                        color: Theme.surfaceText
+                                    }
+                                    MouseArea {
+                                        id: fileRowMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: ZaloClient.openFileMessage(fileLine.url, fileLine.title)
+                                    }
+                                }
+                            }
+
+                            ColumnLayout {
+                                visible: root.sharedFiles.length === 0
+                                Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignHCenter
+                                spacing: 8
+
+                                LotusBloom {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    width: 30
+                                    height: 30
+                                    running: false
+                                }
+                                Text {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    text: I18n.t("Chưa có tệp nào được chia sẻ", "No shared files yet")
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.typeBodySmall
+                                    color: Theme.surfaceVariantText
+                                }
+                                ZButton {
+                                    objectName: "profileSendFileBtn"
+                                    Layout.alignment: Qt.AlignHCenter
+                                    variant: "tonal"
+                                    small: true
+                                    text: I18n.t("Gửi tệp", "Send a file")
+                                    onClicked: sendFilePicker.open()
+                                }
+                            }
+
+                            RowLayout {
+                                visible: root.sharedFiles.length > 0
+                                Layout.fillWidth: true
+                                Item { Layout.fillWidth: true }
+                                ZButton {
+                                    objectName: "profileSendFileBtn2"
+                                    variant: "text"
+                                    small: true
+                                    iconName: "add"
+                                    text: I18n.t("Gửi tệp", "Send a file")
+                                    onClicked: sendFilePicker.open()
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -934,90 +1397,6 @@ Item {
                                         }
                                     }
                                 }
-                            }
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 8
-
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 38
-                                radius: Theme.shapeSmall
-                                color: Theme.zaloBlue
-
-                                RowLayout {
-                                    anchors.centerIn: parent
-                                    spacing: 8
-                                    ZIcon { name: "chat"; size: 15; color: "#FFFFFF" }
-                                    Text {
-                                        text: I18n.t("Nhắn tin", "Chat")
-                                        font.family: Theme.fontFamily
-                                        font.weight: Font.Medium
-                                        font.pixelSize: 13
-                                        color: "#FFFFFF"
-                                    }
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        ZaloClient.openConversationWithContact(ZaloClient.profileUserId, ZaloClient.profileDisplayName, ZaloClient.profileAvatar)
-                                        ZaloClient.closeUserProfile()
-                                    }
-                                }
-                            }
-
-                            Rectangle {
-                                visible: !root.isMe && !ZaloClient.profileIsOfficial && ZaloClient.profileUserId !== ZaloClient.myCloudId
-                                Layout.preferredWidth: 42
-                                Layout.preferredHeight: 38
-                                radius: Theme.shapeSmall
-                                color: voiceCallMouse.containsMouse ? Theme.surfaceHighest : Theme.surfaceHigh
-                                border.color: Theme.outlineVariant
-                                border.width: 1
-
-                                ZIcon { anchors.centerIn: parent; name: "phone"; size: 16; color: Theme.surfaceText }
-
-                                MouseArea {
-                                    id: voiceCallMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        ZaloClient.closeUserProfile()
-                                        ZaloClient.startVoiceCall()
-                                    }
-                                }
-                                ToolTip.visible: voiceCallMouse.containsMouse
-                                ToolTip.text: I18n.t("Gọi thoại", "Voice call")
-                            }
-
-                            Rectangle {
-                                visible: !root.isMe && !ZaloClient.profileIsOfficial && ZaloClient.profileUserId !== ZaloClient.myCloudId
-                                Layout.preferredWidth: 42
-                                Layout.preferredHeight: 38
-                                radius: Theme.shapeSmall
-                                color: videoCallMouse.containsMouse ? Theme.surfaceHighest : Theme.surfaceHigh
-                                border.color: Theme.outlineVariant
-                                border.width: 1
-
-                                ZIcon { anchors.centerIn: parent; name: "video"; size: 16; color: Theme.surfaceText }
-
-                                MouseArea {
-                                    id: videoCallMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        ZaloClient.closeUserProfile()
-                                        ZaloClient.startVideoCall()
-                                    }
-                                }
-                                ToolTip.visible: videoCallMouse.containsMouse
-                                ToolTip.text: I18n.t("Gọi video", "Video call")
                             }
                         }
 
