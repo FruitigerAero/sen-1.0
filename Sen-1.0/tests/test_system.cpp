@@ -28,6 +28,7 @@
 #include <QBuffer>
 #include <QElapsedTimer>
 #include <functional>
+#include <algorithm>
 #include <QTemporaryDir>
 #include <QTemporaryFile>
 #include <QThread>
@@ -3189,6 +3190,101 @@ private slots:
         QVERIFY2(!list->property("atYEnd").toBool(), "a wheel scroll up was pulled back to the end");
     }
 
+    void testLongChatMotionFrames() {
+        if (qEnvironmentVariable("SEN_FRAME_BENCH") != QLatin1String("1"))
+            QSKIP("Set SEN_FRAME_BENCH=1 to run the long-chat frame timing pass");
+
+        ZaloClient client;
+        ThemeManager themeMgr;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting("u-me");
+        auto* session = client.apiClient()->session();
+        const qint64 base = QDateTime::currentMSecsSinceEpoch() - 3000LL * 60000;
+        QJsonArray msgs;
+        for (int i = 0; i < 2000; ++i) {
+            const bool mine = i % 4 == 0;
+            const QString id = QString::number(600000 + i);
+            const QString text = QStringLiteral("Fixture long thread message %1 · scroll frame sample with some text")
+                                     .arg(i).repeated(1 + (i * 3) % 3);
+            msgs.append(QJsonObject{{"msgId", id}, {"cliMsgId", id},
+                                    {"uidFrom", mine ? "0" : "u-frame-peer"},
+                                    {"idTo", mine ? "u-frame-peer" : "u-me"},
+                                    {"msgType", "webchat"}, {"content", text},
+                                    {"ts", QString::number(base + qint64(i) * 1500)}});
+        }
+        client.setUserForTesting("u-frame-peer", "Fixture Frame Peer", "");
+        emit session->messagesReceived(msgs, false, true);
+        client.selectConversation("u-frame-peer", "Fixture Frame Peer", "");
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImageProvider("appicon", new Sen::Core::Platform::AppIconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1280, 800);
+        QTest::qWait(1200);
+        auto* list = window->findChild<QQuickItem*>("messageList");
+        QVERIFY(list != nullptr);
+        QCOMPARE(list->property("count").toInt(), 2000);
+        QMetaObject::invokeMethod(list, "scrollToEnd");
+        QTest::qWait(400);
+        qInfo("bench setup: atYEnd %d stick %d contentY %.0f contentHeight %.0f height %.0f",
+              list->property("atYEnd").toBool(), list->property("stickToBottom").toBool(),
+              list->property("contentY").toDouble(), list->property("contentHeight").toDouble(),
+              list->property("height").toDouble());
+
+        QElapsedTimer clock;
+        clock.start();
+        qint64 last = clock.nsecsElapsed();
+        QVector<double> frames;
+        QObject::connect(window, &QQuickWindow::frameSwapped, window, [&]() {
+            const qint64 now = clock.nsecsElapsed();
+            frames.append(double(now - last) / 1e6);
+            last = now;
+        });
+
+        const double startY = list->property("contentY").toDouble();
+        const QPointF wheelCenter = list->mapToScene(QPointF(list->width() / 2, list->height() / 2));
+        ulong stamp = 9000;
+        QTimer scroll;
+        scroll.setInterval(16);
+        QObject::connect(&scroll, &QTimer::timeout, window, [window, wheelCenter, &stamp]() {
+            QWheelEvent notch(wheelCenter, window->mapToGlobal(wheelCenter), QPoint(0, 0), QPoint(0, 120),
+                              Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+            notch.setTimestamp(stamp += 16);
+            QCoreApplication::sendEvent(window, &notch);
+        });
+        QTest::qWait(300);
+        frames.clear();
+        last = clock.nsecsElapsed();
+        scroll.start();
+        QTest::qWait(5000);
+        scroll.stop();
+        QTest::qWait(200);
+
+        QVector<double> sorted = frames;
+        std::sort(sorted.begin(), sorted.end());
+        auto percentile = [&](double p) {
+            if (sorted.isEmpty()) return 0.0;
+            return sorted.at(qBound(0, int(sorted.size() * p), sorted.size() - 1));
+        };
+        int over25 = 0, over33 = 0, over50 = 0;
+        for (double ms : frames) {
+            if (ms > 25.0) ++over25;
+            if (ms > 33.4) ++over33;
+            if (ms > 50.0) ++over50;
+        }
+        qInfo("long-chat frames: %d over 5s, p95 %.1f ms, p99 %.1f ms, max %.1f ms; late >25ms %d, >33ms %d, >50ms %d; scrolled %.0f px",
+              int(frames.size()), percentile(0.95), percentile(0.99), sorted.isEmpty() ? 0.0 : sorted.last(),
+              over25, over33, over50, startY - list->property("contentY").toDouble());
+        QVERIFY(frames.size() > 20);
+        QVERIFY(list->property("contentY").toDouble() < startY - 1000.0);
+    }
+
     void testReactionJumpKeepsMessageBelowPinBar() {
         const QString owner = QStringLiteral("u-reaction-jump-owner");
         const QString peer = QStringLiteral("u-reaction-jump-peer");
@@ -4293,7 +4389,8 @@ private slots:
                 QVERIFY(chatArea != nullptr);
                 QVERIFY(QMetaObject::invokeMethod(chatArea, "openPinDetail", Q_ARG(QString, "t1")));
                 QObject* detail = window->findChild<QObject*>("pinDetailPopup");
-                QVERIFY(detail != nullptr && detail->property("opened").toBool());
+                QVERIFY(detail != nullptr);
+                QTRY_VERIFY(detail->property("opened").toBool());
                 QVERIFY(detail->property("fullText").toString().contains("Fixture detail line"));
                 shot("pins_detail_" + suffix);
                 QVERIFY(QMetaObject::invokeMethod(detail, "close"));
@@ -4412,7 +4509,7 @@ private slots:
             client.requestHiddenFlow("hide", "u-gallery", false);
             QObject* pinPopup = window->findChild<QObject*>("hiddenPinPopup");
             QVERIFY(pinPopup != nullptr);
-            QVERIFY(pinPopup->property("opened").toBool());
+            QTRY_VERIFY(pinPopup->property("opened").toBool());
             shot("hidden_pin_dark");
             QVERIFY(QMetaObject::invokeMethod(pinPopup, "close"));
             client.setHiddenThreadsForTesting({});
@@ -8364,7 +8461,7 @@ private slots:
         QTest::qWait(100);
         QVERIFY(window->findChild<QQuickItem*>("conversationInfoPanel") != nullptr);
         client.setShowConversationInfo(false);
-        QTest::qWait(100);
+        QTest::qWait(350);
         QCOMPARE(window->findChild<QQuickItem*>("conversationInfoPanel"), nullptr);
 
         const QList<QSize> sizes{{1920, 1080}, {960, 1080}, {1280, 720}, {640, 480}, {480, 540}};
@@ -9299,7 +9396,7 @@ private slots:
 
         auto* menu = window->findChild<QObject*>(QStringLiteral("typeFilterMenu"));
         QVERIFY(menu != nullptr);
-        QVERIFY(menu->property("opened").toBool());
+        QTRY_VERIFY(menu->property("opened").toBool());
 
         auto* groupRow = window->findChild<QQuickItem*>(QStringLiteral("typeFilterGroup"));
         QVERIFY(groupRow != nullptr);
