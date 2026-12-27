@@ -689,8 +689,8 @@ Rectangle {
                                         radius: Theme.shapeControl
                                         color: actVoiceMouse.pressed ? Theme.secondaryContainer :
                                                (actVoiceMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor)
-                                        scale: actVoiceMouse.pressed ? 0.96 : 1.0
-                                        Behavior on scale { NumberAnimation { duration: 100 } }
+                                        scale: actVoiceMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                                        Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
 
                                         ZIcon {
                                             anchors.centerIn: parent
@@ -724,8 +724,8 @@ Rectangle {
                                         radius: Theme.shapeControl
                                         color: actVideoMouse.pressed ? Theme.secondaryContainer :
                                                (actVideoMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor)
-                                        scale: actVideoMouse.pressed ? 0.96 : 1.0
-                                        Behavior on scale { NumberAnimation { duration: 100 } }
+                                        scale: actVideoMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                                        Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
 
                                         ZIcon {
                                             anchors.centerIn: parent
@@ -758,8 +758,8 @@ Rectangle {
                                         radius: Theme.shapeControl
                                         color: actChatMouse.pressed ? Theme.secondaryContainer :
                                                (actChatMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor)
-                                        scale: actChatMouse.pressed ? 0.96 : 1.0
-                                        Behavior on scale { NumberAnimation { duration: 100 } }
+                                        scale: actChatMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                                        Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
 
                                         ZIcon {
                                             anchors.centerIn: parent

@@ -268,8 +268,8 @@ Rectangle {
             readonly property int status: animReady ? Image.Ready : stillPhoto.status
             scale: root.zoom
             rotation: root.angle
-            Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-            Behavior on rotation { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionStandard; easing.type: Theme.easingStandard } }
+            Behavior on rotation { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionStandard; easing.type: Theme.easingStandard } }
 
             Image {
                 id: stillPhoto

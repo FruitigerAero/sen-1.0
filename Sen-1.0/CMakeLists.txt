@@ -247,6 +247,8 @@ qt_add_qml_module(sen
         src/qml/chat/ChatPollBlock.qml
         src/qml/shell/LockScreen.qml
         src/qml/widgets/ZButton.qml
+        src/qml/widgets/ZPopup.qml
+        src/qml/widgets/ZOverlay.qml
         src/qml/widgets/ZTextField.qml
         src/qml/widgets/ZComboBox.qml
         src/qml/chat/SyncPromptDialog.qml

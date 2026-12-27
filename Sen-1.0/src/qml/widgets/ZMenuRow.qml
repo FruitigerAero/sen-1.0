@@ -14,7 +14,12 @@ Rectangle {
     implicitWidth: 200
     radius: Theme.shapeSmall
     color: rowMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
-    Behavior on color { ColorAnimation { duration: 120 } }
+    Behavior on color { ColorAnimation { duration: Theme.motionFast } }
+    scale: rowMouse.pressed && !Theme.reduceMotion ? 0.98 : 1.0
+    Behavior on scale {
+        enabled: !Theme.reduceMotion
+        NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard }
+    }
 
     RowLayout {
         anchors.fill: parent

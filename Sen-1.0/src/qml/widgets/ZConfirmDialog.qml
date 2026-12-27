@@ -4,7 +4,7 @@ import QtQuick.Templates as T
 import QtQuick.Layouts
 import Sen
 
-Popup {
+ZPopup {
     id: root
     property string title: ""
     property string okText: I18n.t("Đồng ý", "OK")

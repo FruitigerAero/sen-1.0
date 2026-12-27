@@ -5,7 +5,7 @@ import Sen
 // Quiet paper-and-ink button.
 //
 // Variants: primary (filled), tonal (neutral fill), secondary (outlined),
-// text, danger (error filled). Rounded controls with state layers, no scale.
+// text, danger (error filled). Rounded controls with state layers.
 Button {
     id: control
     property string variant: "primary"
@@ -22,6 +22,11 @@ Button {
     font.pixelSize: small ? Theme.typeLabelMedium : Theme.typeLabelLarge
     font.weight: Font.Medium
     opacity: enabled ? 1.0 : 0.38
+    scale: pressed && !Theme.reduceMotion ? 0.97 : 1.0
+    Behavior on scale {
+        enabled: !Theme.reduceMotion
+        NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard }
+    }
 
     readonly property color _container: {
         switch (variant) {

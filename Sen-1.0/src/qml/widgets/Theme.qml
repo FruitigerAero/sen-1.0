@@ -149,17 +149,25 @@ QtObject {
     readonly property int spacingHuge: 32
 
     // --------------------------------------------------------------- motion
-    // One ease-out curve, short durations; no overshoot.
+    // One quiet motion vocabulary: short fades, soft springs, small overshoot.
+    readonly property int motionPress: 140
+    readonly property int motionFast: 180
+    readonly property int motionStandard: 240
+    readonly property int motionSlow: 300
+
     readonly property int motionShort1: 50
     readonly property int motionShort2: 100
-    readonly property int motionShort3: 150
-    readonly property int motionShort4: 200
-    readonly property int motionMedium1: 250
-    readonly property int motionMedium2: 300
+    readonly property int motionShort3: motionFast
+    readonly property int motionShort4: motionFast
+    readonly property int motionMedium1: motionStandard
+    readonly property int motionMedium2: motionSlow
     readonly property int motionLong1: 450
     readonly property int motionLong2: 500
 
     readonly property int easingExpressive: Easing.OutCubic
+    readonly property int easingStandard: Easing.OutCubic
+    readonly property int easingSpring: Easing.OutBack
+    readonly property real springOvershoot: 1.06
 
     function stateLayer(base: color, opacity: real): color {
         return Qt.rgba(base.r, base.g, base.b, opacity);

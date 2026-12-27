@@ -133,7 +133,7 @@ Item {
         height: Math.min(root.height - 32, cardLayout.implicitHeight + 40)
         scale: root.visible ? 1.0 : 0.96
         opacity: root.visible ? 1.0 : 0.0
-        Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+        Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionStandard; easing.type: Theme.easingStandard } }
         Behavior on opacity { NumberAnimation { duration: 150 } }
         radius: Theme.shapeLarge
         color: Theme.surface

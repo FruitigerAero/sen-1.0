@@ -33,7 +33,7 @@ ComboBox {
         size: 14
         color: Theme.surfaceVariantText
     }
-    popup: Popup {
+    popup: ZPopup {
         y: control.height + 4
         width: control.width
         padding: 4

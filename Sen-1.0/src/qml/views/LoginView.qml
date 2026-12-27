@@ -820,7 +820,7 @@ Rectangle {
         }
     }
 
-    Popup {
+    ZPopup {
         id: qrZoomPopup
         parent: T.Overlay.overlay
         anchors.centerIn: parent

@@ -5,7 +5,7 @@ import QtQuick.Layouts
 import QtQuick.Templates as T
 import Sen
 
-Popup {
+ZPopup {
     id: root
     objectName: "hiddenPinPopup"
     parent: T.Overlay.overlay

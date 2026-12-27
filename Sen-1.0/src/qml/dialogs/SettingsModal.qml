@@ -340,7 +340,7 @@ Item {
                         size: 14
                         color: Theme.surfaceVariantText
                     }
-                    popup: Popup {
+                    popup: ZPopup {
                         y: soundCombo.height + 4
                         width: soundCombo.width
                         padding: 4
@@ -431,7 +431,7 @@ Item {
                                      Math.max(520, 53 + contentContainer.implicitHeight + 8)))
         scale: root.visible ? 1.0 : 0.96
         opacity: root.visible ? 1.0 : 0.0
-        Behavior on scale { NumberAnimation { duration: 160; easing.type: Theme.easingExpressive } }
+        Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionStandard; easing.type: Theme.easingStandard } }
         Behavior on opacity { NumberAnimation { duration: 150; easing.type: Theme.easingExpressive } }
         radius: Theme.shapeLarge
         color: Theme.surface
@@ -1167,6 +1167,14 @@ Item {
                                                      "Use expressive shapes for avatars.")
                                     checked: ThemeManager.materialShapes
                                     onToggled: function(value) { ThemeManager.setMaterialShapes(value) }
+                                }
+
+                                ToggleRow {
+                                    title: I18n.t("Giảm chuyển động", "Reduce motion")
+                                    subtitle: I18n.t("Tắt trượt, phóng to và hiệu ứng chuyển động; giữ chuyển màu nhẹ.",
+                                                     "Turn off slides, scaling and movement; keep quiet colour fades.")
+                                    checked: ThemeManager.reduceMotion
+                                    onToggled: function(value) { ThemeManager.setReduceMotion(value) }
                                 }
 
                                 Rectangle {

@@ -19,7 +19,7 @@ Rectangle {
     opacity: shown ? 1.0 : 0.0
     scale: shown ? (mouse.pressed ? 0.96 : 1.0) : 0.96
     Behavior on opacity { NumberAnimation { duration: 160; easing.type: Theme.easingExpressive } }
-    Behavior on scale { NumberAnimation { duration: 160; easing.type: Theme.easingExpressive } }
+    Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionStandard; easing.type: Theme.easingStandard } }
 
     Row {
         id: content

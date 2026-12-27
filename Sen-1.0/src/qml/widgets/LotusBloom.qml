@@ -1,15 +1,17 @@
 import QtQuick
 import Sen
 
-// Small lotus bloom for loading/sending: three petals open and settle in
-// 500ms per bloom (under the 600ms budget), looping while running.
-// With reduced motion it stays a still bloom and never animates.
+// Small lotus bloom for loading/sending. Petals open with a soft spring and
+// breathe while loading; reduced motion keeps the bloom still.
 Item {
     id: root
     property bool running: true
     implicitWidth: 24
     implicitHeight: 24
     readonly property bool animating: running && visible && !Theme.reduceMotion
+                                       && (Window.window ? (Window.window.visible
+                                           && Window.window.visibility !== Window.Minimized
+                                           && Window.window.active) : true)
 
     onAnimatingChanged: {
         if (!animating) {
@@ -69,14 +71,49 @@ Item {
         running: root.animating
         loops: Animation.Infinite
         ParallelAnimation {
-            NumberAnimation { target: bloom; property: "scale"; from: 0.82; to: 1.06; duration: 250; easing.type: Easing.OutCubic }
-            NumberAnimation { target: bloom; property: "opacity"; from: 0.6; to: 1.0; duration: 250; easing.type: Easing.OutCubic }
-            NumberAnimation { target: bloom; property: "rotation"; from: -4; to: 3; duration: 250; easing.type: Easing.OutCubic }
+            NumberAnimation {
+                target: bloom; property: "scale"; from: 0.86; to: 1.04
+                duration: Theme.motionSlow; easing.type: Theme.easingSpring
+                easing.overshoot: Theme.springOvershoot
+            }
+            NumberAnimation {
+                target: bloom; property: "opacity"; from: 0.55; to: 1.0
+                duration: Theme.motionFast; easing.type: Theme.easingStandard
+            }
+            NumberAnimation {
+                target: bloom; property: "rotation"; from: -4; to: 2
+                duration: Theme.motionSlow; easing.type: Theme.easingStandard
+            }
         }
         ParallelAnimation {
-            NumberAnimation { target: bloom; property: "scale"; from: 1.06; to: 0.82; duration: 250; easing.type: Easing.OutCubic }
-            NumberAnimation { target: bloom; property: "opacity"; from: 1.0; to: 0.6; duration: 250; easing.type: Easing.OutCubic }
-            NumberAnimation { target: bloom; property: "rotation"; from: 3; to: -4; duration: 250; easing.type: Easing.OutCubic }
+            NumberAnimation {
+                target: bloom; property: "scale"; from: 1.04; to: 1.0
+                duration: Theme.motionStandard; easing.type: Easing.InOutSine
+            }
+            NumberAnimation {
+                target: bloom; property: "opacity"; from: 1.0; to: 0.88
+                duration: Theme.motionStandard; easing.type: Easing.InOutSine
+            }
+            NumberAnimation {
+                target: bloom; property: "rotation"; from: 2; to: 0
+                duration: Theme.motionStandard; easing.type: Easing.InOutSine
+            }
         }
+        PauseAnimation { duration: 260 }
+        ParallelAnimation {
+            NumberAnimation {
+                target: bloom; property: "scale"; from: 1.0; to: 0.86
+                duration: Theme.motionFast; easing.type: Theme.easingStandard
+            }
+            NumberAnimation {
+                target: bloom; property: "opacity"; from: 0.88; to: 0.55
+                duration: Theme.motionFast; easing.type: Theme.easingStandard
+            }
+            NumberAnimation {
+                target: bloom; property: "rotation"; from: 0; to: -4
+                duration: Theme.motionFast; easing.type: Theme.easingStandard
+            }
+        }
+        PauseAnimation { duration: 160 }
     }
 }
