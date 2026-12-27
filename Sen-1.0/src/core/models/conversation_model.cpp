@@ -715,6 +715,27 @@ int ConversationModel::totalUnreadCount() const {
     return total;
 }
 
+int ConversationModel::unreadChatCount() const {
+    int total = 0;
+    for (const auto& item : m_allItems) {
+        if (item.unreadCount > 0 && !m_hiddenIds.contains(item.id) && !m_archivedIds.contains(item.id)) total += 1;
+    }
+    return total;
+}
+
+QVariantList ConversationModel::pinnedPeople() const {
+    QVariantList out;
+    for (const auto& item : m_allItems) {
+        if (!item.isPinned || item.isGroup) continue;
+        if (m_hiddenIds.contains(item.id) || m_archivedIds.contains(item.id)) continue;
+        if (isSystemOrOfficial(item)) continue;
+        out.append(QVariantMap{{QStringLiteral("id"), item.id},
+                               {QStringLiteral("name"), item.name},
+                               {QStringLiteral("avatar"), item.avatarUrl}});
+    }
+    return out;
+}
+
 bool ConversationModel::hasAnyUnreadMention() const {
     for (const auto& item : m_allItems) {
         if (item.unreadCount > 0 && item.hasUnreadMention && !m_hiddenIds.contains(item.id)) return true;

@@ -316,6 +316,7 @@ ApplicationWindow {
             }
 
             Loader {
+                id: welcomeLoader
                 active: !mainWindow.isCompactMode && ZaloClient.currentConversationId === ""
                 visible: active
                 Layout.fillWidth: true
@@ -325,6 +326,7 @@ ApplicationWindow {
                 Layout.bottomMargin: 10
                 Layout.rightMargin: 10
                 sourceComponent: WelcomeArea {}
+                onLoaded: item.searchRequested.connect(function() { sidebar.focusSearch(); })
             }
 
             Loader {

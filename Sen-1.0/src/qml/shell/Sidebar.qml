@@ -178,10 +178,15 @@ Rectangle {
         }
     }
 
+    function focusSearch(): void {
+        searchInput.forceActiveFocus();
+        searchInput.selectAll();
+    }
+
     Shortcut {
         sequences: ZaloClient.shortcuts.keys("chat.search")
         enabled: root.visible
-        onActivated: { searchInput.forceActiveFocus(); searchInput.selectAll(); }
+        onActivated: root.focusSearch()
     }
 
     ColumnLayout {

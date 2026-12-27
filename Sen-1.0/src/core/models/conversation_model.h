@@ -46,6 +46,7 @@ class ConversationModel : public QAbstractListModel {
     Q_PROPERTY(bool strangerOnly READ strangerOnly WRITE setStrangerOnly NOTIFY filterChanged FINAL)
     Q_PROPERTY(QString viewMode READ viewMode WRITE setViewMode NOTIFY filterChanged FINAL)
     Q_PROPERTY(int totalUnreadCount READ totalUnreadCount NOTIFY unreadCountChanged FINAL)
+    Q_PROPERTY(int unreadChatCount READ unreadChatCount NOTIFY unreadCountChanged FINAL)
 
 public:
     enum Roles {
@@ -101,6 +102,8 @@ public:
     Q_INVOKABLE bool isStranger(const QString& convId) const;
     void applyLabels(const QHash<QString, QVariantMap>& labels);
     Q_INVOKABLE int totalUnreadCount() const;
+    Q_INVOKABLE int unreadChatCount() const;
+    Q_INVOKABLE QVariantList pinnedPeople() const;
     Q_INVOKABLE bool hasAnyUnreadMention() const;
 
     void addConversation(const ConversationItem& item);

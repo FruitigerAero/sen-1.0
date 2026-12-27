@@ -340,6 +340,42 @@ private slots:
         QCOMPARE(model.totalUnreadCount(), 0);
     }
 
+    void testWelcomeCountsExcludeHiddenAndArchived() {
+        ConversationModel model;
+        ConversationItem unread; unread.id = "u-1"; unread.name = "Alice"; unread.unreadCount = 3;
+        ConversationItem unreadHidden; unreadHidden.id = "u-hidden"; unreadHidden.name = "Secret"; unreadHidden.unreadCount = 5;
+        ConversationItem unreadArchived; unreadArchived.id = "u-arch"; unreadArchived.name = "Old"; unreadArchived.unreadCount = 2;
+        ConversationItem read; read.id = "u-2"; read.name = "Bob";
+        model.setConversations({unread, unreadHidden, unreadArchived, read});
+
+        QCOMPARE(model.unreadChatCount(), 3);
+        model.setHiddenThreads({"u-hidden"});
+        QCOMPARE(model.unreadChatCount(), 2);
+        model.setArchivedThreads({"u-arch"});
+        QCOMPARE(model.unreadChatCount(), 1);
+        // Message total keeps its own (hidden-only) rule.
+        QCOMPARE(model.totalUnreadCount(), 5);
+    }
+
+    void testPinnedPeopleDirectOnly() {
+        ConversationModel model;
+        ConversationItem person; person.id = "u-1"; person.name = "Alice Kim"; person.avatarUrl = "a.png"; person.isPinned = true;
+        ConversationItem group; group.id = "g-1"; group.name = "Class"; group.isGroup = true; group.isPinned = true;
+        ConversationItem hidden; hidden.id = "u-hidden"; hidden.name = "Secret"; hidden.isPinned = true;
+        ConversationItem plain; plain.id = "u-2"; plain.name = "Bob";
+        model.setConversations({person, group, hidden, plain});
+        model.setHiddenThreads({"u-hidden"});
+
+        const QVariantList people = model.pinnedPeople();
+        QCOMPARE(people.size(), 1);
+        QCOMPARE(people.at(0).toMap().value("id").toString(), QString("u-1"));
+        QCOMPARE(people.at(0).toMap().value("name").toString(), QString("Alice Kim"));
+        QCOMPARE(people.at(0).toMap().value("avatar").toString(), QString("a.png"));
+
+        model.setPinned("u-1", false);
+        QCOMPARE(model.pinnedPeople().size(), 0);
+    }
+
     void testConversationModelViewModeDirectAndArchived() {
         ConversationModel model;
         ConversationItem cDirect;

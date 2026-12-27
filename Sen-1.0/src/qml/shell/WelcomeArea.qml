@@ -5,8 +5,11 @@ import QtQuick.Layouts
 import QtQuick.Window
 import Sen
 
-// Quiet empty state for "no conversation selected".
-// No illustration or promotion: just a clear next step.
+// Bento home for "no conversation selected": greeting with real counts,
+// pinned people, Search and New chat. No message text is shown here, and
+// hidden chats are never counted (unreadChatCount/replyLater already
+// exclude them; pinnedPeople excludes them too). The sync tile only
+// appears while a phone sync is actually running (states 1-3).
 Rectangle {
     id: root
     readonly property bool windowShowing: Window.window
@@ -18,135 +21,474 @@ Rectangle {
     border.width: 1
     clip: true
 
-    readonly property int sideMargin: width >= 640 ? 48 : 20
+    signal searchRequested()
+
+    readonly property bool wide: width >= 680
+    readonly property bool syncing: ZaloClient.mobileSyncState >= 1 && ZaloClient.mobileSyncState <= 3
+    readonly property int unreadChats: ZaloClient.conversationModel.unreadChatCount
+    readonly property int replyLaterCount: {
+        var n = 0;
+        var list = ZaloClient.replyLater;
+        for (var i = 0; i < list.length; i++) {
+            if (!ZaloClient.isConversationHidden(list[i].convId || "")) n += 1;
+        }
+        return n;
+    }
+    property var pinnedPeople: []
+
+    function refreshPinned(): void {
+        root.pinnedPeople = ZaloClient.conversationModel.pinnedPeople();
+    }
+    // Given-name token: last word in Vietnamese names, first otherwise.
+    function firstName(full: string): string {
+        var t = (full || "").trim();
+        if (t.length === 0) return "";
+        var parts = t.split(/\s+/);
+        return ZaloClient.appLanguage === "vi" ? parts[parts.length - 1] : parts[0];
+    }
+    function greetingWord(): string {
+        var h = new Date().getHours();
+        if (h < 12) return I18n.t("Chào buổi sáng", "Good morning");
+        if (h < 18) return I18n.t("Chào buổi chiều", "Good afternoon");
+        return I18n.t("Chào buổi tối", "Good evening");
+    }
+    function syncStepText(): string {
+        var status = (ZaloClient.mobileSyncStatus || "").trim();
+        if (status.length === 0) {
+            if (ZaloClient.mobileSyncState === 1)
+                status = I18n.t("Đang chờ xác nhận trên điện thoại", "Waiting for confirmation on your phone");
+            else if (ZaloClient.mobileSyncState === 2)
+                status = I18n.t("Điện thoại đang chuẩn bị tin nhắn", "Your phone is preparing messages");
+            else
+                status = I18n.t("Đang lưu tin nhắn", "Saving messages");
+        }
+        return I18n.t("Bước %1 trên 3: %2", "Step %1 of 3: %2")
+            .arg(ZaloClient.mobileSyncState).arg(status);
+    }
+    function summaryText(): string {
+        var parts = [];
+        if (root.unreadChats > 0)
+            parts.push(I18n.t("%1 chưa đọc", "%1 unread").arg(root.unreadChats));
+        if (root.replyLaterCount > 0)
+            parts.push(I18n.t("%1 cần trả lời", "%1 to reply to").arg(root.replyLaterCount));
+        if (parts.length === 0)
+            return I18n.t("Không có gì chưa đọc", "You're all caught up");
+        return parts.join(", ");
+    }
+
+    Component.onCompleted: root.refreshPinned()
+    Connections {
+        target: ZaloClient.conversationModel
+        function onRowsInserted() { root.refreshPinned(); }
+        function onRowsRemoved() { root.refreshPinned(); }
+        function onRowsMoved() { root.refreshPinned(); }
+        function onModelReset() { root.refreshPinned(); }
+        function onDataChanged() { root.refreshPinned(); }
+        function onFilterChanged() { root.refreshPinned(); }
+        function onUnreadCountChanged() { root.refreshPinned(); }
+    }
 
     Flickable {
         id: flick
         anchors.fill: parent
         contentWidth: width
-        contentHeight: Math.max(height, mainCol.implicitHeight + 48)
+        contentHeight: Math.max(height, grid.implicitHeight + 48)
         boundsBehavior: Flickable.StopAtBounds
         clip: true
         interactive: contentHeight > height
 
-        ColumnLayout {
-            id: mainCol
-            width: Math.max(0, Math.min(flick.width - 2 * root.sideMargin, 420))
-            x: root.sideMargin
+        GridLayout {
+            id: grid
+            width: Math.max(0, Math.min(flick.width - 40, 940))
+            x: Math.max(20, Math.floor((flick.width - width) / 2))
             y: Math.max(24, Math.floor((flick.height - implicitHeight) / 2))
-            spacing: 12
+            columns: root.wide ? 4 : 2
+            columnSpacing: 12
+            rowSpacing: 12
 
-            Text {
+            // Greeting ------------------------------------------------------
+            Rectangle {
+                objectName: "welcomeGreetingTile"
+                Layout.columnSpan: root.wide ? 2 : 2
                 Layout.fillWidth: true
-                text: I18n.t("Tin nhắn", "Messages")
-                color: Theme.surfaceText
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.typeHeadlineLarge
-                font.weight: Font.Medium
-                wrapMode: Text.WordWrap
-            }
+                Layout.preferredHeight: 178
+                radius: Theme.shapeLarge
+                border.color: Theme.pondBorder
+                border.width: 1
+                clip: true
 
-            Text {
-                Layout.fillWidth: true
-                text: I18n.t("Chọn một cuộc trò chuyện để bắt đầu, hoặc tìm ai đó trong danh bạ.",
-                             "Pick a conversation to start, or find someone in your contacts.")
-                color: Theme.surfaceVariantText
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.typeBodyLarge
-                lineHeight: 1.35
-                wrapMode: Text.WordWrap
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.topMargin: 4
-                spacing: Theme.spacingSmall
-
-                ZButton {
-                    text: I18n.t("Danh bạ", "Contacts")
-                    iconName: "contacts"
-                    variant: "tonal"
-                    onClicked: {
-                        ZaloClient.setCurrentNavigationTab("contacts");
-                        ZaloClient.contactModel.setCategoryFilter("friends");
+                Rectangle {
+                    anchors.fill: parent
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: Theme.tertiaryContainer }
+                        GradientStop { position: 1.0; color: Theme.surfaceContainer }
                     }
                 }
 
-                ZButton {
-                    text: I18n.t("Kết bạn", "Add friend")
-                    iconName: "user_add"
-                    variant: "secondary"
-                    onClicked: ZaloClient.openAddFriend()
-                }
-            }
-
-            // Phone -> PC history sync entry (always reachable, not just on first run).
-            Rectangle {
-                id: syncCard
-                Layout.fillWidth: true
-                Layout.topMargin: 12
-                implicitHeight: syncRow.implicitHeight + 28
-                radius: Theme.shapeMedium
-                color: Theme.surfaceLow
-                border.color: Theme.outlineVariant
-                border.width: 1
-                visible: ZaloClient.mobileSyncState !== 4
-
-                RowLayout {
-                    id: syncRow
+                ColumnLayout {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    anchors.leftMargin: 16
-                    anchors.rightMargin: 12
-                    spacing: 12
+                    anchors.leftMargin: 24
+                    anchors.rightMargin: 24
+                    spacing: 10
+
+                    LotusBloom {
+                        width: 36
+                        height: 36
+                        running: false
+                    }
+
+                    Text {
+                        objectName: "welcomeGreeting"
+                        Layout.fillWidth: true
+                        text: root.firstName(ZaloClient.currentUserName).length > 0
+                              ? root.greetingWord() + " " + root.firstName(ZaloClient.currentUserName)
+                              : root.greetingWord()
+                        color: Theme.surfaceText
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 26
+                        font.weight: Font.DemiBold
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+
+                    Text {
+                        objectName: "welcomeSummary"
+                        Layout.fillWidth: true
+                        text: root.summaryText()
+                        color: Theme.surfaceVariantText
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.typeBodyMedium
+                        elide: Text.ElideRight
+                    }
+                }
+            }
+
+            // Unread chats --------------------------------------------------
+            Rectangle {
+                objectName: "welcomeUnreadTile"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.preferredHeight: 178
+                radius: Theme.shapeLarge
+                color: Theme.surfaceContainer
+                border.color: Theme.pondBorder
+                border.width: 1
+
+                ColumnLayout {
+                    anchors.left: parent.left
+                    anchors.bottom: parent.bottom
+                    anchors.leftMargin: 20
+                    anchors.bottomMargin: 18
+                    spacing: 2
+
+                    Text {
+                        objectName: "welcomeUnreadCount"
+                        text: String(root.unreadChats)
+                        color: Theme.surfaceText
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 40
+                        font.weight: Font.DemiBold
+                    }
+                    Text {
+                        text: I18n.t("Trò chuyện chưa đọc", "Unread chats")
+                        color: Theme.surfaceVariantText
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.typeBodySmall
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    hoverEnabled: true
+                    ToolTip.visible: containsMouse
+                    ToolTip.delay: 350
+                    ToolTip.text: I18n.t("Xem tin chưa đọc", "View unread chats")
+                    onClicked: {
+                        ZaloClient.conversationModel.setViewMode("normal");
+                        ZaloClient.conversationModel.setCategoryFilter("unread");
+                    }
+                }
+            }
+
+            // Reply later -----------------------------------------------------
+            Rectangle {
+                objectName: "welcomeReplyTile"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.preferredHeight: 178
+                radius: Theme.shapeLarge
+                color: Theme.surfaceContainer
+                border.color: Theme.pondBorder
+                border.width: 1
+
+                ColumnLayout {
+                    anchors.left: parent.left
+                    anchors.bottom: parent.bottom
+                    anchors.leftMargin: 20
+                    anchors.bottomMargin: 18
+                    spacing: 2
+
+                    Text {
+                        objectName: "welcomeReplyCount"
+                        text: String(root.replyLaterCount)
+                        color: Theme.surfaceText
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 40
+                        font.weight: Font.DemiBold
+                    }
+                    Text {
+                        text: I18n.t("Trả lời sau", "Reply later")
+                        color: Theme.surfaceVariantText
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.typeBodySmall
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: root.replyLaterCount > 0
+                    cursorShape: Qt.PointingHandCursor
+                    hoverEnabled: true
+                    ToolTip.visible: containsMouse && root.replyLaterCount > 0
+                    ToolTip.delay: 350
+                    ToolTip.text: I18n.t("Mở tin đã lưu", "Open saved message")
+                    onClicked: {
+                        var list = ZaloClient.replyLater;
+                        for (var i = 0; i < list.length; i++) {
+                            if (!ZaloClient.isConversationHidden(list[i].convId || "")) {
+                                ZaloClient.openMessageFromSearch(list[i].convId, list[i].msgId);
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Phone sync (only while syncing) --------------------------------
+            Rectangle {
+                objectName: "welcomeSyncTile"
+                visible: root.syncing
+                Layout.columnSpan: 2
+                Layout.fillWidth: true
+                Layout.preferredHeight: 104
+                radius: Theme.shapeLarge
+                color: Theme.surfaceContainer
+                border.color: Theme.pondBorder
+                border.width: 1
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 18
+                    spacing: 8
+
+                    Text {
+                        text: I18n.t("Đồng bộ điện thoại", "Phone sync")
+                        color: Theme.surfaceText
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.typeTitleSmall
+                        font.weight: Font.Medium
+                    }
 
                     Rectangle {
-                        id: syncIconBox
-                        Layout.preferredWidth: 36
-                        Layout.preferredHeight: 36
-                        radius: Theme.shapeControl
-                        color: Theme.surfaceHigh
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 5
+                        radius: 3
+                        color: Theme.surfaceHighest
 
-                        ZIcon {
-                            anchors.centerIn: parent
-                            name: "refresh"
-                            size: 18
-                            color: Theme.surfaceText
+                        Rectangle {
+                            objectName: "welcomeSyncProgress"
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width * Math.max(0, Math.min(1, ZaloClient.mobileSyncProgress / 100))
+                            height: 5
+                            radius: 3
+                            color: Theme.bloom
                         }
                     }
 
-                    ColumnLayout {
+                    Text {
+                        objectName: "welcomeSyncStep"
                         Layout.fillWidth: true
-                        spacing: 2
+                        text: root.syncStepText()
+                        color: Theme.surfaceVariantText
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.typeBodySmall
+                        elide: Text.ElideRight
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    hoverEnabled: true
+                    ToolTip.visible: containsMouse
+                    ToolTip.delay: 350
+                    ToolTip.text: I18n.t("Xem tiến trình đồng bộ", "View sync progress")
+                    onClicked: ZaloClient.openSettings("sync")
+                }
+            }
+
+            // Pinned people ---------------------------------------------------
+            Rectangle {
+                objectName: "welcomePinnedTile"
+                visible: root.pinnedPeople.length > 0
+                Layout.columnSpan: root.syncing ? 2 : (root.wide ? 4 : 2)
+                Layout.fillWidth: true
+                Layout.preferredHeight: 118
+                radius: Theme.shapeLarge
+                color: Theme.surfaceContainer
+                border.color: Theme.pondBorder
+                border.width: 1
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 16
+                    spacing: 10
+
+                    Text {
+                        text: I18n.t("Người đã ghim", "Pinned people")
+                        color: Theme.surfaceVariantText
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.typeBodySmall
+                    }
+
+                    RowLayout {
+                        spacing: 18
+
+                        Repeater {
+                            model: root.pinnedPeople.slice(0, 4)
+                            delegate: Item {
+                                id: personCell
+                                objectName: "welcomePinnedPerson"
+                                required property var modelData
+                                implicitWidth: personCol.implicitWidth
+                                implicitHeight: personCol.implicitHeight
+
+                                ColumnLayout {
+                                    id: personCol
+                                    anchors.fill: parent
+                                    spacing: 4
+
+                                    ZAvatar {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        size: 48
+                                        avatarUrl: personCell.modelData.avatar || ""
+                                        name: personCell.modelData.name || ""
+                                    }
+                                    Text {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        Layout.maximumWidth: 72
+                                        text: root.firstName(personCell.modelData.name || "")
+                                        color: Theme.surfaceText
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.typeBodySmall
+                                        elide: Text.ElideRight
+                                    }
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: ZaloClient.selectConversation(personCell.modelData.id,
+                                                                             personCell.modelData.name || "",
+                                                                             personCell.modelData.avatar || "")
+                                }
+                            }
+                        }
 
                         Text {
-                            Layout.fillWidth: true
-                            text: I18n.t("Đồng bộ tin nhắn từ điện thoại", "Sync messages from your phone")
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.typeTitleSmall
-                            font.weight: Font.Medium
-                            color: Theme.surfaceText
-                            elide: Text.ElideRight
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            text: I18n.t("Lấy lịch sử trò chuyện cũ từ Zalo trên điện thoại.",
-                                         "Bring your older chat history over from Zalo on your phone.")
+                            visible: root.pinnedPeople.length > 4
+                            text: I18n.t("+%1 nữa", "+%1 more").arg(root.pinnedPeople.length - 4)
+                            color: Theme.surfaceVariantText
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.typeBodySmall
-                            color: Theme.surfaceVariantText
-                            wrapMode: Text.WordWrap
                         }
                     }
+                }
+            }
 
-                    ZButton {
-                        id: syncAction
-                        Layout.alignment: Qt.AlignVCenter
-                        text: I18n.t("Đồng bộ", "Sync")
-                        variant: "tonal"
-                        small: true
-                        onClicked: ZaloClient.openSettings("sync")
+            // Search ------------------------------------------------------------
+            Rectangle {
+                objectName: "welcomeSearchTile"
+                Layout.columnSpan: root.wide ? 2 : 1
+                Layout.fillWidth: true
+                Layout.preferredHeight: 96
+                radius: Theme.shapeLarge
+                color: Theme.surfaceContainer
+                border.color: Theme.pondBorder
+                border.width: 1
+
+                ColumnLayout {
+                    anchors.left: parent.left
+                    anchors.bottom: parent.bottom
+                    anchors.leftMargin: 20
+                    anchors.bottomMargin: 16
+                    spacing: 2
+
+                    Text {
+                        text: I18n.t("Tìm kiếm", "Search")
+                        color: Theme.surfaceText
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.typeTitleSmall
+                        font.weight: Font.Medium
+                    }
+                    Text {
+                        text: ((ZaloClient.shortcuts.keys("chat.search")[0] || "Ctrl+K").replace("+", " "))
+                        color: Theme.surfaceVariantText
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.typeBodySmall
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.searchRequested()
+                }
+            }
+
+            // New chat ----------------------------------------------------------
+            Rectangle {
+                objectName: "welcomeNewChatTile"
+                Layout.columnSpan: root.wide ? 2 : 1
+                Layout.fillWidth: true
+                Layout.preferredHeight: 96
+                radius: Theme.shapeLarge
+                color: Theme.surfaceContainer
+                border.color: Theme.pondBorder
+                border.width: 1
+
+                ColumnLayout {
+                    anchors.left: parent.left
+                    anchors.bottom: parent.bottom
+                    anchors.leftMargin: 20
+                    anchors.bottomMargin: 16
+                    spacing: 2
+
+                    Text {
+                        text: I18n.t("Trò chuyện mới", "New chat")
+                        color: Theme.surfaceText
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.typeTitleSmall
+                        font.weight: Font.Medium
+                    }
+                    Text {
+                        text: I18n.t("Nhắn tin cho ai đó", "Message someone")
+                        color: Theme.surfaceVariantText
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.typeBodySmall
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        ZaloClient.setCurrentNavigationTab("contacts");
+                        ZaloClient.contactModel.setCategoryFilter("friends");
                     }
                 }
             }

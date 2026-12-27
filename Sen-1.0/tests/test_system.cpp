@@ -3727,6 +3727,123 @@ private slots:
         QVERIFY(!typingText->property("font.italic").toBool());
     }
 
+    void testWelcomeBentoCountsPinnedAndSync() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        themeMgr.setThemeMode(4);
+        client.setAppLanguage(QStringLiteral("en"));
+        client.setLoggedInForTesting(true);
+        QSettings().remove(QStringLiteral("replyLater/u-me"));
+        client.setMyUidForTesting("u-me");
+        emit client.userProfileChanged();
+        client.updateMyProfile("Alex Kim", 0, "", "");
+        auto* session = client.apiClient()->session();
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        client.setUserForTesting("u-alex", "Alex Kim", "");
+        client.setUserForTesting("u-hidden", "Hidden Person", "");
+        client.setUserForTesting("g-class", "Fixture Class", "");
+        emit session->messagesReceived(QJsonArray{
+            QJsonObject{{"msgId", "w1"}, {"cliMsgId", "w1"}, {"uidFrom", "u-alex"}, {"idTo", "u-me"},
+                        {"msgType", "webchat"}, {"content", "Can you send the notes?"}, {"ts", QString::number(now - 30000)}},
+            QJsonObject{{"msgId", "w2"}, {"cliMsgId", "w2"}, {"uidFrom", "u-hidden"}, {"idTo", "u-me"},
+                        {"msgType", "webchat"}, {"content", "SECRET-HIDDEN-TEXT"}, {"ts", QString::number(now - 20000)}},
+            QJsonObject{{"msgId", "w3"}, {"cliMsgId", "w3"}, {"uidFrom", "u-alex"}, {"idTo", "g-class"},
+                        {"msgType", "webchat"}, {"content", "Merry Christmas!"}, {"ts", QString::number(now - 10000)}}},
+            false, true);
+        client.selectConversation("u-alex", "Alex Kim", "");
+        QVERIFY(client.saveReplyLater(QStringLiteral("w1")));
+        client.selectConversation("", "", "");
+        client.conversationModel()->setPinned("u-alex", true);
+        client.conversationModel()->setPinned("u-hidden", true);
+        emit session->messagesReceived(QJsonArray{
+            QJsonObject{{"msgId", "w4"}, {"cliMsgId", "w4"}, {"uidFrom", "u-alex"}, {"idTo", "u-me"},
+                        {"msgType", "webchat"}, {"content", "second unread"}, {"ts", QString::number(now)}}},
+            false, false);
+        emit session->messagesReceived(QJsonArray{
+            QJsonObject{{"msgId", "w5"}, {"cliMsgId", "w5"}, {"uidFrom", "u-alex"}, {"idTo", "g-class"},
+                        {"msgType", "webchat"}, {"content", "group unread"}, {"ts", QString::number(now + 1)}}},
+            true, false);
+        client.conversationModel()->setPinned("g-class", true);
+        client.setHiddenThreadsForTesting({"u-hidden"});
+        QVERIFY(!client.isConversationHidden("u-alex"));
+
+        QQmlApplicationEngine engine;
+        engine.addImageProvider("avatar", new AvatarImageProvider);
+        engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImportPath("qrc:/");
+        engine.addImportPath("qrc:/qt/qml");
+        loadMainWindow(engine);
+        auto window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1600, 900);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QTest::qWait(800);
+
+        std::function<QQuickItem*(QQuickItem*, const QString&)> findFirst = [&](QQuickItem* root, const QString& name) -> QQuickItem* {
+            if (!root) return nullptr;
+            if (root->objectName() == name && root->isVisible()) return root;
+            for (QQuickItem* child : root->childItems())
+                if (QQuickItem* hit = findFirst(child, name)) return hit;
+            return nullptr;
+        };
+        std::function<void(QQuickItem*, QStringList&)> collectText = [&](QQuickItem* root, QStringList& out) {
+            if (!root) return;
+            if (QString::fromLatin1(root->metaObject()->className()).contains(QStringLiteral("Text")))
+                out << root->property("text").toString();
+            for (QQuickItem* child : root->childItems()) collectText(child, out);
+        };
+
+        QQuickItem* greeting = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((greeting = findFirst(window->contentItem(), QStringLiteral("welcomeGreeting"))) != nullptr, 5000);
+        const QString greetingText = greeting->property("text").toString();
+        QVERIFY2(greetingText.contains(QStringLiteral("Alex")), qPrintable(greetingText));
+        QVERIFY(greetingText.contains(QStringLiteral("Good morning"))
+                || greetingText.contains(QStringLiteral("Good afternoon"))
+                || greetingText.contains(QStringLiteral("Good evening")));
+
+        // Unread chats: Alex + group = 2 chats; the hidden chat is never counted.
+        QQuickItem* unreadCount = findFirst(window->contentItem(), QStringLiteral("welcomeUnreadCount"));
+        QVERIFY(unreadCount != nullptr);
+        QCOMPARE(unreadCount->property("text").toString(), QStringLiteral("2"));
+        QQuickItem* replyCount = findFirst(window->contentItem(), QStringLiteral("welcomeReplyCount"));
+        QVERIFY(replyCount != nullptr);
+        QCOMPARE(replyCount->property("text").toString(), QStringLiteral("1"));
+
+        // Pinned people: Alex only (hidden person and pinned group excluded).
+        QQuickItem* pinnedTile = findFirst(window->contentItem(), QStringLiteral("welcomePinnedTile"));
+        QVERIFY(pinnedTile != nullptr);
+        std::function<int(QQuickItem*, const QString&)> countNamed = [&](QQuickItem* root, const QString& name) -> int {
+            int n = (root && root->objectName() == name && root->isVisible()) ? 1 : 0;
+            if (root)
+                for (QQuickItem* child : root->childItems()) n += countNamed(child, name);
+            return n;
+        };
+        QCOMPARE(countNamed(window->contentItem(), QStringLiteral("welcomePinnedPerson")), 1);
+
+        // No message text anywhere on the welcome bento, hidden text included.
+        QStringList texts;
+        collectText(pinnedTile->parentItem(), texts);
+        const QString joined = texts.join(QStringLiteral("\n"));
+        QVERIFY(!joined.contains(QStringLiteral("SECRET-HIDDEN-TEXT")));
+        QVERIFY(!joined.contains(QStringLiteral("Can you send the notes?")));
+        QVERIFY(!joined.contains(QStringLiteral("Hidden Person")));
+        QVERIFY(!joined.contains(QStringLiteral("Fixture Class")));
+
+        // Sync tile only while syncing, with the real step/status.
+        QCOMPARE(findFirst(window->contentItem(), QStringLiteral("welcomeSyncTile")), nullptr);
+        client.setMobileSyncStateForTesting(3, QStringLiteral("Importing messages (1/2 conversations)..."), 55);
+        QTRY_VERIFY_WITH_TIMEOUT(findFirst(window->contentItem(), QStringLiteral("welcomeSyncTile")) != nullptr, 3000);
+        QQuickItem* step = findFirst(window->contentItem(), QStringLiteral("welcomeSyncStep"));
+        QVERIFY(step != nullptr);
+        QVERIFY(step->property("text").toString().contains(QStringLiteral("Importing messages")));
+        QTest::qWait(400);
+        window->grabWindow().save(QStringLiteral("test_chat_welcome.png"));
+        client.setMobileSyncStateForTesting(4, QString(), 100);
+        QTest::qWait(300);
+        QCOMPARE(findFirst(window->contentItem(), QStringLiteral("welcomeSyncTile")), nullptr);
+        QVERIFY(client.removeReplyLater(QStringLiteral("w1")));
+    }
+
     void testUploadTrayShowsProgressAndCancel() {
         ZaloClient client;
         client.setLoggedInForTesting(true);
