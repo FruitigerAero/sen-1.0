@@ -255,9 +255,9 @@ Rectangle {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
                 hoverEnabled: true
-                onClicked: accountMenu.opened ? accountMenu.close() : accountMenu.open()
+                onClicked: accountMenu.visible ? accountMenu.close() : accountMenu.open()
             }
-            ToolTip.visible: avatarMouse.containsMouse && !accountMenu.opened && ZaloClient.currentUserName.length > 0
+            ToolTip.visible: avatarMouse.containsMouse && !accountMenu.visible && ZaloClient.currentUserName.length > 0
             ToolTip.delay: 400
             ToolTip.text: ZaloClient.currentUserName
         }
@@ -297,9 +297,9 @@ Rectangle {
             id: snipButton
             icon: "screenshot"
             tip: I18n.t("Chụp màn hình (Ctrl+Alt+S)", "Capture screenshot (Ctrl+Alt+S)")
-            active: snipMenu.opened
+            active: snipMenu.visible
             onClicked: {
-                if (snipMenu.opened) {
+                if (snipMenu.visible) {
                     snipMenu.close();
                 } else {
                     snipMenu.open();
@@ -359,7 +359,7 @@ Rectangle {
 
     }
 
-    Popup {
+    ZPopup {
         id: accountMenu
         objectName: "accountMenu"
         x: root.width + 6
@@ -425,7 +425,7 @@ Rectangle {
         }
     }
 
-    Popup {
+    ZPopup {
         id: snipMenu
         objectName: "snipMenu"
         x: root.width + 6

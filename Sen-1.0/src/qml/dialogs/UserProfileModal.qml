@@ -8,8 +8,12 @@ import "../widgets/MediaSource.js" as MediaSource
 Item {
     id: root
     anchors.fill: parent
-    visible: ZaloClient.showUserProfileModal
     z: 999
+
+    property bool presented: true
+    property bool interactive: true
+    property point overlayOrigin: Qt.point(width / 2, height / 2)
+    enabled: interactive
 
     property bool isEditing: false
     property bool detailsExpanded: false
@@ -159,8 +163,11 @@ Item {
     Rectangle {
         anchors.fill: parent
         color: "#000000"
-        opacity: root.visible ? 0.5 : 0.0
-        Behavior on opacity { NumberAnimation { duration: 160 } }
+        opacity: root.presented ? 0.5 : 0.0
+        Behavior on opacity {
+            enabled: !Theme.reduceMotion
+            NumberAnimation { duration: Theme.motionFast; easing.type: Theme.easingStandard }
+        }
 
         MouseArea {
             anchors.fill: parent
@@ -173,10 +180,52 @@ Item {
         anchors.centerIn: parent
         width: Math.max(0, Math.min(parent.width - 32, 740))
         height: Math.max(0, Math.min(parent.height - 40, 680))
-        scale: root.visible ? 1.0 : 0.96
-        opacity: root.visible ? 1.0 : 0.0
-        Behavior on scale { NumberAnimation { duration: 160; easing.type: Theme.easingExpressive } }
-        Behavior on opacity { NumberAnimation { duration: 150; easing.type: Theme.easingExpressive } }
+        readonly property real originX: Math.max(0, Math.min(width, root.overlayOrigin.x - x))
+        readonly property real originY: Math.max(0, Math.min(height, root.overlayOrigin.y - y))
+        readonly property real dirX: Math.max(-1, Math.min(1,
+            (root.overlayOrigin.x - (x + width / 2)) / Math.max(1, width / 2)))
+        readonly property real dirY: Math.max(-1, Math.min(1,
+            (root.overlayOrigin.y - (y + height / 2)) / Math.max(1, height / 2)))
+        opacity: root.presented ? 1.0 : 0.0
+        Behavior on opacity {
+            NumberAnimation { duration: Theme.motionFast; easing.type: Theme.easingStandard }
+        }
+        transform: [
+            Scale {
+                origin.x: card.originX
+                origin.y: card.originY
+                xScale: (root.presented || Theme.reduceMotion) ? 1.0 : 0.94
+                yScale: (root.presented || Theme.reduceMotion) ? 1.0 : 0.94
+                Behavior on xScale {
+                    enabled: !Theme.reduceMotion
+                    NumberAnimation {
+                        duration: root.presented ? Theme.motionStandard : Theme.motionFast
+                        easing.type: Theme.easingSpring
+                        easing.overshoot: Theme.springOvershoot
+                    }
+                }
+                Behavior on yScale {
+                    enabled: !Theme.reduceMotion
+                    NumberAnimation {
+                        duration: root.presented ? Theme.motionStandard : Theme.motionFast
+                        easing.type: Theme.easingSpring
+                        easing.overshoot: Theme.springOvershoot
+                    }
+                }
+            },
+            Translate {
+                x: (root.presented || Theme.reduceMotion) ? 0 : card.dirX * 12
+                y: (root.presented || Theme.reduceMotion) ? 0 : card.dirY * 12
+                Behavior on x {
+                    enabled: !Theme.reduceMotion
+                    NumberAnimation { duration: root.presented ? Theme.motionStandard : Theme.motionFast; easing.type: Theme.easingStandard }
+                }
+                Behavior on y {
+                    enabled: !Theme.reduceMotion
+                    NumberAnimation { duration: root.presented ? Theme.motionStandard : Theme.motionFast; easing.type: Theme.easingStandard }
+                }
+            }
+        ]
         radius: Theme.shapeLarge
         color: Theme.surface
         border.color: Theme.outlineVariant
@@ -1703,7 +1752,7 @@ Item {
         }
     }
 
-    Popup {
+    ZPopup {
         id: groupPicker
         parent: root
         anchors.centerIn: parent

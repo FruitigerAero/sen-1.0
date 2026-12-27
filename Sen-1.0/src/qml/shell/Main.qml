@@ -480,7 +480,21 @@ ApplicationWindow {
         z: 900
     }
     LazyOverlay { active: ZaloClient.showSettingsModal; sourceComponent: SettingsModal {} }
-    LazyOverlay { z: 920; active: ZaloClient.showUserProfileModal; sourceComponent: UserProfileModal {} }
+    ZOverlay {
+        id: profileOverlay
+        z: 920
+        anchors.fill: parent
+        open: ZaloClient.showUserProfileModal
+        scrimVisible: false
+        sourceComponent: UserProfileModal {}
+        origin: {
+            const x = ZaloClient.profileOriginGlobalX - mainWindow.x;
+            const y = ZaloClient.profileOriginGlobalY - mainWindow.y;
+            if (ZaloClient.profileOriginGlobalX < 0 || x < 0 || y < 0 || x > width || y > height)
+                return Qt.point(width / 2, height / 2);
+            return Qt.point(x, y);
+        }
+    }
     LazyOverlay { active: ZaloClient.showAddFriendModal; sourceComponent: AddFriendModal {} }
     LazyOverlay { active: ZaloClient.showCreateGroupModal; sourceComponent: CreateGroupModal {} }
     LazyOverlay { active: ZaloClient.showForwardModal; sourceComponent: ForwardMessageModal {} }

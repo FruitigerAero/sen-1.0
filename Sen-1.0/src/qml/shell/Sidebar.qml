@@ -40,6 +40,7 @@ Rectangle {
         const h = Math.max(convMenu.height, convMenu.implicitHeight);
         convMenu.x = Math.max(8, Math.min(p.x, root.width - convMenu.width - 8));
         convMenu.y = Math.max(8, p.y + h > root.height - 8 ? p.y - h : p.y);
+        convMenu.originPoint = p;
         convMenu.open();
     }
     readonly property bool searching: ZaloClient.conversationModel.searchQuery.trim().length > 0
@@ -310,8 +311,8 @@ Rectangle {
                     radius: width / 2
                     color: addFriendMouse.containsMouse ? (Theme.stateLayer(Theme.surfaceText, Theme.stateHover)) : ThemeManager.hoverClearColor
                     Behavior on color { ColorAnimation { duration: 140 } }
-                    scale: addFriendMouse.pressed ? 0.96 : 1.0
-                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Theme.easingExpressive } }
+                    scale: addFriendMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                    Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
 
                     ZIcon {
                         anchors.centerIn: parent
@@ -337,8 +338,8 @@ Rectangle {
                     radius: width / 2
                     color: addGroupMouse.containsMouse ? (Theme.stateLayer(Theme.surfaceText, Theme.stateHover)) : ThemeManager.hoverClearColor
                     Behavior on color { ColorAnimation { duration: 140 } }
-                    scale: addGroupMouse.pressed ? 0.96 : 1.0
-                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Theme.easingExpressive } }
+                    scale: addGroupMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                    Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
 
                     ZIcon {
                         anchors.centerIn: parent
@@ -352,12 +353,12 @@ Rectangle {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
                         hoverEnabled: true
-                        ToolTip.visible: containsMouse && !groupMenu.opened
+                        ToolTip.visible: containsMouse && !groupMenu.visible
                         ToolTip.text: I18n.t("Nhóm", "Groups")
                         onClicked: groupMenu.open()
                     }
 
-                    Popup {
+                    ZPopup {
                         id: groupMenu
                         y: parent.height + 4
                         x: parent.width - width
@@ -451,7 +452,7 @@ Rectangle {
                 height: 26
                 width: labelFilterRow.implicitWidth + 14
                 radius: Theme.shapeLarge
-                color: labelFilterMouse.containsMouse || labelFilterMenu.opened ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
+                color: labelFilterMouse.containsMouse || labelFilterMenu.visible ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
 
                 Row {
                     id: labelFilterRow
@@ -489,14 +490,14 @@ Rectangle {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    ToolTip.visible: labelFilterMouse.containsMouse && !labelFilterMenu.opened
+                    ToolTip.visible: labelFilterMouse.containsMouse && !labelFilterMenu.visible
                     ToolTip.delay: 350
                     ToolTip.text: labelFilterButton.hasCurrent
                                   ? (I18n.t("Thẻ: ", "Label: ") + labelFilterButton.currentText)
                                   : I18n.t("Phân loại thẻ", "Filter by label")
                     onClicked: labelFilterMenu.open()
                 }
-                Popup {
+                ZPopup {
                     id: labelFilterMenu
                     margins: 8
                     y: parent.height + 4
@@ -522,7 +523,7 @@ Rectangle {
                             onTriggered: { ZaloClient.conversationModel.setLabelFilter(0); labelFilterMenu.close(); }
                         }
                         Repeater {
-                            model: labelFilterMenu.opened ? ZaloClient.labels.labels : []
+                            model: labelFilterMenu.visible ? ZaloClient.labels.labels : []
                             LabelMenuRow {
                                 id: labelRow
                                 required property string color
@@ -559,7 +560,7 @@ Rectangle {
                 radius: Theme.shapeSmall
                 readonly property string currentType: ZaloClient.conversationModel.typeFilter
                 readonly property bool hasCurrent: currentType !== "all"
-                color: typeFilterMenu.opened ? Theme.secondaryContainer
+                color: typeFilterMenu.visible ? Theme.secondaryContainer
                      : (hasCurrent ? Theme.secondaryContainer
                      : (typeFilterMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor))
 
@@ -589,7 +590,7 @@ Rectangle {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    ToolTip.visible: typeFilterMouse.containsMouse && !typeFilterMenu.opened
+                    ToolTip.visible: typeFilterMouse.containsMouse && !typeFilterMenu.visible
                     ToolTip.delay: 350
                     ToolTip.text: typeFilterButton.currentType === "group"
                                   ? I18n.t("Phân loại hội thoại: Chỉ hội thoại nhóm", "Conversation filter: Groups only")
@@ -603,7 +604,7 @@ Rectangle {
                     onClicked: typeFilterMenu.open()
                 }
 
-                Popup {
+                ZPopup {
                     id: typeFilterMenu
                     objectName: "typeFilterMenu"
                     y: parent.height + 4
@@ -882,6 +883,55 @@ Rectangle {
             spacing: 0
             reuseItems: true
             cacheBuffer: 300
+            highlightFollowsCurrentItem: false
+            highlightMoveDuration: 0
+            highlightResizeDuration: 0
+
+            property string highlightConvId: ""
+            property string lastSelectedId: ""
+            property real selectionY: 0
+            property real selectionHeight: 62
+            property bool selectionVisible: false
+            property bool selectionAnimate: false
+
+            function setSelection(convId: string, y: real, h: real): void {
+                if (!convId || h < 8) return;
+                selectionAnimate = lastSelectedId.length > 0 && lastSelectedId !== convId;
+                highlightConvId = convId;
+                lastSelectedId = convId;
+                selectionY = y;
+                selectionHeight = h;
+                selectionVisible = true;
+            }
+
+            function clearSelection(convId: string): void {
+                if (highlightConvId === convId) {
+                    selectionVisible = false;
+                    highlightConvId = "";
+                }
+            }
+
+            highlight: Rectangle {
+                x: 8
+                width: Math.max(0, convList.width - 16)
+                y: convList.selectionY
+                height: convList.selectionHeight
+                radius: Theme.shapeMedium
+                color: Theme.primary
+                opacity: convList.selectionVisible ? 1 : 0
+                Behavior on y {
+                    enabled: !Theme.reduceMotion && convList.selectionAnimate && !convList.moving
+                    NumberAnimation {
+                        duration: Theme.motionStandard
+                        easing.type: Theme.easingSpring
+                        easing.overshoot: Theme.springOvershoot
+                    }
+                }
+                Behavior on height {
+                    enabled: !Theme.reduceMotion && convList.selectionAnimate && !convList.moving
+                    NumberAnimation { duration: Theme.motionFast; easing.type: Theme.easingStandard }
+                }
+            }
 
             header: Item {
                 width: convList.width
@@ -912,7 +962,10 @@ Rectangle {
                         size: 14
                         color: Theme.surfaceVariantText
                         rotation: ZaloClient.pinnedSectionCollapsed ? -90 : 0
-                        Behavior on rotation { NumberAnimation { duration: 140 } }
+                        Behavior on rotation {
+                            enabled: !Theme.reduceMotion
+                            NumberAnimation { duration: Theme.motionFast; easing.type: Theme.easingStandard }
+                        }
                     }
                     Item { Layout.fillWidth: true }
                 }
@@ -996,6 +1049,23 @@ Rectangle {
                     && !ZaloClient.pinnedSectionExpanded && !ZaloClient.pinnedSectionCollapsed
                 readonly property bool recentHeaderRow: sectioned && !isPinned && index === root.pinnedCount
 
+                function syncSelection(): void {
+                    if (selectedConv) {
+                        const p = rowSurface.mapToItem(convList.contentItem, 0, 0);
+                        if (pinnedHidden) convList.clearSelection(itemDelegate.id);
+                        else {
+                            convList.currentIndex = itemDelegate.index;
+                            convList.setSelection(itemDelegate.id, p.y, rowSurface.height);
+                        }
+                    } else {
+                        convList.clearSelection(itemDelegate.id);
+                    }
+                }
+                onSelectedConvChanged: syncSelection()
+                onPinnedHiddenChanged: if (selectedConv) syncSelection()
+                Component.onCompleted: if (selectedConv) syncSelection()
+                Component.onDestruction: if (selectedConv) convList.clearSelection(itemDelegate.id)
+
                 width: convList.width
                 spacing: 0
 
@@ -1024,16 +1094,16 @@ Rectangle {
                     color: "transparent"
 
                 Rectangle {
+                    id: rowSurface
                     anchors.fill: parent
                     anchors.leftMargin: 8
                     anchors.rightMargin: 8
                     anchors.topMargin: 1
                     anchors.bottomMargin: 1
                     radius: Theme.shapeMedium
-                    color: ZaloClient.currentConversationId === itemDelegate.id ? Theme.primary
-                         : mouseArea.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover)
-                         : "transparent"
-                    Behavior on color { ColorAnimation { duration: 130 } }
+                    color: !itemDelegate.selectedConv && mouseArea.containsMouse
+                           ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : "transparent"
+                    Behavior on color { ColorAnimation { duration: Theme.motionFast } }
                 }
 
                 MouseArea {
@@ -1552,7 +1622,7 @@ Rectangle {
         }
     }
 
-    Popup {
+    ZPopup {
         id: convMenu
         margins: 8
         width: 240
@@ -1596,7 +1666,7 @@ Rectangle {
                 onTriggered: { ZaloClient.muteConversationFor(root.menuConv.id, 0); convMenu.close(); }
             }
             Repeater {
-                model: convMenu.opened ? [ { vi: "Tắt thông báo 1 giờ", en: "Mute for 1 hour", s: 3600 },
+                model: convMenu.visible ? [ { vi: "Tắt thông báo 1 giờ", en: "Mute for 1 hour", s: 3600 },
                          { vi: "Tắt thông báo 4 giờ", en: "Mute for 4 hours", s: 14400 },
                          { vi: "Tắt đến 8 giờ sáng", en: "Mute until 8 AM", s: -2 },
                          { vi: "Tắt cho đến khi mở lại", en: "Mute until I turn it back on", s: -1 } ] : []
@@ -1627,7 +1697,7 @@ Rectangle {
                 color: Theme.surfaceVariantText
             }
             Repeater {
-                model: (convMenu.opened && ZaloClient.labels.loaded) ? ZaloClient.labels.labels : []
+                model: (convMenu.visible && ZaloClient.labels.loaded) ? ZaloClient.labels.labels : []
                 LabelMenuRow {
                     required property int id
                     required property string color

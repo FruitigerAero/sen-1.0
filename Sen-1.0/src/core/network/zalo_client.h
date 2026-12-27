@@ -141,6 +141,8 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool showSettingsModal READ showSettingsModal WRITE setShowSettingsModal NOTIFY settingsModalChanged FINAL)
     Q_PROPERTY(QString settingsInitialTab READ settingsInitialTab NOTIFY settingsModalChanged FINAL)
     Q_PROPERTY(bool showUserProfileModal READ showUserProfileModal WRITE setShowUserProfileModal NOTIFY userProfileModalChanged FINAL)
+    Q_PROPERTY(int profileOriginGlobalX READ profileOriginGlobalX NOTIFY userProfileModalChanged FINAL)
+    Q_PROPERTY(int profileOriginGlobalY READ profileOriginGlobalY NOTIFY userProfileModalChanged FINAL)
     Q_PROPERTY(bool showAddFriendModal READ showAddFriendModal WRITE setShowAddFriendModal NOTIFY addFriendModalChanged FINAL)
     Q_PROPERTY(bool showCreateGroupModal READ showCreateGroupModal WRITE setShowCreateGroupModal NOTIFY createGroupModalChanged FINAL)
     Q_PROPERTY(bool showConversationInfo READ showConversationInfo WRITE setShowConversationInfo NOTIFY conversationInfoChanged FINAL)
@@ -435,6 +437,8 @@ public:
 
     bool showUserProfileModal() const { return m_showUserProfileModal; }
     void setShowUserProfileModal(bool show);
+    int profileOriginGlobalX() const { return m_profileOriginGlobalX; }
+    int profileOriginGlobalY() const { return m_profileOriginGlobalY; }
 
     QString profileUserId() const;
     bool profileIsSelf() const;
@@ -1475,6 +1479,8 @@ private:
     bool m_showSettingsModal{false};
     QString m_settingsInitialTab{"appearance"};
     bool m_showUserProfileModal{false};
+    int m_profileOriginGlobalX{-1};
+    int m_profileOriginGlobalY{-1};
     struct UserProfileData {
         QString userId;
         QString displayName;

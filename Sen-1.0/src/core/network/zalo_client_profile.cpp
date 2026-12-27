@@ -3,6 +3,7 @@
 #include "zalo_session_helpers.h"
 #include "platform/private_temp.h"
 
+#include <QCursor>
 #include <QTemporaryFile>
 
 namespace Sen::Core::Network {
@@ -106,6 +107,9 @@ void ZaloClient::openUserProfile() {
 }
 
 void ZaloClient::viewProfile(const QString& userId) {
+    const QPoint origin = QCursor::pos();
+    m_profileOriginGlobalX = origin.x();
+    m_profileOriginGlobalY = origin.y();
     m_profileRelatedGroups.clear();
     if (userId.isEmpty() || userId == m_myUid) {
         if (m_myProfile.userId.isEmpty()) {
