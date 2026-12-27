@@ -24,7 +24,6 @@
 #include "platform/render_profile.h"
 #include "platform/multimedia_support.h"
 #include "platform/avatar_image_provider.h"
-#include "platform/app_updater.h"
 #include "qrcodegen.hpp"
 #include <QClipboard>
 #include <QGuiApplication>

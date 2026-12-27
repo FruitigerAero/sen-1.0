@@ -35,7 +35,6 @@
 #include "core/sync/v2/sync_v2_frames.h"
 #include "core/sync/v2/sync_v2_crypto.h"
 #include <QJsonDocument>
-#include "core/platform/app_updater.h"
 #include "core/network/zalo_session.h"
 #include "core/offline/offline_store.h"
 #include "core/platform/material_color.h"
@@ -682,18 +681,13 @@ int main(int argc, char* argv[]) {
         QVector<QByteArrayView> frames;
         const bool splitOk = Sync::V2::splitFrames(QByteArray::fromBase64("GQAAABIXCgJwMRIRCgZzZW5kZXIQKjoFaGVsbG8="), &frames);
         std::cout << "frames=" << splitOk << " n=" << frames.size() << std::endl;
-        std::cout << "crypto_status=" << Sync::V2::cryptoStatusName(Sync::V2::CryptoStatus::AuthFailed).toStdString()
-                  << " package=" << Platform::packageKindKey(Platform::PackageKind::AppImage).toStdString() << std::endl;
+        std::cout << "crypto_status=" << Sync::V2::cryptoStatusName(Sync::V2::CryptoStatus::AuthFailed).toStdString() << std::endl;
         using Offline = Sen::Core::Offline::ZaloOfflineStore;
         std::cout << "fts=" << Offline::ftsQuery(QStringLiteral("Tiếng Việt Đẹp")).toStdString()
                   << " animated=" << Offline::isAnimatedImageHref(QString(), QStringLiteral("https://media.zalo.me/a.gif"))
                   << " expiry=" << Offline::expiryOf(QJsonObject{{QStringLiteral("ttl"), 10}}, 1000) << std::endl;
-        namespace Updater = Sen::Core::Platform;
         std::cout << "intern=" << Models::MessageModel::internMessageType(QStringLiteral("chat.photo")).toStdString()
-                  << "|" << Models::MessageModel::internStatus(QStringLiteral("seen")).toStdString()
-                  << " sha=" << Updater::parseSha256ForFile(
-                      QByteArray("aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999  ChatPlus-x86_64.AppImage\n"),
-                      QStringLiteral("ChatPlus-x86_64.AppImage")).toStdString() << std::endl;
+                  << "|" << Models::MessageModel::internStatus(QStringLiteral("seen")).toStdString() << std::endl;
         std::cout << "msg_type=" << Network::ZaloSession::clientMessageType(QStringLiteral("chat.video.msg"))
                   << " props=" << Network::ZaloSession::textPropertiesJson(QJsonArray{
                       QJsonObject{{"start", 0}, {"len", 3}, {"st", QStringLiteral("b")}},

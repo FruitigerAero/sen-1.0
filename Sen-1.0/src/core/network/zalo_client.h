@@ -157,16 +157,6 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool pollDialogVoters READ pollDialogVoters NOTIFY pollDialogChanged FINAL)
     Q_PROPERTY(int pollRevision READ pollRevision NOTIFY pollRevisionChanged FINAL)
     Q_PROPERTY(bool convertEmoticons READ convertEmoticons WRITE setConvertEmoticons NOTIFY settingsChanged FINAL)
-    Q_PROPERTY(bool showBusinessToolsModal READ showBusinessToolsModal WRITE setShowBusinessToolsModal NOTIFY businessToolsModalChanged FINAL)
-    Q_PROPERTY(QString businessTab READ businessTab WRITE setBusinessTab NOTIFY businessTabChanged FINAL)
-    Q_PROPERTY(bool hasBusinessPackage READ hasBusinessPackage NOTIFY userProfileChanged FINAL)
-    Q_PROPERTY(QString businessPackageName READ businessPackageName NOTIFY userProfileChanged FINAL)
-    Q_PROPERTY(bool businessLoading READ businessLoading NOTIFY businessDataChanged FINAL)
-    Q_PROPERTY(QVariantMap businessProfile READ businessProfile NOTIFY businessDataChanged FINAL)
-    Q_PROPERTY(QVariantList businessCatalogs READ businessCatalogs NOTIFY businessDataChanged FINAL)
-    Q_PROPERTY(QString selectedCatalogId READ selectedCatalogId NOTIFY businessDataChanged FINAL)
-    Q_PROPERTY(QVariantList businessProducts READ businessProducts NOTIFY businessDataChanged FINAL)
-    Q_PROPERTY(QVariantList businessAutoReplies READ businessAutoReplies NOTIFY businessDataChanged FINAL)
     Q_PROPERTY(QString currentNavigationTab READ currentNavigationTab WRITE setCurrentNavigationTab NOTIFY navigationTabChanged FINAL)
 
     Q_PROPERTY(bool hasPinnedMessage READ hasPinnedMessage NOTIFY pinnedMessageChanged FINAL)
@@ -214,7 +204,6 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QString chatBackgroundImage READ chatBackgroundImage NOTIFY chatBackgroundImageChanged FINAL)
     Q_PROPERTY(QString currentConversationBackground READ currentConversationBackground NOTIFY currentConversationBackgroundChanged FINAL)
     Q_PROPERTY(bool showLabelFolders READ showLabelFolders WRITE setShowLabelFolders NOTIFY settingsChanged FINAL)
-    Q_PROPERTY(bool showBusinessButton READ showBusinessButton WRITE setShowBusinessButton NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool showKikiButton READ showKikiButton WRITE setShowKikiButton NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool hardwareAcceleration READ hardwareAcceleration WRITE setHardwareAcceleration NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool hardwareAccelerationRestartRequired READ hardwareAccelerationRestartRequired NOTIFY settingsChanged FINAL)
@@ -225,16 +214,6 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool multimediaAvailable READ multimediaAvailable CONSTANT FINAL)
     Q_PROPERTY(bool effectsAvailable READ effectsAvailable CONSTANT FINAL)
     Q_PROPERTY(QString platformName READ platformName CONSTANT FINAL)
-    Q_PROPERTY(bool checkingUpdate READ checkingUpdate NOTIFY updateCheckChanged FINAL)
-    Q_PROPERTY(bool updateAvailable READ updateAvailable NOTIFY updateCheckChanged FINAL)
-    Q_PROPERTY(QString latestVersion READ latestVersion NOTIFY updateCheckChanged FINAL)
-    Q_PROPERTY(QString updateUrl READ updateUrl NOTIFY updateCheckChanged FINAL)
-    Q_PROPERTY(QString updateStatus READ updateStatus NOTIFY updateCheckChanged FINAL)
-    Q_PROPERTY(QString packageKind READ packageKind CONSTANT FINAL)
-    Q_PROPERTY(bool canInAppUpdate READ canInAppUpdate NOTIFY updateCheckChanged FINAL)
-    Q_PROPERTY(bool updatingApp READ updatingApp NOTIFY updateCheckChanged FINAL)
-    Q_PROPERTY(qreal updateProgress READ updateProgress NOTIFY updateCheckChanged FINAL)
-    Q_PROPERTY(bool updateInstalledRestartRequired READ updateInstalledRestartRequired NOTIFY updateCheckChanged FINAL)
     Q_PROPERTY(bool startHiddenInTray READ startHiddenInTray WRITE setStartHiddenInTray NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool closeToTray READ closeToTray WRITE setCloseToTray NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool startWithSystem READ startWithSystem WRITE setStartWithSystem NOTIFY settingsChanged FINAL)
@@ -254,7 +233,6 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QString playingVoiceId READ playingVoiceId NOTIFY voicePlaybackChanged FINAL)
     Q_PROPERTY(qint64 voicePosition READ voicePosition NOTIFY voicePlaybackChanged FINAL)
     Q_PROPERTY(qint64 voiceDuration READ voiceDuration NOTIFY voicePlaybackChanged FINAL)
-    Q_PROPERTY(qreal voicePlaybackRate READ voicePlaybackRate WRITE setVoicePlaybackRate NOTIFY voicePlaybackChanged FINAL)
 
     Q_PROPERTY(bool showOnlineStatus READ showOnlineStatus NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(bool displaySeenStatus READ displaySeenStatus NOTIFY serverSettingsChanged FINAL)
@@ -265,7 +243,6 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QVariantList groupInvites READ groupInvites NOTIFY groupInvitesChanged FINAL)
     Q_PROPERTY(QVariantList friendRecommendations READ friendRecommendations NOTIFY friendRecommendationsChanged FINAL)
     Q_PROPERTY(QVariantList profileRelatedGroups READ profileRelatedGroups NOTIFY currentProfileChanged FINAL)
-    Q_PROPERTY(QVariantList linkedDevices READ linkedDevices NOTIFY linkedDevicesChanged FINAL)
     Q_PROPERTY(QVariantList bankList READ bankList NOTIFY bankDataChanged FINAL)
     Q_PROPERTY(QVariantList bankAccounts READ bankAccounts NOTIFY bankDataChanged FINAL)
     Q_PROPERTY(QVariantList blockedUsers READ blockedUsers NOTIFY blockedUsersChanged FINAL)
@@ -518,13 +495,10 @@ public:
     Q_INVOKABLE void lockPoll(qint64 pollId);
 
     Q_INVOKABLE void changeGroupName(const QString& groupId, const QString& newName);
-    Q_INVOKABLE void addMemberToGroup(const QString& groupId, const QString& memberId);
     Q_INVOKABLE void removeMemberFromGroup(const QString& groupId, const QString& memberId);
     Q_INVOKABLE void leaveGroup(const QString& groupId, bool silent = false);
 
-    Q_INVOKABLE bool tryPasteClipboardImage();
     Q_INVOKABLE bool pasteClipboardToDraft();
-    Q_INVOKABLE QVariantList getClipboardAttachments();
     Q_INVOKABLE QVariantMap fileInfoForUrl(const QString& fileUrlOrPath);
 
     bool hasPinnedMessage() const;
@@ -584,8 +558,6 @@ public:
     void setShowLabelFolders(bool val);
     bool convertEmoticons() const { return m_convertEmoticons; }
     void setConvertEmoticons(bool val);
-    bool showBusinessButton() const { return m_showBusinessButton; }
-    void setShowBusinessButton(bool val);
     bool showKikiButton() const { return m_showKikiButton; }
     void setShowKikiButton(bool val);
     bool hardwareAcceleration() const { return m_hardwareAcceleration; }
@@ -600,20 +572,6 @@ public:
     bool multimediaAvailable() const;
     bool effectsAvailable() const;
     QString platformName() const;
-    bool checkingUpdate() const { return m_checkingUpdate; }
-    bool updateAvailable() const { return m_updateAvailable; }
-    QString latestVersion() const { return m_latestVersion; }
-    QString updateUrl() const { return m_updateUrl; }
-    QString updateStatus() const;
-    QString packageKind() const;
-    bool canInAppUpdate() const;
-    bool updatingApp() const { return m_updatingApp; }
-    qreal updateProgress() const { return m_updateProgress; }
-    bool updateInstalledRestartRequired() const { return m_updateInstalledRestartRequired; }
-    Q_INVOKABLE void checkForUpdates();
-    Q_INVOKABLE void installAvailableUpdate();
-    static int compareVersions(const QString& a, const QString& b);
-    static bool updateDownloadTooLarge(qint64 received, qint64 total, qint64 maxBytes);
 
     bool startHiddenInTray() const { return m_startHiddenInTray; }
     void setStartHiddenInTray(bool val);
@@ -758,11 +716,7 @@ public:
     QString playingVoiceId() const { return m_playingVoiceId; }
     qint64 voicePosition() const;
     qint64 voiceDuration() const;
-    qreal voicePlaybackRate() const { return m_voicePlaybackRate; }
     Q_INVOKABLE void toggleVoice(const QString& msgId, const QString& url);
-    Q_INVOKABLE void seekVoice(qint64 positionMs);
-    Q_INVOKABLE void setVoicePlaybackRate(qreal rate);
-    Q_INVOKABLE bool isVoiceFailed(const QString& msgId) const { return m_voiceErrors.contains(msgId); }
 
     Q_INVOKABLE void openWelcomeScreen();
     Q_INVOKABLE void selectConversation(const QString& id, const QString& name, const QString& avatar);
@@ -770,7 +724,6 @@ public:
     Q_INVOKABLE QString draftFor(const QString& convId) const;
     Q_INVOKABLE void sendMessage(const QString& text);
     Q_INVOKABLE void sendAttachment(const QString& type, const QString& name, const QString& url);
-    Q_INVOKABLE bool testE2EEDecryption();
 
     Q_INVOKABLE void openSettings(const QString& initialTab = "appearance");
     Q_INVOKABLE void closeSettings();
@@ -787,42 +740,6 @@ public:
     Q_INVOKABLE void closeAddFriend();
     Q_INVOKABLE void openCreateGroup();
     Q_INVOKABLE void closeCreateGroup();
-    Q_INVOKABLE void openBusinessTools();
-    Q_INVOKABLE void closeBusinessTools();
-    Q_INVOKABLE void openBusinessCatalog();
-    Q_INVOKABLE void openBusinessAutoReply();
-    Q_INVOKABLE void openBusinessPackage();
-    Q_INVOKABLE void loadBusinessProfile();
-    Q_INVOKABLE void loadBusinessCatalogs();
-    Q_INVOKABLE void selectBusinessCatalog(const QString& catalogId);
-    Q_INVOKABLE void createBusinessCatalog(const QString& name);
-    Q_INVOKABLE void updateBusinessCatalog(const QString& catalogId, const QString& name);
-    Q_INVOKABLE void deleteBusinessCatalog(const QString& catalogId);
-    Q_INVOKABLE void createBusinessProduct(const QString& catalogId, const QString& name,
-                                             const QString& price, const QString& description);
-    Q_INVOKABLE void updateBusinessProduct(const QString& catalogId, const QString& productId,
-                                             const QString& name, const QString& price,
-                                             const QString& description, qint64 createTime);
-    Q_INVOKABLE void deleteBusinessProduct(const QString& catalogId, const QString& productId);
-    Q_INVOKABLE void loadBusinessAutoReplies();
-    Q_INVOKABLE void createBusinessAutoReply(const QString& content, bool enable, int scope,
-                                               qint64 startTime, qint64 endTime);
-    Q_INVOKABLE void updateBusinessAutoReply(qint64 id, const QString& content, bool enable, int scope,
-                                               qint64 startTime, qint64 endTime);
-    Q_INVOKABLE void deleteBusinessAutoReply(qint64 id);
-    Q_INVOKABLE void sendProductToCurrentChat(const QString& name, const QString& price, const QString& description, const QString& imageUrl);
-    bool showBusinessToolsModal() const { return m_showBusinessToolsModal; }
-    QString businessTab() const { return m_businessTab; }
-    bool hasBusinessPackage() const { return m_hasBusinessPackage; }
-    QString businessPackageName() const { return m_businessPackageName; }
-    bool businessLoading() const { return m_businessLoading; }
-    QVariantMap businessProfile() const { return m_businessProfile; }
-    QVariantList businessCatalogs() const { return m_businessCatalogs; }
-    QString selectedCatalogId() const { return m_selectedCatalogId; }
-    QVariantList businessProducts() const { return m_businessProducts; }
-    QVariantList businessAutoReplies() const { return m_businessAutoReplies; }
-    void setBusinessTab(const QString& tab);
-    void setShowBusinessToolsModal(bool show);
     Q_INVOKABLE void toggleConversationInfo();
     Q_INVOKABLE void findUserByPhone(const QString& phone);
     Q_INVOKABLE void findUserByUsername(const QString& username);
@@ -902,7 +819,6 @@ public:
     Q_INVOKABLE void refreshFriendRequests();
     Q_INVOKABLE void refreshSentFriendRequests();
     Q_INVOKABLE void cancelSentFriendRequest(const QString& uid);
-    Q_INVOKABLE void forwardMessageToMany(const QStringList& targetThreadIds, const QString& msgId);
     Q_INVOKABLE void loadMyAvatarHistory();
     Q_INVOKABLE void reuseMyAvatar(const QString& photoId);
     Q_INVOKABLE void deleteMyAvatar(const QString& photoId);
@@ -955,17 +871,12 @@ public:
 
     Q_INVOKABLE QVariantMap getDiskUsage(const QString& path = QString());
     Q_INVOKABLE QVariantMap getDirectorySize(const QString& path);
-    Q_INVOKABLE void getDirectorySizeAsync(const QString& path);
     Q_INVOKABLE void syncOfflineData();
 
-    Q_INVOKABLE QVariantMap parseBinNetPayload(const QByteArray& payload);
-    Q_INVOKABLE bool extractZdbBackup(const QString& zdbPath, const QString& outputDir, const QString& privateKey);
-    Q_INVOKABLE QVariantMap deriveSrtpKeys(const QString& sessId);
 
     QVariantList groupInvites() const { return m_groupInvites; }
     QVariantList friendRecommendations() const { return m_friendRecommendations; }
     QVariantList profileRelatedGroups() const { return m_profileRelatedGroups; }
-    QVariantList linkedDevices() const { return m_linkedDevices; }
     QVariantList bankList() const { return m_bankList; }
     QVariantList bankAccounts() const { return m_bankAccounts; }
     QVariantList blockedUsers() const { return m_blockedUsers; }
@@ -973,9 +884,6 @@ public:
     Q_INVOKABLE void joinGroupInvite(const QString& groupId);
     Q_INVOKABLE void deleteGroupInvite(const QString& groupId, bool blockFuture = false);
     Q_INVOKABLE void refreshFriendRecommendations();
-    Q_INVOKABLE void refreshCloseFriends();
-    Q_INVOKABLE bool isCloseFriend(const QString& uid) const { return m_closeFriendIds.contains(uid); }
-    Q_INVOKABLE void refreshLinkedDevices();
     Q_INVOKABLE void refreshBlockedUsers();
     Q_INVOKABLE void scanAndOpenUrl(const QString& url);
     Q_INVOKABLE void reportAbuse(const QString& threadId, bool isGroup, int reason = 0, const QString& content = QString());
@@ -1029,7 +937,6 @@ signals:
     void debugApiResult(const QString& json);
     void revealRequested(const QString& msgId);
     void messageSent(const QString& text);
-    void e2eeVerified(bool success, const QString& detail);
     void incomingCallStateChanged(bool active);
     void screenshotCaptured(const QString& uri);
     void clipboardAttachmentsReady(const QVariantList& items);
@@ -1045,15 +952,11 @@ signals:
     void createPollModalChanged();
     void pollDialogChanged();
     void pollRevisionChanged();
-    void businessToolsModalChanged();
-    void businessTabChanged();
-    void businessDataChanged();
     void pinnedMessageChanged();
     void mobileSyncStateChanged();
     void mobileSyncProgressChanged();
     void navigationTabChanged();
     void settingsChanged();
-    void updateCheckChanged();
     void restartRequested();
     void memoryTrimRequested();
     void privacySettingsChanged();
@@ -1066,7 +969,6 @@ signals:
     void groupCreateFinished(bool ok, const QString& message);
     void notice(const QString& message);
     void dangerousFileOpenRequested(const QString& path);
-    void directorySizeReady(const QVariantMap& result);
     void conversationStatusChanged();
     void presenceChanged();
     void currentConversationBackgroundChanged();
@@ -1081,7 +983,6 @@ signals:
     void requestRestoreAfterScreenshot();
     void groupInvitesChanged();
     void friendRecommendationsChanged();
-    void linkedDevicesChanged();
     void bankDataChanged();
     void blockedUsersChanged();
     void sharedMediaUpdated(const QString& convId);
@@ -1153,11 +1054,6 @@ private:
     void loadUnreadMarks();
     void resyncAfterReconnect();
     bool loadOfflineCache();
-    void fetchBusinessCatalogPage(int page, QVariantList collected, quint64 gen);
-    void applyBusinessCatalogs(const QVariantList& cats);
-    static constexpr int kCatalogPageLimit = 20;
-    static constexpr int kMaxCatalogPages = 25;
-    quint64 m_catalogLoadGen = 0;
     void mergeCachedThread(const QString& convId);
     void mergeCacheRows(const QString& convId, QVector<Models::MessageItem> rows, const QHash<QString, QJsonObject>& raws);
     bool loadOlderFromCache(const QString& convId);
@@ -1236,7 +1132,6 @@ private:
     bool isGroupThread(const QString& threadId) const;
     void handleMobileSyncControl(const QJsonObject& content);
     void setMobileSyncState(int state, const QString& status, int progress = 0);
-    QNetworkAccessManager* ensureUpdateNam();
     void trimMessageCaches();
 
     QHash<QString, QJsonObject> m_rawMessages;
@@ -1365,7 +1260,6 @@ private:
     QMediaPlayer* m_voicePlayer{nullptr};
     QString m_playingVoiceId;
     qreal m_voicePlaybackRate{1.0};
-    QSet<QString> m_voiceErrors;
     QHash<QString, QString> m_aliases;
     bool m_realtimeWasUp{false};
     QTimer* m_labelDebounce{nullptr};
@@ -1422,16 +1316,6 @@ private:
     Models::MessageSearchModel* m_hiddenSearch{nullptr};
     QString m_screenshotRequest;
     QString m_screenshotTarget;
-    bool m_showBusinessToolsModal{false};
-    QString m_businessTab{QStringLiteral("profile")};
-    bool m_hasBusinessPackage{false};
-    QString m_businessPackageName;
-    bool m_businessLoading{false};
-    QVariantMap m_businessProfile;
-    QVariantList m_businessCatalogs;
-    QString m_selectedCatalogId;
-    QVariantList m_businessProducts;
-    QVariantList m_businessAutoReplies;
     Models::RichComposer* m_composer{nullptr};
     bool m_showSyncPrompt{false};
     bool m_gapSyncPromptShown{false};
@@ -1532,44 +1416,13 @@ private:
     QString m_chatBackgroundImage;
     bool m_showLabelFolders{false};
     bool m_convertEmoticons{false};
-    bool m_showBusinessButton{false};
     bool m_showKikiButton{false};
     bool m_hardwareAcceleration{false};
     bool m_startupHardwareAcceleration{false};
     bool m_hardwareAccelerationFailed{false};
-    bool m_checkingUpdate{false};
-    bool m_updateAvailable{false};
-    bool m_updatingApp{false};
-    bool m_updateInstalledRestartRequired{false};
-    qreal m_updateProgress{0.0};
-    QString m_latestVersion;
-    QString m_updateUrl;
-    QString m_updateAssetName;
-    QString m_updateAssetUrl;
-    QString m_updateShaSumsUrl;
-    QString m_updateSavedPath;
-    QString m_updatePartialPath;
-    enum class UpdateCheckState {
-        Idle,
-        Checking,
-        NetworkError,
-        NoRelease,
-        Available,
-        UpToDate,
-        Downloading,
-        Verifying,
-        Installing,
-        InstalledRestartRequired,
-        DownloadFailed,
-        VerifyFailed,
-        InstallFailed,
-        SavedToDownloads
-    };
-    UpdateCheckState m_updateState{UpdateCheckState::Idle};
     QVariantList m_groupInvites;
     QVariantList m_friendRecommendations;
     QVariantList m_profileRelatedGroups;
-    QVariantList m_linkedDevices;
     QVariantList m_bankList;
     QVariantList m_bankAccounts;
     QVariantList m_blockedUsers;
@@ -1586,7 +1439,6 @@ private:
     };
     QHash<QString, LastGroupSender> m_lastGroupSender;
     QSet<QString> m_bankCardFetching;
-    QSet<QString> m_closeFriendIds;
     bool m_startHiddenInTray{false};
     bool m_closeToTray{true};
     bool m_launchHidden{false};
@@ -1601,7 +1453,7 @@ private:
     bool m_isPreviewPlaying{false};
     QString m_currentPreviewSound{""};
     QTimer* m_previewTimer{nullptr};
-    QNetworkAccessManager* m_updateNam{nullptr};
+    QNetworkAccessManager* m_gifNam{nullptr};
     QString m_appLanguage{"en"};
 
     Models::ConversationModel* m_conversationModel{nullptr};

@@ -244,8 +244,8 @@ void ZaloClient::sendGifFromUrl(const QString& url, const QString& title) {
     const QUrl remote(url);
     if (!remote.isValid() || remote.scheme().isEmpty()) return;
 
-    QNetworkAccessManager* nam = ensureUpdateNam();
-    if (!nam) return;
+    if (!m_gifNam) m_gifNam = new QNetworkAccessManager(this);
+    QNetworkAccessManager* nam = m_gifNam;
     const QString path = Platform::privateTempFilePath(QStringLiteral("chatplus-gif"), QStringLiteral(".gif"));
     if (path.isEmpty()) return;
     auto file = std::make_shared<QFile>(path);
@@ -524,17 +524,6 @@ void ZaloClient::findUserByUsername(const QString& username) {
         noteAccountFlags(uid, obj);
         emit userSearchFinished(true, profile, QString());
     });
-}
-
-void ZaloClient::forwardMessageToMany(const QStringList& targetThreadIds, const QString& msgId) {
-    int sent = 0;
-    for (const QString& tid : targetThreadIds) {
-        if (tid.isEmpty()) continue;
-        sendForward(tid, msgId, false);
-        ++sent;
-    }
-    if (sent > 0)
-        emit notice(L("Đã chuyển tiếp tới %1 hội thoại", "Forwarded to %1 chats").arg(sent));
 }
 
 void ZaloClient::refreshSentFriendRequests() {
@@ -1864,7 +1853,6 @@ void ZaloClient::setAppLanguage(const QString& lang) {
         m_apiClient->setLanguage(lang);
         saveSession();
         emit appLanguageChanged();
-        emit updateCheckChanged();
         emit composerStateChanged();
     }
 }
@@ -1951,61 +1939,6 @@ void ZaloClient::refreshFriendRecommendations() {
         }
         m_friendRecommendations = out;
         emit friendRecommendationsChanged();
-    });
-}
-
-void ZaloClient::refreshCloseFriends() {
-    if (!m_isLoggedIn || !m_apiClient->session()) return;
-    m_apiClient->session()->fetchCloseFriends([this](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!ok) return;
-        QSet<QString> ids;
-        const QJsonArray arr = data.isArray() ? data.toArray() : data.toObject().value("data").toArray();
-        for (const QJsonValue& v : arr) {
-            const QString uid = v.isObject() ? v.toObject().value("uid").toString() : v.toVariant().toString();
-            if (!uid.isEmpty()) ids.insert(uid);
-        }
-        m_closeFriendIds = ids;
-        emit friendRecommendationsChanged();
-    });
-}
-
-void ZaloClient::refreshLinkedDevices() {
-    if (!m_isLoggedIn || !m_apiClient->session()) return;
-    m_apiClient->session()->fetchLinkedDevices([this](bool ok, const QJsonValue& data, const QString& err, int code) {
-        if (!ok) {
-            emit notice(L("Không lấy được danh sách thiết bị: ", "Could not load linked devices: ") + friendlyError(err, code));
-            return;
-        }
-        const QJsonValue devsVal = data.toObject().value("devices");
-        QVariantList out;
-        auto appendDevice = [&out](const QJsonObject& d, bool isCompanion) {
-            const qint64 ts = d.value("lastUpdateTs").toVariant().toLongLong();
-            const QString id = d.value("masterId").toString(d.value("deviceId").toString(d.value("id").toString()));
-            if (id.isEmpty() && d.isEmpty()) return;
-            out.append(QVariantMap{
-                {"id", id.isEmpty() ? QStringLiteral("Zalo") : id},
-                {"isCompanion", isCompanion},
-                {"lastUpdateTs", ts},
-                {"timeText", ts > 0 ? QDateTime::fromMSecsSinceEpoch(ts < 10000000000LL ? ts * 1000 : ts).toString("dd/MM/yyyy HH:mm") : QString()},
-                {"companionsCount", d.value("companions").toArray().size()},
-            });
-        };
-        if (devsVal.isObject()) {
-            const QJsonObject master = devsVal.toObject();
-            appendDevice(master, false);
-            for (const QJsonValue& c : master.value("companions").toArray()) {
-                if (c.isObject()) appendDevice(c.toObject(), true);
-                else if (!c.toString().isEmpty()) {
-                    out.append(QVariantMap{{"id", c.toString()}, {"isCompanion", true}, {"timeText", QString()}});
-                }
-            }
-        } else if (devsVal.isArray()) {
-            for (const QJsonValue& v : devsVal.toArray()) {
-                if (v.isObject()) appendDevice(v.toObject(), false);
-            }
-        }
-        m_linkedDevices = out;
-        emit linkedDevicesChanged();
     });
 }
 

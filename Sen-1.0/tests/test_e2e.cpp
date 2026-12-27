@@ -279,12 +279,6 @@ private slots:
         QCOMPARE(client.isIncomingCallActive(), false);
     }
 
-    void testE2EEDecryptionVerification() {
-        ZaloClient client;
-        bool verified = client.testE2EEDecryption();
-        QVERIFY(verified);
-    }
-
     void testSystemTraySync() {
         SystemTrayController tray;
         tray.setUnreadCount(5);

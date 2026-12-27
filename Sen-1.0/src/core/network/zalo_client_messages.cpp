@@ -2792,16 +2792,6 @@ void ZaloClient::cancelScheduledMessage(const QString& id) {
     m_scheduler->cancel(id);
 }
 
-bool ZaloClient::testE2EEDecryption() {
-    bool ok = Crypto::DbCross::verifyCryptoSelfTest();
-    if (ok) {
-        emit e2eeVerified(true, L("Mô-đun mã hóa hoạt động bình thường.", "The encryption module works correctly."));
-    } else {
-        emit e2eeVerified(false, L("Lỗi kiểm tra mô-đun mã hóa.", "The encryption module self-test failed."));
-    }
-    return ok;
-}
-
 }
 
 namespace Sen::Core::Network {

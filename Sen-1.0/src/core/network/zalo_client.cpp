@@ -21,20 +21,6 @@ ZaloClient::ZaloClient(QObject* parent)
     QObject::connect(this, &QObject::destroyed, [](QObject* gone) {
         if (static_cast<QObject*>(s_instance) == gone) s_instance = nullptr;
     });
-    if (QCoreApplication* app = QCoreApplication::instance()) {
-        QObject::connect(app, &QCoreApplication::aboutToQuit, this, [this]() {
-            if (!m_updatePartialPath.isEmpty()) QFile::remove(m_updatePartialPath);
-        });
-    }
-    {
-        const QString cacheDir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
-        if (!cacheDir.isEmpty()) {
-            const QDir dir(cacheDir);
-            for (const QString& name : dir.entryList({QStringLiteral("Sen-*.AppImage.*")}, QDir::Files)) {
-                QFile::remove(dir.filePath(name));
-            }
-        }
-    }
     QPointer<ZaloClient> pickerOwner(this);
     Platform::FilePicker::setUnavailableHandler([pickerOwner]() {
         if (!pickerOwner) return;
@@ -701,7 +687,6 @@ void ZaloClient::loadSession() {
     m_showLabelFolders = settings.value("settings/showLabelFolders", false).toBool();
     m_convertEmoticons = settings.value("settings/convertEmoticons", false).toBool();
     Models::MessageModel::setEmoticonsEnabled(m_convertEmoticons);
-    m_showBusinessButton = settings.value("settings/showBusinessButton", false).toBool();
     m_showKikiButton = settings.value("settings/showKikiButton", false).toBool();
     m_hardwareAcceleration = Platform::RenderGuard::hardwareAccelerationEnabled();
     m_startupHardwareAcceleration = m_hardwareAcceleration;
@@ -745,7 +730,6 @@ void ZaloClient::saveSession() {
     settings.setValue("settings/showLabelFolders", m_showLabelFolders);
     settings.setValue("settings/convertEmoticons", m_convertEmoticons);
     settings.remove(QStringLiteral("settings/keepEmoticonsAsText"));
-    settings.setValue("settings/showBusinessButton", m_showBusinessButton);
     settings.setValue("settings/showKikiButton", m_showKikiButton);
     settings.setValue("settings/startHiddenInTray", m_startHiddenInTray);
     settings.setValue("settings/closeToTray", m_closeToTray);
@@ -987,7 +971,6 @@ void ZaloClient::logout() {
     if (m_stickerStore) m_stickerStore->reset();
     if (m_voicePlayer) m_voicePlayer->stop();
     m_playingVoiceId.clear();
-    m_voiceErrors.clear();
     emit voicePlaybackChanged();
     m_groupAdmin->reset();
     m_pinBoard->reset();
@@ -1048,14 +1031,6 @@ void ZaloClient::logout() {
     m_myProfile = {};
     m_activeProfile = {};
     m_profileLoading = false;
-    m_hasBusinessPackage = false;
-    m_businessPackageName.clear();
-    m_businessLoading = false;
-    m_businessProfile.clear();
-    m_businessCatalogs.clear();
-    m_selectedCatalogId.clear();
-    m_businessProducts.clear();
-    m_businessAutoReplies.clear();
     m_loginStatusMessage.clear();
     m_showSettingsModal = false;
     m_showUserProfileModal = false;
@@ -1094,11 +1069,9 @@ void ZaloClient::logout() {
     m_serverSettings.clear();
     m_reminders.clear();
     m_loadingReminders = false;
-    m_closeFriendIds.clear();
     m_groupInvites.clear();
     m_friendRecommendations.clear();
     m_profileRelatedGroups.clear();
-    m_linkedDevices.clear();
     m_sentFriendRequests.clear();
     m_myAvatarHistory.clear();
     m_mutedIds.clear();
@@ -1209,17 +1182,6 @@ void ZaloClient::loadAccountData() {
             m_myProfile.phoneNumber = m_userPhone;
             m_myProfile.isFriend = false;
             m_myProfile.isBlocked = false;
-
-            const QJsonValue bizVal = profile.value("bizPkg");
-            if (bizVal.isObject()) {
-                const QJsonObject bizObj = bizVal.toObject();
-                const int pkgId = bizObj.value("pkgId").toVariant().toInt();
-                m_hasBusinessPackage = (pkgId > 0);
-                m_businessPackageName = bizObj.value("label").toString(bizObj.value("name").toString());
-            } else {
-                m_hasBusinessPackage = false;
-                m_businessPackageName.clear();
-            }
 
             if ((m_userName.isEmpty() || m_userAvatar.isEmpty()) && !m_myUid.isEmpty()) {
                 QPointer<ZaloClient> guard(this);
@@ -2034,21 +1996,6 @@ qint64 ZaloClient::voiceDuration() const {
     return m_voicePlayer ? m_voicePlayer->duration() : 0;
 }
 
-void ZaloClient::seekVoice(qint64 positionMs) {
-    if (m_voicePlayer && !m_playingVoiceId.isEmpty()) {
-        m_voicePlayer->setPosition(qMax<qint64>(0, positionMs));
-    }
-}
-
-void ZaloClient::setVoicePlaybackRate(qreal rate) {
-    if (qFuzzyCompare(m_voicePlaybackRate, rate) || rate <= 0.0) return;
-    m_voicePlaybackRate = rate;
-    if (m_voicePlayer) {
-        m_voicePlayer->setPlaybackRate(m_voicePlaybackRate);
-    }
-    emit voicePlaybackChanged();
-}
-
 void ZaloClient::toggleVoice(const QString& msgId, const QString& url) {
     if (msgId.isEmpty() || url.isEmpty()) return;
     if (m_voicePlayer && m_playingVoiceId == msgId) {
@@ -2078,10 +2025,6 @@ void ZaloClient::toggleVoice(const QString& msgId, const QString& url) {
         connect(m_voicePlayer, &QMediaPlayer::errorOccurred, this, [this](QMediaPlayer::Error, const QString& err) {
             const QString url = m_voicePlayer->source().toString();
             const QString id = m_playingVoiceId;
-            if (!id.isEmpty()) {
-                if (!m_voiceErrors.contains(id)) dropOldestIfFull(m_voiceErrors);
-                m_voiceErrors.insert(id);
-            }
             qWarning() << "voice playback failed:" << err;
             m_playingVoiceId.clear();
             emit voicePlaybackChanged();

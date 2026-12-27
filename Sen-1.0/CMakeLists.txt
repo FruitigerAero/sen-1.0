@@ -175,7 +175,6 @@ set(SEN_SOURCES
     src/core/platform/render_profile.cpp
     src/core/platform/dependency_report.cpp
     src/core/platform/multimedia_support.cpp
-    src/core/platform/app_updater.cpp
     src/core/platform/file_picker.h
     src/core/platform/file_picker.cpp
     src/core/platform/browser_session_reader.h
