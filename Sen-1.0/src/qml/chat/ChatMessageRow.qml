@@ -10,6 +10,8 @@ Item {
     required property real listWidth
     required property string searchFocusId
     required property string flashMsgId
+    required property int index
+    required property bool fresh
 
     signal focusComposerRequested()
     signal openMessageMenuRequested(Item item, var msg, real mx, real my)
@@ -85,6 +87,44 @@ Item {
     objectName: "messageRow"
     width: msgRow.listWidth
     visible: !msgRow.inMediaRun
+    opacity: 1
+    property bool _risePlayed: false
+    transform: Translate { id: riseTranslate; y: 0 }
+
+    function playRise(): void {
+        if (!fresh || _risePlayed) return;
+        _risePlayed = true;
+        if (Theme.reduceMotion) {
+            riseTranslate.y = 0;
+            msgRow.opacity = 1;
+            return;
+        }
+        riseTranslate.y = 10;
+        msgRow.opacity = 0;
+        riseAnim.restart();
+    }
+    function resetRise(): void {
+        riseAnim.stop();
+        _risePlayed = false;
+        riseTranslate.y = 0;
+        msgRow.opacity = 1;
+    }
+    onFreshChanged: {
+        if (fresh) playRise();
+        else resetRise();
+    }
+    Component.onCompleted: if (fresh) playRise()
+    ParallelAnimation {
+        id: riseAnim
+        NumberAnimation {
+            target: riseTranslate; property: "y"; from: 10; to: 0
+            duration: Theme.motionStandard; easing.type: Theme.easingStandard
+        }
+        NumberAnimation {
+            target: msgRow; property: "opacity"; from: 0; to: 1
+            duration: Theme.motionFast; easing.type: Theme.easingStandard
+        }
+    }
     // Tight spacing inside a group (the list itself has no spacing); the
     // avatar slot above is always reserved, so grouped bubbles keep one indent.
     height: msgRow.inMediaRun ? 0 : rowCol.implicitHeight + (msgRow.lastInGroup ? 20 : 4)
@@ -132,7 +172,13 @@ Item {
     required property var pollData
     required property bool pollCard
 
-    ListView.onReused: msgText.deselect()
+    ListView.onReused: {
+        msgText.deselect();
+        riseAnim.stop();
+        _risePlayed = false;
+        riseTranslate.y = 0;
+        msgRow.opacity = 1;
+    }
 
     readonly property bool mine: isMine
     readonly property bool isPhoto: messageType === "image" || messageType === "video"

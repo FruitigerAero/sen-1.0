@@ -121,6 +121,7 @@ Rectangle {
         root.reactionMsgId = msgId;
         root.reactionTab = "";
         root.reactionInfo = ZaloClient.reactionDetails(msgId);
+        reactionPopup.originItem = anchor;
         reactionPopup.open();
     }
 
@@ -142,6 +143,7 @@ Rectangle {
         const y = py + h > root.height - 8 ? py - h : py;
         menu.x = Math.max(8, Math.min(x, root.width - w - 8));
         menu.y = Math.max(8, Math.min(y, root.height - h - 8));
+        menu.originPoint = Qt.point(px, py);
     }
 
     function openMessageMenu(item: Item, msg: var, mx: real, my: real): void {
@@ -670,8 +672,8 @@ Rectangle {
                         radius: Theme.shapeLarge
                         color: btnBackMouse.pressed ? Theme.secondaryContainer :
                                (btnBackMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor)
-                        scale: btnBackMouse.pressed ? 0.96 : 1.0
-                        Behavior on scale { NumberAnimation { duration: 100 } }
+                        scale: btnBackMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                        Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
 
                         ZIcon {
                             anchors.centerIn: parent
@@ -852,8 +854,8 @@ Rectangle {
                             radius: Theme.shapeLarge
                             color: addMemMouse.pressed ? Theme.secondaryContainer :
                                    (addMemMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor)
-                            scale: addMemMouse.pressed ? 0.96 : 1.0
-                            Behavior on scale { NumberAnimation { duration: 100 } }
+                            scale: addMemMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                            Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
 
                             ZIcon {
                                 anchors.centerIn: parent
@@ -881,8 +883,8 @@ Rectangle {
                             height: 32
                             radius: Theme.shapeLarge
                             color: (root.showInChatSearch || searchMouse.containsMouse) ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
-                            scale: searchMouse.pressed ? 0.96 : 1.0
-                            Behavior on scale { NumberAnimation { duration: 100 } }
+                            scale: searchMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                            Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
 
                             ZIcon {
                                 anchors.centerIn: parent
@@ -910,8 +912,8 @@ Rectangle {
                             radius: Theme.shapeLarge
                             color: voiceMouse.pressed ? Theme.secondaryContainer :
                                    (voiceMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor)
-                            scale: voiceMouse.pressed ? 0.96 : 1.0
-                            Behavior on scale { NumberAnimation { duration: 100 } }
+                            scale: voiceMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                            Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
 
                             ZIcon {
                                 anchors.centerIn: parent
@@ -944,8 +946,8 @@ Rectangle {
                             radius: Theme.shapeLarge
                             color: videoMouse.pressed ? Theme.secondaryContainer :
                                    (videoMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor)
-                            scale: videoMouse.pressed ? 0.96 : 1.0
-                            Behavior on scale { NumberAnimation { duration: 100 } }
+                            scale: videoMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                            Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
 
                             ZIcon {
                                 anchors.centerIn: parent
@@ -976,8 +978,8 @@ Rectangle {
                             height: 32
                             radius: Theme.shapeLarge
                             color: (ZaloClient.showConversationInfo || infoMouse.containsMouse) ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
-                            scale: infoMouse.pressed ? 0.96 : 1.0
-                            Behavior on scale { NumberAnimation { duration: 100 } }
+                            scale: infoMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                            Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
 
                             ZIcon {
                                 anchors.centerIn: parent
@@ -1547,11 +1549,19 @@ Rectangle {
                     policy: ScrollBar.AsNeeded
                 }
 
-                add: Transition {
-                    NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 150; easing.type: Easing.OutCubic }
-                }
-
                 property bool autoScrolling: false
+                property int lastCount: 0
+                property int freshFrom: -1
+                property int freshTo: -1
+                property int freshRevision: 0
+                function isFreshRow(i): bool {
+                    return freshRevision > 0 && freshFrom >= 0 && i >= freshFrom && i <= freshTo;
+                }
+                function clearFresh(): void {
+                    freshFrom = -1;
+                    freshTo = -1;
+                    freshRevision++;
+                }
                 function scrollToEnd(): void {
                     messageList.autoScrolling = true;
                     messageList.positionViewAtEnd();
@@ -1579,7 +1589,23 @@ Rectangle {
                 }
                 onAtYEndChanged: if (atYEnd) root.newBelow = 0
                 onCountChanged: {
+                    const now = count;
+                    const previous = lastCount;
+                    lastCount = now;
+                    if (now < previous) clearFresh();
+                    else if (!resetting && previous > 0 && now > previous && stickToBottom && now - previous <= 24) {
+                        freshFrom = previous;
+                        freshTo = now - 1;
+                        freshRevision++;
+                        freshTimer.restart();
+                    }
                     if (stickToBottom) Qt.callLater(root.followEndIfSticky);
+                }
+                Timer {
+                    id: freshTimer
+                    interval: Theme.motionStandard + 140
+                    repeat: false
+                    onTriggered: messageList.clearFresh()
                 }
                 onContentHeightChanged: {
                     if (stickToBottom && !moving) Qt.callLater(root.followEndIfSticky);
@@ -1643,6 +1669,7 @@ Rectangle {
                     listWidth: messageList.width
                     searchFocusId: root.searchFocusId
                     flashMsgId: root.flashMsgId
+                    fresh: messageList.freshRevision > 0 && messageList.isFreshRow(index)
                     onFocusComposerRequested: msgInput.forceActiveFocus()
                     onOpenMessageMenuRequested: (item, msg, mx, my) => root.openMessageMenu(item, msg, mx, my)
                     onOpenReactionDetailsRequested: (msgId, anchor) => root.openReactionDetails(msgId, anchor)
@@ -1995,15 +2022,26 @@ Rectangle {
             }
         }
 
-        Rectangle {
-            id: composerBox
-            objectName: "composerBox"
+        Item {
+            id: composerSlot
             visible: ZaloClient.composerLockReason.length === 0
             Layout.fillWidth: true
             Layout.leftMargin: 12
             Layout.rightMargin: 12
             Layout.bottomMargin: 12
             Layout.topMargin: 6
+            Layout.preferredHeight: composerBox.calculatedHeight
+
+        Rectangle {
+            id: composerBox
+            objectName: "composerBox"
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            Behavior on height {
+                enabled: !Theme.reduceMotion
+                NumberAnimation { duration: Theme.motionFast; easing.type: Theme.easingStandard }
+            }
             readonly property real textAreaHeight: root.isEditorExpanded
                 ? Math.min(230, Math.max(110, Math.floor(root.height * 0.38)))
                 : Math.max(root.composerMinTextHeight, Math.min(root.composerMaxTextHeight, msgInput.implicitHeight + 16))
@@ -2012,16 +2050,19 @@ Rectangle {
             readonly property real calculatedHeight: 44 + (root.isFormattingActive ? 34 : 0) + textAreaHeight + trayHeight
             height: calculatedHeight
             implicitHeight: calculatedHeight
-            Layout.preferredHeight: calculatedHeight
 
-            Behavior on Layout.preferredHeight {
-                NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
-            }
             radius: Theme.shapeLarge
             color: Theme.surfaceHigh
             border.color: Theme.pondBorder
             border.width: 1
             clip: true
+
+            Item {
+                id: composerContent
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: composerBox.calculatedHeight
 
             Rectangle {
                 anchors.fill: parent
@@ -2152,9 +2193,6 @@ Rectangle {
                     clip: true
                     color: "transparent"
 
-                    Behavior on Layout.preferredHeight {
-                        NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
-                    }
 
                     RowLayout {
                         anchors.fill: parent
@@ -2351,12 +2389,12 @@ Rectangle {
                         }
                     }
 
-                    Popup {
+                    ZPopup {
                         id: suggestPopup
                         margins: 8
                         visible: root.suggestItems.length > 0 && msgInput.activeFocus
                         x: 12
-                        y: Math.max(-composerBox.y + 8, -height - 8)
+                        y: Math.max(-composerSlot.y + 8, -height - 8)
                         width: Math.min(360, parent.width - 24)
                         height: Math.min(suggestList.contentHeight, Math.max(120, root.height - 96), 8 * 44) + 8
                         padding: 4
@@ -2397,10 +2435,8 @@ Rectangle {
                                         showStatusDot: false
                                     }
                                     ColumnLayout {
-                                        Layout.fillWidth: true
                                         spacing: 0
                                         Text {
-                                            Layout.fillWidth: true
                                             text: root.suggestMode === "mention" ? "@" + sugRow.modelData.name
                                                   : root.suggestMode === "emoji"
                                                     ? ((sugRow.modelData.glyph || "") + "  " + (sugRow.modelData.code || ""))
@@ -2414,7 +2450,6 @@ Rectangle {
                                         }
                                         Text {
                                             visible: text.length > 0
-                                            Layout.fillWidth: true
                                             text: root.suggestMode === "mention" ? ((sugRow.modelData && sugRow.modelData.hint) || "")
                                                   : root.suggestMode === "emoji" ? ((sugRow.modelData && sugRow.modelData.label) || "")
                                                   : ((sugRow.modelData && sugRow.modelData.text) || "")
@@ -2455,8 +2490,8 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbPlusMouse.pressed ? 0.96 : 1.0
-                            Behavior on scale { NumberAnimation { duration: 100 } }
+                            scale: tbPlusMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                            Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
 
                             ZIcon {
                                 anchors.centerIn: parent
@@ -2484,8 +2519,8 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbStickerMouse.pressed ? 0.96 : 1.0
-                            Behavior on scale { NumberAnimation { duration: 100 } }
+                            scale: tbStickerMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                            Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
 
                             ZIcon {
                                 anchors.centerIn: parent
@@ -2518,8 +2553,8 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbGifMouse.pressed ? 0.96 : 1.0
-                            Behavior on scale { NumberAnimation { duration: 100 } }
+                            scale: tbGifMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                            Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
 
                             ZIcon {
                                 anchors.centerIn: parent
@@ -2552,8 +2587,8 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbImageMouse.pressed ? 0.96 : 1.0
-                            Behavior on scale { NumberAnimation { duration: 100 } }
+                            scale: tbImageMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                            Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
 
                             ZIcon {
                                 anchors.centerIn: parent
@@ -2580,8 +2615,8 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbClipMouse.pressed ? 0.96 : 1.0
-                            Behavior on scale { NumberAnimation { duration: 100 } }
+                            scale: tbClipMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                            Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
 
                             ZIcon {
                                 anchors.centerIn: parent
@@ -2609,8 +2644,8 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbSnipMouse.pressed ? 0.96 : 1.0
-                            Behavior on scale { NumberAnimation { duration: 100 } }
+                            scale: tbSnipMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                            Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
 
                             ZIcon {
                                 anchors.centerIn: parent
@@ -2639,8 +2674,8 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbMentionMouse.pressed ? 0.96 : 1.0
-                            Behavior on scale { NumberAnimation { duration: 100 } }
+                            scale: tbMentionMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                            Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
 
                             ZIcon {
                                 anchors.centerIn: parent
@@ -2668,8 +2703,8 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbCardMouse.pressed ? 0.96 : 1.0
-                            Behavior on scale { NumberAnimation { duration: 100 } }
+                            scale: tbCardMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                            Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
 
                             ZIcon {
                                 anchors.centerIn: parent
@@ -2697,8 +2732,8 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbPollMouse.pressed ? 0.96 : 1.0
-                            Behavior on scale { NumberAnimation { duration: 100 } }
+                            scale: tbPollMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                            Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
 
                             ZIcon {
                                 anchors.centerIn: parent
@@ -2726,8 +2761,8 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbReminderMouse.pressed ? 0.96 : 1.0
-                            Behavior on scale { NumberAnimation { duration: 100 } }
+                            scale: tbReminderMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                            Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
 
                             ZIcon {
                                 anchors.centerIn: parent
@@ -2755,8 +2790,8 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbQuickMsgMouse.pressed ? 0.96 : 1.0
-                            Behavior on scale { NumberAnimation { duration: 100 } }
+                            scale: tbQuickMsgMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                            Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
 
                             ZIcon {
                                 anchors.centerIn: parent
@@ -2783,8 +2818,8 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbVoiceMouse.pressed ? 0.96 : 1.0
-                            Behavior on scale { NumberAnimation { duration: 100 } }
+                            scale: tbVoiceMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                            Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
                             opacity: ZaloClient.voiceRecorder.available ? 1.0 : 0.45
 
                             ZIcon {
@@ -2819,8 +2854,8 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbFormatMouse.pressed ? 0.96 : 1.0
-                            Behavior on scale { NumberAnimation { duration: 100 } }
+                            scale: tbFormatMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                            Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
 
                             ZIcon {
                                 anchors.centerIn: parent
@@ -2850,8 +2885,8 @@ Rectangle {
                             height: 28
                             radius: 4
                             color: "transparent"
-                            scale: tbExpandMouse.pressed ? 0.96 : 1.0
-                            Behavior on scale { NumberAnimation { duration: 100 } }
+                            scale: tbExpandMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                            Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
 
                             ZIcon {
                                 anchors.centerIn: parent
@@ -2881,8 +2916,8 @@ Rectangle {
                             height: 36
                             radius: Theme.shapeMedium
                             color: likeBtnMouse.containsMouse ? Theme.zaloBlueHover : Theme.primary
-                            scale: likeBtnMouse.pressed ? 0.96 : 1.0
-                            Behavior on scale { NumberAnimation { duration: Theme.motionShort2; easing.type: Theme.easingExpressive } }
+                            scale: likeBtnMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                            Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
                             Behavior on color { ColorAnimation { duration: Theme.motionShort2 } }
 
                             Text {
@@ -2912,8 +2947,8 @@ Rectangle {
                             height: 36
                             radius: Theme.shapeFull
                             color: sendBtnMouse.pressed ? Qt.darker(Theme.primary, 1.08) : Theme.primary
-                            scale: sendBtnMouse.pressed ? 0.96 : 1.0
-                            Behavior on scale { NumberAnimation { duration: Theme.motionShort2; easing.type: Theme.easingExpressive } }
+                            scale: sendBtnMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                            Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
                             Behavior on color { ColorAnimation { duration: Theme.motionShort2 } }
 
                             ZIcon {
@@ -2938,6 +2973,8 @@ Rectangle {
                     }
                 }
             }
+                }
+            }
         }
     }
 
@@ -2949,29 +2986,19 @@ Rectangle {
     }
     }
 
-    Rectangle {
+    ZOverlay {
+        id: conversationInfoOverlay
         anchors.fill: parent
-        visible: root.infoOverlay
-        color: "#40000000"
-        z: 40
-        MouseArea {
-            anchors.fill: parent
-            onClicked: ZaloClient.showConversationInfo = false
-        }
-    }
-
-    Loader {
-        id: conversationInfoLoader
-        objectName: "conversationInfoLoader"
-        active: ZaloClient.showConversationInfo
-        visible: active
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        anchors.right: parent.right
-        width: root.infoPanelWidth
         z: 41
-        source: active ? Qt.resolvedUrl("ConversationInfoPanel.qml") : ""
-        onLoaded: if (item) item.objectName = "conversationInfoPanel"
+        open: ZaloClient.showConversationInfo
+        scrimVisible: root.infoOverlay
+        scrimColor: "#000000"
+        scrimOpacity: 0.25
+        itemWidth: root.infoPanelWidth
+        alignRight: true
+        itemObjectName: "conversationInfoPanel"
+        sourceComponent: Component { ConversationInfoPanel {} }
+        onDismissed: ZaloClient.showConversationInfo = false
     }
 
     property bool emojiPickerOpen: false
@@ -2985,16 +3012,21 @@ Rectangle {
         }
     }
     onEmojiPickerOpenChanged: {
-        if (emojiPickerOpen) emojiPopup.open();
-        else emojiPopup.close();
+        if (emojiPickerOpen) {
+            const p = composerSlot.mapToItem(root, 48, composerSlot.height);
+            emojiPopup.originPoint = p;
+            emojiPopup.open();
+        } else {
+            emojiPopup.close();
+        }
     }
     readonly property real emojiPopupWidth: Math.min(380, Math.max(0, chatColumn.width - 24))
-    readonly property real emojiPopupHeight: Math.min(420, Math.max(0, composerBox.y - 24))
-    Popup {
+    readonly property real emojiPopupHeight: Math.min(420, Math.max(0, composerSlot.y - 24))
+    ZPopup {
         id: emojiPopup
         parent: root
         x: chatColumn.x + 12
-        y: Math.max(16, chatColumn.y + composerBox.y - 8 - emojiPopupHeight)
+        y: Math.max(16, chatColumn.y + composerSlot.y - 8 - emojiPopupHeight)
         width: root.emojiPopupWidth
         height: root.emojiPopupHeight
         padding: 0
@@ -3041,7 +3073,7 @@ Rectangle {
     PinDetailHost {
             id: pinDetailHost
             popup: pinDetailPopup
-            Popup {
+            ZPopup {
                 id: pinDetailPopup
                 objectName: "pinDetailPopup"
                 parent: T.Overlay.overlay
@@ -3289,7 +3321,7 @@ Rectangle {
     PinMenuHost {
             id: pinMenuHost
             popup: pinItemMenu
-            Popup {
+            ZPopup {
                 id: pinItemMenu
                 margins: 8
                 readonly property var topic: pinMenuHost.topic
@@ -3343,7 +3375,7 @@ Rectangle {
         pinItemMenu.open();
     }
 
-            Popup {
+            ZPopup {
                 id: reactionPopup
                 focus: true
                 anchors.centerIn: parent
@@ -3355,7 +3387,7 @@ Rectangle {
                 background: Rectangle { color: Theme.surface; radius: Theme.shapeLarge; border.color: Theme.outlineVariant }
                 Connections {
                     target: ZaloClient.messageModel
-                    enabled: reactionPopup.opened
+                    enabled: reactionPopup.visible
                     function onDataChanged() { root.reactionInfo = ZaloClient.reactionDetails(root.reactionMsgId); }
                 }
                 contentItem: ColumnLayout {
@@ -3479,7 +3511,7 @@ Rectangle {
                 }
             }
 
-            Popup {
+            ZPopup {
                 id: seenPopup
                 focus: true
                 anchors.centerIn: parent
@@ -3805,7 +3837,7 @@ Rectangle {
         }
     }
 
-            Popup {
+            ZPopup {
                 id: quickMsgPopup
                 property bool formOpen: false
                 property real editId: 0
@@ -4043,7 +4075,7 @@ Rectangle {
                 }
             }
 
-            Popup {
+            ZPopup {
                 id: reminderPopup
                 onAboutToShow: scheduleContentInput.text = msgInput.text
                 margins: 8
@@ -4175,7 +4207,7 @@ Rectangle {
                 }
             }
 
-            Popup {
+            ZPopup {
                 id: messageMenu
                 margins: 8
                 width: Math.max(230, implicitContentWidth + leftPadding + rightPadding)

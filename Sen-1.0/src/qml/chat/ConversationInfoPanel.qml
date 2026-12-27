@@ -13,6 +13,28 @@ Rectangle {
     border.color: Theme.outlineVariant
     border.width: 1
 
+    property bool presented: true
+    property bool interactive: true
+    property point overlayOrigin: Qt.point(width / 2, height / 2)
+    enabled: interactive
+    opacity: presented ? 1.0 : 0.0
+    Behavior on opacity {
+        NumberAnimation {
+            duration: Theme.reduceMotion ? 0 : Theme.motionFast
+            easing.type: Theme.easingStandard
+        }
+    }
+    transform: Translate {
+        x: (root.presented || Theme.reduceMotion) ? 0 : root.width
+        Behavior on x {
+            enabled: !Theme.reduceMotion
+            NumberAnimation {
+                duration: root.presented ? Theme.motionStandard : Theme.motionFast
+                easing.type: Theme.easingStandard
+            }
+        }
+    }
+
     readonly property bool isPinned: ZaloClient.currentConversationPinned
     readonly property bool isMuted: ZaloClient.currentConversationMuted
     readonly property bool hasConversation: ZaloClient.currentConversationId.length > 0
@@ -1297,7 +1319,7 @@ Rectangle {
                                 }
                                 Rectangle {
                                     id: moreBtn
-                                    visible: memberRow.canManage && (memberHover.hovered || (memberMenu.opened && memberMenu.targetMemberId === memberRow.memberId))
+                                    visible: memberRow.canManage && (memberHover.hovered || (memberMenu.visible && memberMenu.targetMemberId === memberRow.memberId))
                                     Layout.preferredWidth: 26
                                     Layout.preferredHeight: 26
                                     radius: Theme.shapeLarge
