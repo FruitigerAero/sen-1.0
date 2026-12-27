@@ -25,7 +25,7 @@ Rectangle {
 
         Image {
             Layout.alignment: Qt.AlignHCenter
-            source: "qrc:/Sen/assets/icons/sen.svg"
+            source: "image://appicon/" + Theme.accent.toString().replace("#", "")
             sourceSize.width: Math.ceil(72 * Screen.devicePixelRatio)
             sourceSize.height: Math.ceil(72 * Screen.devicePixelRatio)
             width: 72

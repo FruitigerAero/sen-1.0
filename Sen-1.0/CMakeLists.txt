@@ -275,7 +275,8 @@ qt_add_qml_module(sen
         src/qml/views/CloudView.qml
     RESOURCES
         assets/config/api.json
-        assets/icons/sen.svg
+        assets/icons/sen-icon.svg
+        assets/icons/sen-icon-mono.svg
         assets/icons/presence-pc-dark.svg
         assets/icons/presence-pc-light.svg
         assets/icons/presence-mobile-dark.svg
@@ -360,8 +361,9 @@ install(FILES assets/metainfo/io.github.cpfriend1721994.sen.metainfo.xml
     DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo
 )
 
-install(FILES assets/icons/sen.svg
+install(FILES assets/icons/sen-icon.svg
     DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
+    RENAME sen.svg
 )
 
 foreach(SEN_ICON_SIZE 16 24 32 48 64 128 256 512)

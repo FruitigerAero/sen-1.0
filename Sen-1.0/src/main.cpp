@@ -460,7 +460,7 @@ int main(int argc, char* argv[]) {
     app.setDesktopFileName(QFile::exists(QStringLiteral("/.flatpak-info"))
                                ? QStringLiteral("io.github.cpfriend1721994.sen")
                                : QStringLiteral("sen"));
-    app.setWindowIcon(QIcon(":/Sen/assets/icons/sen.svg"));
+    app.setWindowIcon(QIcon(":/Sen/assets/icons/sen-icon.svg"));
     QPixmapCache::setCacheLimit(2048);
     Sen::Core::Platform::WheelBoost::applyWheelScrollLines(app.styleHints());
     Sen::Core::Platform::WheelBoost wheelBoost;
@@ -764,7 +764,7 @@ int main(int argc, char* argv[]) {
         if (!accent.isValid()) return;
         Sen::Core::Platform::AppIcon::installThemeIcon(accent);
         app.setWindowIcon(Sen::Core::Platform::AppIcon::icon(accent));
-        trayController->setBaseIcon(Sen::Core::Platform::AppIcon::render(accent, 64));
+        trayController->setBaseIcon(Sen::Core::Platform::AppIcon::renderMono(accent, 64));
     };
     QObject::connect(themeManager, &Sen::Core::Platform::ThemeManager::systemAccentColorChanged,
                      &app, applyAccentIcon);
@@ -843,6 +843,7 @@ int main(int argc, char* argv[]) {
     engine.addImageProvider("media", new Sen::Core::Platform::AvatarImageProvider(false));
     engine.addImageProvider("shape", new Sen::Core::Platform::ShapeImageProvider);
     engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+    engine.addImageProvider("appicon", new Sen::Core::Platform::AppIconImageProvider);
     engine.addImportPath("qrc:/");
     engine.addImportPath("qrc:/qt/qml");
 

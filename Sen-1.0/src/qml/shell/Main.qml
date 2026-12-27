@@ -221,7 +221,7 @@ ApplicationWindow {
 
             Image {
                 Layout.alignment: Qt.AlignHCenter
-                source: "qrc:/Sen/assets/icons/sen.svg"
+                source: "qrc:/Sen/assets/icons/sen-icon.svg"
                 sourceSize.width: Math.ceil(80 * Screen.devicePixelRatio)
                 sourceSize.height: Math.ceil(80 * Screen.devicePixelRatio)
                 width: 80

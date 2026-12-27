@@ -54,8 +54,8 @@ echo "==> Installing Rust core to ${BIN_DIR}/libchatplus_core.so..."
 cp -f "${ROOT_DIR}/build/libchatplus_core.so" "${BIN_DIR}/libchatplus_core.so"
 
 echo "==> Installing icon to ${ICON_DIR}/sen.svg..."
-if [ -f "${ROOT_DIR}/assets/icons/sen.svg" ]; then
-    cp -f "${ROOT_DIR}/assets/icons/sen.svg" "${ICON_DIR}/sen.svg"
+if [ -f "${ROOT_DIR}/assets/icons/sen-icon.svg" ]; then
+    cp -f "${ROOT_DIR}/assets/icons/sen-icon.svg" "${ICON_DIR}/sen.svg"
 fi
 
 echo "==> Creating desktop entry at ${APP_DIR}/sen.desktop..."

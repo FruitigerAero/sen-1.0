@@ -195,7 +195,7 @@ private slots:
         auto msgModel = client.messageModel();
         QVERIFY(msgModel != nullptr);
 
-        client.selectConversation("cloud-me", "My Documents", "qrc:/Sen/assets/icons/sen.svg");
+        client.selectConversation("cloud-me", "My Documents", "qrc:/Sen/assets/icons/sen-icon.svg");
         QCOMPARE(client.currentConversationId(), QString("cloud-me"));
         QCOMPARE(client.currentConversationName(), QString("My Documents"));
 

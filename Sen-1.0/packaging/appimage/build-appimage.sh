@@ -57,7 +57,7 @@ test -x "$APPDIR/usr/libexec/sen/sen-call-audio" || { echo "❌ sen-call-audio n
 cp packaging/appimage/AppRun "$APPDIR/AppRun"
 chmod +x "$APPDIR/AppRun"
 cp assets/sen.desktop "$APPDIR/sen.desktop"
-cp assets/icons/sen.svg "$APPDIR/sen.svg"
+cp assets/icons/sen-icon.svg "$APPDIR/sen.svg"
 
 echo "==> Bundling Qt..."
 bash packaging/common/bundle-qt6.sh "$QT_ROOT" "$APPDIR/usr/lib/qt6-fallback" \

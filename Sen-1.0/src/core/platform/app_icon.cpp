@@ -23,18 +23,27 @@ QColor mixColor(const QColor& a, const QColor& b, qreal t) {
 
 QByteArray adaptedSvg(const QColor& accent) {
     static const QByteArray source = []() {
-        QFile file(QStringLiteral(":/Sen/assets/icons/sen.svg"));
+        QFile file(QStringLiteral(":/Sen/assets/icons/sen-icon.svg"));
         return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
     }();
     if (source.isEmpty() || !accent.isValid()) return source;
 
-    // Recolour the lotus palette (backdrop/stroke, pale petal tip, green
-    // shade) from the Linux theme accent while keeping its contrast.
+    // Follow the Linux theme accent through the backdrop tile only; the
+    // pink lotus petals are the brand mark and stay fixed.
     QByteArray svg = source;
-    svg.replace("#203a1d", mixColor(accent, Qt::black, 0.55).name().toLatin1());
-    svg.replace("#d4e6d0", mixColor(accent, Qt::white, 0.80).name().toLatin1());
-    svg.replace("#4f8a3f", mixColor(accent, Qt::black, 0.15).name().toLatin1());
+    svg.replace("#24564C", mixColor(accent, Qt::black, 0.55).name().toUpper().toLatin1());
     return svg;
+}
+
+QByteArray monoSvg(const QColor& accent) {
+    static const QByteArray source = []() {
+        QFile file(QStringLiteral(":/Sen/assets/icons/sen-icon-mono.svg"));
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    }();
+    if (source.isEmpty()) return source;
+    // Qt's SVG renderer cannot resolve currentColor, so substitute the
+    // theme accent before rendering instead of relying on it.
+    return QByteArray(source).replace("currentColor", accent.name().toLatin1());
 }
 
 } // namespace
@@ -43,6 +52,20 @@ QImage AppIcon::render(const QColor& accent, int size) {
     if (size <= 0) return {};
     const QColor effective = accent.isValid() ? accent : fallbackAccent();
     QSvgRenderer renderer(adaptedSvg(effective));
+    if (!renderer.isValid()) return {};
+
+    QImage image(size, size, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    QPainter painter(&image);
+    renderer.render(&painter);
+    painter.end();
+    return image;
+}
+
+QImage AppIcon::renderMono(const QColor& accent, int size) {
+    if (size <= 0) return {};
+    const QColor effective = accent.isValid() ? accent : fallbackAccent();
+    QSvgRenderer renderer(monoSvg(effective));
     if (!renderer.isValid()) return {};
 
     QImage image(size, size, QImage::Format_ARGB32_Premultiplied);

@@ -35,7 +35,7 @@ sed -i -E 's/project\(sen VERSION [0-9.]+/project(sen VERSION 1.0/' "$STAGE/CMak
 
 # 3. curated Sen assets win over the upstream ones
 mkdir -p "$PKG"
-if [ -f "$PKG/assets/icons/sen.svg" ]; then cp -f "$PKG/assets/icons/sen.svg" "$STAGE/assets/icons/sen.svg"; fi
+if [ -f "$PKG/assets/icons/sen-icon.svg" ]; then cp -f "$PKG/assets/icons/sen-icon.svg" "$STAGE/assets/icons/sen-icon.svg"; fi
 if [ -f "$PKG/sen.desktop" ]; then cp -f "$PKG/sen.desktop" "$STAGE/sen.desktop"; fi
 if [ -f "$PKG/sen.desktop" ]; then cp -f "$PKG/sen.desktop" "$STAGE/assets/sen.desktop"; fi
 

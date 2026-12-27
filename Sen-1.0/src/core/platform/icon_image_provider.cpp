@@ -1,6 +1,9 @@
 #include "icon_image_provider.h"
 
+#include "app_icon.h"
+
 #include <QColor>
+#include <QMutexLocker>
 #include <QPainter>
 #include <QSvgRenderer>
 #include <QUrl>
@@ -39,6 +42,33 @@ QImage IconImageProvider::requestImage(const QString& id, QSize* size, const QSi
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
     renderer.render(&painter, QRectF(QPointF(0, 0), QSizeF(target)));
+    return image;
+}
+
+AppIconImageProvider::AppIconImageProvider() : QQuickImageProvider(QQuickImageProvider::Image) {}
+
+QImage AppIconImageProvider::requestImage(const QString& id, QSize* size, const QSize& requestedSize) {
+    // id is the colour without the leading '#' (or a percent-encoded colour).
+    QString colorText = QUrl::fromPercentEncoding(id.toUtf8()).trimmed();
+    if (!colorText.startsWith('#')) colorText.prepend(QLatin1Char('#'));
+    const QColor color(colorText);
+    int px = requestedSize.isValid() && !requestedSize.isEmpty() ? requestedSize.width() : 64;
+    px = qBound(8, px, 2048);
+    const QString key = (color.isValid() ? color.name() : QStringLiteral("fallback")) + QLatin1Char('/')
+                        + QString::number(px);
+    {
+        QMutexLocker locker(&m_mutex);
+        if (const QImage* cached = m_cache.object(key)) {
+            if (size) *size = cached->size();
+            return *cached;
+        }
+    }
+    const QImage image = AppIcon::renderMono(color, px);
+    if (size) *size = image.size();
+    if (!image.isNull()) {
+        QMutexLocker locker(&m_mutex);
+        m_cache.insert(key, new QImage(image));
+    }
     return image;
 }
 

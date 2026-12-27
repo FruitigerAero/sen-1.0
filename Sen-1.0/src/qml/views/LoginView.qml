@@ -183,6 +183,16 @@ Rectangle {
                     Layout.fillWidth: true
                     spacing: 12
 
+                    Image {
+                        objectName: "loginAppIcon"
+                        Layout.preferredWidth: 32
+                        Layout.preferredHeight: 32
+                        source: "qrc:/Sen/assets/icons/sen-icon.svg"
+                        sourceSize.width: Math.ceil(32 * Screen.devicePixelRatio)
+                        sourceSize.height: Math.ceil(32 * Screen.devicePixelRatio)
+                        smooth: true
+                    }
+
                     Text {
                         text: "Sen"
                         color: Theme.surfaceText

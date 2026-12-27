@@ -2181,7 +2181,7 @@ sourceComponent: ColumnLayout {
                                         Image {
                                             Layout.preferredWidth: 48
                                             Layout.preferredHeight: 48
-                                            source: "qrc:/Sen/assets/icons/sen.svg"
+                                            source: "image://appicon/" + Theme.accent.toString().replace("#", "")
                                             sourceSize.width: Math.ceil(48 * Screen.devicePixelRatio)
                                             sourceSize.height: Math.ceil(48 * Screen.devicePixelRatio)
                                         }

@@ -150,6 +150,36 @@ private slots:
         }
         QVERIFY(bluePixels > 500);
         QVERIFY(redPixels > 500);
+
+        // Mono master: tinted by substituting currentColor, transparent corners.
+        const QImage mono = AppIcon::renderMono(QColor("#24564C"), 64);
+        QVERIFY(!mono.isNull());
+        QCOMPARE(mono.size(), QSize(64, 64));
+        QCOMPARE(mono.pixelColor(1, 1).alpha(), 0);
+        int tealPixels = 0;
+        for (int y = 0; y < 64; ++y) {
+            for (int x = 0; x < 64; ++x) {
+                const QColor c = mono.pixelColor(x, y);
+                if (c.alpha() > 200 && c.green() > c.red() + 20 && c.blue() > c.red() + 20) ++tealPixels;
+            }
+        }
+        QVERIFY(tealPixels > 200);
+        QVERIFY(mono != AppIcon::renderMono(QColor("#D93025"), 64));
+
+        // QML in-app marks request the mono master via image://appicon/<hex>.
+        Sen::Core::Platform::AppIconImageProvider provider;
+        QSize providedSize;
+        const QImage viaProvider = provider.requestImage(QStringLiteral("24564C"), &providedSize, QSize(64, 64));
+        QVERIFY(!viaProvider.isNull());
+        QCOMPARE(providedSize, QSize(64, 64));
+        int providerPixels = 0;
+        for (int y = 0; y < 64; ++y) {
+            for (int x = 0; x < 64; ++x) {
+                const QColor c = viaProvider.pixelColor(x, y);
+                if (c.alpha() > 200 && c.green() > c.red() + 20 && c.blue() > c.red() + 20) ++providerPixels;
+            }
+        }
+        QVERIFY(providerPixels > 200);
     }
 
     void testMessageSearchFtsAndRawCodec() {
@@ -452,6 +482,7 @@ private slots:
     void testQmlEngineStartup() {
         QQmlApplicationEngine engine;
         engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImageProvider("appicon", new Sen::Core::Platform::AppIconImageProvider);
         engine.addImportPath("qrc:/");
         engine.addImportPath("qrc:/qt/qml");
 
@@ -485,6 +516,9 @@ private slots:
         quarterImg.save("/workspace/build/test_quarter_screen.png");
 
         auto loginView = window->findChild<QQuickItem*>("loginViewRoot");
+        auto* loginIcon = window->findChild<QQuickItem*>(QStringLiteral("loginAppIcon"));
+        QVERIFY(loginIcon != nullptr);
+        QVERIFY(loginIcon->property("source").toString().contains(QStringLiteral("sen-icon.svg")));
         if (loginView) {
             loginView->setProperty("activeTab", 1);
             QTest::qWait(100);
@@ -1224,6 +1258,7 @@ private slots:
         engine.addImageProvider("avatar", new AvatarImageProvider);
         engine.addImageProvider("media", new AvatarImageProvider(false));
         engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImageProvider("appicon", new Sen::Core::Platform::AppIconImageProvider);
         engine.addImportPath("qrc:/");
         engine.addImportPath("qrc:/qt/qml");
         loadMainWindow(engine);
@@ -3080,6 +3115,7 @@ private slots:
         engine.addImageProvider("avatar", new AvatarImageProvider);
         engine.addImageProvider("media", new AvatarImageProvider(false));
         engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImageProvider("appicon", new Sen::Core::Platform::AppIconImageProvider);
         engine.addImportPath("qrc:/");
         engine.addImportPath("qrc:/qt/qml");
         loadMainWindow(engine);
@@ -3193,6 +3229,7 @@ private slots:
         engine.addImageProvider("avatar", new AvatarImageProvider);
         engine.addImageProvider("media", new AvatarImageProvider(false));
         engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImageProvider("appicon", new Sen::Core::Platform::AppIconImageProvider);
         engine.addImportPath("qrc:/");
         engine.addImportPath("qrc:/qt/qml");
         loadMainWindow(engine);
@@ -3256,6 +3293,7 @@ private slots:
         QQmlApplicationEngine engine;
         engine.addImageProvider("avatar", new AvatarImageProvider);
         engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImageProvider("appicon", new Sen::Core::Platform::AppIconImageProvider);
         engine.addImportPath("qrc:/");
         engine.addImportPath("qrc:/qt/qml");
         loadMainWindow(engine);
@@ -3359,6 +3397,7 @@ private slots:
         QQmlApplicationEngine engine;
         engine.addImageProvider("avatar", new AvatarImageProvider);
         engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImageProvider("appicon", new Sen::Core::Platform::AppIconImageProvider);
         engine.addImportPath("qrc:/");
         engine.addImportPath("qrc:/qt/qml");
         loadMainWindow(engine);
@@ -3426,6 +3465,7 @@ private slots:
         QQmlApplicationEngine engine;
         engine.addImageProvider("avatar", new AvatarImageProvider);
         engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImageProvider("appicon", new Sen::Core::Platform::AppIconImageProvider);
         engine.addImportPath("qrc:/");
         engine.addImportPath("qrc:/qt/qml");
         loadMainWindow(engine);
@@ -3497,6 +3537,7 @@ private slots:
         QQmlApplicationEngine engine;
         engine.addImageProvider("avatar", new AvatarImageProvider);
         engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImageProvider("appicon", new Sen::Core::Platform::AppIconImageProvider);
         engine.addImportPath("qrc:/");
         engine.addImportPath("qrc:/qt/qml");
         loadMainWindow(engine);
@@ -3573,6 +3614,7 @@ private slots:
         QQmlApplicationEngine engine;
         engine.addImageProvider("avatar", new AvatarImageProvider);
         engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImageProvider("appicon", new Sen::Core::Platform::AppIconImageProvider);
         engine.addImportPath("qrc:/");
         engine.addImportPath("qrc:/qt/qml");
         loadMainWindow(engine);
@@ -3670,6 +3712,7 @@ private slots:
         QQmlApplicationEngine engine;
         engine.addImageProvider("avatar", new AvatarImageProvider);
         engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImageProvider("appicon", new Sen::Core::Platform::AppIconImageProvider);
         engine.addImportPath("qrc:/");
         engine.addImportPath("qrc:/qt/qml");
         loadMainWindow(engine);
@@ -3770,6 +3813,7 @@ private slots:
         QQmlApplicationEngine engine;
         engine.addImageProvider("avatar", new AvatarImageProvider);
         engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImageProvider("appicon", new Sen::Core::Platform::AppIconImageProvider);
         engine.addImportPath("qrc:/");
         engine.addImportPath("qrc:/qt/qml");
         loadMainWindow(engine);
@@ -3874,6 +3918,7 @@ private slots:
         QQmlApplicationEngine engine;
         engine.addImageProvider("avatar", new AvatarImageProvider);
         engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImageProvider("appicon", new Sen::Core::Platform::AppIconImageProvider);
         engine.addImportPath("qrc:/");
         engine.addImportPath("qrc:/qt/qml");
         loadMainWindow(engine);
@@ -3963,6 +4008,7 @@ private slots:
         QQmlApplicationEngine engine;
         engine.addImageProvider("avatar", new AvatarImageProvider);
         engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImageProvider("appicon", new Sen::Core::Platform::AppIconImageProvider);
         engine.addImportPath("qrc:/");
         engine.addImportPath("qrc:/qt/qml");
         loadMainWindow(engine);
@@ -4021,6 +4067,7 @@ private slots:
         QQmlApplicationEngine engine;
         engine.addImageProvider("avatar", new AvatarImageProvider);
         engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImageProvider("appicon", new Sen::Core::Platform::AppIconImageProvider);
         engine.addImportPath("qrc:/");
         engine.addImportPath("qrc:/qt/qml");
         loadMainWindow(engine);
@@ -4071,6 +4118,7 @@ private slots:
         QQmlApplicationEngine engine;
         engine.addImageProvider("avatar", new AvatarImageProvider);
         engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImageProvider("appicon", new Sen::Core::Platform::AppIconImageProvider);
         engine.addImportPath("qrc:/");
         engine.addImportPath("qrc:/qt/qml");
         loadMainWindow(engine);
@@ -4153,6 +4201,7 @@ private slots:
         QQmlApplicationEngine engine;
         engine.addImageProvider("avatar", new AvatarImageProvider);
         engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImageProvider("appicon", new Sen::Core::Platform::AppIconImageProvider);
         engine.addImportPath("qrc:/");
         engine.addImportPath("qrc:/qt/qml");
         loadMainWindow(engine);
@@ -8277,6 +8326,7 @@ private slots:
         QQmlApplicationEngine engine;
         engine.addImageProvider("avatar", new AvatarImageProvider);
         engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImageProvider("appicon", new Sen::Core::Platform::AppIconImageProvider);
         engine.addImportPath("qrc:/");
         engine.addImportPath("qrc:/qt/qml");
         engine.rootContext()->setContextProperty("zaloClient", &client);
@@ -9216,6 +9266,7 @@ private slots:
         engine.addImageProvider("avatar", new AvatarImageProvider);
         engine.addImageProvider("media", new AvatarImageProvider(false));
         engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImageProvider("appicon", new Sen::Core::Platform::AppIconImageProvider);
         engine.addImportPath("qrc:/");
         engine.addImportPath("qrc:/qt/qml");
         loadMainWindow(engine);
@@ -9288,6 +9339,7 @@ private slots:
         engine.addImageProvider("avatar", new AvatarImageProvider);
         engine.addImageProvider("media", new AvatarImageProvider(false));
         engine.addImageProvider("icon", new Sen::Core::Platform::IconImageProvider);
+        engine.addImageProvider("appicon", new Sen::Core::Platform::AppIconImageProvider);
         engine.addImportPath("qrc:/");
         engine.addImportPath("qrc:/qt/qml");
         loadMainWindow(engine);
@@ -9508,6 +9560,7 @@ private slots:
         engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
         engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
         engine.addImageProvider(QStringLiteral("icon"), new Sen::Core::Platform::IconImageProvider);
+        engine.addImageProvider("appicon", new Sen::Core::Platform::AppIconImageProvider);
         engine.addImportPath(QStringLiteral("qrc:/"));
         engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
         loadMainWindow(engine);
@@ -9732,6 +9785,7 @@ private slots:
         engine.addImageProvider(QStringLiteral("cover"), new AvatarImageProvider(false));
         engine.addImageProvider(QStringLiteral("media"), new AvatarImageProvider(false));
         engine.addImageProvider(QStringLiteral("icon"), new Sen::Core::Platform::IconImageProvider);
+        engine.addImageProvider("appicon", new Sen::Core::Platform::AppIconImageProvider);
         engine.addImportPath(QStringLiteral("qrc:/"));
         engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
         loadMainWindow(engine);

@@ -1,5 +1,7 @@
 #include "system_tray.h"
 
+#include "app_icon.h"
+
 #include <QCoreApplication>
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -672,8 +674,8 @@ void SystemTrayController::showMessage(const QString& title, const QString& mess
 
 QImage SystemTrayController::createBadgeImage(int count, bool hasMentions) {
     if (m_baseImage.isNull()) {
-        QIcon baseIcon(QStringLiteral(":/Sen/assets/icons/sen.svg"));
-        QImage base = baseIcon.pixmap(64, 64).toImage().convertToFormat(QImage::Format_ARGB32);
+        QImage base = AppIcon::renderMono(QColor(), 64)
+                          .convertToFormat(QImage::Format_ARGB32);
         if (base.isNull() || base.size().isEmpty()) {
             base = QImage(64, 64, QImage::Format_ARGB32);
             base.fill(Qt::transparent);
