@@ -858,6 +858,20 @@ bool MessageModel::hasLocalEcho(const QString& convId) const {
                        [](const MessageItem& m) { return m.id.startsWith(QLatin1String("local-")); });
 }
 
+bool MessageModel::hasLocalEchoMediaUrl(const QString& mediaUrl) const {
+    if (mediaUrl.isEmpty()) return false;
+    const auto isEcho = [&mediaUrl](const QVector<MessageItem>& thread) {
+        return std::any_of(thread.cbegin(), thread.cend(), [&mediaUrl](const MessageItem& m) {
+            return (m.mediaUrl == mediaUrl || m.href == mediaUrl) && m.id.startsWith(QLatin1String("local-"));
+        });
+    };
+    if (isEcho(m_items)) return true;
+    for (auto it = m_store.cbegin(); it != m_store.cend(); ++it) {
+        if (isEcho(it.value())) return true;
+    }
+    return false;
+}
+
 void MessageModel::removeMessagesUpTo(const QString& convId, const QString& lastMsgId) {
     bool ok = false;
     const qulonglong last = lastMsgId.toULongLong(&ok);

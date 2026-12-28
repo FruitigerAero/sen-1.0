@@ -162,7 +162,7 @@ public:
     void fetchAliasList(int page, int count, Callback cb);
     void fetchUnreadMarks(Callback cb);
     void fetchNoisedIds(const QStringList& userIds, const QStringList& groupIds, Callback cb);
-    QNetworkReply* getWithCookies(const QUrl& url);
+    QNetworkReply* getWithCookies(const QUrl& url, bool manualRedirects = false);
 
     void createPoll(const QString& groupId, const QString& question, const QStringList& options,
                     const QVariantMap& settings, Callback cb);

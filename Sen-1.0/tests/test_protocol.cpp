@@ -1,7 +1,10 @@
 #include "test_isolation.h"
 #include <QtTest>
 #include <QByteArray>
+#include <QDir>
+#include <QFile>
 #include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonArray>
@@ -257,6 +260,36 @@ private slots:
                         {QStringLiteral("6"), QStringLiteral("plain-aac")}});
         QCOMPARE(named.value(QStringLiteral("amr")).toString(), QStringLiteral("named-amr"));
         QCOMPARE(named.value(QStringLiteral("aac")).toString(), QStringLiteral("plain-aac"));
+    }
+
+    void mediaDownloadPolicyHelpers() {
+        using namespace Sen::Core::Network::Detail;
+        QVERIFY(isAllowedCdnUrl(QUrl(QStringLiteral("https://scontent.zdn.vn/a.jpg"))));
+        QVERIFY(isAllowedCdnUrl(QUrl(QStringLiteral("https://zdn.vn/a.jpg"))));
+        QVERIFY(isAllowedCdnUrl(QUrl(QStringLiteral("https://dlfl.me/x"))));
+        QVERIFY(isAllowedCdnUrl(QUrl(QStringLiteral("https://dlfl.vn/x"))));
+        QVERIFY(isAllowedCdnUrl(QUrl(QStringLiteral("https://chat.zalo.me/x"))));
+        QVERIFY(!isAllowedCdnUrl(QUrl(QStringLiteral("http://scontent.zdn.vn/a.jpg"))));
+        QVERIFY(!isAllowedCdnUrl(QUrl(QStringLiteral("https://user@zdn.vn/a.jpg"))));
+        QVERIFY(!isAllowedCdnUrl(QUrl(QStringLiteral("https://zdn.vn/renewMedia?a=1"))));
+        QVERIFY(!isAllowedCdnUrl(QUrl(QStringLiteral("https://zdn.vn.evil.example/a.jpg"))));
+        QVERIFY(!isAllowedCdnUrl(QUrl(QStringLiteral("https://evilzdn.vn/a.jpg"))));
+        QVERIFY(!isAllowedCdnUrl(QUrl(QStringLiteral("https://example.com/a.jpg"))));
+        QVERIFY(!isAllowedCdnUrl(QUrl(QStringLiteral("file:///tmp/a.jpg"))));
+
+        QTemporaryDir outer;
+        QVERIFY(outer.isValid());
+        const QString root = outer.filePath(QStringLiteral("root"));
+        const QString sibling = outer.filePath(QStringLiteral("root2"));
+        QVERIFY(QDir().mkpath(root));
+        QVERIFY(QDir().mkpath(sibling));
+        const QString inside = root + QStringLiteral("/inside.bin");
+        const QString outside = sibling + QStringLiteral("/outside.bin");
+        QFile insideFile(inside); QVERIFY(insideFile.open(QIODevice::WriteOnly)); insideFile.write("x"); insideFile.close();
+        QFile outsideFile(outside); QVERIFY(outsideFile.open(QIODevice::WriteOnly)); outsideFile.write("x"); outsideFile.close();
+        QVERIFY(pathWithinRoots(inside, {root}));
+        QVERIFY(!pathWithinRoots(outside, {root}));
+        QVERIFY(!pathWithinRoots(root + QStringLiteral("/missing.bin"), {root}));
     }
 
     void imeiFormat() {

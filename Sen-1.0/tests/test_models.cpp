@@ -34,6 +34,29 @@ private slots:
         QCOMPARE(msgs.searchMessages("khong co").size(), 0);
     }
 
+    void testHasLocalEchoMediaUrl() {
+        MessageModel model;
+        model.loadConversation("t");
+        MessageItem echo; echo.id = "local-1-1"; echo.cliMsgId = "1700000000001"; echo.ts = 10;
+        echo.mediaUrl = "file:///tmp/sent.png";
+        MessageItem remote; remote.id = "200"; remote.ts = 11;
+        remote.mediaUrl = "file:///home/someone/private.png";
+        model.mergeMessages("t", {echo, remote});
+        QVERIFY(model.hasLocalEchoMediaUrl("file:///tmp/sent.png"));
+        QVERIFY(!model.hasLocalEchoMediaUrl("file:///home/someone/private.png"));
+        QVERIFY(!model.hasLocalEchoMediaUrl(QString()));
+
+        MessageItem storedEcho; storedEcho.id = "local-2-1"; storedEcho.ts = 12;
+        storedEcho.mediaUrl = "file:///tmp/other.png";
+        model.mergeMessages("other", {storedEcho});
+        QVERIFY(model.hasLocalEchoMediaUrl("file:///tmp/other.png"));
+
+        MessageItem videoEcho; videoEcho.id = "local-3-1"; videoEcho.ts = 13; videoEcho.messageType = "video";
+        videoEcho.href = "file:///home/someone/Videos/clip.mp4";
+        model.mergeMessages("t", {videoEcho});
+        QVERIFY(model.hasLocalEchoMediaUrl("file:///home/someone/Videos/clip.mp4"));
+    }
+
     void testLocalEchoBridgedByCliMsgId() {
         MessageModel model;
         model.loadConversation("t");

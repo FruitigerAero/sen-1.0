@@ -140,6 +140,7 @@ public:
     void trimThreadWindow(const QString& convId, int maxItems);
     void removeMessagesUpTo(const QString& convId, const QString& lastMsgId);
     bool hasLocalEcho(const QString& convId) const;
+    bool hasLocalEchoMediaUrl(const QString& mediaUrl) const;
     void loadConversation(const QString& conversationId);
     void setUnreadMarker(const QString& convId, int unreadCount);
     void clearUnreadMarker();

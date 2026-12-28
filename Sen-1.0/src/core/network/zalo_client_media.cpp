@@ -1,10 +1,57 @@
 #include "api_config.h"
 #include "zalo_client_internal.h"
+#include "zalo_session_helpers.h"
+#include "platform/private_temp.h"
 #include "core/media/media_utils.h"
 
 namespace Sen::Core::Network {
 
 using namespace Detail;
+
+namespace {
+
+constexpr int kMaxMediaRedirectHops = 3;
+
+void startGuardedDownloadGet(ZaloSession* session, const QUrl& url, int hop,
+                             std::function<void(QNetworkReply*)> onReply,
+                             std::function<void(const QString&)> onError) {
+    if (!isAllowedCdnUrl(url)) {
+        onError(QStringLiteral("unsupported_url"));
+        return;
+    }
+    QNetworkReply* reply = session->getWithCookies(url, true);
+    if (!reply) {
+        onError(QStringLiteral("unsupported_url"));
+        return;
+    }
+    auto decided = std::make_shared<bool>(false);
+    QObject::connect(reply, &QNetworkReply::metaDataChanged, reply, [=]() {
+        if (*decided) return;
+        *decided = true;
+        const QVariant location = reply->attribute(QNetworkRequest::RedirectionTargetAttribute);
+        if (!location.isValid()) {
+            onReply(reply);
+            return;
+        }
+        const QUrl next = reply->url().resolved(location.toUrl());
+        reply->abort();
+        reply->deleteLater();
+        if (hop >= kMaxMediaRedirectHops) {
+            onError(QStringLiteral("too_many_redirects"));
+            return;
+        }
+        startGuardedDownloadGet(session, next, hop + 1, onReply, onError);
+    });
+    QObject::connect(reply, &QNetworkReply::finished, reply, [=]() {
+        if (*decided) return;
+        *decided = true;
+        const QString error = reply->errorString();
+        reply->deleteLater();
+        onError(error);
+    });
+}
+
+} // namespace
 
 void ZaloClient::fetchBytes(const QString& url, std::function<void(const QByteArray&, const QString&)> done) {
     constexpr qint64 kMaxFetchBytes = 64LL * 1024 * 1024;
@@ -228,12 +275,26 @@ void ZaloClient::downloadToFile(const QString& url, const QString& path, qint64 
                                 std::function<void(const QString& error)> done) {
     const QUrl u(url);
     if (u.isLocalFile()) {
-        if (QFileInfo(u.toLocalFile()).size() > maxBytes) {
+        const QString localPath = u.toLocalFile();
+        const QStringList roots{
+            Platform::privateTempDir(),
+            QStandardPaths::writableLocation(QStandardPaths::CacheLocation),
+        };
+        if (!pathWithinRoots(localPath, roots)
+            && !(m_messageModel && m_messageModel->hasLocalEchoMediaUrl(url))) {
+            done(QStringLiteral("unsupported_url"));
+            return;
+        }
+        if (QFileInfo(localPath).size() > maxBytes) {
             done(QStringLiteral("file_too_large"));
             return;
         }
         QFile::remove(path);
-        done(QFile::copy(u.toLocalFile(), path) ? QString() : QStringLiteral("local_file_error"));
+        done(QFile::copy(localPath, path) ? QString() : QStringLiteral("local_file_error"));
+        return;
+    }
+    if (!isAllowedCdnUrl(u)) {
+        done(QStringLiteral("unsupported_url"));
         return;
     }
     auto out = std::make_shared<QSaveFile>(path);
@@ -244,51 +305,56 @@ void ZaloClient::downloadToFile(const QString& url, const QString& path, qint64 
     auto writeFailed = std::make_shared<bool>(false);
     auto tooLarge = std::make_shared<bool>(false);
     auto received = std::make_shared<qint64>(0);
-    QNetworkReply* reply = m_apiClient->session()->getWithCookies(u);
-    connect(reply, &QNetworkReply::downloadProgress, reply, [reply, tooLarge, maxBytes](qint64 got, qint64 total) {
-        if (*tooLarge) return;
-        if (got > maxBytes || (total > 0 && total > maxBytes)) {
-            *tooLarge = true;
-            reply->abort();
-        }
-    });
-    connect(reply, &QNetworkReply::readyRead, this, [reply, out, writeFailed, tooLarge, received, maxBytes]() {
-        const QByteArray chunk = reply->readAll();
-        if (*writeFailed || *tooLarge || chunk.isEmpty()) return;
-        *received += chunk.size();
-        if (*received > maxBytes) {
-            *tooLarge = true;
-            reply->abort();
-            return;
-        }
-        if (out->write(chunk) != chunk.size()) {
-            *writeFailed = true;
-            reply->abort();
-        }
-    });
-    connect(reply, &QNetworkReply::finished, this, [reply, out, writeFailed, tooLarge, received, maxBytes, done]() {
-        reply->deleteLater();
-        const QByteArray tail = reply->readAll();
-        *received += tail.size();
-        if (*received > maxBytes) *tooLarge = true;
-        if (*tooLarge) {
-            out->cancelWriting();
-            done(QStringLiteral("response_too_large"));
-            return;
-        }
-        if (!*writeFailed && !tail.isEmpty() && out->write(tail) != tail.size()) *writeFailed = true;
-        if (*writeFailed) {
-            out->cancelWriting();
-            done(QStringLiteral("local_file_error"));
-            return;
-        }
-        if (reply->error() != QNetworkReply::NoError) {
-            out->cancelWriting();
-            const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-            done(http > 0 ? QStringLiteral("HTTP %1").arg(http) : reply->errorString());
-            return;
-        }
-        done(out->commit() ? QString() : QStringLiteral("local_file_error"));
+    auto onReply = [this, out, writeFailed, tooLarge, received, maxBytes, done](QNetworkReply* reply) {
+        connect(reply, &QNetworkReply::downloadProgress, reply, [reply, tooLarge, maxBytes](qint64 got, qint64 total) {
+            if (*tooLarge) return;
+            if (got > maxBytes || (total > 0 && total > maxBytes)) {
+                *tooLarge = true;
+                reply->abort();
+            }
+        });
+        connect(reply, &QNetworkReply::readyRead, this, [reply, out, writeFailed, tooLarge, received, maxBytes]() {
+            const QByteArray chunk = reply->readAll();
+            if (*writeFailed || *tooLarge || chunk.isEmpty()) return;
+            *received += chunk.size();
+            if (*received > maxBytes) {
+                *tooLarge = true;
+                reply->abort();
+                return;
+            }
+            if (out->write(chunk) != chunk.size()) {
+                *writeFailed = true;
+                reply->abort();
+            }
+        });
+        connect(reply, &QNetworkReply::finished, this, [reply, out, writeFailed, tooLarge, received, maxBytes, done]() {
+            reply->deleteLater();
+            const QByteArray tail = reply->readAll();
+            *received += tail.size();
+            if (*received > maxBytes) *tooLarge = true;
+            if (*tooLarge) {
+                out->cancelWriting();
+                done(QStringLiteral("response_too_large"));
+                return;
+            }
+            if (!*writeFailed && !tail.isEmpty() && out->write(tail) != tail.size()) *writeFailed = true;
+            if (*writeFailed) {
+                out->cancelWriting();
+                done(QStringLiteral("local_file_error"));
+                return;
+            }
+            if (reply->error() != QNetworkReply::NoError) {
+                out->cancelWriting();
+                const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                done(http > 0 ? QStringLiteral("HTTP %1").arg(http) : reply->errorString());
+                return;
+            }
+            done(out->commit() ? QString() : QStringLiteral("local_file_error"));
+        });
+    };
+    startGuardedDownloadGet(m_apiClient->session(), u, 0, onReply, [out, done](const QString& error) {
+        out->cancelWriting();
+        done(error);
     });
 }
 

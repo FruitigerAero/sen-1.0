@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QNetworkReply>
 #include <QJsonDocument>
@@ -147,6 +148,38 @@ inline int wsReconnectDelayMs(int attempt, int jitterMs) {
 inline int wsAuthCooldownMs(int refusals) {
     const int shift = qBound(0, refusals - 1, kWsAuthCooldownMaxShift);
     return qMin(kWsAuthCooldownMaxMs, kWsAuthCooldownFirstMs * (1 << shift));
+}
+
+inline bool hostMatchesDomain(const QString& host, QLatin1String domain) {
+    return host == domain || (host.endsWith(domain) && host.size() > domain.size()
+                              && host.at(host.size() - domain.size() - 1) == QLatin1Char('.'));
+}
+
+inline bool isAllowedCdnUrl(const QUrl& url) {
+    if (!url.isValid() || !url.userInfo().isEmpty()) return false;
+    const QString scheme = url.scheme().toLower();
+    const QString host = url.host().toLower();
+    if (host.isEmpty()) return false;
+    const QString path = url.path().toLower();
+    if (path.contains(QStringLiteral("/renewmedia"))) return false;
+    if (scheme != QLatin1String("https")) return false;
+    return hostMatchesDomain(host, QLatin1String("zdn.vn"))
+        || hostMatchesDomain(host, QLatin1String("zadn.vn"))
+        || hostMatchesDomain(host, QLatin1String("dlmd.me"))
+        || hostMatchesDomain(host, QLatin1String("dlfl.vn"))
+        || hostMatchesDomain(host, QLatin1String("dlfl.me"))
+        || hostMatchesDomain(host, QLatin1String("zaloapp.com"))
+        || hostMatchesDomain(host, QLatin1String("zalo.me"));
+}
+
+inline bool pathWithinRoots(const QString& path, const QStringList& roots) {
+    const QString file = QFileInfo(path).canonicalFilePath();
+    if (file.isEmpty()) return false;
+    for (const QString& root : roots) {
+        const QString base = QFileInfo(root).canonicalFilePath();
+        if (!base.isEmpty() && file.startsWith(base + QLatin1Char('/'))) return true;
+    }
+    return false;
 }
 
 inline QJsonValue parseMaybeJsonString(const QJsonValue& value) {

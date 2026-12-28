@@ -1467,27 +1467,39 @@ void ZaloSession::fetchNoisedIds(const QStringList& userIds, const QStringList& 
            {{"fids", QJsonArray::fromStringList(userIds)}, {"gids", QJsonArray::fromStringList(groupIds)}}, cb);
 }
 
-static bool isZaloCookieHost(const QString& rawHost) {
+static bool isZaloHost(const QString& rawHost) {
     const QString host = rawHost.toLower();
-    return host == QLatin1String("zalo.me") || host.endsWith(QLatin1String(".zalo.me"))
-        || host == QLatin1String("zaloapp.com") || host.endsWith(QLatin1String(".zaloapp.com"))
-        || host == QLatin1String("zdn.vn") || host.endsWith(QLatin1String(".zdn.vn"))
-        || host == QLatin1String("zadn.vn") || host.endsWith(QLatin1String(".zadn.vn"))
-        || host == QLatin1String("zalo.vn") || host.endsWith(QLatin1String(".zalo.vn"))
-        || host == QLatin1String("dlmd.me") || host.endsWith(QLatin1String(".dlmd.me"));
+    return Detail::hostMatchesDomain(host, QLatin1String("zalo.me"))
+        || Detail::hostMatchesDomain(host, QLatin1String("zaloapp.com"))
+        || Detail::hostMatchesDomain(host, QLatin1String("zdn.vn"))
+        || Detail::hostMatchesDomain(host, QLatin1String("zadn.vn"))
+        || Detail::hostMatchesDomain(host, QLatin1String("zalo.vn"))
+        || Detail::hostMatchesDomain(host, QLatin1String("dlmd.me"))
+        || Detail::hostMatchesDomain(host, QLatin1String("dlfl.vn"))
+        || Detail::hostMatchesDomain(host, QLatin1String("dlfl.me"));
+}
+
+static bool isSessionCookieHost(const QString& rawHost) {
+    const QString host = rawHost.toLower();
+    return Detail::hostMatchesDomain(host, QLatin1String("zalo.me"))
+        || Detail::hostMatchesDomain(host, QLatin1String("zaloapp.com"));
+}
+
+static bool sendsSessionCookies(const QUrl& url) {
+    return url.scheme() == QLatin1String("https") && isSessionCookieHost(url.host());
 }
 
 bool ZaloSession::isSafeRealtimeUrl(const QUrl& url) {
-    return url.scheme() == QLatin1String("wss") && isZaloCookieHost(url.host());
+    return url.scheme() == QLatin1String("wss") && isZaloHost(url.host());
 }
 
-QNetworkReply* ZaloSession::getWithCookies(const QUrl& url) {
+QNetworkReply* ZaloSession::getWithCookies(const QUrl& url, bool manualRedirects) {
     QNetworkRequest req(url);
     req.setHeader(QNetworkRequest::UserAgentHeader, m_userAgent.isEmpty() ? defaultUserAgent() : m_userAgent);
     req.setRawHeader("Accept", "*/*");
     req.setRawHeader("Accept-Language", "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7");
 
-    const bool isZaloDomain = isZaloCookieHost(url.host());
+    const bool isZaloDomain = sendsSessionCookies(url);
 
     if (isZaloDomain) {
         QStringList parts;
@@ -1521,13 +1533,14 @@ QNetworkReply* ZaloSession::getWithCookies(const QUrl& url) {
     req.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
     req.setAttribute(QNetworkRequest::Http2AllowedAttribute, false);
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
-                     isZaloDomain ? QNetworkRequest::UserVerifiedRedirectPolicy
-                                  : QNetworkRequest::NoLessSafeRedirectPolicy);
+                     manualRedirects ? QNetworkRequest::ManualRedirectPolicy
+                     : isZaloDomain  ? QNetworkRequest::UserVerifiedRedirectPolicy
+                                     : QNetworkRequest::NoLessSafeRedirectPolicy);
     req.setTransferTimeout(150000);
     QNetworkReply* reply = m_nam->get(req);
-    if (isZaloDomain && reply) {
+    if (isZaloDomain && reply && !manualRedirects) {
         connect(reply, &QNetworkReply::redirected, reply, [reply](const QUrl& target) {
-            if (isZaloCookieHost(target.host())) {
+            if (sendsSessionCookies(target)) {
                 reply->redirectAllowed();
             } else {
                 reply->abort();
