@@ -11,6 +11,7 @@
 
 #include "core/network/zalo_client.h"
 #include "core/network/zalo_client_internal.h"
+#include "core/network/group_admin.h"
 #include "core/network/media_caption.h"
 #include "core/platform/theme_manager.h"
 #include "core/platform/system_tray.h"
@@ -953,6 +954,49 @@ private slots:
         const MessageItem recalled = client.messageModel()->message(QStringLiteral("g-recall"), QStringLiteral("9100"));
         QVERIFY(recalled.isRecalled);
         QVERIFY(recalled.text != QStringLiteral("top secret"));
+    }
+
+    void testGroupSettingTogglesDoNotRevert() {
+        QString role = "admin";
+        GroupAdmin::Hooks hooks;
+        hooks.myRole = [&role](const QString&) { return role; };
+        GroupAdmin admin(hooks);
+        admin.openManage("g-toggle");
+        admin.rememberSettings("g-toggle", QJsonObject{{"joinAppr", 1}, {"lockSendMsg", 0}});
+        const quint64 baseGen = admin.settingGenForTesting("g-toggle");
+        QVERIFY(baseGen > 0);
+
+        // Two toggles in flight: the older response never reverts the newer one.
+        const quint64 g1 = admin.beginSettingForTesting("g-toggle", "blockName", true);
+        const QJsonObject s1 = admin.settingsOf("g-toggle");
+        const quint64 g2 = admin.beginSettingForTesting("g-toggle", "joinAppr", false);
+        const QJsonObject s2 = admin.settingsOf("g-toggle");
+        QVERIFY(g1 < g2);
+        admin.finishSettingForTesting("g-toggle", s1, g1, true);
+        QCOMPARE(admin.settings().value("joinAppr").toBool(), false);
+        QCOMPARE(admin.settings().value("blockName").toBool(), true);
+        admin.finishSettingForTesting("g-toggle", s2, g2, true);
+        QCOMPARE(admin.settings().value("joinAppr").toBool(), false);
+        QCOMPARE(admin.settings().value("blockName").toBool(), true);
+
+        // A failed newest toggle rolls back to the last confirmed settings.
+        const quint64 g3 = admin.beginSettingForTesting("g-toggle", "lockSendMsg", true);
+        const QJsonObject s3 = admin.settingsOf("g-toggle");
+        QCOMPARE(admin.settings().value("lockSendMsg").toBool(), true);
+        admin.finishSettingForTesting("g-toggle", s3, g3, false, "boom", 1);
+        QCOMPARE(admin.settings().value("lockSendMsg").toBool(), false);
+        QCOMPARE(admin.settings().value("joinAppr").toBool(), false);
+
+        // A remote settings update invalidates an in-flight older failure.
+        const quint64 g4 = admin.beginSettingForTesting("g-toggle", "lockSendMsg", true);
+        const QJsonObject s4 = admin.settingsOf("g-toggle");
+        admin.rememberSettings("g-toggle", QJsonObject{{"joinAppr", 1}, {"lockSendMsg", 0}, {"blockName", 0}});
+        admin.finishSettingForTesting("g-toggle", s4, g4, false, "boom", 1);
+        QCOMPARE(admin.settings().value("lockSendMsg").toBool(), false);
+        QCOMPARE(admin.settings().value("blockName").toBool(), false);
+        QCOMPARE(admin.settings().value("joinAppr").toBool(), true);
+        admin.reset();
+        QCOMPARE(admin.settingGenForTesting("g-toggle"), quint64(0));
     }
 
     void testSystemTraySync() {

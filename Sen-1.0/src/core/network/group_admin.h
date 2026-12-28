@@ -95,6 +95,14 @@ public:
     static QStringList invitedGroupsForTesting(const QJsonObject& data, QStringList* failed) {
         return invitedGroups(data, failed);
     }
+    void finishSettingForTesting(const QString& groupId, const QJsonObject& next, quint64 gen, bool ok,
+                                 const QString& error = QString(), int code = 0) {
+        finishSetting(groupId, next, gen, ok, error, code);
+    }
+    quint64 settingGenForTesting(const QString& groupId) const { return m_settingGen.value(groupId); }
+    quint64 beginSettingForTesting(const QString& groupId, const QString& key, bool value) {
+        return beginSetting(groupId, key, value);
+    }
 
 signals:
     void manageChanged();
@@ -120,10 +128,15 @@ private:
     void applyPending(const QJsonObject& data);
     void applyBlocked(const QJsonObject& data);
     void applyPreview(const QString& link, const QJsonObject& data);
+    quint64 beginSetting(const QString& groupId, const QString& key, bool value);
+    void finishSetting(const QString& groupId, const QJsonObject& next, quint64 gen, bool ok,
+                       const QString& error, int code);
     static QStringList invitedGroups(const QJsonObject& data, QStringList* failed);
 
     Hooks m_hooks;
     QHash<QString, QJsonObject> m_settings;
+    QHash<QString, QJsonObject> m_confirmedSettings;
+    QHash<QString, quint64> m_settingGen;
 
     QString m_groupId;
     bool m_manageOpen{false};

@@ -70,6 +70,8 @@ QVariantMap GroupAdmin::settings() const {
 
 void GroupAdmin::rememberSettings(const QString& groupId, const QJsonObject& setting) {
     if (groupId.isEmpty() || setting.isEmpty()) return;
+    m_confirmedSettings.insert(groupId, setting);
+    m_settingGen[groupId] = m_settingGen.value(groupId) + 1;
     if (m_settings.value(groupId) == setting) return;
     m_settings.insert(groupId, setting);
     if (groupId == m_groupId) emit settingsChanged();
@@ -78,6 +80,8 @@ void GroupAdmin::rememberSettings(const QString& groupId, const QJsonObject& set
 void GroupAdmin::reset() {
     ++m_generation;
     m_settings.clear();
+    m_confirmedSettings.clear();
+    m_settingGen.clear();
     closeManage();
     closeJoin();
 }
@@ -211,22 +215,42 @@ void GroupAdmin::copyLink() {
 void GroupAdmin::setSetting(const QString& key, bool value) {
     ZaloSession* s = session();
     if (!s || !canAdminister() || !settingKeys().contains(key)) return;
-    const auto it = m_settings.constFind(m_groupId);
-    if (it == m_settings.cend()) return;
-    QJsonObject next = *it;
-    next.insert(key, value ? 1 : 0);
     const QString groupId = m_groupId;
+    if (!m_settings.contains(groupId)) return;
+    const quint64 gen = beginSetting(groupId, key, value);
+    const QJsonObject next = m_settings.value(groupId);
     QPointer<GroupAdmin> self(this);
-    s->updateGroupSettings(groupId, next, [self, groupId, next](bool ok, const QJsonValue&, const QString& e, int code) {
+    s->updateGroupSettings(groupId, next, [self, groupId, next, gen](bool ok, const QJsonValue&, const QString& e, int code) {
         if (!self) return;
-        if (!ok) {
-            self->notice(self->t("Không đổi được cài đặt nhóm: ", "Could not change the group setting: ") + self->err(e, code));
-            if (groupId == self->m_groupId) emit self->settingsChanged();
-            return;
-        }
-        self->m_settings.insert(groupId, next);
-        if (groupId == self->m_groupId) emit self->settingsChanged();
+        self->finishSetting(groupId, next, gen, ok, e, code);
     });
+}
+
+quint64 GroupAdmin::beginSetting(const QString& groupId, const QString& key, bool value) {
+    QJsonObject next = m_settings.value(groupId);
+    next.insert(key, value ? 1 : 0);
+    const quint64 gen = m_settingGen.value(groupId) + 1;
+    m_settingGen.insert(groupId, gen);
+    m_settings.insert(groupId, next);
+    if (groupId == m_groupId) emit settingsChanged();
+    return gen;
+}
+
+void GroupAdmin::finishSetting(const QString& groupId, const QJsonObject& next, quint64 gen, bool ok,
+                               const QString& error, int code) {
+    if (!ok) {
+        notice(t("Không đổi được cài đặt nhóm: ", "Could not change the group setting: ") + err(error, code));
+        if (gen == m_settingGen.value(groupId) && m_confirmedSettings.contains(groupId)) {
+            m_settings.insert(groupId, m_confirmedSettings.value(groupId));
+            if (groupId == m_groupId) emit settingsChanged();
+        }
+        return;
+    }
+    m_confirmedSettings.insert(groupId, next);
+    if (gen == m_settingGen.value(groupId) && m_settings.value(groupId) != next) {
+        m_settings.insert(groupId, next);
+        if (groupId == m_groupId) emit settingsChanged();
+    }
 }
 
 void GroupAdmin::loadPending() {
