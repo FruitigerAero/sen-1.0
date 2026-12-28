@@ -124,6 +124,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QVariantList uploads READ uploads NOTIFY uploadsChanged FINAL)
     Q_PROPERTY(bool isConnected READ isConnected NOTIFY connectionStateChanged FINAL)
     Q_PROPERTY(int brokenMediaRevision READ brokenMediaRevision NOTIFY brokenMediaChanged FINAL)
+    Q_PROPERTY(int imageRetryRevision READ imageRetryRevision NOTIFY imageRetryRequested FINAL)
     Q_PROPERTY(int stickerRevision READ stickerRevision NOTIFY stickerRevisionChanged FINAL)
     Q_PROPERTY(Sen::Core::Models::ConversationModel* conversationModel READ conversationModel CONSTANT FINAL)
     Q_PROPERTY(Sen::Core::Models::MessageModel* messageModel READ messageModel CONSTANT FINAL)
@@ -741,7 +742,10 @@ public:
     Q_INVOKABLE void markMediaBroken(const QString& url);
     Q_INVOKABLE bool isMediaBroken(const QString& url) const { return !url.isEmpty() && m_brokenMedia.contains(url); }
     Q_INVOKABLE bool isMediaTooLarge(const QString& url) const;
+    Q_INVOKABLE bool isImageFailureTransient(const QString& url) const;
     Q_INVOKABLE void retryMedia(const QString& url);
+    int imageRetryRevision() const { return m_imageRetryRevision; }
+    void retryFailedImages();
     int brokenMediaRevision() const { return m_brokenMediaRevision; }
     Q_INVOKABLE QVariantMap reactionDetails(const QString& msgId) const;
     Q_INVOKABLE void removeMyReaction(const QString& msgId);
@@ -887,6 +891,7 @@ signals:
     void connectionStateChanged(bool connected);
     void stickerRevisionChanged();
     void brokenMediaChanged();
+    void imageRetryRequested();
     void videoPlaybackReady(const QString& originalUrl, const QString& localFileUrl, const QString& error);
     void videoPitchReady(const QString& originalUrl, const QString& localFileUrl, const QString& error);
     void messageFetchFinished(const QString& msgId, bool ok);
@@ -1153,6 +1158,7 @@ private:
     void clearReactionsOf(const QString& msgId, const QString& uid, qint64 clearTs = 0);
     QSet<QString> m_brokenMedia;
     int m_brokenMediaRevision{0};
+    int m_imageRetryRevision{0};
     QSet<QString> m_onlineIds;
     QSet<QString> m_hiddenPresenceIds;
     QSet<QString> m_presenceKnownIds;

@@ -21,11 +21,54 @@ Item {
     property bool topOnly: false
     property bool cache: true
     property bool errorGlyph: true
+    property int retryCount: 0
+    property int autoRetryAttempt: 0
+    property bool reloading: false
+    property bool failedTransient: false
+    readonly property int retryRevision: ZaloClient.imageRetryRevision
+    readonly property string sourceText: root.source.toString()
     readonly property bool gpu: GraphicsInfo.api !== GraphicsInfo.Software
     readonly property bool ready: (img.status === Image.Ready && img.source.toString().length > 0) || root.animReady
     readonly property real screenDpr: Screen.devicePixelRatio || 1
     property bool maskArmed: false
     readonly property bool masked: gpu && maskLoader.status === Loader.Ready
+
+    function retry(): void {
+        if (root.sourceText === "") return;
+        ZaloClient.retryMedia(root.sourceText);
+        autoRetryTimer.stop();
+        root.autoRetryAttempt = 0;
+        root.retryCount = root.retryCount + 1;
+        root.reload();
+    }
+
+    function reload(): void {
+        root.reloading = true;
+        root.reloading = false;
+    }
+
+    onRetryRevisionChanged: {
+        if (!root.failedTransient || img.status !== Image.Error) return;
+        root.retry();
+    }
+
+    onSourceChanged: {
+        root.failedTransient = false;
+        autoRetryTimer.stop();
+        root.autoRetryAttempt = 0;
+    }
+
+    Timer {
+        id: autoRetryTimer
+        repeat: false
+        onTriggered: {
+            if (!root.visible || !root.windowShowing || img.status !== Image.Error) return;
+            if (root.sourceText === "" || ZaloClient.isMediaTooLarge(root.sourceText)) return;
+            ZaloClient.retryMedia(root.sourceText);
+            root.autoRetryAttempt = root.autoRetryAttempt + 1;
+            root.reload();
+        }
+    }
 
     onReadyChanged: if (ready) maskArmed = true
     onAnimReadyChanged: if (!animReady && (img.status === Image.Null || img.status === Image.Error)) maskArmed = false
@@ -53,7 +96,8 @@ Item {
         ZIcon {
             objectName: "roundedImageErrorGlyph"
             anchors.centerIn: parent
-            visible: root.errorGlyph && img.status === Image.Error && !root.animReady && root.width >= 24 && root.height >= 24
+            visible: root.errorGlyph && img.status === Image.Error && !autoRetryTimer.running
+                     && !root.animReady && root.width >= 24 && root.height >= 24
             name: "image"
             size: Math.min(24, Math.round(Math.min(root.width, root.height) * 0.45))
             color: Theme.surfaceVariantText
@@ -65,7 +109,7 @@ Item {
         Image {
             id: img
             anchors.fill: parent
-            source: MediaSource.toSource(root.source)
+            source: root.reloading ? "" : MediaSource.toSource(root.source)
             asynchronous: true
             cache: root.cache
             smooth: true
@@ -80,8 +124,22 @@ Item {
                 } else if ((status === Image.Null || status === Image.Error) && !root.animReady) {
                     root.maskArmed = false;
                 }
+                if (status === Image.Ready) {
+                    autoRetryTimer.stop();
+                    root.autoRetryAttempt = 0;
+                    root.failedTransient = false;
+                } else if (status === Image.Error && !root.animReady) {
+                    root.failedTransient = ZaloClient.isImageFailureTransient(root.sourceText);
+                    if (root.failedTransient && root.visible && root.windowShowing && root.autoRetryAttempt < 3
+                            && root.sourceText !== "" && !ZaloClient.isMediaTooLarge(root.sourceText)) {
+                        autoRetryTimer.interval = root.autoRetryAttempt === 0 ? 2000 : (root.autoRetryAttempt === 1 ? 5000 : 10000);
+                        autoRetryTimer.restart();
+                    }
+                }
             }
-            onSourceChanged: if (root.masked && !contentLayer.live) contentLayer.scheduleUpdate()
+            onSourceChanged: {
+                if (root.masked && !contentLayer.live) contentLayer.scheduleUpdate();
+            }
         }
         Loader {
             id: animLoader

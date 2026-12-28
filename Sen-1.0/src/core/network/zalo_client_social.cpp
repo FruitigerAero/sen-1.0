@@ -648,6 +648,15 @@ bool ZaloClient::isMediaTooLarge(const QString& url) const {
     return !url.isEmpty() && Platform::AvatarImageProvider::isTooLarge(url);
 }
 
+bool ZaloClient::isImageFailureTransient(const QString& url) const {
+    return !url.isEmpty() && Platform::AvatarImageProvider::isTransient(url);
+}
+
+void ZaloClient::retryFailedImages() {
+    ++m_imageRetryRevision;
+    emit imageRetryRequested();
+}
+
 QVariantList ZaloClient::reactionList() const {
     QVariantList out;
     for (const auto& r : kReactions)

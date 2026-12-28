@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Window
 import Sen
 
 Item {
@@ -8,6 +9,8 @@ Item {
     height: size
     implicitWidth: size
     implicitHeight: size
+
+    readonly property bool windowShowing: Window.window ? (Window.window.visible && Window.window.visibility !== Window.Minimized) : true
 
     property string avatarUrl: ""
     property string name: ""
@@ -20,6 +23,10 @@ Item {
     property bool isVerified: false
     property bool showStatusDot: false
     property var memberAvatars: []
+    property bool retrying: false
+    property bool reloading: false
+    property int retryAttempt: 0
+    readonly property int retryRevision: ZaloClient.imageRetryRevision
 
     readonly property bool hasImage: avatarImage.status === Image.Ready
     readonly property bool imagePending: root.avatarUrl.length > 0 && avatarImage.status === Image.Loading
@@ -34,6 +41,41 @@ Item {
     // Material 3 Expressive silhouettes, stable per name so a person keeps the
     // same avatar shape everywhere.  Disabled by the "Material shapes" toggle.
     readonly property string shapeVariant: root.materialShape()
+
+    function reload(): void {
+        retryTimer.stop();
+        root.reloading = true;
+        root.reloading = false;
+    }
+
+    function scheduleRetry(): void {
+        root.retrying = true;
+        if (retryTimer.running || root.retryAttempt >= 5) return;
+        retryTimer.interval = root.retryAttempt === 0 ? 2000
+                              : (root.retryAttempt === 1 ? 5000
+                                 : (root.retryAttempt === 2 ? 15000 : 30000));
+        retryTimer.start();
+    }
+
+    onAvatarUrlChanged: {
+        retryTimer.stop();
+        root.retrying = false;
+        root.retryAttempt = 0;
+    }
+
+    onRetryRevisionChanged: {
+        root.retryAttempt = 0;
+        if (root.retrying || avatarImage.status === Image.Error) root.reload();
+    }
+
+    Timer {
+        id: retryTimer
+        onTriggered: {
+            if (!root.retrying || (!root.composite && avatarImage.status !== Image.Error)) return;
+            root.retryAttempt = root.retryAttempt + 1;
+            root.reload();
+        }
+    }
 
     function materialShape(): string {
         if (!Theme.materialShapes) return "circle";
@@ -122,12 +164,22 @@ Item {
         fillMode: Image.PreserveAspectFit
         sourceSize.width: Math.max(1, Math.ceil(root.size))
         sourceSize.height: Math.max(1, Math.ceil(root.size))
-        source: root.avatarUrl.length > 0
-                ? root.avatarSource(root.avatarUrl)
-                : ""
+        source: root.reloading ? ""
+                : (root.avatarUrl.length > 0 ? root.avatarSource(root.avatarUrl) : "")
         visible: root.hasImage
         opacity: root.hasImage ? 1.0 : 0.0
         Behavior on opacity { NumberAnimation { duration: 150 } }
+        onStatusChanged: {
+            if (avatarImage.status === Image.Ready) {
+                retryTimer.stop();
+                root.retrying = false;
+                root.retryAttempt = 0;
+            } else if (avatarImage.status === Image.Error && root.avatarUrl.length > 0) {
+                const transientFailure = ZaloClient.isImageFailureTransient(root.avatarUrl);
+                root.retrying = transientFailure || root.composite;
+                if (transientFailure) root.scheduleRetry();
+            }
+        }
     }
 
     function presenceIcon(platform: string): url {
@@ -222,7 +274,9 @@ Item {
                 width: compositeBox.cell
                 height: compositeBox.cell
                 readonly property bool unnamed: (memberCell.name || "").length === 0
-                readonly property bool pending: memberImage.status === Image.Loading
+                property bool failed: false
+                onAvatarChanged: failed = false
+                readonly property bool pending: memberImage.status === Image.Loading && !memberCell.failed
                 readonly property color cellColor: memberCell.pending ? root.placeholderColor
                                                      : memberCell.unnamed ? (ThemeManager.isDarkMode ? "#4A5361" : "#B8C1CC")
                                                                           : root.paletteColor(memberCell.name)
@@ -260,10 +314,18 @@ Item {
                     smooth: true
                     sourceSize.width: Math.max(1, Math.ceil(compositeBox.cell))
                     sourceSize.height: Math.max(1, Math.ceil(compositeBox.cell))
-                    source: (memberCell.avatar || "").length > 0
+                    source: (memberCell.avatar || "").length > 0 && !(memberCell.failed && root.reloading)
                             ? root.avatarSource(memberCell.avatar)
                             : ""
                     visible: status === Image.Ready
+                    onStatusChanged: {
+                        if (memberImage.status === Image.Ready) {
+                            memberCell.failed = false;
+                        } else if (memberImage.status === Image.Error) {
+                            memberCell.failed = ZaloClient.isImageFailureTransient(memberCell.avatar);
+                            if (memberCell.failed) root.scheduleRetry();
+                        }
+                    }
                 }
             }
         }

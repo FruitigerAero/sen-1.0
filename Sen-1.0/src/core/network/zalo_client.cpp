@@ -680,6 +680,7 @@ void ZaloClient::setupTimersAndRealtime() {
         if (connected) resyncAfterReconnect();
         if (connected) m_realtimeWasUp = true;
         if (connected) scheduleReadPointSync();
+        if (connected) retryFailedImages();
         if (connected && !m_brokenMedia.isEmpty()) {
             m_brokenMedia.clear();
             ++m_brokenMediaRevision;
@@ -1029,6 +1030,7 @@ void ZaloClient::watchConnectivity() {
     connect(m_reconnectProbeTimer, &QTimer::timeout, this, [this]() {
         if (!m_isLoggedIn && !m_restoringSession) return;
         ErrorCatalog::trace("network", QStringLiteral("reconnect probe reason=%1").arg(m_reconnectProbeReason));
+        retryFailedImages();
         syncOfflineData();
     });
     if (QNetworkInformation::loadBackendByFeatures(QNetworkInformation::Feature::Reachability)) {

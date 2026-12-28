@@ -53,6 +53,13 @@ QCache<QString, QImage> s_avatarMemCache(kMaxAvatarCacheKiB);
 QCache<QString, QImage> s_mediaMemCache(kMaxMediaCacheKiB);
 QMutex s_tooLargeMutex;
 QSet<QString> s_tooLargeUrls;
+QSet<QString> s_transientUrls;
+
+bool isTransientFetchError(QNetworkReply::NetworkError error, int httpStatus) {
+    if (httpStatus > 0) return httpStatus == 408 || httpStatus == 429 || httpStatus >= 500;
+    const int code = static_cast<int>(error);
+    return (code >= 1 && code < 200) || (code >= 400 && code < 500);
+}
 
 QNetworkAccessManager* sharedNam() {
     static QPointer<QNetworkAccessManager> s_nam;
@@ -290,10 +297,13 @@ public:
             reply->deleteLater();
             const QString key = req.url().toString();
             const QNetworkReply::NetworkError error = reply->error();
-            const bool retryable = !*tooLarge
+            const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            const bool transient = !*tooLarge && isTransientFetchError(error, httpStatus);
+            const bool retryable = transient
                                    && (error == QNetworkReply::RemoteHostClosedError
                                        || error == QNetworkReply::TemporaryNetworkFailureError
-                                       || error == QNetworkReply::TimeoutError);
+                                       || error == QNetworkReply::TimeoutError
+                                       || httpStatus == 429 || httpStatus >= 500);
             if (retryable && allowRetry) {
                 QTimer::singleShot(kRetryDelayMs, nam, [nam, req, cachePath]() { fetch(nam, req, cachePath, false); });
                 return;
@@ -306,8 +316,9 @@ public:
                 }
                 return;
             }
+            AvatarImageProvider::markTransient(key, transient);
             if (reply->error() != QNetworkReply::NoError || !reply->isOpen()) {
-                const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                const int status = httpStatus;
                 const QString reason = reply->error() == QNetworkReply::NoError ? QStringLiteral("not a decodable image")
                                        : status > 0 ? QStringLiteral("HTTP %1").arg(status) : reply->errorString();
                 const QString where = QUrl(key).toString(QUrl::RemoveQuery);
@@ -497,6 +508,7 @@ void AvatarImageProvider::clearMemCache() {
     }
     QMutexLocker tl(&s_tooLargeMutex);
     s_tooLargeUrls.clear();
+    s_transientUrls.clear();
 }
 
 void AvatarImageProvider::markTooLarge(const QString& url) {
@@ -510,6 +522,25 @@ bool AvatarImageProvider::isTooLarge(const QString& url) {
     if (url.isEmpty()) return false;
     QMutexLocker locker(&s_tooLargeMutex);
     return s_tooLargeUrls.contains(url);
+}
+
+bool AvatarImageProvider::isTransient(const QString& url) {
+    if (url.isEmpty()) return false;
+    const QString key = QUrl(url).toString();
+    QMutexLocker locker(&s_tooLargeMutex);
+    return s_transientUrls.contains(key);
+}
+
+void AvatarImageProvider::markTransient(const QString& url, bool transient) {
+    if (url.isEmpty()) return;
+    const QString key = QUrl(url).toString();
+    QMutexLocker locker(&s_tooLargeMutex);
+    if (!transient) {
+        s_transientUrls.remove(key);
+        return;
+    }
+    if (s_transientUrls.size() >= 512) s_transientUrls.clear();
+    s_transientUrls.insert(key);
 }
 
 QImage AvatarImageProvider::decodeScaled(QIODevice* device, const QSize& targetSize, bool circular, QString* errorOut) {

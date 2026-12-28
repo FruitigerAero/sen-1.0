@@ -21,6 +21,7 @@
 #include "core/network/media_caption.h"
 #include "core/network/message_scheduler.h"
 #include "core/models/mention_tracker.h"
+#include "core/platform/avatar_image_provider.h"
 #include "core/platform/secret_store.h"
 #include "core/platform/theme_manager.h"
 #include "core/platform/system_tray.h"
@@ -1540,6 +1541,26 @@ private slots:
         QCOMPARE(sent.size(), 1);
         QVERIFY(!sent.first().first.contains(QStringLiteral("mention")));
         QVERIFY(!sent.first().second.contains("mentionInfo"));
+    }
+
+    void testFailedImageRetryRequests() {
+        const QString url = QStringLiteral("https://example.invalid/image.jpg?key=1");
+        AvatarImageProvider::markTransient(url, true);
+        QVERIFY(AvatarImageProvider::isTransient(url));
+
+        ZaloClient client;
+        QSignalSpy retrySpy(&client, &ZaloClient::imageRetryRequested);
+        const int before = client.imageRetryRevision();
+        QVERIFY(client.isImageFailureTransient(url));
+        client.retryFailedImages();
+        QCOMPARE(client.imageRetryRevision(), before + 1);
+        QCOMPARE(retrySpy.count(), 1);
+
+        AvatarImageProvider::markTransient(url, false);
+        QVERIFY(!AvatarImageProvider::isTransient(url));
+        AvatarImageProvider::markTransient(url, true);
+        AvatarImageProvider::clearMemCache();
+        QVERIFY(!AvatarImageProvider::isTransient(url));
     }
 
     void testSystemTraySync() {
