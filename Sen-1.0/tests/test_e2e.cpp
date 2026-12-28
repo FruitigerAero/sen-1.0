@@ -1029,6 +1029,18 @@ private slots:
         QCOMPARE(admin.settingGenForTesting("g-toggle"), quint64(0));
     }
 
+    void testOtherSendsKeepDraft() {
+        ZaloClient client;
+        client.selectConversation("cloud-me", "My Documents", "qrc:/Sen/assets/icons/sen-icon.svg");
+        client.setDraft("cloud-me", "still writing");
+        client.sendMessage("👋 Xin chào!");
+        QCOMPARE(client.draftFor("cloud-me"), QString("still writing"));
+        client.sendMessageWithMentions("Ghi chú", {});
+        QCOMPARE(client.draftFor("cloud-me"), QString("still writing"));
+        client.sendComposedMessage("Gửi từ ô nhập", {}, {});
+        QCOMPARE(client.draftFor("cloud-me"), QString());
+    }
+
     void testNumericJsonIdsKeepAllDigits() {
         using Sen::Core::Network::Detail::idOf;
         const QJsonObject parsed = QJsonDocument::fromJson(

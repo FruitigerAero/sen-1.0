@@ -1382,10 +1382,15 @@ void ZaloClient::sendMessage(const QString& text) {
 }
 
 void ZaloClient::sendMessageWithMentions(const QString& text, const QVariantList& mentionList) {
-    sendComposedMessage(text, mentionList, {});
+    sendCurrentChat(text, mentionList, {}, false);
 }
 
 void ZaloClient::sendComposedMessage(const QString& text, const QVariantList& mentionList, const QVariantList& styleList) {
+    sendCurrentChat(text, mentionList, styleList, true);
+}
+
+void ZaloClient::sendCurrentChat(const QString& text, const QVariantList& mentionList,
+                                 const QVariantList& styleList, bool clearDraft) {
     const QString cleanText = text.trimmed();
     if (cleanText.isEmpty() || m_currentConvId.isEmpty()) return;
     int lead = 0;
@@ -1417,7 +1422,9 @@ void ZaloClient::sendComposedMessage(const QString& text, const QVariantList& me
     revalidateReplyTarget();
     const QJsonObject quoted = m_replyTarget.isEmpty() ? QJsonObject()
                                                        : rawMessage(m_replyTarget.value("id").toString());
-    sendTextTo(m_currentConvId, currentConversationIsGroup(), cleanText, localMentions, mentions, quoted, styles);
+    const QString convId = m_currentConvId;
+    sendTextTo(convId, currentConversationIsGroup(), cleanText, localMentions, mentions, quoted, styles);
+    if (clearDraft) setDraft(convId, QString());
 }
 
 Models::MessageItem ZaloClient::newLocalOutgoingItem(const QString& convId, qint64 now) {
@@ -1451,7 +1458,6 @@ void ZaloClient::sendTextTo(const QString& convId, bool isGroup, const QString& 
     }
     m_messageModel->mergeMessages(convId, {local});
     m_conversationModel->recordMessage(convId, cleanText, L("Bạn: ", "You: "), local.ts, false);
-    setDraft(convId, QString());
     if (convId == m_currentConvId) m_messageModel->clearUnreadMarker();
     if (!quoted.isEmpty()) {
         const QString repliedId = m_replyTarget.value(QStringLiteral("id")).toString();

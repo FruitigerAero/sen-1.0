@@ -1060,6 +1060,8 @@ private:
     void sendSeenFor(const QString& convId, bool isGroup);
     void sendSeenFor(const QString& convId, bool isGroup, const QVector<Models::MessageItem>& rows,
                      const QHash<QString, QJsonObject>& raws);
+    void sendCurrentChat(const QString& text, const QVariantList& mentionList,
+                         const QVariantList& styleList, bool clearDraft);
     void sendTextTo(const QString& convId, bool isGroup, const QString& cleanText,
                     const QVector<Models::MessageMention>& localMentions, const QJsonArray& mentions,
                     const QJsonObject& quoted, const QJsonArray& styles = QJsonArray());
