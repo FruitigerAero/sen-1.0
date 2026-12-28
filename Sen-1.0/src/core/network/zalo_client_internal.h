@@ -249,27 +249,65 @@ inline bool isOfficialAccount(const QJsonObject& user) {
 }
 
 struct MuteSnapshot {
+    bool valid{false};
     QSet<QString> muted;
     QHash<QString, qint64> until;
 };
 
-inline MuteSnapshot parseMuteSnapshot(const QJsonObject& obj, qint64 fallbackNowSec) {
-    qint64 nowSec = obj.value("systemTime").toVariant().toLongLong();
-    if (nowSec > 100000000000LL) nowSec /= 1000;
-    if (nowSec <= 0) nowSec = fallbackNowSec;
+struct MuteWindow {
+    bool muted{false};
+    qint64 untilMs{0};
+};
+
+inline qint64 normalizeMuteSec(qint64 ts) {
+    return ts > 100000000000LL ? ts / 1000 : ts;
+}
+
+inline qint64 jsonLong(const QJsonValue& v) {
+    return v.toVariant().toLongLong();
+}
+
+// Timed mutes expire on the server clock when both server timestamps exist,
+// so a skewed local clock keeps the right end time; expired windows are dropped.
+inline MuteWindow muteWindowFor(qint64 duration, qint64 muteMode, qint64 startTime, qint64 systemTime,
+                                qint64 currentTime, qint64 localNowSec) {
+    const bool infinite = duration < 0 || muteMode == 2 || muteMode == 3;
+    if (infinite) return MuteWindow{true, 0};
+    if (duration == 0) return MuteWindow{};
+    const qint64 system = systemTime > 0 ? normalizeMuteSec(systemTime) : 0;
+    const qint64 start = startTime > 0 ? normalizeMuteSec(startTime) : 0;
+    const qint64 current = currentTime > 0 ? normalizeMuteSec(currentTime) : 0;
+    qint64 until = 0;
+    if (current > 0 && system > 0) until = localNowSec + (duration - (current - system));
+    else if (start > 0) until = start + duration;
+    else if (system > 0) until = system + duration;
+    else until = localNowSec + duration;
+    if (until <= localNowSec) return MuteWindow{};
+    return MuteWindow{true, until * 1000};
+}
+
+inline MuteSnapshot parseMuteSnapshot(const QJsonValue& value, qint64 localNowSec) {
+    const QJsonObject obj = value.isString() ? QJsonDocument::fromJson(value.toString().toUtf8()).object()
+                                             : value.toObject();
     MuteSnapshot out;
+    if (jsonLong(obj.value("error_code")) != 0) return out;
+    out.valid = obj.value("chatEntries").isArray() || obj.value("groupChatEntries").isArray();
+    const qint64 topSystem = jsonLong(obj.value("systemTime"));
+    const qint64 topCurrent = jsonLong(obj.value("currentTime"));
     for (const char* key : {"chatEntries", "groupChatEntries"}) {
         for (const QJsonValue& v : obj.value(key).toArray()) {
             const QJsonObject e = v.toObject();
             const QString id = idOf(e.value("id"));
             if (id.isEmpty()) continue;
-            const int muteMode = e.value("muteMode").toInt(0);
-            const qint64 duration = e.value("duration").toVariant().toLongLong();
-            const qint64 start = e.value("startTime").toVariant().toLongLong();
-            const bool infinite = duration == -1 || muteMode == 2 || muteMode == 3;
-            if (!infinite && (duration == 0 || start + duration < nowSec)) continue;
+            const qint64 entrySystem = jsonLong(e.value("systemTime"));
+            const qint64 entryCurrent = jsonLong(e.value("currentTime"));
+            const MuteWindow window = muteWindowFor(jsonLong(e.value("duration")), jsonLong(e.value("muteMode")),
+                                                    jsonLong(e.value("startTime")),
+                                                    entrySystem > 0 ? entrySystem : topSystem,
+                                                    entryCurrent > 0 ? entryCurrent : topCurrent, localNowSec);
+            if (!window.muted) continue;
             out.muted.insert(id);
-            out.until.insert(id, !infinite && duration > 0 ? (start + duration) * 1000 : 0);
+            out.until.insert(id, window.untilMs);
         }
     }
     return out;

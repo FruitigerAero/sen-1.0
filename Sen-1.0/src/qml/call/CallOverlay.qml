@@ -42,17 +42,20 @@ Item {
         onTriggered: root.now = Date.now()
     }
 
+    function twoDigits(n: real): string {
+        const v = Math.floor(n);
+        return v < 10 ? "0" + v : "" + v;
+    }
+
     function durationText(): string {
         if (!ZaloClient.calls || ZaloClient.calls.since <= 0) return "";
         var s = Math.max(0, Math.floor((root.now - ZaloClient.calls.since) / 1000));
-        var m = Math.floor(s / 60);
-        return ("0" + m).slice(-2) + ":" + ("0" + (s % 60)).slice(-2);
+        return twoDigits(Math.floor(s / 60)) + ":" + twoDigits(s % 60);
     }
 
     function clockText(seconds: int): string {
-        var s = Math.max(0, seconds);
-        var m = Math.floor(s / 60);
-        return ("0" + m).slice(-2) + ":" + ("0" + (s % 60)).slice(-2);
+        var s = Math.max(0, Math.floor(seconds));
+        return twoDigits(Math.floor(s / 60)) + ":" + twoDigits(s % 60);
     }
 
     function joinNames(list: var): string {

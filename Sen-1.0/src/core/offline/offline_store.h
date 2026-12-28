@@ -164,6 +164,7 @@ public:
     int isMineMessage(const QString& msgId) const;
     QString resolveMessageIdByCliId(const QString& convId, const QString& cliMsgId) const;
     QString messageText(const QString& msgId) const;
+    QHash<QString, QString> savedMessageSenders(const QStringList& ids) const;
     bool setMessageReaction(const QString& msgId, const QString& summary);
     QVector<CachedProfile> loadProfiles();
     bool beginBatch();

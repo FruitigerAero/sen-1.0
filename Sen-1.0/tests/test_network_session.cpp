@@ -445,7 +445,7 @@ void TestSystem::muteSnapshotHandlesIndefiniteExpiryAndUnits() {
                 QJsonObject{{"id", "g-long"}, {"muteMode", 3}, {"duration", 0}, {"startTime", now}},
             }},
         };
-        const auto snap = parseMuteSnapshot(obj, 0);
+        const auto snap = parseMuteSnapshot(obj, now);
         QCOMPARE(snap.muted, (QSet<QString>{"u-forever", "u-hour", "g-long"}));
         QCOMPARE(snap.until.value("u-forever"), qint64(0));
         QCOMPARE(snap.until.value("u-hour"), (now - 60 + 3600) * 1000);

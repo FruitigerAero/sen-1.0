@@ -809,18 +809,25 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
     QHash<QString, QJsonObject> batchRaws;
     QHash<QString, QVector<QPair<Models::MessageItem, QJsonObject>>> coldThreads;
     QJsonArray receiptCandidates;
-    QHash<QString, QPair<QString, QString>> recalls;
+    struct RecallEntry {
+        QString thread;
+        QString placeholder;
+        QString actor;
+    };
+    QHash<QString, RecallEntry> recalls;
     if (m_offlineStore) m_offlineStore->beginBatch();
     for (const QJsonValue& v : messages) {
         const QJsonObject msg = v.toObject();
         const QString target = undoTargetOf(msg);
         if (target.isEmpty()) continue;
         const QString uidFrom = idOf(msg.value("uidFrom"));
-        const QString thread = isGroup ? idOf(msg.value("idTo"))
-                                       : ((uidFrom == "0" || uidFrom == m_myUid) ? idOf(msg.value("idTo")) : uidFrom);
-        recalls.insert(target, qMakePair(thread, msg.value("msgType").toString() == QLatin1String("chat.delete.everyone")
-                                                     ? L("Tin nhắn đã bị xóa", "Message deleted")
-                                                     : L("Tin nhắn đã được thu hồi", "Message recalled")));
+        const bool own = uidFrom == "0" || (!m_myUid.isEmpty() && uidFrom == m_myUid);
+        const QString thread = isGroup || own ? idOf(msg.value("idTo")) : uidFrom;
+        recalls.insert(target, RecallEntry{thread,
+                                           msg.value("msgType").toString() == QLatin1String("chat.delete.everyone")
+                                               ? L("Tin nhắn đã bị xóa", "Message deleted")
+                                               : L("Tin nhắn đã được thu hồi", "Message recalled"),
+                                           own ? m_myUid : uidFrom});
     }
 
     for (const QJsonValue& v : messages) {
@@ -847,13 +854,14 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
             continue;
         }
         if (!m_phoneImporting && item.ts >= kMinPlausibleEpochMs) item.tsOrigin = Models::TsOrigin::Server;
-        if (const auto recall = recalls.constFind(item.id); recall != recalls.cend()) {
+        if (const auto recall = recalls.constFind(item.id); recall != recalls.cend()
+            && !item.senderId.isEmpty() && item.senderId == recall->actor) {
             item.isRecalled = true;
-            item.text = recall->second;
+            item.text = recall->placeholder;
             item.messageType = "text";
             item.mediaUrl.clear();
             item.href.clear();
-            preview = recall->second;
+            preview = recall->placeholder;
             recalls.erase(recall);
         }
         if (const qint64 expireOn = item.extra.value(QStringLiteral("expireOn")).toLongLong();
@@ -982,13 +990,28 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
             m_offlineStore->saveConversation(m_conversationModel->conversation(it.key()));
         }
     }
+    QHash<QString, QString> shownSenders;
+    QStringList unknownSenders;
     for (auto it = recalls.cbegin(); it != recalls.cend(); ++it) {
-        const QString& thread = it.value().first;
-        m_messageModel->markRecalled(thread, it.key(), it.value().second);
-        forgetRecalledContent(it.key());
-        if (isThreadResident(thread) && !m_messageModel->message(thread, it.key()).id.isEmpty()) persistMessage(thread, it.key());
-        else if (m_offlineStore) m_offlineStore->markRecalled(it.key(), it.value().second);
-        if (m_offlineStore) m_offlineStore->removeUnreadReactions(it.key());
+        const Models::MessageItem target = m_messageModel->message(it->thread, it.key());
+        if (!target.id.isEmpty()) shownSenders.insert(it.key(), target.senderId);
+        else unknownSenders.append(it.key());
+    }
+    QHash<QString, QString> savedSenders;
+    if (m_offlineStore && !unknownSenders.isEmpty()) savedSenders = m_offlineStore->savedMessageSenders(unknownSenders);
+    for (auto it = recalls.cbegin(); it != recalls.cend(); ++it) {
+        const QString& msgId = it.key();
+        const QString& thread = it->thread;
+        const bool shown = shownSenders.contains(msgId);
+        if (!shown && !savedSenders.contains(msgId)) continue;
+        const QString rawSender = shown ? shownSenders.value(msgId) : savedSenders.value(msgId);
+        const QString sender = rawSender == QLatin1String("0") ? m_myUid : rawSender;
+        if (sender.isEmpty() || sender != it->actor) continue;
+        m_messageModel->markRecalled(thread, msgId, it->placeholder);
+        forgetRecalledContent(msgId);
+        if (isThreadResident(thread) && !m_messageModel->message(thread, msgId).id.isEmpty()) persistMessage(thread, msgId);
+        else if (m_offlineStore) m_offlineStore->markRecalled(msgId, it->placeholder);
+        if (m_offlineStore) m_offlineStore->removeUnreadReactions(msgId);
     }
     if (m_offlineStore) m_offlineStore->endBatch();
     refreshUnreadReactions();
@@ -1815,6 +1838,7 @@ void ZaloClient::muteConversationFor(const QString& id, int seconds) {
                             + friendlyError(error, code));
                 return;
             }
+            ++m_muteSyncEpoch;
             if (mute) {
                 m_mutedIds.insert(id);
                 m_muteUntil.insert(id, duration > 0 ? QDateTime::currentMSecsSinceEpoch() + duration * 1000 : 0);
@@ -2426,7 +2450,7 @@ QString ZaloClient::ttlText(qint64 ttlMs) const {
     return L("%1 phút", "%1 minute(s)").arg(qMax<qint64>(1, ttlMs / 60000));
 }
 
-void ZaloClient::handleSyncControl(const QString& actType, const QString& act, const QJsonValue& data) {
+void ZaloClient::handleSyncControl(const QString& actType, const QString& act, const QJsonValue& data, bool replayed) {
     const QJsonObject obj = data.toObject();
     if (actType == "hidden_chat") {
         auto threadOf = [](const QJsonValue& v) {
@@ -2470,20 +2494,29 @@ void ZaloClient::handleSyncControl(const QString& actType, const QString& act, c
         if (act == "update") loadAccountData();
         else if (act == "online_status") refreshPresence();
     } else if (actType == "mute") {
+        if (replayed) {
+            requestMuteSnapshot();
+            return;
+        }
         QString id = idOf(obj.value("toId"));
         if (id.isEmpty()) id = idOf(obj.value("id"));
         if (id.isEmpty()) return;
         const int muteMode = obj.value("muteMode").toInt(0);
         const qint64 duration = obj.value("duration").toVariant().toLongLong();
-        const bool mute = (act == "set") && (duration != 0 || muteMode == 2 || muteMode == 3);
-        if (mute) {
-            m_mutedIds.insert(id);
-            m_muteUntil.insert(id, duration > 0 ? QDateTime::currentMSecsSinceEpoch() + duration * 1000 : 0);
-        } else {
+        ++m_muteSyncEpoch;
+        const bool clears = act != "set" || (duration == 0 && muteMode != 2 && muteMode != 3);
+        if (clears) {
             m_mutedIds.remove(id);
             m_muteUntil.remove(id);
+        } else {
+            const MuteWindow window = muteWindowFor(duration, muteMode, jsonLong(obj.value("startTime")),
+                                                    jsonLong(obj.value("systemTime")), jsonLong(obj.value("currentTime")),
+                                                    QDateTime::currentSecsSinceEpoch());
+            if (!window.muted) return;
+            m_mutedIds.insert(id);
+            m_muteUntil.insert(id, window.untilMs);
         }
-        m_conversationModel->setMuted(id, mute);
+        m_conversationModel->setMuted(id, !clears);
         if (id == m_currentConvId) emit currentConversationChanged();
     } else if (actType == "pinned_convers") {
         const bool pin = obj.value("action").toInt() == 1;

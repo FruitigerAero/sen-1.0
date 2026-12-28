@@ -10,6 +10,7 @@
 #include <QFile>
 
 #include "core/network/zalo_client.h"
+#include "core/network/zalo_client_internal.h"
 #include "core/network/media_caption.h"
 #include "core/platform/theme_manager.h"
 #include "core/platform/system_tray.h"
@@ -890,6 +891,68 @@ private slots:
         const QJsonObject secondContent = msgs.at(1).toObject().value("content").toObject();
         QVERIFY(secondContent.value("title").toString().isEmpty());
         QCOMPARE(secondContent.value("description").toString(), QStringLiteral("Biên lai"));
+    }
+
+    void testMuteWindowAndReplayRules() {
+        using namespace Sen::Core::Network::Detail;
+        const qint64 now = QDateTime::currentSecsSinceEpoch();
+        const auto skewed = muteWindowFor(3600, 1, 0, now - 1000, now - 1000, now);
+        QVERIFY(skewed.muted);
+        QCOMPARE(skewed.untilMs, (now + 3600) * 1000);
+        QVERIFY(!muteWindowFor(60, 1, 0, now - 7200, now, now).muted);
+        const auto zeroStart = muteWindowFor(3600, 1, 0, now, 0, now);
+        QVERIFY(zeroStart.muted);
+        QCOMPARE(zeroStart.untilMs, (now + 3600) * 1000);
+        QVERIFY(!muteWindowFor(0, 1, now, now, now, now).muted);
+        QVERIFY(muteWindowFor(-1, 1, 0, 0, 0, now).muted);
+        QCOMPARE(muteWindowFor(-1, 1, 0, 0, 0, now).untilMs, qint64(0));
+
+        ZaloClient client;
+        const quint64 epoch0 = client.muteSyncEpochForTesting();
+        client.handleSyncControlForTesting(
+            "mute", "set",
+            QJsonObject{{"toId", "u-expired"}, {"duration", 60}, {"muteMode", 1},
+                        {"systemTime", now - 7200}, {"currentTime", now}},
+            false);
+        QVERIFY(!client.isThreadMutedForTesting("u-expired"));
+        client.handleSyncControlForTesting(
+            "mute", "set",
+            QJsonObject{{"toId", "u-replay"}, {"duration", 3600}, {"muteMode", 1},
+                        {"systemTime", now}, {"currentTime", now}},
+            true);
+        QVERIFY(!client.isThreadMutedForTesting("u-replay"));
+        client.handleSyncControlForTesting(
+            "mute", "set",
+            QJsonObject{{"toId", "u-hour"}, {"duration", 3600}, {"muteMode", 1},
+                        {"systemTime", now}, {"currentTime", now}},
+            false);
+        QVERIFY(client.isThreadMutedForTesting("u-hour"));
+        QVERIFY(client.muteSyncEpochForTesting() > epoch0);
+        client.handleSyncControlForTesting("mute", "unset", QJsonObject{{"toId", "u-hour"}}, false);
+        QVERIFY(!client.isThreadMutedForTesting("u-hour"));
+    }
+
+    void testRecallOnlyFromOriginalSender() {
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        const QJsonObject original{{"msgId", "9100"}, {"cliMsgId", "c9100"}, {"uidFrom", "u-original"},
+                                   {"idTo", "g-recall"}, {"ts", "1700000000000"}, {"msgType", "webchat"},
+                                   {"content", "top secret"}};
+        const QJsonObject spoofed{{"msgId", "9101"}, {"cliMsgId", "c9101"}, {"uidFrom", "u-spoofer"},
+                                  {"idTo", "g-recall"}, {"ts", "1700000001000"}, {"msgType", "chat.undo"},
+                                  {"content", QJsonObject{{"globalMsgId", "9100"}}}};
+        client.handleIncomingMessagesForTesting(QJsonArray{original, spoofed}, true, true);
+        const MessageItem kept = client.messageModel()->message(QStringLiteral("g-recall"), QStringLiteral("9100"));
+        QCOMPARE(kept.text, QStringLiteral("top secret"));
+        QVERIFY(!kept.isRecalled);
+
+        const QJsonObject genuine{{"msgId", "9102"}, {"cliMsgId", "c9102"}, {"uidFrom", "u-original"},
+                                  {"idTo", "g-recall"}, {"ts", "1700000002000"}, {"msgType", "chat.undo"},
+                                  {"content", QJsonObject{{"globalMsgId", "9100"}}}};
+        client.handleIncomingMessagesForTesting(QJsonArray{genuine}, true, true);
+        const MessageItem recalled = client.messageModel()->message(QStringLiteral("g-recall"), QStringLiteral("9100"));
+        QVERIFY(recalled.isRecalled);
+        QVERIFY(recalled.text != QStringLiteral("top secret"));
     }
 
     void testSystemTraySync() {

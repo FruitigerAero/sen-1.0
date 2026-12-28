@@ -607,9 +607,15 @@ public:
         m_groupIds.insert(gid);
     }
     bool isUserLookupPendingForTesting(const QString& uid) const { return m_pendingUserLookups.contains(uid); }
-    void handleSyncControlForTesting(const QString& actType, const QString& act, const QJsonValue& data) {
-        handleSyncControl(actType, act, data);
+    void handleSyncControlForTesting(const QString& actType, const QString& act, const QJsonValue& data,
+                                     bool replayed = false) {
+        handleSyncControl(actType, act, data, replayed);
     }
+    void handleIncomingMessagesForTesting(const QJsonArray& messages, bool isGroup, bool isOld = false) {
+        handleIncomingMessages(messages, isGroup, isOld);
+    }
+    quint64 muteSyncEpochForTesting() const { return m_muteSyncEpoch; }
+    bool isThreadMutedForTesting(const QString& threadId) { return isThreadMuted(threadId); }
     void handleReactionsForTesting(const QJsonArray& reactions, bool isGroup, bool live = false) {
         handleReactions(reactions, isGroup, live);
     }
@@ -988,7 +994,8 @@ private:
     void preloadRecentThreadsPage(const QStringList& threadIds, const QSet<QString>& groupIds, int page,
                                   const QString& prevAction, const QString& prevOther, int retry = 0);
     void captureGapFillBaseline();
-    void handleSyncControl(const QString& actType, const QString& act, const QJsonValue& data);
+    void handleSyncControl(const QString& actType, const QString& act, const QJsonValue& data, bool replayed);
+    void requestMuteSnapshot(int attempt = 0);
     void handleGroupControl(const QString& act, const QJsonObject& data);
     void markThreadReadOnly(const QString& id, const QString& reason, qint64 ts);
     void purgeExpiredMessages();
@@ -1221,6 +1228,7 @@ private:
     QTimer* m_trimTimer{nullptr};
     QTimer* m_idleTrimTimer{nullptr};
     QHash<QString, qint64> m_muteUntil;
+    quint64 m_muteSyncEpoch{0};
     QSet<QString> m_markedUnread;
     struct GroupRoster {
         QStringList members;

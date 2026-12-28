@@ -294,7 +294,7 @@ signals:
     void friendEventReceived(const QString& action, const QJsonValue& data);
     void voipControlReceived(const QJsonObject& content);
     void mobileSyncControlReceived(const QJsonObject& content);
-    void controlReceived(const QString& actType, const QString& act, const QJsonValue& data);
+    void controlReceived(const QString& actType, const QString& act, const QJsonValue& data, bool replayed = false);
     void syncV2RequestSent();
     void syncV2RequestAcked(int err);
     void syncV2ReleaseAcked(const QString& reqId);
@@ -318,7 +318,7 @@ private:
                  const QHash<QString, QString>& extraQuery, int hostIndex);
     void pullServerQueues();
     void logRealtime(const QString& line) const;
-    void handleControls(const QJsonArray& controls);
+    void handleControls(const QJsonArray& controls, bool replayed = false);
     void emitReactionArrays(const QJsonObject& data, bool users, bool groups, bool live);
     void emitMessageBuckets(const QJsonObject& data, bool isOld);
     QUrl makeUrl(const QString& base, const QList<QPair<QString, QString>>& query, bool withVersion = true) const;
@@ -347,7 +347,7 @@ private:
 #ifdef SEN_TESTING
 public:
     void injectWsBinaryForTesting(const QByteArray& frame) { onWsBinary(frame); }
-    void handleControlsForTesting(const QJsonArray& controls) { handleControls(controls); }
+    void handleControlsForTesting(const QJsonArray& controls, bool replayed = false) { handleControls(controls, replayed); }
     void applyHeadersForTesting(QNetworkRequest& req, bool isPost = false) const { applyHeaders(req, isPost); }
     int pendingWsFrameCountForTesting() const { return m_pendingWsFrames.size(); }
     void enqueuePendingWsFrameForTesting(int cmd, int subCmd, QJsonObject data,
@@ -408,6 +408,7 @@ private:
     QList<QPair<int, int>> m_serverQueues;
     QList<PendingWsFrame> m_pendingWsFrames;
     QHash<int, int> m_pullPages;
+    QSet<int> m_catchUpCmds;
     QSet<int> m_unhandledCmdsLogged;
     QString m_wsAttempt;
     QHash<QString, int> m_preferredHost;

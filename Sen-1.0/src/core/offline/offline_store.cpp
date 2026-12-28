@@ -747,6 +747,21 @@ QString ZaloOfflineStore::messageText(const QString& msgId) const {
     return q.value(0).toString();
 }
 
+QHash<QString, QString> ZaloOfflineStore::savedMessageSenders(const QStringList& ids) const {
+    QHash<QString, QString> out;
+    if (!m_db.isOpen() || ids.isEmpty()) return out;
+    QStringList marks;
+    marks.reserve(ids.size());
+    for (int i = 0; i < ids.size(); ++i) marks.append(QStringLiteral(":id%1").arg(i));
+    QSqlQuery q(m_db);
+    q.prepare(QStringLiteral("SELECT id, sender_id FROM messages WHERE id IN (%1);").arg(marks.join(QLatin1Char(','))));
+    for (int i = 0; i < ids.size(); ++i) q.bindValue(marks.at(i), ids.at(i));
+    if (q.exec()) {
+        while (q.next()) out.insert(q.value(0).toString(), q.value(1).toString());
+    }
+    return out;
+}
+
 QSet<QString> ZaloOfflineStore::reactedMessageIds() const {
     QSet<QString> out;
     if (!m_db.isOpen()) return out;

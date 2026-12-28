@@ -215,6 +215,7 @@ ZaloSession::ZaloSession(QNetworkAccessManager* nam, SessionCookieJar* jar, QObj
             m_cipherKey.clear();
             m_serverQueues.clear();
             m_pullPages.clear();
+            m_catchUpCmds.clear();
             ws->disconnect(this);
             ws->abort();
             ws->deleteLater();
@@ -263,6 +264,7 @@ void ZaloSession::reset() {
     }
     m_earlyFileDone.clear();
     m_pullPages.clear();
+    m_catchUpCmds.clear();
     m_preferredHost.clear();
     m_secretKey.clear();
     m_uid.clear();
@@ -2176,6 +2178,7 @@ void ZaloSession::connectRealtime() {
         m_cipherKey.clear();
         m_serverQueues.clear();
         m_pullPages.clear();
+        m_catchUpCmds.clear();
         if (m_ws) {
             m_ws->deleteLater();
             m_ws = nullptr;
@@ -2357,6 +2360,7 @@ QJsonObject ZaloSession::nextPullPage(const QJsonObject& data, int cmd, int subC
 void ZaloSession::pullServerQueues() {
     for (const auto& q : std::as_const(m_serverQueues)) {
         if (isHistoryQueue(q.first, q.second)) continue;
+        m_catchUpCmds.insert(q.first);
         sendWs(q.first, q.second, {{"first", true}, {"lastId", 1}, {"preIds", QJsonArray()}}, QStringLiteral("reqId"));
     }
 }
@@ -2477,12 +2481,15 @@ void ZaloSession::onWsBinary(const QByteArray& frame) {
     if (!ok) return;
     const QJsonObject data = QJsonDocument::fromJson(json).object().value("data").toObject();
 
+    const QJsonObject next = nextPullPage(data, cmd, subCmd);
+    const bool replayed = m_catchUpCmds.contains(cmd) && !isHistoryQueue(cmd, subCmd);
+    if (next.isEmpty()) m_catchUpCmds.remove(cmd);
     // Zalo can deliver sync/control events on several command ids (601/603/604
     // and, in newer clients, 504/524/other envelopes).  Never drop a control
     // just because we don't classify its command as a "known" one — this is
     // what left phone-sync stuck at "waiting for confirmation".
     const QJsonArray frameControls = data.value(QStringLiteral("controls")).toArray();
-    if (!frameControls.isEmpty()) handleControls(frameControls);
+    if (!frameControls.isEmpty()) handleControls(frameControls, replayed);
     if (cmd == 533) {
         if (data.contains("queueId") && data.contains("ids")) {
             sendWs(570, 0, {{"queueId", data.value("queueId")}, {"ids", data.value("ids")}, {"lastId", "1"}},
@@ -2490,7 +2497,6 @@ void ZaloSession::onWsBinary(const QByteArray& frame) {
         }
         return;
     }
-    const QJsonObject next = nextPullPage(data, cmd, subCmd);
     const int queueKey = (cmd << 8) | subCmd;
     if (!next.isEmpty()) {
         int& pages = m_pullPages[queueKey];
@@ -2540,6 +2546,7 @@ void ZaloSession::handleRealtimeAuth(const QJsonObject& parsed) {
     m_cipherKey = parsed.value("key").toString();
     m_serverQueues.clear();
     m_pullPages.clear();
+    m_catchUpCmds.clear();
     if (parsed.value("data").isString()) {
         bool authOk = false;
         const QByteArray body = ZaloCrypto::decodeEventData(parsed.value("data").toString(),
@@ -2762,7 +2769,7 @@ void ZaloSession::emitMessageBuckets(const QJsonObject& data, bool isOld) {
     if (!groups.isEmpty()) emit messagesReceived(groups, true, isOld);
 }
 
-void ZaloSession::handleControls(const QJsonArray& controls) {
+void ZaloSession::handleControls(const QJsonArray& controls, bool replayed) {
     for (const QJsonValue& v : controls) {
         const QJsonValue rawContent = v.toObject().value("content");
         const QJsonObject content = rawContent.isString()
@@ -2801,7 +2808,7 @@ void ZaloSession::handleControls(const QJsonArray& controls) {
                     const QJsonDocument doc = QJsonDocument::fromJson(raw.toUtf8());
                     cdata = doc.isArray() ? QJsonValue(doc.array()) : QJsonValue(doc.object());
                 }
-                emit controlReceived("pin_board", act, cdata);
+                emit controlReceived("pin_board", act, cdata, replayed);
             } else if (act != "req") {
                 emit friendEventReceived(act, content.value("data"));
             }
@@ -2812,7 +2819,7 @@ void ZaloSession::handleControls(const QJsonArray& controls) {
                 const QJsonDocument doc = QJsonDocument::fromJson(raw.toUtf8());
                 data = doc.isArray() ? QJsonValue(doc.array()) : QJsonValue(doc.object());
             }
-            emit controlReceived(type, content.value("act").toString(), data);
+            emit controlReceived(type, content.value("act").toString(), data, replayed);
         }
     }
 }
