@@ -10,6 +10,7 @@
 #include <QFile>
 
 #include "core/network/zalo_client.h"
+#include "core/network/media_caption.h"
 #include "core/platform/theme_manager.h"
 #include "core/platform/system_tray.h"
 #include "core/crypto/db_cross.h"
@@ -662,6 +663,202 @@ private slots:
         client.setLoadingHistoryForTesting(true);
         client.openWelcomeScreen();
         QVERIFY(!client.isLoadingHistory());
+    }
+
+    void testMediaCaptionsAndFriendNotices() {
+        using Sen::Core::Network::sanitizeMediaCaption;
+        const QString cdnUrl = QStringLiteral("https://f1-zpg-r.zdn.vn/12345/photo.jpg");
+        QCOMPARE(sanitizeMediaCaption(cdnUrl, {cdnUrl}), QString());
+        QCOMPARE(sanitizeMediaCaption(QStringLiteral("www.example.com/pic.jpg")), QString());
+        QCOMPARE(sanitizeMediaCaption(QStringLiteral("f2-zpg-r.zdn.vn/abc/img.png")), QString());
+        QCOMPARE(sanitizeMediaCaption(QStringLiteral("Chuyến đi vui\n") + cdnUrl, {cdnUrl}),
+                 QStringLiteral("Chuyến đi vui"));
+        QCOMPARE(sanitizeMediaCaption(QStringLiteral("[Hình ảnh]")), QString());
+        const QString androidPath = QStringLiteral(
+            "/storage/emulated/0/Android/data/com.zing.zalo/files/zalo/semicache/chat_small_file_dl/c793f4eb9608ffcb9ea38390a1305593.jpg");
+        const QString iosPath = QStringLiteral(
+            "/var/mobile/Containers/Data/Application/1234-ABCD/Library/Caches/zalo/photo.heic");
+        const QString contentUri = QStringLiteral("content://media/external/images/media/12345");
+        const QString winPath = QStringLiteral("C:\\Users\\Alice\\AppData\\Local\\ZaloPC\\cache\\img.png");
+        QCOMPARE(sanitizeMediaCaption(androidPath), QString());
+        QCOMPARE(sanitizeMediaCaption(iosPath), QString());
+        QCOMPARE(sanitizeMediaCaption(contentUri), QString());
+        QCOMPARE(sanitizeMediaCaption(winPath), QString());
+        QCOMPARE(sanitizeMediaCaption(androidPath + QStringLiteral("\nBiên lai chuyển khoản")),
+                 QStringLiteral("Biên lai chuyển khoản"));
+        QCOMPARE(sanitizeMediaCaption(QStringLiteral("Đi chơi 20/11/2026")),
+                 QStringLiteral("Đi chơi 20/11/2026"));
+        QCOMPARE(sanitizeMediaCaption(QStringLiteral("/help")), QStringLiteral("/help"));
+
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setAppLanguage(QStringLiteral("vi"));
+
+        const QJsonObject actionListMsg{
+            {"msgId", "m-fr-1"},
+            {"uidFrom", "u-andy"},
+            {"idTo", "u-me"},
+            {"ts", "1700000001000"},
+            {"msgType", "webchat"},
+            {"content", QJsonObject{
+                {"action", "msginfo.actionlist"},
+                {"title", QString::fromUtf8("Bạn vừa kết bạn với Andy Tran")},
+                {"params", QJsonObject{
+                    {"msg", QJsonObject{
+                        {"vi", QString::fromUtf8("Bạn vừa kết bạn với %1$s")},
+                        {"en", "You just became friends with %1$s"}}},
+                    {"highLightsV2", QJsonArray{QJsonObject{{"type", 0}, {"uid", "u-andy"}, {"dpn", "Andy Tran"}}}}
+                }}
+            }}
+        };
+        const auto item1 = client.toMessageItemForTesting(actionListMsg, false);
+        QCOMPARE(item1.messageType, QStringLiteral("system"));
+        QCOMPARE(item1.text, QString::fromUtf8("Bạn vừa kết bạn với Andy Tran"));
+
+        const QJsonObject webContentNoType9{
+            {"msgId", "m-fr-2"},
+            {"uidFrom", "u-andy"},
+            {"idTo", "u-me"},
+            {"ts", "1700000002000"},
+            {"msgType", "chat.webcontent"},
+            {"content", QJsonObject{
+                {"title", QString::fromUtf8("Bạn vừa kết bạn với Andy Tran")},
+                {"params", QJsonObject{
+                    {"type", 1},
+                    {"customMsg", QJsonObject{
+                        {"msg", QJsonObject{{"vi", QString::fromUtf8("Bạn vừa kết bạn với Andy Tran")}}}
+                    }}
+                }}
+            }}
+        };
+        const auto item2 = client.toMessageItemForTesting(webContentNoType9, false);
+        QCOMPARE(item2.messageType, QStringLiteral("system"));
+        QCOMPARE(item2.text, QString::fromUtf8("Bạn vừa kết bạn với Andy Tran"));
+
+        const QJsonObject plainFriendMsg{
+            {"msgId", "m-fr-3"},
+            {"uidFrom", "u-andy"},
+            {"idTo", "u-me"},
+            {"ts", "1700000003000"},
+            {"msgType", "webchat"},
+            {"content", QString::fromUtf8("Bạn vừa kết bạn với Andy Tran")}
+        };
+        const auto item3 = client.toMessageItemForTesting(plainFriendMsg, false);
+        QCOMPARE(item3.messageType, QStringLiteral("system"));
+        QCOMPARE(item3.text, QString::fromUtf8("Bạn vừa kết bạn với Andy Tran"));
+
+        const QJsonObject rawPhoto{
+            {"msgId", "m-photo-1"},
+            {"uidFrom", "u-peer"},
+            {"idTo", "u-me"},
+            {"ts", "1700000006000"},
+            {"msgType", "chat.photo"},
+            {"content", QJsonObject{
+                {"title", cdnUrl},
+                {"description", QStringLiteral("f1-zpg-r.zdn.vn/12345/photo.jpg")},
+                {"href", cdnUrl},
+                {"thumb", QStringLiteral("https://b1-zpg-r.zdn.vn/12345/thumb.jpg")}
+            }}
+        };
+        const auto parsedPhoto = client.toMessageItemForTesting(rawPhoto, false);
+        QCOMPARE(parsedPhoto.messageType, QStringLiteral("image"));
+        QCOMPARE(parsedPhoto.text, QString());
+
+        const QJsonObject phonePhoto{
+            {"msgId", "m-photo-android"},
+            {"uidFrom", "u-peer"},
+            {"idTo", "u-me"},
+            {"ts", "1700000009000"},
+            {"msgType", "chat.photo"},
+            {"content", QJsonObject{
+                {"title", androidPath},
+                {"href", cdnUrl},
+                {"thumb", cdnUrl}
+            }}
+        };
+        const auto parsedPhonePhoto = client.toMessageItemForTesting(phonePhoto, false);
+        QCOMPARE(parsedPhonePhoto.messageType, QStringLiteral("image"));
+        QCOMPARE(parsedPhonePhoto.text, QString());
+
+        const QJsonObject quotedPhonePhoto{
+            {"msgId", "m-quote-android"},
+            {"uidFrom", "u-me"},
+            {"idTo", "u-peer"},
+            {"ts", "1700000010000"},
+            {"msgType", "webchat"},
+            {"content", "Ok"},
+            {"quote", QJsonObject{
+                {"cliMsgType", 2},
+                {"msg", androidPath},
+                {"attach", QJsonObject{{"href", cdnUrl}, {"title", androidPath}}}
+            }}
+        };
+        const auto parsedQuote = client.toMessageItemForTesting(quotedPhonePhoto, false);
+        QVERIFY(!parsedQuote.quoteText.contains(QStringLiteral("/storage/emulated")));
+        QVERIFY(parsedQuote.quoteText == QStringLiteral("[Hình ảnh]") || parsedQuote.quoteText == QStringLiteral("[Photo]"));
+
+        MessageModel model;
+        MessageItem polluted1;
+        polluted1.id = QStringLiteral("p-1");
+        polluted1.senderId = QStringLiteral("u-peer");
+        polluted1.messageType = QStringLiteral("image");
+        polluted1.mediaUrl = cdnUrl;
+        polluted1.href = cdnUrl;
+        polluted1.text = cdnUrl;
+        polluted1.ts = 1700000007000LL;
+        MessageItem polluted2 = polluted1;
+        polluted2.id = QStringLiteral("p-2");
+        polluted2.text = QString();
+        polluted2.ts = 1700000008000LL;
+        model.loadConversation(QStringLiteral("u-peer"));
+        model.mergeMessages(QStringLiteral("u-peer"), {polluted1, polluted2});
+        QCOMPARE(model.data(model.index(0), MessageModel::TextRole).toString(), QString());
+        QCOMPARE(model.data(model.index(0), MessageModel::RichTextRole).toString(), QString());
+        QCOMPARE(model.data(model.index(0), MessageModel::MediaRunRole).toList().size(), 2);
+
+        MessageItem phoneCached = parsedPhonePhoto;
+        phoneCached.text = androidPath;
+        model.mergeMessages(QStringLiteral("u-peer"), {phoneCached});
+        const int phoneRow = model.rowCount() - 1;
+        QCOMPARE(model.data(model.index(phoneRow), MessageModel::TextRole).toString(), QString());
+        QCOMPARE(model.data(model.index(phoneRow), MessageModel::RichTextRole).toString(), QString());
+
+        using Sen::Core::Sync::MobileHistorySync;
+        MobileHistorySync::BackupConversation conv;
+        conv.plainId = QStringLiteral("g-plain");
+        conv.isGroup = true;
+        MobileHistorySync::BackupRow row;
+        row.globalMsgId = QStringLiteral("200");
+        row.cliMsgId = QStringLiteral("c200");
+        row.msgType = 3;
+        row.ts = 1234;
+        row.senderId = QStringLiteral("u-plain");
+        row.text = cdnUrl;
+        row.hasParsedBin = true;
+        MobileHistorySync::BackupRow row2;
+        row2.globalMsgId = QStringLiteral("201");
+        row2.cliMsgId = QStringLiteral("c201");
+        row2.msgType = 3;
+        row2.ts = 1235;
+        row2.senderId = QStringLiteral("u-plain");
+        row2.hasParsedBin = true;
+        Sen::Core::Crypto::AttachmentData attach;
+        attach.type = "chat.photo";
+        attach.title = androidPath.toStdString();
+        attach.href = cdnUrl.toStdString();
+        attach.thumb = cdnUrl.toStdString();
+        attach.description = "Biên lai";
+        row2.parsedBin.attachs.push_back(attach);
+        conv.rows = {row, row2};
+        QHash<QString, QString> ids{{"g-plain", "g-noised"}, {"u-plain", "u-noised"}};
+        const QJsonArray msgs = MobileHistorySync::toMessages(conv, ids, "me", "me-noised", nullptr, 0, -1, nullptr, false);
+        QCOMPARE(msgs.size(), 2);
+        const QJsonObject firstContent = msgs.at(0).toObject().value("content").toObject();
+        QCOMPARE(firstContent.value("href").toString(), cdnUrl);
+        QCOMPARE(firstContent.value("thumb").toString(), cdnUrl);
+        const QJsonObject secondContent = msgs.at(1).toObject().value("content").toObject();
+        QVERIFY(secondContent.value("title").toString().isEmpty());
+        QCOMPARE(secondContent.value("description").toString(), QStringLiteral("Biên lai"));
     }
 
     void testSystemTraySync() {

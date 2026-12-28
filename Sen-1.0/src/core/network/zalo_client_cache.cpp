@@ -115,7 +115,12 @@ void ZaloClient::migrateCachedParses() {
     if (m_offlineStore->metaValue(QStringLiteral("parse_version")) == version) return;
     const QSet<QString> touched = m_offlineStore->reparseStored(
         [this](const QJsonObject& raw, bool isGroup, Models::MessageItem* out) {
-            if (!isReparsedOnLoad(raw.value("msgType").toString()) && !raw.contains("quote")
+            const QString msgType = raw.value("msgType").toString();
+            const QJsonValue content = raw.value("content");
+            const bool webchatNotice = msgType == QLatin1String("webchat")
+                && (content.isObject() || (content.isString() && (content.toString().trimmed().startsWith(QLatin1Char('{'))
+                                                                  || isFriendSystemNoticeText(content.toString()))));
+            if (!isReparsedOnLoad(msgType) && !webchatNotice && !raw.contains("quote")
                 && !raw.contains("mentions")) return false;
             QString thread, preview;
             *out = toMessageItem(raw, isGroup, &thread, &preview);

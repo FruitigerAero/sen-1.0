@@ -370,7 +370,7 @@ public:
     static constexpr int kPreloadMaxRetries = 3;
     static bool shouldContinueGapFill(qint64 oldestFetchedTs, qint64 newestCachedTs, int pagesFetched,
                                       int startupFollowUps, bool exhausted);
-    static constexpr int kCacheParseVersion = 7;
+    static constexpr int kCacheParseVersion = 8;
     ZaloApiClient* apiClient() const { return m_apiClient; }
 
     bool showSettingsModal() const { return m_showSettingsModal; }

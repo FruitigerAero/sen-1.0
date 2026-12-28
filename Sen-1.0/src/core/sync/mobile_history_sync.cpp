@@ -2,6 +2,7 @@
 
 #include "crypto/db_cross.h"
 #include "network/error_catalog.h"
+#include "network/media_caption.h"
 #include "network/zalo_session.h"
 #include "platform/secret_store.h"
 
@@ -620,12 +621,18 @@ QJsonArray MobileHistorySync::toMessages(const BackupConversation& conv, const Q
         }
         QJsonValue content;
         if (type == QLatin1String("webchat") || bin.attachs.empty()) {
-            const QString text = row.text.isEmpty() ? str(bin.text) : row.text;
-            if ((text.isEmpty() && bin.attachs.empty()) || (type != QLatin1String("webchat") && isPlaceholderCaption(text))) {
-                skipRow(QStringLiteral("empty_or_placeholder"));
-                continue;
+            if ((row.msgType == 3 || row.msgType == 4 || row.msgType == 31) && bin.attachs.empty()
+                && Network::isBareMediaUrl(row.text)) {
+                const QString url = row.text.trimmed();
+                content = QJsonObject{{"title", QString()}, {"href", url}, {"thumb", url}};
+            } else {
+                const QString text = row.text.isEmpty() ? str(bin.text) : row.text;
+                if ((text.isEmpty() && bin.attachs.empty()) || (type != QLatin1String("webchat") && isPlaceholderCaption(text))) {
+                    skipRow(QStringLiteral("empty_or_placeholder"));
+                    continue;
+                }
+                content = text;
             }
-            content = text;
         } else {
             const auto& a = bin.attachs.front();
             QJsonObject obj{{"title", str(a.title)}, {"href", str(a.href)}, {"thumb", str(a.thumb)},
@@ -635,7 +642,16 @@ QJsonArray MobileHistorySync::toMessages(const BackupConversation& conv, const Q
                 obj["id"] = a.id;
                 obj["catId"] = a.catId;
             }
-            if (obj.value("title").toString().isEmpty() && !isPlaceholderCaption(row.text)) obj["title"] = row.text;
+            const QStringList urls{str(a.href), str(a.thumb)};
+            if (type == QLatin1String("chat.photo") || type == QLatin1String("chat.gif")
+                || type == QLatin1String("chat.doodle") || type == QLatin1String("chat.video.msg")) {
+                obj["title"] = Network::sanitizeMediaCaption(obj.value("title").toString(), urls);
+                obj["description"] = Network::sanitizeMediaCaption(obj.value("description").toString(), urls);
+            }
+            if (obj.value("title").toString().isEmpty() && !isPlaceholderCaption(row.text)) {
+                const QString clean = Network::sanitizeMediaCaption(row.text, urls);
+                if (!clean.isEmpty()) obj["title"] = clean;
+            }
             content = obj;
         }
 

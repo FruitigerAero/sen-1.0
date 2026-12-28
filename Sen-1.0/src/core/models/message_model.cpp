@@ -5,6 +5,7 @@
 
 #include <QScopeGuard>
 #include "text_fold.h"
+#include "network/media_caption.h"
 #include <QDateTime>
 #include <QRegularExpression>
 #include <QMutex>
@@ -51,6 +52,12 @@ qint64 localDay(const MessageItem& m) {
         m.dayCache = QDateTime::fromMSecsSinceEpoch(m.ts).date().toJulianDay();
     return m.dayCache;
 }
+
+QString displayText(const MessageItem& item) {
+    if (item.messageType == QLatin1String("image") || item.messageType == QLatin1String("video"))
+        return Sen::Core::Network::sanitizeMediaCaption(item.text, {item.mediaUrl, item.href});
+    return item.text;
+}
 }
 
 void MessageModel::refreshSenders() {
@@ -71,7 +78,7 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
                 && item.senderId != QLatin1String("system"))
                 return m_senderResolver(item.senderId).first;
             return item.senderName;
-        case TextRole: return item.text;
+        case TextRole: return displayText(item);
         case TimeRole: return item.timeStr;
         case IsMineRole: return item.isMine;
         case IsE2EERole: return item.isE2EE;
@@ -115,15 +122,16 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
         case ShowStatusRole:
             return item.isMine && index.row() == m_lastMineRow;
         case RichTextRole: {
+            const QString text = displayText(item);
             const QString key = item.id + QLatin1Char(':') + QString::number(m_richTextRev) + QLatin1Char(':')
-                              + QString::number(item.text.size());
+                              + QString::number(text.size());
             if (const QString* cached = m_richTextLru.object(key)) {
                 return *cached;
             }
             const QVariantList styles = item.extra.value("styles").toList();
             const QString html = !styles.isEmpty()
-                ? styledHtml(item.text, item.mentions, styles)
-                : (item.mentions.isEmpty() ? linkify(item.text) : linkify(item.text, item.mentions));
+                ? styledHtml(text, item.mentions, styles)
+                : (item.mentions.isEmpty() ? linkify(text) : linkify(text, item.mentions));
             m_richTextLru.insert(key, new QString(html));
             return html;
         }
@@ -190,7 +198,8 @@ bool MessageModel::isRunTile(int row) const {
     const auto& m = m_items.at(row);
     if (m.isRecalled || !m.quoteText.isEmpty()) return false;
     if (!m_unreadMarkerId.isEmpty() && m.id == m_unreadMarkerId) return false;
-    return m.messageType == QLatin1String("sticker") || (m.messageType == QLatin1String("image") && m.text.isEmpty());
+    return m.messageType == QLatin1String("sticker")
+        || (m.messageType == QLatin1String("image") && displayText(m).isEmpty());
 }
 
 bool MessageModel::runPairsWithPrevious(int idx) const {

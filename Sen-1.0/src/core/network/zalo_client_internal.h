@@ -14,6 +14,7 @@
 #include "network/zalo_api_client.h"
 #include "network/zalo_session.h"
 #include "network/error_catalog.h"
+#include "network/media_caption.h"
 #include "network/message_scheduler.h"
 #include "platform/desktop_notifications.h"
 #include "media/voice_recorder.h"
@@ -141,16 +142,27 @@ inline QString stripUrlQueryForDebug(const QString& url) {
 
 inline QString captionOf(const QJsonObject& attach) {
     static const QRegularExpression placeholder(QStringLiteral("^\\[[^\\]]{1,24}\\]$"));
+    QStringList mediaUrls;
+    for (const char* key : {"href", "thumb", "thumbUrl", "hd", "hdUrl", "oriUrl", "normalUrl", "url"}) {
+        const QString u = attach.value(QLatin1String(key)).toString().trimmed();
+        if (!u.isEmpty()) mediaUrls.append(u);
+    }
     for (const char* key : {"title", "description", "caption"}) {
         const QString candidate = attach.value(QLatin1String(key)).toString().trimmed();
         if (candidate.isEmpty() || placeholder.match(candidate).hasMatch()) continue;
-        if (candidate.startsWith(QLatin1String("http://"), Qt::CaseInsensitive)
-            || candidate.startsWith(QLatin1String("https://"), Qt::CaseInsensitive)) {
-            continue;
-        }
-        return candidate;
+        const QString clean = sanitizeMediaCaption(candidate, mediaUrls);
+        if (!clean.isEmpty()) return clean;
     }
     return {};
+}
+
+inline bool isFriendSystemNoticeText(const QString& text) {
+    const QString t = text.trimmed();
+    if (t.isEmpty() || t.size() > 120 || t.contains(QLatin1Char('\n'))) return false;
+    static const QRegularExpression re(
+        QStringLiteral(R"(^(?:B\x{1EA1}n v\x{1EEB}a k\x{1EBF}t b\x{1EA1}n v\x{1EDB}i .+|You just became friends with .+|B\x{1EA1}n v\x{E0} .+ \x{0111}\x{E3} tr\x{1EDF} th\x{E0}nh b\x{1EA1}n b\x{E8}\.?|You and .+ are now friends\.?|.+ \x{0111}\x{E3} \x{0111}\x{1ED3}ng \x{FD} k\x{1EBF}t b\x{1EA1}n\.?|.+ accepted your friend request\.?)$)"),
+        QRegularExpression::CaseInsensitiveOption);
+    return re.match(t).hasMatch();
 }
 
 inline QJsonObject unwrapCloudHistoryPayload(const QJsonValue& raw, QJsonArray* msgsOut) {
