@@ -333,8 +333,14 @@ void ZaloClient::trimMemoryForBackground() {
         m_storage->cleanAvatarMemory();
         Platform::StorageManager::cleanTemporaryFiles();
     }
+    const bool wasTyping = !m_typingUntil.isEmpty();
+    for (auto it = m_typingUntil.cbegin(); it != m_typingUntil.cend(); ++it) {
+        m_conversationModel->setTyping(it.key(), false);
+    }
+    if (m_typingTimer) m_typingTimer->stop();
     m_typingUser.clear();
     m_typingUntil.clear();
+    if (wasTyping) emit conversationStatusChanged();
     if (m_seenSent.size() > 5000) {
         m_seenSent.clear();
         m_seenSent.squeeze();

@@ -2456,6 +2456,10 @@ void ZaloClient::ensureConversation(const QString& threadId, bool isGroup) {
     if (m_offlineStore) {
         m_offlineStore->saveConversation(item);
     }
+    if (isGroup && m_groups.contains(threadId) && item.avatarUrl.isEmpty()) {
+        if (m_groupRosters.value(threadId).members.isEmpty()) loadGroupInfo({threadId});
+        else updateGroupComposite(threadId);
+    }
 }
 
 void ZaloClient::applyProfileToConversation(const QString& id) {

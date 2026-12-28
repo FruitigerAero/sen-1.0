@@ -1531,7 +1531,7 @@ void MobileHistorySync::resolveIdsAndImport(QSet<QString> users, QSet<QString> g
         auto apply = [this](const QStringList& asked, const QJsonValue& answer) {
             if (answer.isArray()) {
                 const QJsonArray arr = answer.toArray();
-                if (arr.size() != asked.size()) return;
+                if (arr.size() != asked.size()) return asked.isEmpty();
                 for (int i = 0; i < arr.size(); ++i) {
                     const QString noised = arr.at(i).toVariant().toString();
                     if (!noised.isEmpty() && noised != "0") m_ids.insert(asked.at(i), noised);
@@ -1542,16 +1542,20 @@ void MobileHistorySync::resolveIdsAndImport(QSet<QString> users, QSet<QString> g
                     const QString noised = map.value(plain).toVariant().toString();
                     if (!noised.isEmpty()) m_ids.insert(plain, noised);
                 }
+            } else {
+                return asked.isEmpty();
             }
+            return true;
         };
         if (ok) {
-            apply(askedUsers, obj.value("fids"));
-            apply(askedGroups, obj.value("gids"));
+            const bool usersKept = apply(askedUsers, obj.value("fids"));
+            const bool groupsKept = apply(askedGroups, obj.value("gids"));
+            if (!usersKept || !groupsKept) pending->failed = true;
         } else {
             pending->failed = true;
         }
         if (--pending->outstanding > 0) return;
-        if (m_ids.isEmpty()) {
+        if (pending->failed || m_ids.isEmpty()) {
             fail(L("Không đối chiếu được danh bạ với máy chủ Zalo.", "Couldn't match contacts with Zalo's servers."));
             return;
         }
