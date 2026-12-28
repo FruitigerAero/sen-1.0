@@ -76,8 +76,6 @@ set(SEN_SOURCES
     src/core/fs/file_utils.cpp
     src/core/media/media_utils.h
     src/core/media/media_utils.cpp
-    src/core/call/zcall_engine.h
-    src/core/call/zcall_engine.cpp
     src/core/call/call_bridge.h
     src/core/call/camera_sender.h
     src/core/call/call_bridge.cpp
@@ -175,7 +173,6 @@ set(SEN_SOURCES
     src/core/platform/render_profile.cpp
     src/core/platform/dependency_report.cpp
     src/core/platform/multimedia_support.cpp
-    src/core/platform/app_updater.cpp
     src/core/platform/file_picker.h
     src/core/platform/file_picker.cpp
     src/core/platform/browser_session_reader.h

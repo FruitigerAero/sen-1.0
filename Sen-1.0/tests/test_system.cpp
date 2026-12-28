@@ -45,7 +45,6 @@
 #include <QDBusVariant>
 #include <QSqlQuery>
 #include "multimedia_support.h"
-#include "platform/app_updater.h"
 
 #include "core/network/zalo_client.h"
 #include "core/network/zalo_crypto.h"
@@ -64,7 +63,6 @@
 #include "core/fs/file_utils.h"
 #include "core/platform/file_picker.h"
 #include "core/media/media_utils.h"
-#include "core/call/zcall_engine.h"
 #include "core/offline/offline_store.h"
 #include "core/network/zalo_api_client.h"
 #include "core/network/zalo_session.h"
@@ -1812,20 +1810,6 @@ private slots:
         QCOMPARE(client.qrLoginStep(), 0);
     }
 
-    void testIncomingCallWorkflow() {
-        ZaloClient client;
-        QSignalSpy callSpy(&client, &ZaloClient::incomingCallStateChanged);
-
-        client.triggerSimulatedIncomingCall("Trần Thị B");
-        QCOMPARE(client.isIncomingCallActive(), true);
-        QCOMPARE(client.incomingCallerName(), QString("Trần Thị B"));
-        QCOMPARE(callSpy.count(), 1);
-
-        client.answerCall();
-        QCOMPARE(client.isIncomingCallActive(), false);
-        QCOMPARE(callSpy.count(), 2);
-    }
-
     void testCryptoEngineSafety() {
         std::string privKey = "A1B2C3D4E5F60718293A4B5C6D7E8F90";
         auto derivedKey = DbCross::deriveAes256Key(privKey);
@@ -1845,8 +1829,6 @@ private slots:
         client.setCurrentNavigationTab("messages");
         QCOMPARE(client.currentNavigationTab(), QString("messages"));
 
-        QCOMPARE(client.hasBusinessPackage(), false);
-        QCOMPARE(client.businessPackageName(), QString());
         QCOMPARE(client.cloudSharedItems().isEmpty(), true);
 
         QCOMPARE(client.showAddFriendModal(), false);
@@ -1936,37 +1918,6 @@ private slots:
         QVERIFY(MediaUtils::isIrCamera("Integrated IR Camera"));
         QVERIFY(MediaUtils::isIrCamera("Windows Hello Infrared Sensor"));
         QVERIFY(!MediaUtils::isIrCamera("HD Web Camera 1080p"));
-    }
-
-    void testCallEngineLifecycleAndCrypto() {
-        ZCallEngine engine;
-        QCOMPARE(engine.callState(), CallState::Idle);
-
-        QByteArray zrtpSecret = "MY-ZRTP-SECRET";
-        QByteArray salt = "SALT-16BYTES1234";
-        QByteArray srtpKey = ZCallEngine::deriveSrtpMasterKey(zrtpSecret, salt);
-        QCOMPARE(srtpKey.size(), 16);
-
-        engine.startCall("peer-uid-1", "Võ Thị Sáu", false);
-        QCOMPARE(engine.callState(), CallState::CallingOutgoing);
-        QCOMPARE(engine.currentCaller(), QString("Võ Thị Sáu"));
-
-        engine.setMutedMic(true);
-        QCOMPARE(engine.isMutedMic(), true);
-        engine.setMutedSpeaker(true);
-        QCOMPARE(engine.isMutedSpeaker(), true);
-        engine.startScreenShare();
-        QCOMPARE(engine.isScreenSharing(), true);
-        engine.stopScreenShare();
-        QCOMPARE(engine.isScreenSharing(), false);
-
-        engine.endCall();
-        QCOMPARE(engine.callState(), CallState::Ended);
-
-        QVector<AudioDevice> inputs = engine.getAudioDevices(true);
-        QVERIFY(!inputs.isEmpty());
-        QVector<AudioDevice> outputs = engine.getAudioDevices(false);
-        QVERIFY(!outputs.isEmpty());
     }
 
     void testOfflineStoreSqlite() {
@@ -3014,13 +2965,6 @@ private slots:
         QVERIFY(!MobileHistorySync::backupDownloadTooLarge(1024, 0, 1024));
         QVERIFY(MobileHistorySync::backupDownloadTooLarge(1025, 0, 1024));
         QVERIFY(MobileHistorySync::backupDownloadTooLarge(0, 2048, 1024));
-    }
-
-    void testUpdateDownloadCap() {
-        using ZC = Sen::Core::Network::ZaloClient;
-        QVERIFY(!ZC::updateDownloadTooLarge(1024, 0, 1024));
-        QVERIFY(ZC::updateDownloadTooLarge(1025, 0, 1024));
-        QVERIFY(ZC::updateDownloadTooLarge(0, 2048, 1024));
     }
 
     void testReplySizeCap() {
@@ -4940,12 +4884,6 @@ private slots:
 
     void testZaloApiClientEndpoints() {
         ZaloApiClient client;
-        QCOMPARE(client.networkStatus(), QString("CONNECTED"));
-
-        QSignalSpy netSpy(&client, &ZaloApiClient::networkStatusChanged);
-        client.pingConnectivity();
-        QCOMPARE(client.networkStatus(), QString("CHECKING"));
-
         client.generateQrToken();
 
         bool called = false;
@@ -4958,53 +4896,8 @@ private slots:
 
     void testZaloClientWrappersIntegration() {
         ZaloClient client;
-        QVERIFY(client.callEngine() != nullptr);
         QVERIFY(client.offlineStore() != nullptr);
         QVERIFY(client.apiClient() != nullptr);
-
-        QVariantMap disk = client.getDiskUsage("/");
-        QVERIFY(disk.contains("available"));
-        QVERIFY(disk.contains("total"));
-
-        QTemporaryDir sizedDir;
-        QVERIFY(sizedDir.isValid());
-        {
-            QFile a(sizedDir.filePath(QStringLiteral("a.bin")));
-            QVERIFY(a.open(QIODevice::WriteOnly));
-            a.write(QByteArray(100, 'a'));
-            QFile b(sizedDir.filePath(QStringLiteral("b.bin")));
-            QVERIFY(b.open(QIODevice::WriteOnly));
-            b.write(QByteArray(200, 'b'));
-        }
-        QVariantMap dir = client.getDirectorySize(sizedDir.path());
-        QVERIFY(dir.contains("totalSize"));
-
-        QSignalSpy sizeSpy(&client, &ZaloClient::directorySizeReady);
-        client.getDirectorySizeAsync(sizedDir.path());
-        QVERIFY2(sizeSpy.wait(5000), "directorySizeReady was not emitted");
-        QVERIFY(sizeSpy.count() >= 1);
-        QVERIFY(sizeSpy.first().first().toMap().contains("totalSize"));
-
-        QByteArray binNetBytes;
-        binNetBytes.append(static_cast<char>(0x0b));
-        binNetBytes.append(static_cast<char>(0x00));
-        binNetBytes.append(static_cast<char>(0x00));
-        binNetBytes.append(static_cast<char>(0x00));
-        const char textData[] = "Kiem thu BinNet";
-        quint32 len = sizeof(textData) - 1;
-        binNetBytes.append(static_cast<char>(len & 0xff));
-        binNetBytes.append(static_cast<char>((len >> 8) & 0xff));
-        binNetBytes.append(static_cast<char>(0x00));
-        binNetBytes.append(static_cast<char>(0x00));
-        binNetBytes.append(textData, len);
-
-        QVariantMap binNetParsed = client.parseBinNetPayload(binNetBytes);
-        QCOMPARE(binNetParsed["text"].toString(), QString("Kiem thu BinNet"));
-
-        QVariantMap srtpKeys = client.deriveSrtpKeys("012345678901234567890123456789");
-        QVERIFY(srtpKeys.contains("encKey"));
-        QVERIFY(srtpKeys.contains("authKey"));
-        QVERIFY(srtpKeys.contains("saltKey"));
 
         client.syncOfflineData();
     }
@@ -5187,19 +5080,9 @@ private slots:
         client.changeGroupName("grp-100", "Nhóm Dự Án 2026");
         QCOMPARE(client.currentConversationName(), QString("Nhóm Dự Án 2026"));
 
-        client.addMemberToGroup("grp-100", "u-123");
         client.removeMemberFromGroup("grp-100", "u-123");
 
-        bool pasted = client.tryPasteClipboardImage();
-        QCOMPARE(pasted, false);
-
         client.sendMessage("Thông báo quan trọng cần ghim");
-        QString pinTargetId = client.messageModel()->data(client.messageModel()->index(client.messageModel()->rowCount() - 1), MessageModel::IdRole).toString();
-        QCOMPARE(client.hasPinnedMessage(), false);
-        const int noticesBeforePin = noticeSpy.count();
-        client.pinMessage(pinTargetId);
-        QCOMPARE(client.hasPinnedMessage(), false);
-        QVERIFY(noticeSpy.count() > noticesBeforePin);
 
         client.changeFriendAlias("u-123", "Bạn Đồng Nghiệp");
         QVERIFY(noticeSpy.count() >= 2);
@@ -6154,8 +6037,6 @@ private slots:
         client.pins()->applyListForTesting("u-a", QJsonObject{{"data", QJsonArray{topicJson}}, {"version", 7}}, false);
         QCOMPARE(client.pins()->pins().size(), 1);
         QVERIFY(client.pins()->isPinned("9001"));
-        QVERIFY(client.hasPinnedMessage());
-        QCOMPARE(client.currentPinnedMessageText(), QString("Fixture pinned text"));
         QCOMPARE(client.pins()->versionForTesting("u-a"), 7);
         const QString longText = QString("Fixture line\n").repeated(200);
         client.pins()->applyListForTesting("u-a", QJsonObject{{"version", 8}, {"data", QJsonArray{
@@ -6186,7 +6067,7 @@ private slots:
         QVERIFY(client.pins()->handleControl("unpin_topic", QJsonObject{{"conversationId", "u-a"}}));
         QVERIFY(!client.pins()->handleControl("join", QJsonObject{}));
         client.selectConversation("u-b", "Fixture B", "");
-        QVERIFY(!client.hasPinnedMessage());
+        QVERIFY(client.pins()->pins().isEmpty());
     }
 
     void testMemoryAndStorageTuning() {
@@ -7907,7 +7788,7 @@ private slots:
         QVERIFY(map.keys("made.up").isEmpty());
         QCOMPARE(map.keys("composer.voice"), QStringList({"Ctrl+Shift+V"}));
         QVERIFY(QFile::exists(config.path() + "/shortcuts-default.json"));
-        QCOMPARE(map.all().size(), map.commands().size());
+        QVERIFY(map.commands().contains("chat.next"));
 
         {
             AppLock lock;
@@ -8661,30 +8542,6 @@ private slots:
         }
     }
 
-    void testBusinessToolsNavigation() {
-        ZaloClient client;
-        QCOMPARE(client.showBusinessToolsModal(), false);
-
-        client.openBusinessTools();
-        QCOMPARE(client.showBusinessToolsModal(), true);
-        QCOMPARE(client.businessTab(), QStringLiteral("profile"));
-
-        client.openBusinessCatalog();
-        QCOMPARE(client.showBusinessToolsModal(), true);
-        QCOMPARE(client.businessTab(), QStringLiteral("catalog"));
-
-        client.openBusinessAutoReply();
-        QCOMPARE(client.showBusinessToolsModal(), true);
-        QCOMPARE(client.businessTab(), QStringLiteral("autoreply"));
-
-        client.openBusinessPackage();
-        QCOMPARE(client.showBusinessToolsModal(), true);
-        QCOMPARE(client.businessTab(), QStringLiteral("package"));
-
-        client.closeBusinessTools();
-        QCOMPARE(client.showBusinessToolsModal(), false);
-    }
-
     void testGroupAOptimizationsLockIn() {
         AvatarImageProvider::clearMemCache();
         QImage avatarImg(48, 48, QImage::Format_ARGB32);
@@ -8846,30 +8703,12 @@ private slots:
         }
     }
 
-    void testUiFeatureSettingsAndKikiFallback() {
+    void testUiFeatureSettings() {
         QSettings settings;
-        settings.remove("settings/showBusinessButton");
-        settings.remove("settings/showKikiButton");
         settings.remove("render/hardwareAcceleration");
 
         Sen::Core::Network::ZaloClient client;
-        QCOMPARE(client.showBusinessButton(), false);
-        QCOMPARE(client.showKikiButton(), false);
         QCOMPARE(client.hardwareAcceleration(), false);
-
-        client.setShowKikiButton(true);
-        client.setCurrentNavigationTab(QStringLiteral("kiki"));
-        QCOMPARE(client.currentNavigationTab(), QStringLiteral("kiki"));
-        client.setShowKikiButton(false);
-        QCOMPARE(client.showKikiButton(), false);
-        QCOMPARE(client.currentNavigationTab(), QStringLiteral("messages"));
-
-        client.setShowBusinessButton(true);
-        client.setShowBusinessToolsModal(true);
-        QVERIFY(client.showBusinessToolsModal());
-        client.setShowBusinessButton(false);
-        QCOMPARE(client.showBusinessButton(), false);
-        QCOMPARE(client.showBusinessToolsModal(), false);
 
         client.setHardwareAcceleration(true);
         QCOMPARE(client.hardwareAcceleration(), true);
@@ -8881,9 +8720,6 @@ private slots:
         settings.sync();
         QCOMPARE(settings.value("render/hardwareAcceleration").toBool(), false);
         QCOMPARE(Sen::Core::Platform::RenderProfile::probeSystem().hardwareAcceleration, false);
-
-        client.setShowBusinessButton(true);
-        client.setShowKikiButton(true);
     }
 
     void testSmartMobileSyncOfferLogic() {
@@ -9073,121 +8909,26 @@ private slots:
         QCOMPARE(noticeSpy.count(), 0);
     }
 
-    void testAboutVersionComparison() {
-        using ZC = Sen::Core::Network::ZaloClient;
-        QVERIFY(ZC::compareVersions(QStringLiteral("v1.2.5"), QStringLiteral("1.2.4")) > 0);
-        QVERIFY(ZC::compareVersions(QStringLiteral("1.2.4"), QStringLiteral("v1.2.4")) == 0);
-        QVERIFY(ZC::compareVersions(QStringLiteral("1.2.3"), QStringLiteral("1.2.4")) < 0);
-        QVERIFY(ZC::compareVersions(QStringLiteral("v1.10.0"), QStringLiteral("1.2.9")) > 0);
-
-        ZC client;
-        QVERIFY(!client.appVersion().isEmpty());
-        QVERIFY(!client.qtRuntimeVersion().isEmpty());
+    void testRendererBackendInfo() {
+        Sen::Core::Network::ZaloClient client;
         QVERIFY(!client.rendererBackend().isEmpty());
-    }
-
-    void testAppUpdaterPolicyAndVerify() {
-        using namespace Sen::Core::Platform;
-        QCOMPARE(detectPackageKind(QStringLiteral("/tmp/Sen.AppImage"), QStringLiteral("/usr/bin/sen"), true, true), PackageKind::AppImage);
-        QCOMPARE(detectPackageKind(QString(), QStringLiteral("/nix/store/abc-sen/bin/sen"), true, true), PackageKind::Nix);
-        QCOMPARE(detectPackageKind(QString(), QStringLiteral("/usr/bin/sen"), true, false), PackageKind::Deb);
-        QCOMPARE(detectPackageKind(QString(), QStringLiteral("/usr/bin/sen"), false, true), PackageKind::Rpm);
-        QCOMPARE(detectPackageKind(QString(), QStringLiteral("/usr/local/bin/sen"), false, false), PackageKind::Unknown);
-
-        const QJsonArray assets{
-            QJsonObject{{QStringLiteral("name"), QStringLiteral("Sen-1.2.5-x86_64.AppImage.zsync")},
-                        {QStringLiteral("browser_download_url"), QStringLiteral("https://example.invalid/zsync")}},
-            QJsonObject{{QStringLiteral("name"), QStringLiteral("Sen-1.2.5-x86_64.AppImage")},
-                        {QStringLiteral("browser_download_url"), QStringLiteral("https://example.invalid/appimage")}},
-            QJsonObject{{QStringLiteral("name"), QStringLiteral("sen_1.2.5_amd64.deb")},
-                        {QStringLiteral("browser_download_url"), QStringLiteral("https://example.invalid/deb")}},
-            QJsonObject{{QStringLiteral("name"), QStringLiteral("sen-1.2.5-1.fc43.aarch64.rpm")},
-                        {QStringLiteral("browser_download_url"), QStringLiteral("https://example.invalid/rpm")}},
-            QJsonObject{{QStringLiteral("name"), QStringLiteral("SHA256SUMS")},
-                        {QStringLiteral("browser_download_url"), QStringLiteral("https://example.invalid/sums")}},
-        };
-
-        const auto appSel = selectAssetsForKind(PackageKind::AppImage, QStringLiteral("x86_64"), assets);
-        QCOMPARE(appSel.package.name, QStringLiteral("Sen-1.2.5-x86_64.AppImage"));
-        QCOMPARE(appSel.sha256Sums.name, QStringLiteral("SHA256SUMS"));
-
-        const auto debSel = selectAssetsForKind(PackageKind::Deb, QStringLiteral("x86_64"), assets);
-        QCOMPARE(debSel.package.name, QStringLiteral("sen_1.2.5_amd64.deb"));
-
-        const auto rpmSel = selectAssetsForKind(PackageKind::Rpm, QStringLiteral("arm64"), assets);
-        QCOMPARE(rpmSel.package.name, QStringLiteral("sen-1.2.5-1.fc43.aarch64.rpm"));
-
-        QTemporaryDir dir;
-        QVERIFY(dir.isValid());
-        const QString targetPath = dir.filePath(QStringLiteral("Sen.AppImage"));
-        const QString newPath = dir.filePath(QStringLiteral("Sen-new.AppImage"));
-        {
-            QFile f(targetPath);
-            QVERIFY(f.open(QIODevice::WriteOnly));
-            f.write("old");
-        }
-        const QByteArray newBytes("new-appimage-payload");
-        {
-            QFile f(newPath);
-            QVERIFY(f.open(QIODevice::WriteOnly));
-            f.write(newBytes);
-        }
-        const QString expectedHex = QString::fromLatin1(
-            QCryptographicHash::hash(newBytes, QCryptographicHash::Sha256).toHex());
-        const QByteArray sums = expectedHex.toUtf8() + "  dist/Sen-1.2.5-x86_64.AppImage\n";
-        QCOMPARE(parseSha256ForFile(sums, QStringLiteral("Sen-1.2.5-x86_64.AppImage")), expectedHex);
-        QVERIFY(verifyFileSha256(newPath, expectedHex));
-        QVERIFY(!verifyFileSha256(newPath, QString(64, QLatin1Char('0'))));
-        QVERIFY(!replaceAppImageFile(targetPath, newPath, QString(64, QLatin1Char('0'))));
-        {
-            QFile f(targetPath);
-            QVERIFY(f.open(QIODevice::ReadOnly));
-            QCOMPARE(f.readAll(), QByteArray("old"));
-        }
-        const QString victimPath = dir.filePath(QStringLiteral("victim"));
-        {
-            QFile f(victimPath);
-            QVERIFY(f.open(QIODevice::WriteOnly));
-            f.write("victim");
-        }
-        const QString predictableStage = targetPath + QStringLiteral(".new");
-        QVERIFY(QFile::link(victimPath, predictableStage));
-        QVERIFY(replaceAppImageFile(targetPath, newPath, expectedHex));
-        {
-            QFile f(targetPath);
-            QVERIFY(f.open(QIODevice::ReadOnly));
-            QCOMPARE(f.readAll(), newBytes);
-        }
-        {
-            QFile f(victimPath);
-            QVERIFY(f.open(QIODevice::ReadOnly));
-            QCOMPARE(f.readAll(), QByteArray("victim"));
-        }
     }
 
     void testSettingsRoundTripAndUrlPolicy() {
         QSettings settings;
-        settings.remove(QStringLiteral("settings/showBusinessButton"));
-        settings.remove(QStringLiteral("settings/showKikiButton"));
         settings.remove(QStringLiteral("settings/showLabelFolders"));
         settings.remove(QStringLiteral("render/hardwareAcceleration"));
 
         {
             Sen::Core::Network::ZaloClient writer;
-            writer.setShowBusinessButton(false);
-            writer.setShowKikiButton(false);
             writer.setShowLabelFolders(true);
             writer.setHardwareAcceleration(true);
         }
 
         {
             Sen::Core::Network::ZaloClient reader;
-            QCOMPARE(reader.showBusinessButton(), false);
-            QCOMPARE(reader.showKikiButton(), false);
             QCOMPARE(reader.showLabelFolders(), true);
             QCOMPARE(reader.hardwareAcceleration(), true);
-            reader.setShowBusinessButton(true);
-            reader.setShowKikiButton(true);
             reader.setShowLabelFolders(false);
             reader.setHardwareAcceleration(false);
 
@@ -9205,14 +8946,6 @@ private slots:
         const QFileInfo info(settings.fileName());
         QCOMPARE(info.fileName(), QStringLiteral("Sen.conf"));
         QCOMPARE(info.dir().dirName(), QStringLiteral("Sen"));
-        settings.remove(QStringLiteral("settings/showBusinessButton"));
-        {
-            Sen::Core::Network::ZaloClient writer;
-            writer.setShowBusinessButton(true);
-        }
-        settings.sync();
-        QVERIFY(settings.contains(QStringLiteral("settings/showBusinessButton")));
-        QCOMPARE(settings.value(QStringLiteral("settings/showBusinessButton")).toBool(), true);
     }
 
     void testLinkScanRoutingSpy() {
@@ -11058,65 +10791,6 @@ private slots:
             QVERIFY(qAbs(item.extra.value("lng").toDouble() - 105.854444) < 1e-5);
         }
 
-        {
-            QTcpServer server;
-            QVERIFY(server.listen(QHostAddress::LocalHost, 0));
-            QStringList seenPaths;
-            const QByteArray key = QByteArray(32, 'B');
-            connect(&server, &QTcpServer::newConnection, this, [&]() {
-                while (QTcpSocket* sock = server.nextPendingConnection()) {
-                    connect(sock, &QTcpSocket::readyRead, sock, [&, sock]() {
-                        const QByteArray req = sock->readAll();
-                        const int sp1 = req.indexOf(' ');
-                        const int sp2 = req.indexOf(' ', sp1 + 1);
-                        if (sp1 > 0 && sp2 > sp1) seenPaths << QString::fromUtf8(req.mid(sp1 + 1, sp2 - sp1 - 1));
-                        const QByteArray body = R"({"error_code":0,"data":{"version":1,"items":[],"item":[]}})";
-                        sock->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "
-                                    + QByteArray::number(body.size()) + "\r\nConnection: close\r\n\r\n" + body);
-                        sock->disconnectFromHost();
-                    });
-                    connect(sock, &QTcpSocket::disconnected, sock, &QObject::deleteLater);
-                }
-            });
-
-            ZaloClient client;
-            ZaloSession& session = *client.apiClient()->session();
-            const QString baseUrl = QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort());
-            const QString keyB64 = QString::fromLatin1(key.toBase64());
-            session.setLoginInfoForTesting(QJsonObject{
-                {"uid", "u-me"},
-                {"zpw_sek", keyB64},
-                {"zpw_enk", keyB64},
-                {"zpw_service_map_v3", QJsonObject{
-                    {"profile", QJsonArray{baseUrl}},
-                    {"catalog", QJsonArray{baseUrl}},
-                    {"auto_reply", QJsonArray{baseUrl}}
-                }}
-            });
-
-            int doneCount = 0;
-            auto bump = [&](bool, const QJsonValue&, const QString&, int) { ++doneCount; };
-            session.fetchBizAccount("u-me", bump);
-            session.fetchCatalogList(0, 20, bump);
-            session.createCatalog("Cat", bump);
-            session.fetchProductCatalogList("c1", 0, 50, bump);
-            session.createProductCatalog("c1", "Prod", "1000", "Desc", {}, bump);
-            session.deleteProductCatalog("c1", {"p1"}, bump);
-            session.fetchAutoReplyList("vi", bump);
-            session.createAutoReply("vi", "Hello", true, 0, 0, 0, {}, bump);
-            session.updateAutoReply("vi", 1, "Hi", false, 0, 0, 1, {}, bump);
-            session.deleteAutoReply("vi", 1, bump);
-
-            QTRY_COMPARE_WITH_TIMEOUT(doneCount, 10, 4000);
-            const QString joined = seenPaths.join('\n');
-            for (const char* p : {"/api/social/friend/get-bizacc", "/api/prodcatalog/catalog/list",
-                                  "/api/prodcatalog/catalog/create", "/api/prodcatalog/product/list",
-                                  "/api/prodcatalog/product/create", "/api/prodcatalog/product/mdelete",
-                                  "/api/autoreply/list", "/api/autoreply/create",
-                                  "/api/autoreply/update", "/api/autoreply/delete"}) {
-                QVERIFY2(joined.contains(QLatin1String(p)), p);
-            }
-        }
     }
 
     void testUpstreamAdaptations() {

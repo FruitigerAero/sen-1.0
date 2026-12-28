@@ -15,8 +15,6 @@ class EmojiCatalog : public QObject {
     QML_ANONYMOUS
     Q_PROPERTY(QVariantList categories READ categories CONSTANT FINAL)
     Q_PROPERTY(QString currentCategory READ currentCategory NOTIFY itemsChanged FINAL)
-    Q_PROPERTY(QString currentCategoryNameVi READ currentCategoryNameVi NOTIFY itemsChanged FINAL)
-    Q_PROPERTY(QString currentCategoryNameEn READ currentCategoryNameEn NOTIFY itemsChanged FINAL)
     Q_PROPERTY(QString searchQuery READ searchQuery NOTIFY itemsChanged FINAL)
     Q_PROPERTY(QVariantList items READ items NOTIFY itemsChanged FINAL)
     Q_PROPERTY(QVariantList sections READ sections NOTIFY itemsChanged FINAL)
@@ -30,8 +28,6 @@ public:
 
     QVariantList categories() const;
     QString currentCategory() const { return m_currentCategory; }
-    QString currentCategoryNameVi() const;
-    QString currentCategoryNameEn() const;
     QString searchQuery() const { return m_searchQuery; }
     QVariantList items() const;
     QVariantList sections() const;

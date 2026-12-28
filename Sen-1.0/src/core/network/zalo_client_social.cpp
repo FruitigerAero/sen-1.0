@@ -244,8 +244,8 @@ void ZaloClient::sendGifFromUrl(const QString& url, const QString& title) {
     const QUrl remote(url);
     if (!remote.isValid() || remote.scheme().isEmpty()) return;
 
-    QNetworkAccessManager* nam = ensureUpdateNam();
-    if (!nam) return;
+    if (!m_gifNam) m_gifNam = new QNetworkAccessManager(this);
+    QNetworkAccessManager* nam = m_gifNam;
     const QString path = Platform::privateTempFilePath(QStringLiteral("chatplus-gif"), QStringLiteral(".gif"));
     if (path.isEmpty()) return;
     auto file = std::make_shared<QFile>(path);
@@ -301,10 +301,6 @@ void ZaloClient::sendGifFromUrl(const QString& url, const QString& title) {
                                       "Couldn't download the GIF. Check your connection."));
         }
     });
-}
-
-void ZaloClient::searchStickers(const QString& keyword) {
-    m_stickerStore->search(keyword);
 }
 
 void ZaloClient::sendStickerItem(qint64 stickerId, qint64 cateId, int type) {
@@ -526,17 +522,6 @@ void ZaloClient::findUserByUsername(const QString& username) {
     });
 }
 
-void ZaloClient::forwardMessageToMany(const QStringList& targetThreadIds, const QString& msgId) {
-    int sent = 0;
-    for (const QString& tid : targetThreadIds) {
-        if (tid.isEmpty()) continue;
-        sendForward(tid, msgId, false);
-        ++sent;
-    }
-    if (sent > 0)
-        emit notice(L("Đã chuyển tiếp tới %1 hội thoại", "Forwarded to %1 chats").arg(sent));
-}
-
 void ZaloClient::refreshSentFriendRequests() {
     if (!m_isLoggedIn || !m_apiClient->session()) return;
     m_apiClient->session()->fetchSentFriendRequests([this](bool ok, const QJsonValue& data, const QString&, int) {
@@ -639,10 +624,6 @@ void ZaloClient::changeGroupAvatar(const QString& groupId, const QString& fileUr
         loadGroupInfo({groupId});
         emit notice(L("Đã đổi ảnh nhóm.", "Group photo changed."));
     });
-}
-
-QVariantList ZaloClient::systemSounds() const {
-    return Platform::SoundEngine::systemSounds();
 }
 
 void ZaloClient::loadSystemSoundsAsync() {
@@ -1864,7 +1845,6 @@ void ZaloClient::setAppLanguage(const QString& lang) {
         m_apiClient->setLanguage(lang);
         saveSession();
         emit appLanguageChanged();
-        emit updateCheckChanged();
         emit composerStateChanged();
     }
 }
@@ -1954,61 +1934,6 @@ void ZaloClient::refreshFriendRecommendations() {
     });
 }
 
-void ZaloClient::refreshCloseFriends() {
-    if (!m_isLoggedIn || !m_apiClient->session()) return;
-    m_apiClient->session()->fetchCloseFriends([this](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!ok) return;
-        QSet<QString> ids;
-        const QJsonArray arr = data.isArray() ? data.toArray() : data.toObject().value("data").toArray();
-        for (const QJsonValue& v : arr) {
-            const QString uid = v.isObject() ? v.toObject().value("uid").toString() : v.toVariant().toString();
-            if (!uid.isEmpty()) ids.insert(uid);
-        }
-        m_closeFriendIds = ids;
-        emit friendRecommendationsChanged();
-    });
-}
-
-void ZaloClient::refreshLinkedDevices() {
-    if (!m_isLoggedIn || !m_apiClient->session()) return;
-    m_apiClient->session()->fetchLinkedDevices([this](bool ok, const QJsonValue& data, const QString& err, int code) {
-        if (!ok) {
-            emit notice(L("Không lấy được danh sách thiết bị: ", "Could not load linked devices: ") + friendlyError(err, code));
-            return;
-        }
-        const QJsonValue devsVal = data.toObject().value("devices");
-        QVariantList out;
-        auto appendDevice = [&out](const QJsonObject& d, bool isCompanion) {
-            const qint64 ts = d.value("lastUpdateTs").toVariant().toLongLong();
-            const QString id = d.value("masterId").toString(d.value("deviceId").toString(d.value("id").toString()));
-            if (id.isEmpty() && d.isEmpty()) return;
-            out.append(QVariantMap{
-                {"id", id.isEmpty() ? QStringLiteral("Zalo") : id},
-                {"isCompanion", isCompanion},
-                {"lastUpdateTs", ts},
-                {"timeText", ts > 0 ? QDateTime::fromMSecsSinceEpoch(ts < 10000000000LL ? ts * 1000 : ts).toString("dd/MM/yyyy HH:mm") : QString()},
-                {"companionsCount", d.value("companions").toArray().size()},
-            });
-        };
-        if (devsVal.isObject()) {
-            const QJsonObject master = devsVal.toObject();
-            appendDevice(master, false);
-            for (const QJsonValue& c : master.value("companions").toArray()) {
-                if (c.isObject()) appendDevice(c.toObject(), true);
-                else if (!c.toString().isEmpty()) {
-                    out.append(QVariantMap{{"id", c.toString()}, {"isCompanion", true}, {"timeText", QString()}});
-                }
-            }
-        } else if (devsVal.isArray()) {
-            for (const QJsonValue& v : devsVal.toArray()) {
-                if (v.isObject()) appendDevice(v.toObject(), false);
-            }
-        }
-        m_linkedDevices = out;
-        emit linkedDevicesChanged();
-    });
-}
-
 void ZaloClient::scanAndOpenUrl(const QString& url) {
     const QString trimmed = url.trimmed();
     if (trimmed.isEmpty()) return;
@@ -2064,102 +1989,6 @@ void ZaloClient::upgradeGroupToCommunity(const QString& groupId) {
             loadGroupInfo({groupId});
             emit notice(L("Đã nâng cấp nhóm lên Cộng đồng", "Group upgraded to Community"));
         });
-}
-
-void ZaloClient::refreshBankAccounts() {
-    if (!m_isLoggedIn || !m_apiClient->session()) return;
-    m_apiClient->session()->fetchBankList([this](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!ok) return;
-        const QJsonArray arr = data.toObject().value("banks").toArray();
-        QVariantList banks;
-        for (const QJsonValue& v : arr) {
-            const QJsonObject b = v.toObject();
-            banks.append(QVariantMap{
-                {"bin", b.value("bin").toInt()},
-                {"name", b.value("shortName").toString(b.value("name").toString())},
-                {"fullName", b.value("name").toString()},
-            });
-        }
-        m_bankList = banks;
-        emit bankDataChanged();
-    });
-    m_apiClient->session()->fetchBankAccounts(0, 20, [this](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!ok) return;
-        const QJsonArray arr = data.toObject().value("myBanks").toArray();
-        QVariantList accounts;
-        for (const QJsonValue& v : arr) {
-            const QJsonObject a = v.toObject();
-            accounts.append(QVariantMap{
-                {"binBank", a.value("binBank").toInt()},
-                {"numAccBank", a.value("numAccBank").toString()},
-                {"nameAccBank", a.value("nameAccBank").toString()},
-                {"bankName", a.value("bankName").toString()},
-            });
-        }
-        m_bankAccounts = accounts;
-        emit bankDataChanged();
-    });
-}
-
-void ZaloClient::createBankAccount(int binBank, const QString& numAccBank, const QString& nameAccBank) {
-    if (!m_isLoggedIn || !m_apiClient->session() || binBank <= 0 || numAccBank.trimmed().isEmpty()) return;
-    m_apiClient->session()->createBankAccount(binBank, numAccBank.trimmed(), nameAccBank.trimmed(),
-        [this](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!ok) {
-                emit notice(L("Không thể thêm tài khoản ngân hàng: ", "Could not add bank account: ") + friendlyError(err, code));
-                return;
-            }
-            refreshBankAccounts();
-            emit notice(L("Đã thêm tài khoản ngân hàng", "Bank account added"));
-        });
-}
-
-void ZaloClient::sendBankCard(int binBank, const QString& numAccBank, const QString& nameAccBank) {
-    if (!m_isLoggedIn || !m_apiClient->session() || m_currentConvId.isEmpty() || binBank <= 0 || numAccBank.trimmed().isEmpty()) return;
-    const QString convId = m_currentConvId;
-    const bool isGroup = currentConversationIsGroup();
-    const QString accNum = numAccBank.trimmed();
-    const QString accHolder = nameAccBank.trimmed().toUpper();
-    QString bankName = bankShortNameForBin(binBank);
-    for (const QVariant& bv : std::as_const(m_bankList)) {
-        const QVariantMap bm = bv.toMap();
-        if (bm.value("bin").toInt() == binBank && !bm.value("name").toString().isEmpty()) {
-            bankName = bm.value("name").toString();
-            break;
-        }
-    }
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    m_lastClientId = qMax(now, m_lastClientId + 1);
-    Models::MessageItem local;
-    local.id = QStringLiteral("local-%1-%2").arg(now).arg(++m_localSeq);
-    local.cliMsgId = QString::number(m_lastClientId);
-    local.ts = now;
-    local.timeStr = QDateTime::fromMSecsSinceEpoch(now).toString("HH:mm");
-    local.isMine = true;
-    local.senderId = m_myUid;
-    local.senderName = m_userName;
-    local.status = QStringLiteral("sending");
-    local.messageType = QStringLiteral("bankcard");
-    local.text = !bankName.isEmpty() ? QStringLiteral("%1 · %2").arg(bankName, accNum) : accNum;
-    local.extra = {{"binBank", binBank},
-                   {"bankName", bankName},
-                   {"accountNumber", accNum},
-                   {"accountHolder", accHolder},
-                   {"desc", accHolder}};
-    m_messageModel->mergeMessages(convId, {local});
-    m_conversationModel->recordMessage(convId, L("[Chuyển khoản] ", "[Bank transfer] ") + local.text,
-                                       L("Bạn: ", "You: "), now, false);
-    const QString localId = local.id;
-    m_apiClient->session()->sendBankCard(convId, isGroup, binBank, accNum, nameAccBank.trimmed(),
-        [this, convId, localId](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (!ok) {
-                m_messageModel->setStatus(convId, localId, QStringLiteral("failed"));
-                emit notice(L("Gửi thẻ ngân hàng thất bại: ", "Failed to send bank card: ") + friendlyError(err, code));
-                return;
-            }
-            m_messageModel->setStatus(convId, localId, QStringLiteral("sent"));
-            emit notice(L("Đã gửi thông tin tài khoản ngân hàng", "Bank card sent"));
-        }, local.cliMsgId);
 }
 
 QString ZaloClient::bankShortNameForBin(int bin) {

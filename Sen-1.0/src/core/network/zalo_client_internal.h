@@ -8,7 +8,6 @@
 #include "fs/file_utils.h"
 #include "platform/file_picker.h"
 #include "media/media_utils.h"
-#include "call/zcall_engine.h"
 #include "offline/offline_store.h"
 #include "models/text_fold.h"
 #include "network/zalo_api_client.h"
@@ -24,7 +23,6 @@
 #include "platform/render_profile.h"
 #include "platform/multimedia_support.h"
 #include "platform/avatar_image_provider.h"
-#include "platform/app_updater.h"
 #include "qrcodegen.hpp"
 #include <QClipboard>
 #include <QGuiApplication>

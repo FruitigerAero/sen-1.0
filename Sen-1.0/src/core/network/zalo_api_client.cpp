@@ -80,16 +80,6 @@ QString ZaloApiClient::credentialsPath() {
     return dir + "/session.json";
 }
 
-void ZaloApiClient::pingConnectivity() {
-    m_networkStatus = "CHECKING";
-    emit networkStatusChanged(m_networkStatus);
-
-    QNetworkRequest request(QUrl(apiUrl("host.chat.bare")));
-    request.setHeader(QNetworkRequest::UserAgentHeader, ZaloSession::kDefaultUserAgent);
-    request.setAttribute(kTagAttr, "ping");
-    m_netManager->head(request);
-}
-
 void ZaloApiClient::generateQrToken() {
     cancelQrLogin();
     ++m_qrGeneration;
@@ -227,12 +217,6 @@ void ZaloApiClient::onReplyFinished(QNetworkReply* reply) {
     if (tag.isEmpty()) return;
     if (m_activeQrReply == reply) m_activeQrReply.clear();
     reply->deleteLater();
-
-    if (tag == "ping") {
-        m_networkStatus = reply->error() == QNetworkReply::NoError ? "CONNECTED" : "DISCONNECTED";
-        emit networkStatusChanged(m_networkStatus);
-        return;
-    }
 
     if (reply->request().attribute(kGenAttr).toInt() != m_qrGeneration) return;
 

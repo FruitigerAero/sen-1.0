@@ -176,7 +176,6 @@ public:
                         qint64 startTime, int repeat, Callback cb);
     void listReminders(const QString& threadId, bool isGroup, Callback cb);
     void removeReminder(const QString& threadId, bool isGroup, const QString& reminderId, Callback cb);
-    void createNote(const QString& groupId, const QString& title, bool pin, Callback cb);
     void fetchFriendPins(const QString& userId, qint64 version, Callback cb);
     void createFriendPin(const QString& userId, const QJsonObject& topic, qint64 version, Callback cb);
     void unpinFriendPins(const QString& userId, const QJsonArray& topics, qint64 version, Callback cb);
@@ -202,25 +201,6 @@ public:
     void createQuickMessage(const QString& keyword, const QString& title, Callback cb);
     void updateQuickMessage(qint64 itemId, const QString& keyword, const QString& title, Callback cb);
     void deleteQuickMessage(qint64 itemId, Callback cb);
-    void fetchBizAccount(const QString& fid, Callback cb);
-    void registerCatalog(bool enable, Callback cb);
-    void fetchCatalogList(int page, int limit, Callback cb);
-    void createCatalog(const QString& name, Callback cb);
-    void updateCatalog(const QString& catalogId, const QString& name, Callback cb);
-    void deleteCatalog(const QString& catalogId, Callback cb);
-    void fetchProductCatalogList(const QString& catalogId, int page, int limit, Callback cb);
-    void createProductCatalog(const QString& catalogId, const QString& name, const QString& price,
-                              const QString& description, const QStringList& photos, Callback cb);
-    void updateProductCatalog(const QString& catalogId, const QString& productId, const QString& name,
-                              const QString& price, const QString& description, const QStringList& photos,
-                              qint64 createTime, Callback cb);
-    void deleteProductCatalog(const QString& catalogId, const QStringList& productIds, Callback cb);
-    void fetchAutoReplyList(const QString& lang, Callback cb);
-    void createAutoReply(const QString& lang, const QString& content, bool enable, qint64 startTime,
-                         qint64 endTime, int scope, const QStringList& uids, Callback cb);
-    void updateAutoReply(const QString& lang, qint64 id, const QString& content, bool enable,
-                         qint64 startTime, qint64 endTime, int scope, const QStringList& uids, Callback cb);
-    void deleteAutoReply(const QString& lang, qint64 id, Callback cb);
     void getSettings(Callback cb);
     void updateSetting(const QString& type, int value, Callback cb);
     void fetchHiddenConversations(Callback cb);
@@ -252,16 +232,9 @@ public:
     void joinGroupInviteBox(const QString& groupId, Callback cb);
     void deleteGroupInviteBox(const QStringList& groupIds, bool blockFuture, Callback cb);
     void fetchRelatedFriendGroups(const QStringList& friendIds, Callback cb);
-    void fetchLinkedDevices(Callback cb);
     void scanUrl(const QString& url, Callback cb);
     void sendReport(const QString& threadId, bool isGroup, int reason, const QString& content, Callback cb);
-    void fetchCloseFriends(Callback cb);
     void upgradeGroupToCommunity(const QString& groupId, Callback cb);
-    void fetchBankList(Callback cb);
-    void fetchBankAccounts(int page, int limit, Callback cb);
-    void createBankAccount(int binBank, const QString& numAccBank, const QString& nameAccBank, Callback cb);
-    void sendBankCard(const QString& threadId, bool isGroup, int binBank, const QString& numAccBank,
-                      const QString& nameAccBank, Callback cb, const QString& cliMsgId = QString());
     void fetchMediaStorePreview(const QString& threadId, bool isSendToMe, int limit, Callback cb);
 
     void connectRealtime();
@@ -305,9 +278,6 @@ signals:
     void syncV2ReleaseAcked(const QString& reqId);
 
 public:
-    QJsonObject kikiAssistantConfig() const {
-        return m_serverSettings.value(QStringLiteral("features")).toObject().value(QStringLiteral("kiki_assistant")).toObject();
-    }
     QStringList serviceUrls(const QString& service) const;
     void setLoginInfoForTesting(const QJsonObject& info) {
         m_loginInfo = info;

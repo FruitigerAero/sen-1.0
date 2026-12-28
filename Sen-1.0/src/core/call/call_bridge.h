@@ -43,7 +43,6 @@ class CallBridge : public QObject {
     Q_PROPERTY(QString phase READ phase NOTIFY stateChanged FINAL)
     Q_PROPERTY(QString peerName READ peerName NOTIFY stateChanged FINAL)
     Q_PROPERTY(QString peerAvatar READ peerAvatar NOTIFY stateChanged FINAL)
-    Q_PROPERTY(QString statusText READ statusText NOTIFY stateChanged FINAL)
     Q_PROPERTY(QString statusCode READ statusCode NOTIFY stateChanged FINAL)
     Q_PROPERTY(QVariantMap statusParams READ statusParams NOTIFY stateChanged FINAL)
     Q_PROPERTY(QString noticeCode READ noticeCode NOTIFY stateChanged FINAL)
@@ -84,7 +83,6 @@ public:
     QString phase() const { return m_ui.value("phase").toString(); }
     QString peerName() const { return m_ui.value("name").toString(); }
     QString peerAvatar() const { return m_ui.value("avatar").toString(); }
-    QString statusText() const { return m_ui.value("text").toString(); }
     QString statusCode() const { return m_ui.value("statusCode").toString(); }
     QVariantMap statusParams() const { return m_ui.value("statusParams").toObject().toVariantMap(); }
     QString noticeCode() const { return m_ui.value("noticeCode").toString(); }
