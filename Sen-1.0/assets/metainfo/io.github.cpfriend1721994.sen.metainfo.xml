@@ -18,7 +18,7 @@
       <li>StatusNotifierItem system tray integration with dynamic unread message badge count.</li>
       <li>Ultra-low resource consumption: starts instantaneously with minimal CPU and RAM usage (~40–65 MB).</li>
       <li>1-1 and group voice/video calling engine with OpenH264 video encoding.</li>
-      <li>Desktop utilities: screenshot capture (Ctrl+Alt+S), file transfer, location map previews, zBusiness tools, Kiki assistant and My Documents browser.</li>
+      <li>Desktop utilities: screenshot capture (Ctrl+Alt+S), file transfer, location map previews and My Documents browser.</li>
     </ul>
   </description>
   <launchable type="desktop-id">sen.desktop</launchable>
@@ -46,7 +46,7 @@
     </release>
     <release version="1.3.0" date="2026-11-24">
       <description>
-        <p>Full zBusiness Tools API integration (live business profile lookup, product catalog &amp; product CRUD, and server-synced auto-reply rules), Zalo-style OpenStreetMap tile preview cards with sender avatar pins for shared locations, full-width horizontal panoramic image rendering, NativeTextRendering COLRv1 emoji fixes, universal bundled Qt 6.8.3 LTS runtime with QML AOT compilation across .deb, .rpm, AppImage, Flatpak, Snap, and Nix, SQLite label caching for instant startup, desktop System Theme color/font synchronization fixes, responsive narrow-window (480x440+) layouts, async call device discovery, 32-frame pre-auth WebSocket queuing, non-blocking local file open, and DPR/memory optimizations. Also fixes the interface font falling back to the emoji font when the desktop font is missing (now Noto Sans), links that did not open in the browser (with a notice when no browser is installed) or could not be clicked, and zBusiness catalog error 113; file choosers now use the desktop's native dialog, packages are about 4 MB smaller, and each architecture is compiled once for .deb, AppImage and .rpm.</p>
+        <p>Zalo-style OpenStreetMap tile preview cards with sender avatar pins for shared locations, full-width horizontal panoramic image rendering, NativeTextRendering COLRv1 emoji fixes, universal bundled Qt 6.8.3 LTS runtime with QML AOT compilation across AppImage, Snap, and Nix, SQLite label caching for instant startup, desktop System Theme color/font synchronization fixes, responsive narrow-window (480x440+) layouts, async call device discovery, 32-frame pre-auth WebSocket queuing, non-blocking local file open, and DPR/memory optimizations. Also fixes the interface font falling back to the emoji font when the desktop font is missing (now Noto Sans), and links that did not open in the browser (with a notice when no browser is installed) or could not be clicked; file choosers now use the desktop's native dialog, and packages are about 4 MB smaller.</p>
       </description>
     </release>
     <release version="1.2.10" date="2026-11-23">

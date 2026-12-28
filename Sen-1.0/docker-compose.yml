@@ -66,25 +66,7 @@ services:
         echo '✅ Headless GUI execution sanity check passed.'
       "
 
-  test-fedora-rpm:
-    image: docker.io/library/fedora:43
-    user: "0:0"
-    volumes:
-      - .:/workspace:z
-    working_dir: /workspace
-    environment:
-      - TARGET=rpm
-    command: bash /workspace/scripts/test-deps.sh
 
-  test-fedora-rpm-latest:
-    image: docker.io/library/fedora:45
-    user: "0:0"
-    volumes:
-      - .:/workspace:z
-    working_dir: /workspace
-    environment:
-      - TARGET=rpm
-    command: bash /workspace/scripts/test-deps.sh
 
   test-fedora-gui:
     image: localhost/zalos-fedora:43
@@ -182,32 +164,8 @@ services:
         cd build-ubuntu && ctest --output-on-failure
       "
 
-  test-deb-ubuntu2404:
-    image: docker.io/library/ubuntu:24.04
-    user: "0:0"
-    volumes:
-      - .:/workspace:z
-    environment:
-      - TARGET=deb
-    command: bash /workspace/scripts/test-deps.sh
 
-  test-deps-deb:
-    image: docker.io/library/ubuntu:24.04
-    user: "0:0"
-    volumes:
-      - .:/workspace:z
-    environment:
-      - TARGET=deb
-    command: bash /workspace/scripts/test-deps.sh
 
-  test-deps-rpm:
-    image: docker.io/library/fedora:43
-    user: "0:0"
-    volumes:
-      - .:/workspace:z
-    environment:
-      - TARGET=rpm
-    command: bash /workspace/scripts/test-deps.sh
 
   test-deps-appimage-ubuntu2204:
     image: docker.io/library/ubuntu:22.04
@@ -245,14 +203,6 @@ services:
       - TARGET=appimage
     command: bash /workspace/scripts/test-deps.sh
 
-  test-deb-ubuntu-latest:
-    image: docker.io/library/ubuntu:rolling
-    user: "0:0"
-    volumes:
-      - .:/workspace:z
-    environment:
-      - TARGET=deb
-    command: bash /workspace/scripts/test-deps.sh
 
   package-appimage-arm64:
     image: localhost/zalos-ubuntu-arm64:24.04

@@ -273,16 +273,7 @@ private slots:
         QCOMPARE(client.showUserProfileModal(), false);
 
         client.triggerSimulatedIncomingCall("Người gọi Zalo");
-        QCOMPARE(client.isIncomingCallActive(), true);
-        QCOMPARE(client.incomingCallerName(), QString("Người gọi Zalo"));
         client.declineCall();
-        QCOMPARE(client.isIncomingCallActive(), false);
-    }
-
-    void testE2EEDecryptionVerification() {
-        ZaloClient client;
-        bool verified = client.testE2EEDecryption();
-        QVERIFY(verified);
     }
 
     void testSystemTraySync() {

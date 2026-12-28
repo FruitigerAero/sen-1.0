@@ -21,7 +21,7 @@
 ---
 
 > **Sen fork:** This build is a Material 3 Expressive reskin of Sen, rebranded as **Sen**,
-> with the zBusiness/Kiki promos removed. GIF search and sending use **KLIPY**; add a free API key
+> with zBusiness and Kiki removed. GIF search and sending use **KLIPY**; add a free API key
 > in **Settings → General → GIF (KLIPY)** to enable the GIF tab. Sen also adds custom emojis that
 > are sent as real Zalo stickers (Emoji picker → **Custom**), real video messages, and Material 3
 > expressive avatar shapes that follow the **Material shapes** toggle.
@@ -61,14 +61,13 @@ with a lean, purpose-built architecture:
 - **Smart mobile history sync** — detects empty group histories on sign-in and offers encrypted phone sync.
 - **Voice & video calls** — 1-1 voice/video calls with OpenH264 video encoding, in-call screen sharing (X11 & Wayland), floating PiP minimize mode, and in-call device picker with mic volume slider & Auto/Manual gain toggle, ring-ping keepalive, and automatic P2P/relay network handover; group calls are in beta.
 - **My Documents** — the personal storage thread with instant filters for photos, videos, files and links.
-- **Desktop utilities** — screenshot capture (`Ctrl+Alt+S`), configurable Kiki assistant and live zBusiness tools (read-only profile lookup, server-synced product catalogs, auto-reply rules, and quick messages).
+- **Desktop utilities** — screenshot capture (`Ctrl+Alt+S`) and quick messages.
 - **Contacts & groups** — 1-click voice call, video call, and chat on every contact row, pending group invite box, friend recommendations, mutual groups in profiles, and Community upgrade for group owners.
-- **Safety & devices** — Zalo safe link scanning (`scanURL`) warns before opening flagged external links (a slow check never blocks opening for more than 2.5 s), message/profile abuse reporting, and E2EE linked devices viewer in Settings.
+- **Safety** — Zalo safe link scanning (`scanURL`) warns before opening flagged external links (a slow check never blocks opening for more than 2.5 s), and message/profile abuse reporting.
 - **Reactions** — a desktop notification when someone reacts to your message (can be turned off in Settings), and a reaction button above the chat that jumps through messages with unseen reactions, oldest first.
 - **Native file dialogs** — photos, files, avatars, backgrounds and save locations open your desktop's own file chooser through the XDG portal (`zenity`/`kdialog` as fallback).
 - **System tray** — unread-count badge, live call badge/tooltip, and in-call tray controls (mute, speaker, camera, screen share, hang up) with automatic minimize fallback on tray-less desktops.
 - **Offline history** — your conversations stay available without a connection.
-- **In-app update support** — GitHub Releases check with SHA-256 verification (atomic self-update + `gh-releases-zsync` for AppImage).
 - **Bilingual interface** — instant switching between Vietnamese and English.
 
 > **Disclaimer:** Sen is a community fork of Sen and is an open-source project and is **not** affiliated with, endorsed, or
@@ -79,8 +78,7 @@ with a lean, purpose-built architecture:
 ## 📥 Installation
 
 Pick the package for your distribution. Releases currently publish the portable **AppImage** and the
-**Snap**; the `.deb`, `.rpm`, Nix and Flatpak packaging is not produced from this tree yet, and you can
-also [build from source](#️-building-from-source). Before a release, clean-install checks run locally in
+**Snap**; you can also [build from source](#️-building-from-source). Before a release, clean-install checks run locally in
 containers on the oldest and newest supported release, including minimal installs without optional
 packages; CI builds and publishes the packages.
 
@@ -89,7 +87,7 @@ packages; CI builds and publishes the packages.
 | Method | Target Distributions | Arch | Auto-Update | Voice Calls | Video Calls (Camera) |
 |---|---|---|---|---|---|
 | [**Snap**](#snap) | Ubuntu & distros with `snapd` | `amd64` / `arm64` / `armhf` / `riscv64` | ✅ Snap Store | ✅ Ready | ⚠️ Grant camera permission |
-| [**AppImage**](#appimage-portable-glibc--235) | Any modern distro (`glibc ≥ 2.35`: Ubuntu 22.04+, Debian 12+, Fedora, Arch, openSUSE) | `x86_64` / `aarch64` | ✅ `zsync` / in-app | ✅ Ready *(desktop)* | ➕ `libopenh264-7` / `openh264` |
+| [**AppImage**](#appimage-portable-glibc--235) | Any modern distro (`glibc ≥ 2.35`: Ubuntu 22.04+, Debian 12+, Fedora, Arch, openSUSE) | `x86_64` / `aarch64` | ✅ `zsync` | ✅ Ready *(desktop)* | ➕ `libopenh264-7` / `openh264` |
 
 ### Snap
 Available on `amd64`, `arm64`, `armhf`, and `riscv64` ([Snap Store](https://snapcraft.io/sen)):

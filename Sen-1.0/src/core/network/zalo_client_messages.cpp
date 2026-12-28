@@ -820,7 +820,6 @@ void ZaloClient::openWelcomeScreen() {
     m_currentConvAvatar.clear();
     m_messageModel->loadConversation(QString());
     emit currentConversationChanged();
-    emit pinnedMessageChanged();
 }
 
 void ZaloClient::selectConversation(const QString& id, const QString& name, const QString& avatar) {
@@ -847,7 +846,6 @@ void ZaloClient::selectConversation(const QString& id, const QString& name, cons
     m_currentLastOnline = 0;
     emit currentConversationChanged();
     emit conversationStatusChanged();
-    emit pinnedMessageChanged();
     emit composerStateChanged();
 
     if (m_isLoggedIn && !id.isEmpty()) {
@@ -2102,26 +2100,6 @@ void ZaloClient::scheduleStrangerUnlock() {
     m_strangerUnlockTimer->start(int(qBound<qint64>(1000, next - now + 500, 6LL * 60 * 60 * 1000)));
 }
 
-bool ZaloClient::currentConversationIsStranger() const {
-    return m_conversationModel->isStranger(m_currentConvId) && !m_blockedIds.contains(m_currentConvId);
-}
-
-QString ZaloClient::strangerBannerTitle() const {
-    const StrangerRank r = m_strangerRanks.value(m_currentConvId);
-    if (!r.title.isEmpty()) return r.title;
-    if (r.rank == 2) return L("Cảnh báo lừa đảo", "Scam warning");
-    if (r.rank == 1) return L("Cảnh giác lừa đảo", "Beware of scams");
-    return L("Người này chưa là bạn", "This person isn't your friend yet");
-}
-
-QString ZaloClient::strangerBannerText() const {
-    const StrangerRank r = m_strangerRanks.value(m_currentConvId);
-    if (!r.text.isEmpty()) return r.text;
-    if (r.rank == 2) return L("Cẩn trọng khi chia sẻ thông tin với người này.", "Be careful sharing information with this person.");
-    if (r.rank == 1) return L("Cẩn thận khi chia sẻ thông tin với người lạ", "Be mindful when sharing information with strangers");
-    return L("Lưu ý rủi ro lừa đảo từ người lạ.", "Watch out for scams from strangers.");
-}
-
 void ZaloClient::applyStrangerRank(const QString& id, const QJsonObject& data) {
     StrangerRank r;
     const QString rank = data.value("userRank").toString(data.value("rank_type").toString(data.value("rank").toString()));
@@ -2693,16 +2671,6 @@ bool ZaloClient::scheduleMessage(const QString& text, qint64 sendAtMs) {
 
 void ZaloClient::cancelScheduledMessage(const QString& id) {
     m_scheduler->cancel(id);
-}
-
-bool ZaloClient::testE2EEDecryption() {
-    bool ok = Crypto::DbCross::verifyCryptoSelfTest();
-    if (ok) {
-        emit e2eeVerified(true, L("Mô-đun mã hóa hoạt động bình thường.", "The encryption module works correctly."));
-    } else {
-        emit e2eeVerified(false, L("Lỗi kiểm tra mô-đun mã hóa.", "The encryption module self-test failed."));
-    }
-    return ok;
 }
 
 }

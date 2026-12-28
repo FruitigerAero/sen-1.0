@@ -36,7 +36,6 @@ inline QByteArray encodeQuery(const QList<QPair<QString, QString>>& items) {
 }
 
 inline constexpr qint64 kMaxJsonReplyBytes = 32LL * 1024 * 1024;
-inline constexpr qint64 kMaxChecksumBytes = 1024LL * 1024;
 
 inline bool replyTooLarge(qint64 received, qint64 total, qint64 cap) {
     return received > cap || (total > 0 && total > cap);

@@ -1524,97 +1524,6 @@ void ZaloSession::deleteQuickMessage(qint64 itemId, Callback cb) {
     apiGet("quick_message", apiRoute("quickmessage.delete"), {{"itemIds", QJsonArray{itemId}}}, cb);
 }
 
-void ZaloSession::fetchBizAccount(const QString& fid, Callback cb) {
-    apiPost("profile", apiRoute("social.friend.get-bizacc"), {{"fid", fid}}, std::move(cb));
-}
-
-void ZaloSession::registerCatalog(bool enable, Callback cb) {
-    apiPost("catalog", apiRoute("prodcatalog.catalog.register"), {{"enable", enable ? 1 : 0}}, std::move(cb));
-}
-
-void ZaloSession::fetchCatalogList(int page, int limit, Callback cb) {
-    apiPost("catalog", apiRoute("prodcatalog.catalog.list"),
-            {{"version_list_catalog", 0}, {"limit", limit}, {"last_product_id", -1}, {"page", page}},
-            std::move(cb));
-}
-
-void ZaloSession::createCatalog(const QString& name, Callback cb) {
-    apiPost("catalog", apiRoute("prodcatalog.catalog.create"),
-            {{"catalog_name", name}, {"catalog_photo", QString()}}, std::move(cb));
-}
-
-void ZaloSession::updateCatalog(const QString& catalogId, const QString& name, Callback cb) {
-    apiPost("catalog", apiRoute("prodcatalog.catalog.update"),
-            {{"catalog_id", catalogId}, {"catalog_name", name}, {"catalog_photo", QString()}},
-            std::move(cb));
-}
-
-void ZaloSession::deleteCatalog(const QString& catalogId, Callback cb) {
-    apiPost("catalog", apiRoute("prodcatalog.catalog.delete"), {{"catalog_id", catalogId}}, std::move(cb));
-}
-
-void ZaloSession::fetchProductCatalogList(const QString& catalogId, int page, int limit, Callback cb) {
-    apiPost("catalog", apiRoute("prodcatalog.product.list"),
-            {{"catalog_id", catalogId}, {"limit", limit}, {"version_catalog", 0},
-             {"last_product_id", -1}, {"page", page}},
-            std::move(cb));
-}
-
-void ZaloSession::createProductCatalog(const QString& catalogId, const QString& name, const QString& price,
-                                         const QString& description, const QStringList& photos, Callback cb) {
-    apiPost("catalog", apiRoute("prodcatalog.product.create"),
-            {{"product_name", name}, {"price", price}, {"description", description},
-             {"product_photos", QJsonArray::fromStringList(photos)}, {"catalog_id", catalogId},
-             {"currency_unit", QStringLiteral("₫")}, {"create_time", QDateTime::currentMSecsSinceEpoch()}},
-            std::move(cb));
-}
-
-void ZaloSession::updateProductCatalog(const QString& catalogId, const QString& productId, const QString& name,
-                                         const QString& price, const QString& description, const QStringList& photos,
-                                         qint64 createTime, Callback cb) {
-    apiPost("catalog", apiRoute("prodcatalog.product.update"),
-            {{"product_id", productId}, {"product_name", name}, {"price", price}, {"description", description},
-             {"product_photos", QJsonArray::fromStringList(photos)}, {"catalog_id", catalogId},
-             {"currency_unit", QStringLiteral("₫")},
-             {"create_time", createTime > 0 ? createTime : QDateTime::currentMSecsSinceEpoch()}},
-            std::move(cb));
-}
-
-void ZaloSession::deleteProductCatalog(const QString& catalogId, const QStringList& productIds, Callback cb) {
-    apiPost("catalog", apiRoute("prodcatalog.product.mdelete"),
-            {{"product_ids", QJsonArray::fromStringList(productIds)}, {"catalog_id", catalogId}},
-            std::move(cb));
-}
-
-void ZaloSession::fetchAutoReplyList(const QString& lang, Callback cb) {
-    apiGet("auto_reply", apiRoute("autoreply.list"), {{"version", 0}, {"cliLang", lang}}, std::move(cb));
-}
-
-void ZaloSession::createAutoReply(const QString& lang, const QString& content, bool enable, qint64 startTime,
-                                    qint64 endTime, int scope, const QStringList& uids, Callback cb) {
-    apiPost("auto_reply", apiRoute("autoreply.create"),
-            {{"cliLang", lang}, {"enable", enable}, {"content", content},
-             {"startTime", startTime}, {"endTime", endTime},
-             {"recurrence", QJsonArray{QStringLiteral("RRULE:FREQ=DAILY;")}}, {"scope", scope},
-             {"uids", (scope == 2 || scope == 3) ? QJsonArray::fromStringList(uids) : QJsonArray{}}},
-            std::move(cb));
-}
-
-void ZaloSession::updateAutoReply(const QString& lang, qint64 id, const QString& content, bool enable,
-                                    qint64 startTime, qint64 endTime, int scope, const QStringList& uids,
-                                    Callback cb) {
-    apiPost("auto_reply", apiRoute("autoreply.update"),
-            {{"cliLang", lang}, {"id", id}, {"enable", enable}, {"content", content},
-             {"startTime", startTime}, {"endTime", endTime},
-             {"recurrence", QJsonArray{QStringLiteral("RRULE:FREQ=DAILY;")}}, {"scope", scope},
-             {"uids", (scope == 2 || scope == 3) ? QJsonArray::fromStringList(uids) : QJsonArray{}}},
-            std::move(cb));
-}
-
-void ZaloSession::deleteAutoReply(const QString& lang, qint64 id, Callback cb) {
-    apiPost("auto_reply", apiRoute("autoreply.delete"), {{"cliLang", lang}, {"id", id}}, std::move(cb));
-}
-
 void ZaloSession::getSettings(Callback cb) {
     apiGet("chat", apiRoute("setting.me"), {}, cb, true);
 }
@@ -2037,11 +1946,6 @@ void ZaloSession::unblockUser(const QString& userId, Callback cb) {
     apiPost("friend", apiRoute("friend.unblock"), params, cb);
 }
 
-void ZaloSession::fetchBlockedUsers(int page, int count, Callback cb) {
-    apiGet("friend", apiRoute("friend.blocklistv2"),
-           {{"page", qMax(1, page)}, {"count", qBound(1, count, 100)}, {"avatar", 75}}, cb);
-}
-
 void ZaloSession::removeFriend(const QString& userId, Callback cb) {
     const QJsonObject params{
         {"fid", userId},
@@ -2222,10 +2126,6 @@ void ZaloSession::fetchRelatedFriendGroups(const QStringList& friendIds, Callbac
     }, cb);
 }
 
-void ZaloSession::fetchLinkedDevices(Callback cb) {
-    apiGet("aext", apiRoute("devices.linked"), QJsonObject{{"imei", m_imei}}, cb);
-}
-
 void ZaloSession::scanUrl(const QString& url, Callback cb) {
     apiPost("file", apiRoute("message.scanurl"), QJsonObject{{"url", url}}, cb);
 }
@@ -2252,48 +2152,10 @@ void ZaloSession::sendReport(const QString& threadId, bool isGroup, int reason, 
     }
 }
 
-void ZaloSession::fetchCloseFriends(Callback cb) {
-    apiGet("profile", apiRoute("social.friend.getclosedfriends"), QJsonObject{}, cb);
-}
-
 void ZaloSession::upgradeGroupToCommunity(const QString& groupId, Callback cb) {
     apiGet("group", apiRoute("group.upgrade.community"), QJsonObject{
         {"grId", groupId},
         {"language", "vi"},
-    }, cb);
-}
-
-void ZaloSession::fetchBankList(Callback cb) {
-    apiGet("zimsg", apiRoute("transfer.conf"), QJsonObject{}, cb);
-}
-
-void ZaloSession::fetchBankAccounts(int page, int limit, Callback cb) {
-    apiGet("zimsg", apiRoute("transfer.list"), QJsonObject{
-        {"page", page},
-        {"limit", limit},
-    }, cb);
-}
-
-void ZaloSession::createBankAccount(int binBank, const QString& numAccBank, const QString& nameAccBank, Callback cb) {
-    apiPost("zimsg", apiRoute("transfer.create"), QJsonObject{
-        {"bin", binBank},
-        {"bank_number", numAccBank},
-        {"holder_name", nameAccBank.trimmed().toUpper()},
-        {"language", "vi"},
-    }, cb);
-}
-
-void ZaloSession::sendBankCard(const QString& threadId, bool isGroup, int binBank, const QString& numAccBank,
-                               const QString& nameAccBank, Callback cb, const QString& cliMsgId) {
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    apiPost("zimsg", apiRoute("transfer.card"), QJsonObject{
-        {"binBank", binBank},
-        {"numAccBank", numAccBank},
-        {"nameAccBank", nameAccBank.trimmed().isEmpty() ? QStringLiteral("---") : nameAccBank.trimmed().toUpper()},
-        {"cliMsgId", cliMsgId.isEmpty() ? QString::number(now) : cliMsgId},
-        {"tsMsg", now},
-        {"destUid", threadId},
-        {"destType", isGroup ? 1 : 0},
     }, cb);
 }
 

@@ -21,7 +21,7 @@
 ---
 
 > **Bản Sen:** Đây là bản giao diện Material 3 Expressive của Sen, được đổi tên thành **Sen**
-> và đã bỏ các quảng cáo zBusiness/Kiki. Tìm và gửi GIF dùng **KLIPY**; hãy thêm khoá API miễn phí
+> và đã bỏ zBusiness/Kiki. Tìm và gửi GIF dùng **KLIPY**; hãy thêm khoá API miễn phí
 > trong **Cài đặt → Chung → GIF (KLIPY)** để bật tab GIF.
 
 ## 📖 Giới thiệu
@@ -57,14 +57,13 @@
 - **Đồng bộ lịch sử điện thoại thông minh** — tự nhận diện khi nhóm chưa có tin nhắn sau đăng nhập để gợi ý đồng bộ mã hóa từ điện thoại.
 - **Gọi thoại và gọi video** — gọi thoại/video 1-1 với mã hóa OpenH264, chia sẻ màn hình (X11 & Wayland), thu nhỏ nổi PiP để vừa gọi vừa chat, chọn Micro/Loa/Camera + thanh âm lượng & nút chuyển độ lợi Micro Tự động/Thủ công, cùng cơ chế giữ kết nối khi đổ chuông lâu và tự chuyển mạng P2P/relay; gọi nhóm đang ở giai đoạn thử nghiệm.
 - **My Documents** — luồng lưu trữ cá nhân với bộ lọc nhanh ảnh, video, tệp và liên kết.
-- **Tiện ích máy tính** — chụp màn hình (`Ctrl+Alt+S`), trợ lý Kiki (có thể ẩn/hiện) và công cụ zBusiness đầy đủ API (tra cứu hồ sơ, quản lý danh mục & sản phẩm đồng bộ máy chủ, quy tắc trả lời tự động và tin nhắn nhanh).
+- **Tiện ích máy tính** — chụp màn hình (`Ctrl+Alt+S`) và tin nhắn nhanh.
 - **Danh bạ & nhóm** — 1 cú nhấp gọi thoại, gọi video, nhắn tin trên mỗi liên hệ; quản lý lời mời nhóm, gợi ý kết bạn, xem nhóm chung trong hồ sơ và nâng cấp nhóm lên Cộng đồng.
-- **An toàn & thiết bị** — kiểm tra liên kết an toàn (`scanURL`) và cảnh báo khi Zalo đánh dấu link không an toàn (kiểm tra chậm không chặn mở link quá 2,5 giây), báo cáo vi phạm từ tin nhắn/hồ sơ và xem thiết bị liên kết E2EE trong Cài đặt.
+- **An toàn** — kiểm tra liên kết an toàn (`scanURL`) và cảnh báo khi Zalo đánh dấu link không an toàn (kiểm tra chậm không chặn mở link quá 2,5 giây), và báo cáo vi phạm từ tin nhắn/hồ sơ.
 - **Cảm xúc (Reactions)** — thông báo khi có người bày tỏ cảm xúc với tin nhắn của bạn (tắt được trong Cài đặt), và nút trên khung chat để lần lượt đi tới các tin có cảm xúc chưa xem, từ cũ đến mới.
 - **Hộp thoại chọn tệp gốc** — chọn ảnh, tệp, ảnh đại diện, ảnh nền và nơi lưu mở hộp thoại của chính desktop qua XDG portal (dự phòng `zenity`/`kdialog`).
 - **Khay hệ thống** — hiển thị số tin chưa đọc, huy hiệu trạng thái gọi và menu điều khiển cuộc gọi (tắt mic, loa, camera, chia sẻ màn hình, kết thúc) kèm cơ chế tự thu nhỏ khi desktop không hỗ trợ khay.
 - **Lịch sử ngoại tuyến** — xem lại hội thoại cả khi không có kết nối.
-- **Cập nhật tiện lợi theo bản cài** — kiểm tra phát hành từ GitHub kèm đối chiếu SHA-256 (tự cập nhật AppImage + `gh-releases-zsync`).
 - **Giao diện song ngữ** — chuyển đổi tức thì giữa Tiếng Việt và Tiếng Anh.
 
 > **Miễn trừ trách nhiệm:** Sen là một dự án cộng đồng mã nguồn mở, **không** liên kết, không được chứng thực hay
@@ -75,8 +74,7 @@
 ## 📥 Cài đặt
 
 Chọn gói cho bản phân phối của bạn. Bản phát hành hiện chỉ phát hành **AppImage** di động và **Snap**;
-phần đóng gói `.deb`, `.rpm`, Nix và Flatpak chưa được dựng từ cây mã nguồn này, và bạn cũng có thể
-[build từ mã nguồn](#️-build-từ-mã-nguồn). Trước mỗi bản phát hành, kiểm tra cài đặt sạch được chạy cục bộ
+bạn cũng có thể [build từ mã nguồn](#️-build-từ-mã-nguồn). Trước mỗi bản phát hành, kiểm tra cài đặt sạch được chạy cục bộ
 trong container trên cả bản cũ nhất lẫn mới nhất (kể cả cài tối giản không kèm gói tùy chọn); CI build và phát hành gói.
 
 ### Bảng ma trận cài đặt (Install Matrix)
@@ -84,7 +82,7 @@ trong container trên cả bản cũ nhất lẫn mới nhất (kể cả cài t
 | Cách cài đặt | Hệ điều hành hỗ trợ | Kiến trúc | Tự cập nhật | Gọi thoại | Gọi video (Camera) |
 |---|---|---|---|---|---|
 | [**Snap**](#snap) | Ubuntu & distro có `snapd` | `amd64` / `arm64` / `armhf` / `riscv64` | ✅ Snap Store | ✅ Dùng luôn | ⚠️ Cấp quyền mic/cam |
-| [**AppImage**](#appimage-di-động-glibc--235) | Mọi distro hiện đại (`glibc ≥ 2.35`: Ubuntu 22.04+, Debian 12+, Fedora, Arch, openSUSE) | `x86_64` / `aarch64` | ✅ `zsync` / trong app | ✅ Dùng luôn *(desktop)* | ➕ `libopenh264-7` / `openh264` |
+| [**AppImage**](#appimage-di-động-glibc--235) | Mọi distro hiện đại (`glibc ≥ 2.35`: Ubuntu 22.04+, Debian 12+, Fedora, Arch, openSUSE) | `x86_64` / `aarch64` | ✅ `zsync` | ✅ Dùng luôn *(desktop)* | ➕ `libopenh264-7` / `openh264` |
 
 ### Snap
 Hỗ trợ các kiến trúc `amd64`, `arm64`, `armhf` và `riscv64` ([Snap Store](https://snapcraft.io/sen)):

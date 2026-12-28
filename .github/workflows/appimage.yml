@@ -7,9 +7,8 @@
 # and does not exist yet. base-images.yml runs on workflow_dispatch only
 # (building Sen-1.0/Dockerfile.ubuntu / Sen-1.0/Dockerfile.nix).
 #
-# This workflow deliberately builds only the AppImage via
-# Sen-1.0/packaging/appimage/build-appimage.sh; it does not use ci.yml's
-# package matrix (deb/rpm/nix build scripts do not exist yet).
+# This workflow builds only the AppImage via
+# Sen-1.0/packaging/appimage/build-appimage.sh.
 
 name: AppImage
 
