@@ -138,8 +138,10 @@ void ZaloClient::purgeExpiredMessages() {
     QSet<QString> touched;
     for (const auto& [convId, msgId] : m_offlineStore->purgeExpired(now)) {
         m_messageModel->removeMessage(convId, msgId);
+        m_rawMessages.remove(msgId);
         touched.insert(convId);
     }
+    revalidateReplyTarget();
     if (touched.contains(m_currentConvId)) refreshUnreadReactions();
     for (const QString& convId : std::as_const(touched)) {
         const auto latest = m_offlineStore->loadMessages(convId, nullptr, 1, 0);

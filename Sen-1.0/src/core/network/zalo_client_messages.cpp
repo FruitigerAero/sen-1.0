@@ -932,6 +932,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
     for (auto it = recalls.cbegin(); it != recalls.cend(); ++it) {
         const QString& thread = it.value().first;
         m_messageModel->markRecalled(thread, it.key(), it.value().second);
+        forgetRecalledContent(it.key());
         if (isThreadResident(thread) && !m_messageModel->message(thread, it.key()).id.isEmpty()) persistMessage(thread, it.key());
         else if (m_offlineStore) m_offlineStore->markRecalled(it.key(), it.value().second);
         if (m_offlineStore) m_offlineStore->removeUnreadReactions(it.key());
@@ -1336,6 +1337,7 @@ void ZaloClient::sendComposedMessage(const QString& text, const QVariantList& me
         if (!Models::RichComposer::isKnownStyle(st) || end <= start) continue;
         styles.append(QJsonObject{{"start", start}, {"len", end - start}, {"st", st}});
     }
+    revalidateReplyTarget();
     const QJsonObject quoted = m_replyTarget.isEmpty() ? QJsonObject()
                                                        : rawMessage(m_replyTarget.value("id").toString());
     sendTextTo(m_currentConvId, currentConversationIsGroup(), cleanText, localMentions, mentions, quoted, styles);
@@ -1470,6 +1472,19 @@ void ZaloClient::clearReplyTarget() {
     if (m_replyTarget.isEmpty()) return;
     m_replyTarget.clear();
     emit replyTargetChanged();
+}
+
+void ZaloClient::revalidateReplyTarget() {
+    if (m_replyTarget.isEmpty()) return;
+    const QString id = m_replyTarget.value(QStringLiteral("id")).toString();
+    const QVariantMap msg = m_messageModel->getMessageById(id);
+    if (msg.isEmpty() || rawMessage(id).isEmpty() || msg.value("isRecalled").toBool()) clearReplyTarget();
+}
+
+void ZaloClient::forgetRecalledContent(const QString& msgId) {
+    if (auto raw = m_rawMessages.find(msgId); raw != m_rawMessages.end())
+        *raw = Offline::ZaloOfflineStore::recalledRaw(*raw);
+    revalidateReplyTarget();
 }
 
 void ZaloClient::loadReplyLater() {
@@ -2054,6 +2069,7 @@ void ZaloClient::handleRemoteDeletes(const QJsonArray& entries, bool isGroup) {
         if (type == 2 || type == 4) {
             m_messageModel->removeMessagesUpTo(thread, target);
             if (m_offlineStore) m_offlineStore->deleteMessagesUpTo(thread, target);
+            revalidateReplyTarget();
             refreshUnreadReactions();
             if (m_messageModel->threadSize(thread) == 0) {
                 if (thread == m_currentConvId) openWelcomeScreen();
@@ -2065,6 +2081,7 @@ void ZaloClient::handleRemoteDeletes(const QJsonArray& entries, bool isGroup) {
             m_messageModel->removeMessage(thread, target);
             m_rawMessages.remove(target);
             if (m_offlineStore) m_offlineStore->deleteMessage(target);
+            revalidateReplyTarget();
             refreshUnreadReactions();
         }
     }

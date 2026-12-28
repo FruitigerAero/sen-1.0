@@ -412,6 +412,76 @@ private slots:
         QVERIFY(store.messageTs(QStringLiteral("9_other")) > 0);
     }
 
+    void testRecalledMessageScrubsOfflineContent() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString dbPath = tmp.filePath(QStringLiteral("offline.db"));
+        {
+            Sen::Core::Offline::ZaloOfflineStore store;
+            QVERIFY(store.initializeDatabase(dbPath));
+            QVERIFY(store.ftsAvailable());
+            MessageItem m;
+            m.id = QStringLiteral("8501");
+            m.cliMsgId = QStringLiteral("cli-8501");
+            m.senderId = QStringLiteral("u-peer");
+            m.senderName = QStringLiteral("Fixture");
+            m.text = QStringLiteral("secret fixture caption");
+            m.messageType = QStringLiteral("image");
+            m.mediaUrl = QStringLiteral("https://cdn.example/fixture.jpg");
+            m.href = QStringLiteral("https://cdn.example/fixture.jpg");
+            m.fileSize = 123;
+            m.ts = 5000;
+            const QJsonObject raw{{"msgId", "8501"}, {"cliMsgId", "cli-8501"}, {"globalMsgId", "g-8501"},
+                                  {"uidFrom", "u-peer"}, {"idTo", "u-me"}, {"ts", 5000}, {"msgType", "webcontent"},
+                                  {"content", QJsonObject{{"title", "secret title"}}},
+                                  {"href", "https://cdn.example/fixture.jpg"}};
+            QVERIFY(store.saveMessage(QStringLiteral("conv-recall"), m, raw));
+            QCOMPARE(store.rawMessage(QStringLiteral("8501")).value("content").toObject().value("title").toString(),
+                     QStringLiteral("secret title"));
+            QVERIFY(store.markRecalled(QStringLiteral("8501"), QStringLiteral("Message recalled")));
+            const QJsonObject scrubbed = store.rawMessage(QStringLiteral("8501"));
+            QCOMPARE(scrubbed.value("msgId").toString(), QStringLiteral("8501"));
+            QCOMPARE(scrubbed.value("cliMsgId").toString(), QStringLiteral("cli-8501"));
+            QVERIFY(scrubbed.value("content").isUndefined());
+            QVERIFY(scrubbed.value("href").isUndefined());
+            QVERIFY(store.searchMessages(QStringLiteral("secret")).isEmpty());
+            const auto rows = store.loadMessages(QStringLiteral("conv-recall"));
+            QCOMPARE(rows.size(), 1);
+            QVERIFY(rows.first().href.isEmpty());
+            QCOMPARE(rows.first().fileSize, qint64(0));
+            QVERIFY(rows.first().isRecalled);
+
+            MessageItem recalled = rows.first();
+            recalled.isRecalled = true;
+            QJsonObject rawAgain = raw;
+            QVERIFY(store.saveMessage(QStringLiteral("conv-recall"), recalled, rawAgain));
+            QVERIFY(store.rawMessage(QStringLiteral("8501")).value("content").isUndefined());
+
+            QSqlDatabase db = QSqlDatabase::database(store.connectionNameForTesting());
+            QSqlQuery q(db);
+            QVERIFY(q.exec("INSERT INTO messages (id, conv_id, text, message_type, ts, is_recalled, raw, href, file_size) "
+                           "VALUES ('8502', 'conv-recall', 'Message recalled', 'text', 6000, 1, "
+                           "'{\"msgId\":\"8502\",\"content\":\"secret legacy\"}', "
+                           "'https://cdn.example/legacy', 456);"));
+            QVERIFY(q.exec("DELETE FROM meta WHERE key = 'recall_scrub_version';"));
+        }
+        {
+            Sen::Core::Offline::ZaloOfflineStore reopened;
+            QVERIFY(reopened.initializeDatabase(dbPath));
+            const QJsonObject raw = reopened.rawMessage(QStringLiteral("8502"));
+            QCOMPARE(raw.value("msgId").toString(), QStringLiteral("8502"));
+            QVERIFY(raw.value("content").isUndefined());
+            bool found = false;
+            for (const auto& r : reopened.loadMessages(QStringLiteral("conv-recall"))) {
+                if (r.id != QStringLiteral("8502")) continue;
+                found = true;
+                QVERIFY(r.href.isEmpty());
+                QCOMPARE(r.fileSize, qint64(0));
+            }
+            QVERIFY(found);
+        }
+    }
+
     void testMobileSyncPartialStatusAndGroupSenderFallback() {
         using Sen::Core::Sync::MobileHistorySync;
         QVERIFY(MobileHistorySync::v2UnfinishedStatus(false, 0).contains(QStringLiteral("hội thoại")));

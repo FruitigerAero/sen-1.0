@@ -979,7 +979,8 @@ QVariantMap MessageModel::getMessageById(const QString& msgId) const {
             {"mediaUrl", item.mediaUrl},
             {"href", item.href},
             {"ts", item.ts},
-            {"senderId", item.senderId}
+            {"senderId", item.senderId},
+            {"isRecalled", item.isRecalled}
         };
     };
     const int activeRow = m_activeRowById.value(msgId, -1);

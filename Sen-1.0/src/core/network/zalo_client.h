@@ -1021,6 +1021,8 @@ private:
     static constexpr int kCachePageRows = 200;
     QJsonObject rawMessage(const QString& msgId) const;
     void persistMessage(const QString& convId, const QString& msgId);
+    void revalidateReplyTarget();
+    void forgetRecalledContent(const QString& msgId);
     bool cacheUsable() const;
     bool isThreadResident(const QString& convId) const;
     void touchResidentThread(const QString& convId);

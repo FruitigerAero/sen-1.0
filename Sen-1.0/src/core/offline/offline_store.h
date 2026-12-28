@@ -115,6 +115,7 @@ public:
     bool hasAnyMessages() const;
     static QByteArray encodeRaw(const QJsonObject& raw);
     static QJsonObject decodeRaw(const QVariant& stored);
+    static QJsonObject recalledRaw(const QJsonObject& raw);
     void maintenance();
     bool markRecalled(const QString& msgId, const QString& placeholder);
     bool deleteMessage(const QString& msgId);
@@ -198,6 +199,7 @@ private:
     int m_batchDepth{0};
     void resetCachedQueries();
     void indexMessage(const QString& msgId, const Models::MessageItem& item);
+    void scrubRecalled(const QString& msgId);
 };
 
 }

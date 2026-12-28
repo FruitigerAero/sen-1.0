@@ -314,10 +314,58 @@ void ZaloOfflineStore::migrateStorage() {
         if (!v.exec("PRAGMA auto_vacuum = INCREMENTAL;") || !v.exec("VACUUM;")) return;
         if (!setMeta("raw_codec", "z1")) return;
     }
+    if (meta("recall_scrub_version") != QLatin1String("1")) {
+        SqlSavepoint sp(m_db, "migrate_recall_scrub");
+        if (!sp.active) return;
+        QSqlQuery r(m_db);
+        r.setForwardOnly(true);
+        if (!r.exec("SELECT rowid, raw FROM messages WHERE is_recalled = 1 "
+                    "AND (length(coalesce(raw, '')) > 0 OR coalesce(href, '') <> '' OR coalesce(file_size, 0) <> 0);")) return;
+        QSqlQuery w(m_db);
+        if (!w.prepare("UPDATE messages SET raw = :raw, href = '', file_size = 0 WHERE rowid = :rowid;")) return;
+        while (r.next()) {
+            const QByteArray scrubbed = encodeRaw(recalledRaw(decodeRaw(r.value(1))));
+            w.bindValue(":raw", scrubbed.isEmpty() ? QVariant(QString()) : QVariant(scrubbed));
+            w.bindValue(":rowid", r.value(0));
+            if (!w.exec()) return;
+        }
+        if (r.lastError().isValid() || !setMeta("recall_scrub_version", "1") || !sp.release()) return;
+        if (m_ftsAvailable) {
+            QSqlQuery opt(m_db);
+            if (!opt.exec("INSERT INTO messages_fts(messages_fts) VALUES('optimize');")) return;
+        }
+    }
 }
 QByteArray ZaloOfflineStore::encodeRaw(const QJsonObject& raw) {
     if (raw.isEmpty()) return {};
     return qCompress(QJsonDocument(raw).toJson(QJsonDocument::Compact), 6);
+}
+
+QJsonObject ZaloOfflineStore::recalledRaw(const QJsonObject& raw) {
+    static const QLatin1String keys[] = {QLatin1String("msgId"), QLatin1String("cliMsgId"), QLatin1String("globalMsgId"),
+                                         QLatin1String("uidFrom"), QLatin1String("idTo"), QLatin1String("ts"),
+                                         QLatin1String("msgType")};
+    QJsonObject out;
+    for (const QLatin1String& key : keys) {
+        const QJsonValue value = raw.value(key);
+        if (!value.isUndefined() && !value.isNull()) out.insert(key, value);
+    }
+    return out;
+}
+
+void ZaloOfflineStore::scrubRecalled(const QString& msgId) {
+    if (!m_db.isOpen() || msgId.isEmpty()) return;
+    QSqlQuery r(m_db);
+    r.prepare("SELECT raw FROM messages WHERE id = :id AND is_recalled = 1;");
+    r.bindValue(":id", msgId);
+    if (!r.exec() || !r.next()) return;
+    const QByteArray scrubbed = encodeRaw(recalledRaw(decodeRaw(r.value(0))));
+    r.finish();
+    QSqlQuery w(m_db);
+    w.prepare("UPDATE messages SET raw = :raw, href = '', file_size = 0 WHERE id = :id;");
+    w.bindValue(":raw", scrubbed.isEmpty() ? QVariant(QString()) : QVariant(scrubbed));
+    w.bindValue(":id", msgId);
+    w.exec();
 }
 
 QJsonObject ZaloOfflineStore::decodeRaw(const QVariant& stored) {
@@ -918,11 +966,13 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
 
     if (!m_messageExistsQuery) {
         m_messageExistsQuery = std::make_unique<QSqlQuery>(m_db);
-        m_messageExistsQuery->prepare("SELECT 1 FROM messages WHERE id = :id;");
+        m_messageExistsQuery->prepare("SELECT 1, is_recalled FROM messages WHERE id = :id;");
     }
     m_messageExistsQuery->bindValue(":id", item.id);
     const bool existed = m_messageExistsQuery->exec() && m_messageExistsQuery->next();
+    const bool existingRecalled = existed && m_messageExistsQuery->value(1).toInt() == 1;
     m_messageExistsQuery->finish();
+    const bool recalled = item.isRecalled || existingRecalled;
 
     if (!m_saveMessageQuery) {
         m_saveMessageQuery = std::make_unique<QSqlQuery>(m_db);
@@ -978,10 +1028,10 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
     q.bindValue(":quote_sender", item.quoteSender);
     q.bindValue(":quote_text", item.quoteText);
     q.bindValue(":is_group", isGroup ? 1 : 0);
-    const QByteArray encoded = encodeRaw(raw);
+    const QByteArray encoded = encodeRaw(recalled ? recalledRaw(raw) : raw);
     q.bindValue(":raw", encoded.isEmpty() ? QVariant(QString()) : QVariant(encoded));
-    q.bindValue(":href", item.href);
-    q.bindValue(":file_size", item.fileSize);
+    q.bindValue(":href", recalled ? QString() : item.href);
+    q.bindValue(":file_size", recalled ? qint64(0) : item.fileSize);
     q.bindValue(":expire_on", expiryOf(raw, item.ts));
     q.bindValue(":seen_uids", item.seenUids.join(QLatin1Char(',')));
     if (!q.exec()) {
@@ -990,6 +1040,7 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
     }
     if (existed) ++m_saveStats.updated;
     else ++m_saveStats.inserted;
+    if (recalled) scrubRecalled(item.id);
     indexMessage(item.id, item);
     return true;
 }
@@ -1323,11 +1374,12 @@ bool ZaloOfflineStore::markRecalled(const QString& msgId, const QString& placeho
     if (!m_db.isOpen() || msgId.isEmpty()) return false;
     QSqlQuery q(m_db);
     q.prepare("UPDATE messages SET is_recalled = 1, text = :text, message_type = 'text', media_url = '', "
-              "reaction = '' WHERE id = :id;");
+              "reaction = '', href = '', file_size = 0 WHERE id = :id;");
     q.bindValue(":text", placeholder);
     q.bindValue(":id", msgId);
     if (!q.exec()) return false;
     const bool touched = q.numRowsAffected() > 0;
+    if (touched) scrubRecalled(msgId);
     removeUnreadReactions(msgId);
     Models::MessageItem gone;
     gone.isRecalled = true;
