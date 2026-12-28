@@ -1687,16 +1687,7 @@ void ZaloClient::executeScreenshotCapture() {
         }
 
         m_screenshotRequest.clear();
-        QScreen* screen = QGuiApplication::primaryScreen();
-        if (screen) {
-            QPixmap pix = screen->grabWindow(0);
-            if (!pix.isNull() && pix.save(tempPath, "PNG")) {
-                emit requestRestoreAfterScreenshot();
-                sendFile(tempPath);
-                emit notice(L("Đã chụp và gửi ảnh màn hình toàn cảnh", "Captured and sent full screen screenshot"));
-                return;
-            }
-        }
+        // Portal call failed - notify user instead of sending full screen
         emit requestRestoreAfterScreenshot();
         emit notice(L("Không mở được công cụ chụp màn hình (hãy cài đặt spectacle, gnome-screenshot hoặc xdg-desktop-portal)",
                       "Couldn't open screenshot tool (needs spectacle, gnome-screenshot, or xdg-desktop-portal)"));
@@ -1709,17 +1700,10 @@ void ZaloClient::onScreenshotResponse(uint response, const QVariantMap& results)
                                              SLOT(onScreenshotResponse(uint,QVariantMap)));
     m_screenshotRequest.clear();
     emit requestRestoreAfterScreenshot();
+    // User cancelled the portal dialog or portal failed - do NOT send full screenshot
+    // to prevent accidentally sending sensitive screen contents.
     if (response != 0) {
-        const QString tempPath = Platform::privateTempFilePath(QStringLiteral("sen_shot"), QStringLiteral(".png"));
-        QScreen* screen = QGuiApplication::primaryScreen();
-        if (screen) {
-            QPixmap pix = screen->grabWindow(0);
-            if (!pix.isNull() && pix.save(tempPath, "PNG")) {
-                sendFile(tempPath);
-                emit notice(L("Đã chụp và gửi ảnh màn hình toàn cảnh", "Captured and sent full screen screenshot"));
-                return;
-            }
-        }
+        emit notice(L("Screenshot cancelled", "Screenshot cancelled"));
         return;
     }
     const QString uri = results.value(QStringLiteral("uri")).toString();
