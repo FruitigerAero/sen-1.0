@@ -116,6 +116,8 @@ set(SEN_SOURCES
     src/core/network/sticker_store.cpp
     src/core/network/gif_store.cpp
     src/core/network/pin_board.h
+    src/core/network/conversation_memory.h
+    src/core/network/conversation_memory.cpp
     src/core/models/message_search_model.h
     src/core/network/pin_board.cpp
     src/core/models/message_search_model.cpp

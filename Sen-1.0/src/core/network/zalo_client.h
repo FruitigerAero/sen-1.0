@@ -33,6 +33,7 @@ class QNetworkAccessManager;
 #include "network/sticker_store.h"
 #include "network/gif_store.h"
 #include "network/pin_board.h"
+#include "network/conversation_memory.h"
 #include "models/rich_composer.h"
 #include "models/message_search_model.h"
 #include "models/emoji_catalog.h"
@@ -567,7 +568,7 @@ public:
     Q_INVOKABLE void setAntiPeeking(bool val);
     Q_INVOKABLE void confirmAntiPeeking(bool val);
     QVariantMap replyTarget() const { return m_replyTarget; }
-    QVariantList replyLater() const { return m_replyLater; }
+    QVariantList replyLater() const { return m_memory ? m_memory->replyLater() : QVariantList{}; }
     QVariantList scheduledMessages() const;
     bool historyExhausted() const { return m_historyExhausted.contains(m_currentConvId); }
     void setNotifySound(bool val);
@@ -1399,10 +1400,7 @@ private:
     void fetchCloudHistoryPage(const QString& convId, bool isGroup, bool isMyCloud, const QString& cursor,
                                bool useOld, bool initialOpen, bool allowOldFollowup);
     QVariantMap m_replyTarget;
-    QVariantList m_replyLater;
-    QString m_replyLaterAccount;
     void loadReplyLater();
-    void persistReplyLater();
     class MessageScheduler* m_scheduler{nullptr};
     Platform::DesktopNotifications* m_notifications{nullptr};
     Media::VoiceRecorder* m_voiceRecorder{nullptr};
@@ -1416,6 +1414,7 @@ private:
     Models::EmojiCatalog* m_emojiCatalog{nullptr};
     Models::CustomEmojiStore* m_customEmojiStore{nullptr};
     PinBoard* m_pinBoard{nullptr};
+    ConversationMemory* m_memory{nullptr};
     Models::MessageSearchModel* m_messageSearch{nullptr};
     Models::MessageSearchModel* m_fileSearch{nullptr};
     Models::MessageSearchModel* m_peopleSearch{nullptr};

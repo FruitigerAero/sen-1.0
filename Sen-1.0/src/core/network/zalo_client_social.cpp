@@ -1389,14 +1389,7 @@ void ZaloClient::loadHiddenConversations() {
 void ZaloClient::applyHiddenSet(const QSet<QString>& ids) {
     m_hiddenThreads = ids;
     m_conversationModel->setHiddenThreads(m_hiddenThreads);
-    const int before = m_replyLater.size();
-    m_replyLater.erase(std::remove_if(m_replyLater.begin(), m_replyLater.end(), [this](const QVariant& v) {
-        return m_hiddenThreads.contains(v.toMap().value(QStringLiteral("convId")).toString());
-    }), m_replyLater.end());
-    if (m_replyLater.size() != before) {
-        persistReplyLater();
-        emit replyLaterChanged();
-    }
+    if (m_memory) m_memory->pruneHiddenThreads(m_hiddenThreads);
     emit conversationFlagsChanged();
 }
 
