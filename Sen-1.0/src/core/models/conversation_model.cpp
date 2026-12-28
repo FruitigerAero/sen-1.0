@@ -702,6 +702,8 @@ void ConversationModel::removeConversation(const QString& convId) {
     const int i = indexOf(convId);
     if (i < 0) return;
     m_allItems.remove(i);
+    m_drafts.remove(convId);
+    m_memberAvatars.remove(convId);
     reindex();
     applyFilter();
     emitUnreadChanged();

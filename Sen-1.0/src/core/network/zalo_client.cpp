@@ -1097,7 +1097,10 @@ void ZaloClient::logout() {
     m_isOfflineMode = false;
     m_isConnected = false;
     m_hasLoginError = false;
-    m_loadingHistory = false;
+    if (m_loadingHistory) {
+        m_loadingHistory = false;
+        emit historyLoadingChanged();
+    }
     setSyncing(false);
     m_friendsKnown = false;
     m_userLookupInFlight = false;
@@ -1125,6 +1128,7 @@ void ZaloClient::logout() {
     m_friendIds.clear();
     m_groupIds.clear();
     m_pendingUserLookups.clear();
+    m_groupLookupInFlight.clear();
     m_memberLookupInFlight.clear();
     m_unresolvedMembers.clear();
     m_stickerWaiters.clear();
@@ -1377,6 +1381,7 @@ void ZaloClient::loadGroupInfo(const QStringList& groupIds) {
     for (int i = 0; i < groupIds.size(); i += kGroupInfoBatch) {
         const QStringList batch = groupIds.mid(i, kGroupInfoBatch);
         m_apiClient->session()->fetchGroupInfo(batch, [this, batch](bool ok, const QJsonValue& data, const QString&, int) {
+            for (const QString& id : batch) m_groupLookupInFlight.remove(id);
             if (ok) {
                 applyGroupInfo(data.toObject().value("gridInfoMap").toObject());
             } else {
@@ -1425,14 +1430,22 @@ void ZaloClient::applyGroupInfo(const QJsonObject& map) {
     rebuildContacts();
 }
 
+void ZaloClient::requestGroupRoster(const QString& groupId) {
+    if (!m_isLoggedIn || m_groupLookupInFlight.contains(groupId)) return;
+    m_groupLookupInFlight.insert(groupId);
+    loadGroupInfo({groupId});
+}
+
 void ZaloClient::updateGroupComposite(const QString& groupId) {
     if (!m_groups.value(groupId).avatar.isEmpty()) {
         m_conversationModel->setMemberAvatars(groupId, {});
         return;
     }
+    const QStringList roster = m_groupRosters.value(groupId).members;
+    if (roster.isEmpty()) return;
     QVariantList members;
     bool missing = false;
-    for (const QString& id : m_groupRosters.value(groupId).members) {
+    for (const QString& id : roster) {
         const bool isMe = !m_myUid.isEmpty() && id == m_myUid;
         const QString avatar = isMe ? m_userAvatar : m_users.value(id).avatar;
         const QString name = isMe ? m_userName : displayNameOf(id);
@@ -1505,13 +1518,13 @@ int ZaloClient::onlineMemberCount(const QString& groupId) {
 
 QVariantList ZaloClient::groupMembers(const QString& groupId) {
     if (groupId.isEmpty()) return {};
-    if (!m_groupRosters.contains(groupId)) {
-        if (m_isLoggedIn) loadGroupInfo({groupId});
+    const GroupRoster roster = m_groupRosters.value(groupId);
+    if (roster.members.isEmpty()) {
+        requestGroupRoster(groupId);
         return {};
     }
     const auto cached = m_groupMembersCache.constFind(groupId);
     if (cached != m_groupMembersCache.cend()) return *cached;
-    const GroupRoster& roster = m_groupRosters[groupId];
     QVariantList owner, admins, members;
     bool missing = false;
     for (const QString& id : roster.members) {
@@ -1551,9 +1564,12 @@ void ZaloClient::resolveGroupMembers(const QString& groupId) {
     }
     if (unknown.isEmpty()) return;
     m_memberLookupInFlight.insert(groupId);
-    m_apiClient->session()->fetchGroupMembersInfo(unknown, [this, groupId, unknown](bool ok, const QJsonValue& data,
-                                                                                    const QString&, int) {
-        m_memberLookupInFlight.remove(groupId);
+    const quint64 gen = m_accountLoadGen;
+    QPointer<ZaloClient> self(this);
+    m_apiClient->session()->fetchGroupMembersInfo(unknown, [self, gen, groupId, unknown](bool ok, const QJsonValue& data,
+                                                                                         const QString&, int) {
+        if (!self || gen != self->m_accountLoadGen) return;
+        self->m_memberLookupInFlight.remove(groupId);
         if (!ok) return;
         QSet<QString> resolved;
         const QJsonObject profiles = data.toObject().value("profiles").toObject();
@@ -1563,22 +1579,22 @@ void ZaloClient::resolveGroupMembers(const QString& groupId) {
             const QJsonObject p = it.value().toObject();
             const QString name = pickName(p);
             if (name.isEmpty()) continue;
-            m_users[uid] = {name, p.value("avatar").toString(), 0};
-            if (!m_lastGroupSender.isEmpty()) resolved.insert(uid);
-            noteAccountFlags(uid, p);
-            persistProfile(uid, false);
-            if (m_conversationModel->contains(uid)) applyProfileToConversation(uid);
+            self->m_users[uid] = {name, p.value("avatar").toString(), 0};
+            if (!self->m_lastGroupSender.isEmpty()) resolved.insert(uid);
+            self->noteAccountFlags(uid, p);
+            self->persistProfile(uid, false);
+            if (self->m_conversationModel->contains(uid)) self->applyProfileToConversation(uid);
         }
-        if (!resolved.isEmpty()) refreshGroupSenderPrefixes(resolved);
+        if (!resolved.isEmpty()) self->refreshGroupSenderPrefixes(resolved);
         for (const QString& id : unknown) {
-            if (displayNameOf(id).isEmpty()) {
-                if (!m_unresolvedMembers.contains(id)) dropOldestIfFull(m_unresolvedMembers);
-                m_unresolvedMembers.insert(id);
+            if (self->displayNameOf(id).isEmpty()) {
+                if (!self->m_unresolvedMembers.contains(id)) dropOldestIfFull(self->m_unresolvedMembers);
+                self->m_unresolvedMembers.insert(id);
             }
         }
-        updateGroupComposite(groupId);
-        m_messageModel->refreshSenders();
-        emit groupMembersChanged(groupId);
+        self->updateGroupComposite(groupId);
+        self->m_messageModel->refreshSenders();
+        emit self->groupMembersChanged(groupId);
     });
 }
 

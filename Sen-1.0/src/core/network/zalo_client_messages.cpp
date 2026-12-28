@@ -2307,7 +2307,8 @@ QString ZaloClient::composerLockReason() const {
     if (!isGroupThread(m_currentConvId)) return {};
     if (m_groupAdmin->settingsOf(m_currentConvId).value("lockSendMsg").toVariant().toInt() != 1) return {};
     const auto roster = m_groupRosters.constFind(m_currentConvId);
-    if (roster != m_groupRosters.cend() && (roster->creator == m_myUid || roster->admins.contains(m_myUid))) return {};
+    if (roster == m_groupRosters.cend() || roster->members.isEmpty()
+        || roster->creator == m_myUid || roster->admins.contains(m_myUid)) return {};
     return L("Nhóm không cho phép thành viên gửi tin nhắn", "Only admins can send messages in this group");
 }
 

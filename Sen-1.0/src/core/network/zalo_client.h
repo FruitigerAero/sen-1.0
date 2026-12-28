@@ -1049,6 +1049,7 @@ private:
                      const QJsonObject& quoted,
                      const QString& localId, const QString& cliMsgId, const QJsonArray& styles = QJsonArray());
     void loadGroupInfo(const QStringList& groupIds);
+    void requestGroupRoster(const QString& groupId);
     void sendForward(const QString& targetThreadId, const QString& msgId, bool notifySuccess);
     void updateGroupComposite(const QString& groupId);
     void lookupCompositeMembers();
@@ -1216,6 +1217,7 @@ private:
     QHash<QString, GroupRoster> m_groupRosters;
     QHash<QString, QString> m_groupVersions;
     mutable QHash<QString, QVariantList> m_groupMembersCache;
+    QSet<QString> m_groupLookupInFlight;
     QSet<QString> m_memberLookupInFlight;
     QSet<QString> m_compositeLookups;
     QSet<QString> m_compositeAsked;

@@ -220,6 +220,16 @@ private slots:
         QCOMPARE(convs.rowCount(), 0);
         QCOMPARE(convs.totalUnreadCount(), 0);
 
+        ConversationItem c2; c2.id = "t2";
+        convs.setConversations({c2});
+        convs.setDraft("t2", QStringLiteral("draft text"));
+        convs.setMemberAvatars("t2", {QVariantMap{{"name", QStringLiteral("A")}}});
+        QCOMPARE(convs.draft("t2"), QStringLiteral("draft text"));
+        QCOMPARE(convs.memberAvatars("t2").size(), 1);
+        convs.removeConversation("t2");
+        QVERIFY(convs.draft("t2").isEmpty());
+        QVERIFY(convs.memberAvatars("t2").isEmpty());
+
         msgs.clearThread("t");
         QCOMPARE(msgs.threadSize("t"), 0);
     }

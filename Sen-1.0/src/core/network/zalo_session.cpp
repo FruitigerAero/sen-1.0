@@ -7,6 +7,7 @@
 #include "core/platform/secret_store.h"
 #include "core/platform/user_agent.h"
 
+#include <utility>
 #include <QDateTime>
 #include <QRegularExpression>
 #include <QSettings>
@@ -255,7 +256,11 @@ void ZaloSession::reset() {
     m_wsReconnectTimer.stop();
     disconnectRealtime();
     m_pendingWsFrames.clear();
+    auto waiters = std::move(m_uploadWaiters);
     m_uploadWaiters.clear();
+    for (auto it = waiters.cbegin(); it != waiters.cend(); ++it) {
+        if (it.value()) it.value()(QJsonObject{});
+    }
     m_earlyFileDone.clear();
     m_pullPages.clear();
     m_preferredHost.clear();
