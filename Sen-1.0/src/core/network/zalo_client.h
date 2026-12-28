@@ -1053,6 +1053,7 @@ private:
     void sendTextNow(const QString& convId, bool isGroup, const QString& text, const QJsonArray& mentions,
                      const QJsonObject& quoted,
                      const QString& localId, const QString& cliMsgId, const QJsonArray& styles = QJsonArray());
+    Models::MessageItem newLocalOutgoingItem(const QString& convId, qint64 now);
     void loadGroupInfo(const QStringList& groupIds);
     void requestGroupRoster(const QString& groupId);
     void sendForward(const QString& targetThreadId, const QString& msgId, bool notifySuccess);
@@ -1205,6 +1206,7 @@ private:
     bool m_restoringSession{false};
     int m_restoreAttempts{0};
     qint64 m_lastClientId{0};
+    bool m_phoneImporting{false};
     QString m_cachedUid;
     QSet<QString> m_cacheMerged;
     QStringList m_residentThreads;

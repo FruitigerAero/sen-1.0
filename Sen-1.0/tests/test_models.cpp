@@ -10,6 +10,52 @@
 
 using namespace Sen::Core::Models;
 
+namespace {
+
+qint64 runBaseMs() {
+    return QDateTime(QDate(2026, 11, 2), QTime(9, 0)).toMSecsSinceEpoch();
+}
+
+MessageItem ownLocal(const QString& cliMsgId, qint64 ts) {
+    MessageItem m;
+    m.id = QStringLiteral("local-") + cliMsgId;
+    m.cliMsgId = cliMsgId;
+    m.senderId = QStringLiteral("u-me");
+    m.isMine = true;
+    m.text = QStringLiteral("fixture ") + cliMsgId;
+    m.status = QStringLiteral("sending");
+    m.ts = ts;
+    m.tsOrigin = TsOrigin::Provisional;
+    return m;
+}
+
+MessageItem ownServerCopy(const QString& id, const QString& cliMsgId, qint64 ts) {
+    MessageItem m = ownLocal(cliMsgId, ts);
+    m.id = id;
+    m.status = QStringLiteral("sent");
+    m.timeStr = QStringLiteral("srv-") + id;
+    m.tsOrigin = TsOrigin::Server;
+    return m;
+}
+
+MessageItem peerMessage(const QString& id, qint64 ts) {
+    MessageItem m;
+    m.id = id;
+    m.senderId = QStringLiteral("u-peer");
+    m.text = QStringLiteral("fixture ") + id;
+    m.ts = ts;
+    m.tsOrigin = TsOrigin::Server;
+    return m;
+}
+
+QString threadIds(const MessageModel& model, const QString& convId) {
+    QStringList ids;
+    for (const MessageItem& m : model.threadOf(convId)) ids << m.id;
+    return ids.join(QStringLiteral(","));
+}
+
+}
+
 class TestModels : public QObject {
     Q_OBJECT
 
@@ -1067,6 +1113,287 @@ private slots:
         QCOMPARE(model.latestOwnMessageIdAtOrBefore(convId, 2000), QStringLiteral("102"));
         QCOMPARE(model.latestOwnMessageIdAtOrBefore(convId, 4000), QStringLiteral("102"));
         QCOMPARE(model.latestOwnMessageIdAtOrBefore(QStringLiteral("missing"), 4000), QString());
+    }
+
+    void testServerCopyAfterConfirmMovesOwnMessageDown() {
+        MessageModel model;
+        const QString conv = QStringLiteral("t");
+        const qint64 base = runBaseMs();
+        model.loadConversation(conv);
+        MessageItem local = ownLocal(QStringLiteral("701"), base);
+        local.mentions.append({QStringLiteral("u-peer"), 0, 3});
+        local.extra.insert(QStringLiteral("styles"), QVariantList{QVariantMap{{"start", 0}, {"len", 3}, {"st", "b"}}});
+        model.mergeMessages(conv, {peerMessage(QStringLiteral("101"), base)});
+        model.mergeMessages(conv, {local});
+        model.mergeMessages(conv, {peerMessage(QStringLiteral("102"), base + 2000)});
+        QCOMPARE(threadIds(model, conv), QStringLiteral("101,local-701,102"));
+        model.confirmMessage(conv, QStringLiteral("local-701"), QStringLiteral("201"));
+        model.setStatus(conv, QStringLiteral("201"), QStringLiteral("seen"));
+        model.setReaction(conv, QStringLiteral("201"), QStringLiteral("fixture-reaction"));
+
+        QSignalSpy resets(&model, &QAbstractItemModel::modelReset);
+        QSignalSpy moves(&model, &QAbstractItemModel::rowsMoved);
+        model.mergeMessages(conv, {ownServerCopy(QStringLiteral("201"), QStringLiteral("701"), base + 5000)});
+        QCOMPARE(threadIds(model, conv), QStringLiteral("101,102,201"));
+        QCOMPARE(resets.count(), 0);
+        QCOMPARE(moves.count(), 1);
+        QCOMPARE(model.rowOfMessage(QStringLiteral("201")), 2);
+        const MessageItem settled = model.message(conv, QStringLiteral("201"));
+        QCOMPARE(settled.ts, base + 5000);
+        QCOMPARE(settled.timeStr, QStringLiteral("srv-201"));
+        QCOMPARE(settled.status, QStringLiteral("seen"));
+        QCOMPARE(settled.reaction, QStringLiteral("fixture-reaction"));
+        QCOMPARE(settled.mentions.size(), 1);
+        QCOMPARE(settled.extra.value(QStringLiteral("styles")).toList().size(), 1);
+        QVERIFY(model.data(model.index(2), MessageModel::ShowStatusRole).toBool());
+        QVERIFY(!model.data(model.index(1), MessageModel::ShowStatusRole).toBool());
+    }
+
+    void testServerCopyAfterConfirmMovesOwnMessageUp() {
+        MessageModel model;
+        const QString conv = QStringLiteral("t");
+        const qint64 base = runBaseMs();
+        const qint64 day = 86400000;
+        model.loadConversation(conv);
+        model.mergeMessages(conv, {peerMessage(QStringLiteral("101"), base), peerMessage(QStringLiteral("102"), base + 10000)});
+        model.setUnreadMarker(conv, 1);
+        QCOMPARE(model.unreadMarkerRow(), 1);
+        model.mergeMessages(conv, {ownLocal(QStringLiteral("701"), base + day)});
+        model.mergeMessages(conv, {ownLocal(QStringLiteral("702"), base + day + 1)});
+        QVERIFY(model.data(model.index(2), MessageModel::DateSeparatorRole).toBool());
+        model.confirmMessage(conv, QStringLiteral("local-701"), QStringLiteral("201"));
+        model.confirmMessage(conv, QStringLiteral("local-702"), QStringLiteral("202"));
+
+        QSignalSpy resets(&model, &QAbstractItemModel::modelReset);
+        QSignalSpy moves(&model, &QAbstractItemModel::rowsMoved);
+        model.mergeMessages(conv, {ownServerCopy(QStringLiteral("201"), QStringLiteral("701"), base + 5000)});
+        QCOMPARE(threadIds(model, conv), QStringLiteral("101,201,102,202"));
+        QCOMPARE(moves.count(), 1);
+        QCOMPARE(model.unreadMarkerRow(), 2);
+        QVERIFY(!model.data(model.index(1), MessageModel::DateSeparatorRole).toBool());
+        QVERIFY(model.data(model.index(3), MessageModel::DateSeparatorRole).toBool());
+
+        QSignalSpy changed(&model, &QAbstractItemModel::dataChanged);
+        model.mergeMessages(conv, {ownServerCopy(QStringLiteral("202"), QStringLiteral("702"), base + 12000)});
+        QCOMPARE(threadIds(model, conv), QStringLiteral("101,201,102,202"));
+        QCOMPARE(moves.count(), 1);
+        QCOMPARE(resets.count(), 0);
+        QVERIFY(!model.data(model.index(3), MessageModel::DateSeparatorRole).toBool());
+        QVERIFY(model.data(model.index(3), MessageModel::ShowStatusRole).toBool());
+        bool separatorNotified = false;
+        for (const QList<QVariant>& args : std::as_const(changed)) {
+            if (args.at(1).toModelIndex().row() >= 3
+                && args.at(2).value<QList<int>>().contains(int(MessageModel::DateSeparatorRole))) separatorNotified = true;
+        }
+        QVERIFY(separatorNotified);
+    }
+
+    void testServerCopyBeforeConfirmReordersOnce() {
+        for (const qint64 offset : {qint64(-3000), qint64(5000)}) {
+            MessageModel model;
+            const QString conv = QStringLiteral("t");
+            const qint64 base = runBaseMs();
+            model.loadConversation(conv);
+            model.mergeMessages(conv, {peerMessage(QStringLiteral("101"), base - 10000)});
+            model.mergeMessages(conv, {peerMessage(QStringLiteral("102"), base)});
+            model.mergeMessages(conv, {ownLocal(QStringLiteral("701"), base)});
+            model.mergeMessages(conv, {peerMessage(QStringLiteral("103"), base + 2000)});
+            model.mergeMessages(conv, {ownServerCopy(QStringLiteral("201"), QStringLiteral("701"), base + offset)});
+            const QString expected = offset < 0 ? QStringLiteral("101,201,102,103") : QStringLiteral("101,102,103,201");
+            QCOMPARE(threadIds(model, conv), expected);
+            model.confirmMessage(conv, QStringLiteral("local-701"), QStringLiteral("201"));
+            QCOMPARE(threadIds(model, conv), expected);
+            QCOMPARE(model.message(conv, QStringLiteral("201")).ts, base + offset);
+        }
+    }
+
+    void testServerCopyReordersInactiveThread() {
+        const QString conv = QStringLiteral("c-idle");
+        const qint64 base = runBaseMs();
+        for (const bool confirmFirst : {true, false}) {
+            MessageModel model;
+            model.loadConversation(QStringLiteral("c-open"));
+            model.mergeMessages(conv, {peerMessage(QStringLiteral("101"), base), ownLocal(QStringLiteral("701"), base),
+                                       peerMessage(QStringLiteral("102"), base + 2000)});
+            if (confirmFirst) model.confirmMessage(conv, QStringLiteral("local-701"), QStringLiteral("201"));
+            model.mergeMessages(conv, {ownServerCopy(QStringLiteral("201"), QStringLiteral("701"), base + 5000)});
+            if (!confirmFirst) model.confirmMessage(conv, QStringLiteral("local-701"), QStringLiteral("201"));
+            QCOMPARE(threadIds(model, conv), QStringLiteral("101,102,201"));
+            QCOMPARE(model.message(conv, QStringLiteral("201")).ts, base + 5000);
+            model.loadConversation(conv);
+            QCOMPARE(model.rowOfMessage(QStringLiteral("201")), 2);
+        }
+    }
+
+    void testStoredCopyNeverOverridesServerTime() {
+        const QString conv = QStringLiteral("t");
+        const qint64 base = runBaseMs();
+        MessageModel model;
+        model.loadConversation(conv);
+        model.mergeMessages(conv, {peerMessage(QStringLiteral("101"), base)});
+        model.mergeMessages(conv, {ownLocal(QStringLiteral("701"), base)});
+        model.mergeMessages(conv, {peerMessage(QStringLiteral("102"), base + 2000)});
+        model.confirmMessage(conv, QStringLiteral("local-701"), QStringLiteral("201"));
+
+        MessageItem stored = ownServerCopy(QStringLiteral("201"), QStringLiteral("701"), base);
+        stored.tsOrigin = TsOrigin::Stored;
+        model.mergeMessages(conv, {stored});
+        QCOMPARE(threadIds(model, conv), QStringLiteral("101,201,102"));
+        QCOMPARE(model.message(conv, QStringLiteral("201")).tsOrigin, TsOrigin::Provisional);
+
+        model.mergeMessages(conv, {ownServerCopy(QStringLiteral("201"), QStringLiteral("701"), base + 5000)});
+        QCOMPARE(threadIds(model, conv), QStringLiteral("101,102,201"));
+        model.mergeMessages(conv, {stored});
+        QCOMPARE(threadIds(model, conv), QStringLiteral("101,102,201"));
+        QCOMPARE(model.message(conv, QStringLiteral("201")).ts, base + 5000);
+
+        MessageItem renamed = stored;
+        renamed.id = QStringLiteral("701");
+        model.mergeMessages(conv, {renamed});
+        QCOMPARE(model.rowCount(), 3);
+        QCOMPARE(model.threadOf(conv).constLast().cliMsgId, QStringLiteral("701"));
+        QCOMPARE(model.threadOf(conv).constLast().ts, base + 5000);
+
+        model.mergeMessages(conv, {ownLocal(QStringLiteral("702"), base + 5000)});
+        model.confirmMessage(conv, QStringLiteral("local-702"), QStringLiteral("202"));
+        MessageItem saved = ownServerCopy(QStringLiteral("202"), QStringLiteral("702"), base + 1000);
+        saved.tsOrigin = TsOrigin::Stored;
+        model.mergeMessages(conv, {saved});
+        QCOMPARE(model.rowOfMessage(QStringLiteral("202")), 1);
+        model.mergeMessages(conv, {ownServerCopy(QStringLiteral("202"), QStringLiteral("702"), base + 6000)});
+        QCOMPARE(model.rowOfMessage(QStringLiteral("202")), 3);
+    }
+
+    void testQuickSendsKeepOrderWhileServerCopiesArrive() {
+        const QString conv = QStringLiteral("t");
+        const qint64 base = runBaseMs();
+        for (const bool active : {true, false}) {
+            MessageModel model;
+            if (active) model.loadConversation(conv);
+            model.mergeMessages(conv, {peerMessage(QStringLiteral("101"), base)});
+            for (const QString& cli : {QStringLiteral("701"), QStringLiteral("702"), QStringLiteral("703")}) {
+                model.mergeMessages(conv, {ownLocal(cli, base)});
+            }
+            QCOMPARE(threadIds(model, conv), QStringLiteral("101,local-701,local-702,local-703"));
+            QSignalSpy resets(&model, &QAbstractItemModel::modelReset);
+            model.confirmMessage(conv, QStringLiteral("local-701"), QStringLiteral("201"));
+            model.mergeMessages(conv, {ownServerCopy(QStringLiteral("201"), QStringLiteral("701"), base + 3000)});
+            QCOMPARE(threadIds(model, conv), QStringLiteral("101,201,local-702,local-703"));
+            model.mergeMessages(conv, {ownServerCopy(QStringLiteral("202"), QStringLiteral("702"), base + 3500)});
+            QCOMPARE(threadIds(model, conv), QStringLiteral("101,201,202,local-703"));
+            model.mergeMessages(conv, {ownServerCopy(QStringLiteral("203"), QStringLiteral("703"), base + 4000)});
+            QCOMPARE(threadIds(model, conv), QStringLiteral("101,201,202,203"));
+            QCOMPARE(resets.count(), 0);
+        }
+    }
+
+    void testLateServerCopyLeavesOlderFailedMessageInPlace() {
+        const QString conv = QStringLiteral("t");
+        const qint64 base = runBaseMs();
+        MessageModel model;
+        model.loadConversation(conv);
+        model.mergeMessages(conv, {ownLocal(QStringLiteral("701"), base)});
+        model.confirmMessage(conv, QStringLiteral("local-701"), QStringLiteral("201"));
+        model.mergeMessages(conv, {peerMessage(QStringLiteral("101"), base + 1000)});
+        model.mergeMessages(conv, {ownLocal(QStringLiteral("702"), base + 2000)});
+        model.setStatus(conv, QStringLiteral("local-702"), QStringLiteral("failed"));
+        model.mergeMessages(conv, {peerMessage(QStringLiteral("102"), base + 3000)});
+        model.mergeMessages(conv, {ownServerCopy(QStringLiteral("201"), QStringLiteral("701"), base + 9000)});
+        QCOMPARE(threadIds(model, conv), QStringLiteral("101,local-702,102,201"));
+        QCOMPARE(model.message(conv, QStringLiteral("local-702")).ts, base + 2000);
+    }
+
+    void testReceiptStopsAtItsMessageWhenTimesTie() {
+        const QString conv = QStringLiteral("t");
+        const qint64 base = runBaseMs();
+        MessageModel model;
+        model.loadConversation(conv);
+        model.mergeMessages(conv, {ownLocal(QStringLiteral("701"), base)});
+        model.mergeMessages(conv, {ownLocal(QStringLiteral("702"), base)});
+        for (const QString& n : {QStringLiteral("1"), QStringLiteral("2")}) {
+            model.confirmMessage(conv, QStringLiteral("local-70") + n, QStringLiteral("20") + n);
+            model.setStatus(conv, QStringLiteral("20") + n, QStringLiteral("sent"));
+        }
+        model.mergeMessages(conv, {ownServerCopy(QStringLiteral("201"), QStringLiteral("701"), base + 3000)});
+        QCOMPARE(model.message(conv, QStringLiteral("202")).ts, base + 3000);
+        QCOMPARE(model.latestOwnMessageIdAtOrBefore(conv, base + 3000), QStringLiteral("201"));
+        model.markDeliveredUpTo(conv, QStringLiteral("201"));
+        QCOMPARE(model.message(conv, QStringLiteral("201")).status, QStringLiteral("delivered"));
+        QCOMPARE(model.message(conv, QStringLiteral("202")).status, QStringLiteral("sent"));
+    }
+
+    void testServerCopyAndNewMessageInOneBatchStaySorted() {
+        const QString conv = QStringLiteral("t");
+        const qint64 base = runBaseMs();
+        for (const bool confirmFirst : {true, false}) {
+            MessageModel model;
+            model.loadConversation(conv);
+            model.mergeMessages(conv, {peerMessage(QStringLiteral("101"), base)});
+            model.mergeMessages(conv, {ownLocal(QStringLiteral("701"), base)});
+            if (confirmFirst) model.confirmMessage(conv, QStringLiteral("local-701"), QStringLiteral("201"));
+            model.mergeMessages(conv, {peerMessage(QStringLiteral("102"), base + 2000),
+                                       ownServerCopy(QStringLiteral("201"), QStringLiteral("701"), base + 3000)});
+            QCOMPARE(threadIds(model, conv), QStringLiteral("101,102,201"));
+            QCOMPARE(model.rowOfMessage(QStringLiteral("201")), 2);
+        }
+    }
+
+    void testReplaceLastTsOnlyTouchesMatchingTime() {
+        ConversationModel model;
+        ConversationItem a; a.id = "c-a"; a.name = QStringLiteral("Fixture A"); a.lastTs = 900;
+        ConversationItem b; b.id = "c-b"; b.name = QStringLiteral("Fixture B"); b.lastTs = 500;
+        model.setConversations({a, b});
+        model.replaceLastTs("c-a", 0, 100);
+        model.replaceLastTs("c-a", 800, 100);
+        QCOMPARE(model.lastTsOf("c-a"), qint64(900));
+        model.replaceLastTs("c-a", 900, 400);
+        QCOMPARE(model.lastTsOf("c-a"), qint64(400));
+        auto convIdAt = [&](int row) {
+            return model.data(model.index(row), ConversationModel::IdRole).toString();
+        };
+        QCOMPARE(convIdAt(0), QStringLiteral("c-b"));
+        QCOMPARE(convIdAt(1), QStringLiteral("c-a"));
+    }
+
+    void testTsMoveUsesRowMovesNotReset() {
+        MessageModel model;
+        model.loadConversation("t");
+        QVector<MessageItem> seed;
+        const QStringList ids{"10", "local-1", "30", "40", "50"};
+        for (int i = 0; i < ids.size(); ++i) {
+            MessageItem m; m.id = ids.at(i); m.senderId = "u-me"; m.isMine = true; m.text = "x"; m.ts = (i + 1) * 100;
+            if (m.id == "local-1") m.cliMsgId = "cli-1";
+            seed.append(m);
+        }
+        model.mergeMessages("t", seed);
+        QSignalSpy resets(&model, &QAbstractItemModel::modelReset);
+        QSignalSpy moves(&model, &QAbstractItemModel::rowsMoved);
+        MessageItem server; server.id = "60"; server.cliMsgId = "cli-1"; server.senderId = "u-me"; server.isMine = true;
+        server.text = "x"; server.ts = 600;
+        model.mergeMessages("t", {server});
+        QCOMPARE(resets.count(), 0);
+        QCOMPARE(moves.count(), 1);
+        QCOMPARE(model.data(model.index(4), MessageModel::IdRole).toString(), QStringLiteral("60"));
+        QCOMPARE(model.rowOfMessage("60"), 4);
+        QCOMPARE(model.rowOfMessage("cli-1"), 4);
+        QCOMPARE(model.rowOfMessage("30"), 1);
+        QCOMPARE(model.rowOfMessage("50"), 3);
+        QVERIFY(model.data(model.index(4), MessageModel::ShowStatusRole).toBool());
+        QVERIFY(!model.data(model.index(3), MessageModel::ShowStatusRole).toBool());
+
+        MessageItem early; early.id = "70"; early.cliMsgId = "cli-7"; early.senderId = "u-me"; early.isMine = true;
+        early.text = "y"; early.ts = 700;
+        model.mergeMessages("t", {early});
+        MessageItem earlyServer = early; earlyServer.id = "71"; earlyServer.ts = 50;
+        model.mergeMessages("t", {earlyServer});
+        QCOMPARE(resets.count(), 0);
+        QCOMPARE(moves.count(), 2);
+        QCOMPARE(model.data(model.index(0), MessageModel::IdRole).toString(), QStringLiteral("71"));
+        for (int row = 1; row < model.rowCount(); ++row) {
+            QVERIFY(model.data(model.index(row - 1), MessageModel::TimestampRole).toLongLong()
+                    <= model.data(model.index(row), MessageModel::TimestampRole).toLongLong());
+            QCOMPARE(model.rowOfMessage(model.data(model.index(row), MessageModel::IdRole).toString()), row);
+        }
     }
 };
 

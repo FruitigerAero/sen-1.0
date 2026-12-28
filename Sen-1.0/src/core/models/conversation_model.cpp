@@ -698,6 +698,18 @@ void ConversationModel::setUnreadCount(const QString& convId, int count) {
     emitUnreadChanged();
 }
 
+qint64 ConversationModel::lastTsOf(const QString& convId) const {
+    const int i = indexOf(convId);
+    return i >= 0 ? m_allItems[i].lastTs : 0;
+}
+
+void ConversationModel::replaceLastTs(const QString& convId, qint64 from, qint64 to) {
+    const int i = indexOf(convId);
+    if (i < 0 || from <= 0 || from == to || m_allItems[i].lastTs != from) return;
+    m_allItems[i].lastTs = to;
+    applyFilter();
+}
+
 void ConversationModel::removeConversation(const QString& convId) {
     const int i = indexOf(convId);
     if (i < 0) return;

@@ -209,7 +209,11 @@ void ZaloClient::wireSessionSignals() {
             [this](const QJsonArray& messages, bool isGroup) {
                 const auto before = m_offlineStore ? m_offlineStore->saveStats() : Offline::ZaloOfflineStore::SaveStats{};
                 const QHash<QString, int> dropsBefore = m_ingestDrops;
-                handleIncomingMessages(messages, isGroup, true);
+                if (!messages.isEmpty()) {
+                    m_phoneImporting = true;
+                    handleIncomingMessages(messages, isGroup, true);
+                    m_phoneImporting = false;
+                }
                 QHash<QString, int> dropsDelta;
                 for (auto it = m_ingestDrops.cbegin(); it != m_ingestDrops.cend(); ++it) {
                     const int d = it.value() - dropsBefore.value(it.key());

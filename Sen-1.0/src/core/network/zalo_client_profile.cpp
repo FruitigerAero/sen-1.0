@@ -799,24 +799,15 @@ void ZaloClient::sendContactCard(const QString& targetThreadId, const QString& c
     if (contactId == m_myUid) name = m_userName;
     const QString avatar = contactId == m_myUid ? m_userAvatar : m_users.value(contactId).avatar;
 
-    Models::MessageItem local;
-    local.id = QStringLiteral("local-%1-%2").arg(now).arg(++m_localSeq);
-    m_lastClientId = qMax(now, m_lastClientId + 1);
-    local.cliMsgId = QString::number(m_lastClientId);
+    Models::MessageItem local = newLocalOutgoingItem(targetThreadId, now);
     local.text = name.isEmpty() ? L("Danh thiếp", "Contact card") : name;
     local.messageType = QStringLiteral("card");
     local.mediaUrl = avatar;
     local.extra = {{"uid", contactId}, {"phone", phone}};
-    local.ts = now;
-    local.timeStr = QDateTime::fromMSecsSinceEpoch(now).toString("HH:mm");
-    local.isMine = true;
-    local.senderId = m_myUid;
-    local.senderName = m_userName;
     local.senderAvatar = m_userAvatar;
-    local.status = QStringLiteral("sending");
     m_messageModel->mergeMessages(targetThreadId, {local});
     m_conversationModel->recordMessage(targetThreadId, L("[Danh thiếp] ", "[Contact card] ") + local.text,
-                                       L("Bạn: ", "You: "), now, false);
+                                       L("Bạn: ", "You: "), local.ts, false);
 
     if (!m_isLoggedIn) {
         m_messageModel->setStatus(targetThreadId, local.id, QStringLiteral("failed"));
@@ -872,26 +863,16 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
     const QString resolvedText = (!isMediaForward && text.isEmpty() && !href.isEmpty()) ? href : text;
     const bool isGroup = isGroupThread(targetThreadId);
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    m_lastClientId = qMax(now, m_lastClientId + 1);
-    const QString cliId = QString::number(m_lastClientId);
-
-    Models::MessageItem local;
-    local.id = QStringLiteral("local-%1-%2").arg(now).arg(++m_localSeq);
-    local.cliMsgId = cliId;
+    Models::MessageItem local = newLocalOutgoingItem(targetThreadId, now);
+    const QString cliId = local.cliMsgId;
     local.text = resolvedText;
     local.messageType = msgType.isEmpty() ? QStringLiteral("text") : msgType;
     local.mediaUrl = mediaUrl;
-    local.ts = now;
-    local.timeStr = QDateTime::fromMSecsSinceEpoch(now).toString("HH:mm");
-    local.isMine = true;
     local.isForwarded = true;
-    local.senderId = m_myUid;
-    local.senderName = m_userName;
     local.senderAvatar = m_userAvatar;
-    local.status = QStringLiteral("sending");
 
     m_messageModel->mergeMessages(targetThreadId, {local});
-    m_conversationModel->recordMessage(targetThreadId, text.isEmpty() ? L("[Tệp đính kèm]", "[Attachment]") : text, L("Bạn: ", "You: "), now, false);
+    m_conversationModel->recordMessage(targetThreadId, text.isEmpty() ? L("[Tệp đính kèm]", "[Attachment]") : text, L("Bạn: ", "You: "), local.ts, false);
 
     closeForwardModal();
 

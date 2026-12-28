@@ -135,6 +135,8 @@ public:
     void beginBatch();
     void endBatch();
     void clearAll();
+    qint64 lastTsOf(const QString& convId) const;
+    void replaceLastTs(const QString& convId, qint64 from, qint64 to);
 
 signals:
     void unreadCountChanged(int totalUnread, bool hasMentions);

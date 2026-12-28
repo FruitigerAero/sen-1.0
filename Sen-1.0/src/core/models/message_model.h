@@ -19,6 +19,8 @@ struct MessageMention {
     int len{0};
 };
 
+enum class TsOrigin : quint8 { Provisional, Stored, Server };
+
 struct MessageItem {
     QString id;
     QString senderName;
@@ -49,6 +51,12 @@ struct MessageItem {
     bool isForwarded{false};
     bool isRecalled{false};
     bool pollCard{true};
+    TsOrigin tsOrigin{TsOrigin::Stored};
+    void adoptTime(qint64 newTs, const QString& newTimeStr) {
+        ts = newTs;
+        timeStr = newTimeStr;
+        dayCache = -1;
+    }
 };
 
 class MessageModel : public QAbstractListModel {
@@ -98,6 +106,7 @@ public:
     void setSenderResolver(SenderResolver resolver) { m_senderResolver = std::move(resolver); }
     void refreshSenders();
     void refreshRunsAround(int row);
+    void refreshTimeAround(int row);
 
     int rowCount(const QModelIndex& parent = QModelIndex()) const override;
     QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
@@ -131,6 +140,8 @@ public:
     bool isActiveThreadDuplicatedForTesting() const { return !m_currentConvId.isEmpty() && m_store.contains(m_currentConvId); }
     QString oldestMessageId(const QString& convId) const;
     qint64 oldestTimestamp(const QString& convId) const;
+    qint64 latestTimestamp(const QString& convId) const;
+    qint64 provisionalTsOf(const QString& convId, const QString& msgId, const QString& cliMsgId) const;
     qint64 oldestRowid(const QString& convId) const;
     QString latestMessageId(const QString& convId) const;
     QString latestOwnMessageIdAtOrBefore(const QString& convId, qint64 ts) const;
@@ -187,6 +198,8 @@ private:
     QVector<MessageItem>& threadFor(const QString& convId);
     void recomputeLastMineRow();
     void rebuildActiveIndex();
+    void reindexActiveRows(int from, int to);
+    bool moveRowsIntoOrder(const QVector<int>& changedRows);
     int activeRowOf(const QString& msgId) const;
     void markOwnUpTo(const QString& convId, const QString& msgId, const QString& status);
     void placeUnreadMarker();

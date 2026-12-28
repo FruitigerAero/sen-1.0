@@ -845,6 +845,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
             ++m_ingestDrops[QStringLiteral("no_thread_or_id")];
             continue;
         }
+        if (!m_phoneImporting && item.ts >= kMinPlausibleEpochMs) item.tsOrigin = Models::TsOrigin::Server;
         if (const auto recall = recalls.constFind(item.id); recall != recalls.cend()) {
             item.isRecalled = true;
             item.text = recall->second;
@@ -899,7 +900,11 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
 
         const QString senderDisplay = resolvedSenderName(item);
         const QString prefix = previewPrefixFor(item, isGroup);
-        const qint64 prevLastTs = m_conversationModel->conversation(threadId).lastTs;
+        if (item.isMine && item.tsOrigin == Models::TsOrigin::Server && m_conversationModel->lastTsOf(threadId) > item.ts) {
+            m_conversationModel->replaceLastTs(
+                threadId, m_messageModel->provisionalTsOf(threadId, item.id, item.cliMsgId), item.ts);
+        }
+        const qint64 prevLastTs = m_conversationModel->lastTsOf(threadId);
         if (isGroup && item.ts >= prevLastTs) {
             if (!item.isMine && item.messageType != QLatin1String("system") && !item.senderId.isEmpty()) {
                 m_lastGroupSender.insert(threadId, {item.senderId, item.ts});
@@ -1390,22 +1395,28 @@ void ZaloClient::sendComposedMessage(const QString& text, const QVariantList& me
     sendTextTo(m_currentConvId, currentConversationIsGroup(), cleanText, localMentions, mentions, quoted, styles);
 }
 
-void ZaloClient::sendTextTo(const QString& convId, bool isGroup, const QString& cleanText,
-                            const QVector<Models::MessageMention>& localMentions, const QJsonArray& mentions,
-                            const QJsonObject& quoted, const QJsonArray& styles) {
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+Models::MessageItem ZaloClient::newLocalOutgoingItem(const QString& convId, qint64 now) {
     Models::MessageItem local;
     local.id = QStringLiteral("local-%1-%2").arg(now).arg(++m_localSeq);
     m_lastClientId = qMax(now, m_lastClientId + 1);
     local.cliMsgId = QString::number(m_lastClientId);
-    local.text = cleanText;
-    local.ts = now;
-    local.timeStr = QDateTime::fromMSecsSinceEpoch(now).toString("HH:mm");
+    local.ts = qMax(now, qMax(m_messageModel->latestTimestamp(convId), m_conversationModel->lastTsOf(convId)) + 1);
+    local.tsOrigin = Models::TsOrigin::Provisional;
+    local.timeStr = QDateTime::fromMSecsSinceEpoch(local.ts).toString("HH:mm");
     local.isMine = true;
     local.senderId = m_myUid;
     local.senderName = m_userName;
-    local.senderAvatar = m_userAvatar;
     local.status = QStringLiteral("sending");
+    return local;
+}
+
+void ZaloClient::sendTextTo(const QString& convId, bool isGroup, const QString& cleanText,
+                            const QVector<Models::MessageMention>& localMentions, const QJsonArray& mentions,
+                            const QJsonObject& quoted, const QJsonArray& styles) {
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    Models::MessageItem local = newLocalOutgoingItem(convId, now);
+    local.text = cleanText;
+    local.senderAvatar = m_userAvatar;
     if (isGroup) local.mentions = localMentions;
     if (!styles.isEmpty()) local.extra.insert("styles", styles.toVariantList());
     if (!quoted.isEmpty()) {
@@ -1414,7 +1425,7 @@ void ZaloClient::sendTextTo(const QString& convId, bool isGroup, const QString& 
         local.quoteText = m_replyTarget.value("text").toString();
     }
     m_messageModel->mergeMessages(convId, {local});
-    m_conversationModel->recordMessage(convId, cleanText, L("Bạn: ", "You: "), now, false);
+    m_conversationModel->recordMessage(convId, cleanText, L("Bạn: ", "You: "), local.ts, false);
     setDraft(convId, QString());
     if (convId == m_currentConvId) m_messageModel->clearUnreadMarker();
     if (!quoted.isEmpty()) {
@@ -2815,23 +2826,14 @@ void ZaloClient::sendVoiceMessage(const QString& convId, const QString& filePath
     if (convId.isEmpty() || filePath.isEmpty()) return;
     const bool isGroup = isGroupThread(convId);
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    Models::MessageItem local;
-    local.id = QStringLiteral("local-%1-%2").arg(now).arg(++m_localSeq);
-    m_lastClientId = qMax(now, m_lastClientId + 1);
-    local.cliMsgId = QString::number(m_lastClientId);
+    Models::MessageItem local = newLocalOutgoingItem(convId, now);
     local.messageType = QStringLiteral("voice");
     local.text = L("Tin nhắn thoại", "Voice message");
     local.href = QUrl::fromLocalFile(filePath).toString();
     local.extra = QVariantMap{{"durationMs", durationMs}};
-    local.ts = now;
-    local.timeStr = QDateTime::fromMSecsSinceEpoch(now).toString("HH:mm");
-    local.isMine = true;
-    local.senderId = m_myUid;
-    local.senderName = m_userName;
     local.senderAvatar = m_userAvatar;
-    local.status = QStringLiteral("sending");
     m_messageModel->mergeMessages(convId, {local});
-    m_conversationModel->recordMessage(convId, L("[Tin nhắn thoại]", "[Voice message]"), L("Bạn: ", "You: "), now, false);
+    m_conversationModel->recordMessage(convId, L("[Tin nhắn thoại]", "[Voice message]"), L("Bạn: ", "You: "), local.ts, false);
     if (!m_isLoggedIn) {
         m_messageModel->setStatus(convId, local.id, QStringLiteral("failed"));
         emit notice(L("Đang ngoại tuyến nên chưa gửi được tin nhắn thoại.", "You're offline, so the voice message wasn't sent."));

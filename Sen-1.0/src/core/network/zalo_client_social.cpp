@@ -139,16 +139,7 @@ void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) 
     if (!caption.trimmed().isEmpty() && !isImage && !isVideo) sendMessage(caption);
 
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    m_lastClientId = qMax(now, m_lastClientId + 1);
-    Models::MessageItem local;
-    local.id = QStringLiteral("local-%1-%2").arg(now).arg(++m_localSeq);
-    local.cliMsgId = QString::number(m_lastClientId);
-    local.ts = now;
-    local.timeStr = QDateTime::fromMSecsSinceEpoch(now).toString("HH:mm");
-    local.isMine = true;
-    local.senderId = m_myUid;
-    local.senderName = m_userName;
-    local.status = QStringLiteral("sending");
+    Models::MessageItem local = newLocalOutgoingItem(convId, now);
     local.messageType = isImage ? QStringLiteral("image") : (isVideo ? QStringLiteral("video") : QStringLiteral("file"));
     local.mediaUrl = isImage ? QUrl::fromLocalFile(path).toString() : QString();
     if (isVideo) {
@@ -159,7 +150,7 @@ void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) 
     local.text = (isImage || (isVideo && !caption.trimmed().isEmpty())) ? caption.trimmed() : info.fileName();
     m_messageModel->mergeMessages(convId, {local});
     m_conversationModel->recordMessage(convId, isImage ? L("[Hình ảnh]", "[Photo]") : (isVideo ? L("[Video] ", "[Video] ") + info.fileName() : L("[Tệp] ", "[File] ") + info.fileName()),
-                                       L("Bạn: ", "You: "), now, false);
+                                       L("Bạn: ", "You: "), local.ts, false);
     QString thumbPath;
     if (isVideo) {
         thumbPath = Platform::privateTempFilePath(QStringLiteral("chatplus-vthumb"), QStringLiteral(".jpg"));
@@ -330,23 +321,13 @@ void ZaloClient::sendStickerItem(qint64 stickerId, qint64 cateId, int type) {
     const QString convId = m_currentConvId;
     const bool isGroup = currentConversationIsGroup();
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    m_lastClientId = qMax(now, m_lastClientId + 1);
-    const QString cliMsgId = QString::number(m_lastClientId);
-
-    Models::MessageItem local;
-    local.id = QStringLiteral("local-%1-%2").arg(now).arg(++m_localSeq);
-    local.cliMsgId = cliMsgId;
+    Models::MessageItem local = newLocalOutgoingItem(convId, now);
+    const QString cliMsgId = local.cliMsgId;
     local.messageType = QStringLiteral("sticker");
     local.text = L("[Sticker]", "[Sticker]");
     local.mediaUrl = stickerThumb(QString::number(stickerId));
-    local.ts = now;
-    local.timeStr = QDateTime::fromMSecsSinceEpoch(now).toString("HH:mm");
-    local.isMine = true;
-    local.senderId = m_myUid;
-    local.senderName = m_userName;
-    local.status = QStringLiteral("sending");
     m_messageModel->mergeMessages(convId, {local});
-    m_conversationModel->recordMessage(convId, L("[Sticker]", "[Sticker]"), L("Bạn: ", "You: "), now, false);
+    m_conversationModel->recordMessage(convId, L("[Sticker]", "[Sticker]"), L("Bạn: ", "You: "), local.ts, false);
 
     const QString localId = local.id;
     const qint64 ttl = m_autoDeleteTtl.value(convId, 0);
@@ -373,28 +354,19 @@ void ZaloClient::sendCustomEmoji(const QString& id) {
     const QString convId = m_currentConvId;
     const bool isGroup = currentConversationIsGroup();
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    m_lastClientId = qMax(now, m_lastClientId + 1);
-    const QString cliMsgId = QString::number(m_lastClientId);
+    Models::MessageItem local = newLocalOutgoingItem(convId, now);
+    const QString cliMsgId = local.cliMsgId;
     const QString staticUrl = item.value(QStringLiteral("staticUrl")).toString();
     const QString webpUrl = item.value(QStringLiteral("webpUrl")).toString();
 
-    Models::MessageItem local;
-    local.id = QStringLiteral("local-%1-%2").arg(now).arg(++m_localSeq);
-    local.cliMsgId = cliMsgId;
     local.messageType = QStringLiteral("sticker");
     local.text = L("[Sticker]", "[Sticker]");
     local.mediaUrl = staticUrl;
     local.extra.insert(QStringLiteral("sticker"),
                        QVariantMap{{QStringLiteral("url"), staticUrl},
                                    {QStringLiteral("animatedUrl"), webpUrl}});
-    local.ts = now;
-    local.timeStr = QDateTime::fromMSecsSinceEpoch(now).toString("HH:mm");
-    local.isMine = true;
-    local.senderId = m_myUid;
-    local.senderName = m_userName;
-    local.status = QStringLiteral("sending");
     m_messageModel->mergeMessages(convId, {local});
-    m_conversationModel->recordMessage(convId, L("[Sticker]", "[Sticker]"), L("Bạn: ", "You: "), now, false);
+    m_conversationModel->recordMessage(convId, L("[Sticker]", "[Sticker]"), L("Bạn: ", "You: "), local.ts, false);
 
     const QString localId = local.id;
     const qint64 ttl = m_autoDeleteTtl.value(convId, 0);
