@@ -4930,12 +4930,6 @@ private slots:
 
     void testZaloApiClientEndpoints() {
         ZaloApiClient client;
-        QCOMPARE(client.networkStatus(), QString("CONNECTED"));
-
-        QSignalSpy netSpy(&client, &ZaloApiClient::networkStatusChanged);
-        client.pingConnectivity();
-        QCOMPARE(client.networkStatus(), QString("CHECKING"));
-
         client.generateQrToken();
 
         bool called = false;
@@ -4951,23 +4945,6 @@ private slots:
         QVERIFY(client.callEngine() != nullptr);
         QVERIFY(client.offlineStore() != nullptr);
         QVERIFY(client.apiClient() != nullptr);
-
-        QVariantMap disk = client.getDiskUsage("/");
-        QVERIFY(disk.contains("available"));
-        QVERIFY(disk.contains("total"));
-
-        QTemporaryDir sizedDir;
-        QVERIFY(sizedDir.isValid());
-        {
-            QFile a(sizedDir.filePath(QStringLiteral("a.bin")));
-            QVERIFY(a.open(QIODevice::WriteOnly));
-            a.write(QByteArray(100, 'a'));
-            QFile b(sizedDir.filePath(QStringLiteral("b.bin")));
-            QVERIFY(b.open(QIODevice::WriteOnly));
-            b.write(QByteArray(200, 'b'));
-        }
-        QVariantMap dir = client.getDirectorySize(sizedDir.path());
-        QVERIFY(dir.contains("totalSize"));
 
         client.syncOfflineData();
     }
@@ -5153,12 +5130,6 @@ private slots:
         client.removeMemberFromGroup("grp-100", "u-123");
 
         client.sendMessage("Thông báo quan trọng cần ghim");
-        QString pinTargetId = client.messageModel()->data(client.messageModel()->index(client.messageModel()->rowCount() - 1), MessageModel::IdRole).toString();
-        QCOMPARE(client.hasPinnedMessage(), false);
-        const int noticesBeforePin = noticeSpy.count();
-        client.pinMessage(pinTargetId);
-        QCOMPARE(client.hasPinnedMessage(), false);
-        QVERIFY(noticeSpy.count() > noticesBeforePin);
 
         client.changeFriendAlias("u-123", "Bạn Đồng Nghiệp");
         QVERIFY(noticeSpy.count() >= 2);
@@ -6113,8 +6084,6 @@ private slots:
         client.pins()->applyListForTesting("u-a", QJsonObject{{"data", QJsonArray{topicJson}}, {"version", 7}}, false);
         QCOMPARE(client.pins()->pins().size(), 1);
         QVERIFY(client.pins()->isPinned("9001"));
-        QVERIFY(client.hasPinnedMessage());
-        QCOMPARE(client.currentPinnedMessageText(), QString("Fixture pinned text"));
         QCOMPARE(client.pins()->versionForTesting("u-a"), 7);
         const QString longText = QString("Fixture line\n").repeated(200);
         client.pins()->applyListForTesting("u-a", QJsonObject{{"version", 8}, {"data", QJsonArray{
@@ -6145,7 +6114,7 @@ private slots:
         QVERIFY(client.pins()->handleControl("unpin_topic", QJsonObject{{"conversationId", "u-a"}}));
         QVERIFY(!client.pins()->handleControl("join", QJsonObject{}));
         client.selectConversation("u-b", "Fixture B", "");
-        QVERIFY(!client.hasPinnedMessage());
+        QVERIFY(client.pins()->pins().isEmpty());
     }
 
     void testMemoryAndStorageTuning() {
@@ -7866,7 +7835,7 @@ private slots:
         QVERIFY(map.keys("made.up").isEmpty());
         QCOMPARE(map.keys("composer.voice"), QStringList({"Ctrl+Shift+V"}));
         QVERIFY(QFile::exists(config.path() + "/shortcuts-default.json"));
-        QCOMPARE(map.all().size(), map.commands().size());
+        QVERIFY(map.commands().contains("chat.next"));
 
         {
             AppLock lock;
@@ -8781,21 +8750,12 @@ private slots:
         }
     }
 
-    void testUiFeatureSettingsAndKikiFallback() {
+    void testUiFeatureSettings() {
         QSettings settings;
-        settings.remove("settings/showKikiButton");
         settings.remove("render/hardwareAcceleration");
 
         Sen::Core::Network::ZaloClient client;
-        QCOMPARE(client.showKikiButton(), false);
         QCOMPARE(client.hardwareAcceleration(), false);
-
-        client.setShowKikiButton(true);
-        client.setCurrentNavigationTab(QStringLiteral("kiki"));
-        QCOMPARE(client.currentNavigationTab(), QStringLiteral("kiki"));
-        client.setShowKikiButton(false);
-        QCOMPARE(client.showKikiButton(), false);
-        QCOMPARE(client.currentNavigationTab(), QStringLiteral("messages"));
 
         client.setHardwareAcceleration(true);
         QCOMPARE(client.hardwareAcceleration(), true);
@@ -8807,8 +8767,6 @@ private slots:
         settings.sync();
         QCOMPARE(settings.value("render/hardwareAcceleration").toBool(), false);
         QCOMPARE(Sen::Core::Platform::RenderProfile::probeSystem().hardwareAcceleration, false);
-
-        client.setShowKikiButton(true);
     }
 
     void testSmartMobileSyncOfferLogic() {
@@ -8998,33 +8956,26 @@ private slots:
         QCOMPARE(noticeSpy.count(), 0);
     }
 
-    void testAboutVersionComparison() {
-        using ZC = Sen::Core::Network::ZaloClient;
-        ZC client;
-        QVERIFY(!client.appVersion().isEmpty());
-        QVERIFY(!client.qtRuntimeVersion().isEmpty());
+    void testRendererBackendInfo() {
+        Sen::Core::Network::ZaloClient client;
         QVERIFY(!client.rendererBackend().isEmpty());
     }
 
     void testSettingsRoundTripAndUrlPolicy() {
         QSettings settings;
-        settings.remove(QStringLiteral("settings/showKikiButton"));
         settings.remove(QStringLiteral("settings/showLabelFolders"));
         settings.remove(QStringLiteral("render/hardwareAcceleration"));
 
         {
             Sen::Core::Network::ZaloClient writer;
-            writer.setShowKikiButton(false);
             writer.setShowLabelFolders(true);
             writer.setHardwareAcceleration(true);
         }
 
         {
             Sen::Core::Network::ZaloClient reader;
-            QCOMPARE(reader.showKikiButton(), false);
             QCOMPARE(reader.showLabelFolders(), true);
             QCOMPARE(reader.hardwareAcceleration(), true);
-            reader.setShowKikiButton(true);
             reader.setShowLabelFolders(false);
             reader.setHardwareAcceleration(false);
 

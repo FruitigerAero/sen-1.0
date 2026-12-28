@@ -390,10 +390,6 @@ void RichComposer::refresh(int start, int end) {
     emit activeChanged();
 }
 
-bool RichComposer::hasFormatting() const {
-    return !styles().isEmpty();
-}
-
 QVariantList RichComposer::styles() const {
     return exportStyles(document());
 }

@@ -395,7 +395,6 @@ ZaloClient::ZaloClient(QObject* parent)
         m_hiddenRefreshTimer = new QTimer(this);
         m_hiddenRefreshTimer->setInterval(24 * 60 * 60 * 1000);
         connect(m_hiddenRefreshTimer, &QTimer::timeout, this, &ZaloClient::loadHiddenConversations);
-        connect(m_pinBoard, &PinBoard::pinsChanged, this, &ZaloClient::pinnedMessageChanged);
         connect(this, &ZaloClient::userProfileChanged, this, [this]() { loadReplyLater(); });
         loadReplyLater();
         connect(this, &ZaloClient::currentConversationChanged, this, [this]() {
@@ -687,7 +686,6 @@ void ZaloClient::loadSession() {
     m_showLabelFolders = settings.value("settings/showLabelFolders", false).toBool();
     m_convertEmoticons = settings.value("settings/convertEmoticons", false).toBool();
     Models::MessageModel::setEmoticonsEnabled(m_convertEmoticons);
-    m_showKikiButton = settings.value("settings/showKikiButton", false).toBool();
     m_hardwareAcceleration = Platform::RenderGuard::hardwareAccelerationEnabled();
     m_startupHardwareAcceleration = m_hardwareAcceleration;
     m_hardwareAccelerationFailed = !m_hardwareAcceleration && !Platform::RenderGuard::lastFailure().isEmpty();
@@ -730,7 +728,6 @@ void ZaloClient::saveSession() {
     settings.setValue("settings/showLabelFolders", m_showLabelFolders);
     settings.setValue("settings/convertEmoticons", m_convertEmoticons);
     settings.remove(QStringLiteral("settings/keepEmoticonsAsText"));
-    settings.setValue("settings/showKikiButton", m_showKikiButton);
     settings.setValue("settings/startHiddenInTray", m_startHiddenInTray);
     settings.setValue("settings/closeToTray", m_closeToTray);
     settings.setValue("settings/language", m_appLanguage);
@@ -860,7 +857,6 @@ void ZaloClient::onSessionLoggedIn() {
     emit loginStateChanged();
     emit loginStatusChanged();
     emit userProfileChanged();
-    emit kikiStateChanged();
 
     m_calls->setLocalUser(m_myUid, m_userName, m_userAvatar);
     m_scheduler->setAccount(m_myUid);
@@ -1109,13 +1105,11 @@ void ZaloClient::logout() {
     m_presenceKnownIds.clear();
     m_onlinePlatforms.clear();
     m_blockedIds.clear();
-    m_blockedUsers.clear();
     m_serverSharedMedia.clear();
     m_bankCardFetching.clear();
     m_seenSent.clear();
     m_typingUser.clear();
     m_typingUntil.clear();
-    emit blockedUsersChanged();
     m_friendRequests.clear();
     m_currentLastOnline = 0;
     m_presenceTimer->stop();
@@ -1988,14 +1982,6 @@ QString ZaloClient::pollErrorText(const QString& prefix, const QString& err, int
     return prefix + friendlyError(err, code);
 }
 
-qint64 ZaloClient::voicePosition() const {
-    return m_voicePlayer ? m_voicePlayer->position() : 0;
-}
-
-qint64 ZaloClient::voiceDuration() const {
-    return m_voicePlayer ? m_voicePlayer->duration() : 0;
-}
-
 void ZaloClient::toggleVoice(const QString& msgId, const QString& url) {
     if (msgId.isEmpty() || url.isEmpty()) return;
     if (m_voicePlayer && m_playingVoiceId == msgId) {
@@ -2115,18 +2101,6 @@ void ZaloClient::setServerSetting(const QString& type, int value) {
     });
 }
 
-bool ZaloClient::kikiAvailable() const {
-    return (m_apiClient && m_apiClient->session())
-        ? m_apiClient->session()->kikiAssistantConfig().value(QStringLiteral("enable")).toVariant().toBool()
-        : false;
-}
-
-QString ZaloClient::kikiUrl() const {
-    return (m_apiClient && m_apiClient->session())
-        ? m_apiClient->session()->kikiAssistantConfig().value(QStringLiteral("h5_url")).toString()
-        : QString();
-}
-
 void ZaloClient::loadReminders() {
     m_reminders.clear();
     if (!m_isLoggedIn || m_currentConvId.isEmpty()) {
@@ -2188,21 +2162,6 @@ void ZaloClient::removeReminder(const QString& reminderId) {
         [this, conv](bool ok, const QJsonValue&, const QString& error, int) {
             if (!ok) { emit notice(L("Không thể xóa nhắc hẹn: ", "Couldn't delete reminder: ") + friendlyError(error)); return; }
             if (conv == m_currentConvId) loadReminders();
-        });
-}
-
-void ZaloClient::createNote(const QString& title) {
-    if (!m_isLoggedIn || m_currentConvId.isEmpty() || title.trimmed().isEmpty()) return;
-    if (!isGroupThread(m_currentConvId)) {
-        emit notice(L("Ghi chú chỉ dùng trong nhóm", "Notes are only available in groups"));
-        return;
-    }
-    const QString conv = m_currentConvId;
-    m_apiClient->session()->createNote(conv, title.trimmed(), true,
-        [this, conv](bool ok, const QJsonValue&, const QString& error, int) {
-            if (!ok) { emit notice(L("Không thể tạo ghi chú: ", "Couldn't create note: ") + friendlyError(error)); return; }
-            emit notice(L("Đã tạo ghi chú", "Note created"));
-            if (conv == m_currentConvId && m_pinBoard) m_pinBoard->reload();
         });
 }
 

@@ -37,7 +37,6 @@ public:
     Q_INVOKABLE void changeIndent(int delta, int start, int end);
     Q_INVOKABLE void clearFormatting(int start, int end);
     Q_INVOKABLE void refresh(int start, int end);
-    Q_INVOKABLE bool hasFormatting() const;
     Q_INVOKABLE QVariantList styles() const;
 
     static QVariantList exportStyles(const QTextDocument* document);

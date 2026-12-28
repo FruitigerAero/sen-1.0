@@ -22,7 +22,6 @@ public:
         for (const QString& k : list) out << k;
         return out;
     }
-    Q_INVOKABLE QVariantList all() const;
     QStringList commands() const { return m_order; }
 
     static QHash<QString, QStringList> defaults();

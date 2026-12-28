@@ -19,7 +19,6 @@ class GifStore : public QObject {
     Q_PROPERTY(QString apiKey READ apiKey WRITE setApiKey NOTIFY apiKeyChanged FINAL)
     Q_PROPERTY(QVariantList results READ results NOTIFY resultsChanged FINAL)
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged FINAL)
-    Q_PROPERTY(QString query READ query NOTIFY resultsChanged FINAL)
     Q_PROPERTY(QString error READ error NOTIFY resultsChanged FINAL)
     Q_PROPERTY(bool hasKey READ hasKey NOTIFY apiKeyChanged FINAL)
 
@@ -32,7 +31,6 @@ public:
 
     QVariantList results() const { return m_results; }
     bool loading() const { return m_loading; }
-    QString query() const { return m_query; }
     QString error() const { return m_error; }
 
     Q_INVOKABLE void loadTrending();

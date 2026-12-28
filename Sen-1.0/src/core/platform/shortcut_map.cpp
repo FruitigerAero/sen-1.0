@@ -75,12 +75,4 @@ void ShortcutMap::load(const QString& configDir) {
     }
 }
 
-QVariantList ShortcutMap::all() const {
-    QVariantList out;
-    for (const QString& command : m_order) {
-        out.append(QVariantMap{{"command", command}, {"keys", m_keys.value(command)}});
-    }
-    return out;
-}
-
 }

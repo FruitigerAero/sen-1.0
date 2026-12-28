@@ -212,11 +212,6 @@ private slots:
                  QString("Ghi chú tài liệu cá nhân trên Cloud"));
         QCOMPARE(msgModel->data(lastIdx, MessageModel::IsMineRole).toBool(), true);
 
-        QSignalSpy noticeSpy(&client, &ZaloClient::notice);
-        client.sendAttachment("image", "photo.png", "");
-        QCOMPARE(noticeSpy.count(), 1);
-        QCOMPARE(msgModel->rowCount(), initialMsgCount + 1);
-
         client.openWelcomeScreen();
         QCOMPARE(client.currentConversationId(), QString(""));
     }

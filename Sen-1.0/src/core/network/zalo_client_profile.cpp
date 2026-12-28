@@ -99,7 +99,6 @@ void ZaloClient::noteAccountFlags(const QString& uid, const QJsonObject& profile
         emit conversationStatusChanged();
     }
 }
-bool ZaloClient::profileLoading() const { return m_profileLoading; }
 
 void ZaloClient::openUserProfile() {
     viewProfile(m_myUid);
@@ -337,7 +336,6 @@ void ZaloClient::refreshBlockedUsers() {
     constexpr int kCount = 100;
     constexpr int kMaxPages = 100;
     const quint64 gen = ++m_blockedFetchGen;
-    m_blockedPending.clear();
     m_blockedPendingIds.clear();
     auto requestPage = std::make_shared<std::function<void(int)>>();
     const std::weak_ptr<std::function<void(int)>> weakRequest = requestPage;
@@ -348,7 +346,6 @@ void ZaloClient::refreshBlockedUsers() {
             const QJsonObject obj = data.toObject();
             const bool wellFormed = ok && (obj.contains("profiles") || data.isArray());
             if (!wellFormed) {
-                m_blockedPending.clear();
                 m_blockedPendingIds.clear();
                 return;
             }
@@ -366,11 +363,6 @@ void ZaloClient::refreshBlockedUsers() {
                     if (!avatar.isEmpty()) p.avatar = avatar;
                     m_users.insert(uid, p);
                 }
-                m_blockedPending.append(QVariantMap{
-                    {"userId", uid},
-                    {"name", !name.isEmpty() ? name : displayNameOf(uid)},
-                    {"avatar", !avatar.isEmpty() ? avatar : avatarOf(uid)},
-                });
             }
             if (arr.size() >= kCount && page < kMaxPages && keep) {
                 (*keep)(page + 1);
@@ -381,10 +373,7 @@ void ZaloClient::refreshBlockedUsers() {
                 emit composerStateChanged();
                 emit currentProfileChanged();
             }
-            m_blockedUsers = m_blockedPending;
-            m_blockedPending.clear();
             m_blockedPendingIds.clear();
-            emit blockedUsersChanged();
         });
     };
     (*requestPage)(1);
@@ -824,31 +813,6 @@ bool ZaloClient::pasteClipboardToDraft() {
         }
     }
     return false;
-}
-
-bool ZaloClient::hasPinnedMessage() const {
-    return !m_pinBoard->pins().isEmpty();
-}
-
-QString ZaloClient::currentPinnedMessageId() const {
-    return m_pinBoard->pins().value(0).toMap().value("msgId").toString();
-}
-
-QString ZaloClient::currentPinnedMessageText() const {
-    return m_pinBoard->pins().value(0).toMap().value("title").toString();
-}
-
-QString ZaloClient::currentPinnedMessageSender() const {
-    return m_pinBoard->pins().value(0).toMap().value("senderName").toString();
-}
-
-void ZaloClient::pinMessage(const QString& msgId) {
-    m_pinBoard->pinMessage(msgId);
-}
-
-void ZaloClient::unpinMessage() {
-    const QString top = m_pinBoard->pins().value(0).toMap().value("id").toString();
-    if (!top.isEmpty()) m_pinBoard->unpin(top);
 }
 
 void ZaloClient::changeFriendAlias(const QString& friendId, const QString& newAlias) {
@@ -1371,17 +1335,6 @@ void ZaloClient::setShowLabelFolders(bool val) {
     }
 }
 
-void ZaloClient::setShowKikiButton(bool val) {
-    if (m_showKikiButton != val) {
-        m_showKikiButton = val;
-        if (!val && m_currentNavigationTab == QLatin1String("kiki")) {
-            setCurrentNavigationTab(QStringLiteral("messages"));
-        }
-        saveSession();
-        emit settingsChanged();
-    }
-}
-
 void ZaloClient::setHardwareAcceleration(bool val) {
     if (m_hardwareAcceleration == val) return;
     m_hardwareAcceleration = val;
@@ -1392,18 +1345,6 @@ void ZaloClient::setHardwareAcceleration(bool val) {
 
 void ZaloClient::restartApp() {
     emit restartRequested();
-}
-
-QString ZaloClient::appVersion() const {
-#ifdef SEN_APP_VERSION
-    return QStringLiteral(SEN_APP_VERSION);
-#else
-    return QCoreApplication::applicationVersion();
-#endif
-}
-
-QString ZaloClient::qtRuntimeVersion() const {
-    return QString::fromLatin1(qVersion());
 }
 
 bool ZaloClient::multimediaAvailable() const {
@@ -1429,10 +1370,6 @@ QString ZaloClient::rendererBackend() const {
     default:
         return L("Mặc định (OpenGL/Qt)", "Default (OpenGL/Qt)");
     }
-}
-
-QString ZaloClient::platformName() const {
-    return QGuiApplication::platformName();
 }
 
 void ZaloClient::trimMessageCaches() {
@@ -1603,26 +1540,6 @@ void ZaloClient::declineCall() {
     m_callEngine->declineCall();
     if (m_calls) m_calls->reject();
     emit incomingCallStateChanged(false);
-}
-
-QVariantMap ZaloClient::getDiskUsage(const QString& path) {
-    auto usage = Fs::FileUtils::getDiskUsage(path);
-    QVariantMap map;
-    map["available"] = usage.available;
-    map["free"] = usage.free;
-    map["total"] = usage.total;
-    return map;
-}
-
-QVariantMap ZaloClient::getDirectorySize(const QString& path) {
-    auto res = Fs::FileUtils::getDirectorySize(path);
-    QVariantMap map;
-    map["path"] = res.path;
-    map["totalSize"] = res.totalSize;
-    map["fileCount"] = res.fileCount;
-    map["dirCount"] = res.dirCount;
-    map["durationMs"] = res.durationMs;
-    return map;
 }
 
 void ZaloClient::syncOfflineData() {

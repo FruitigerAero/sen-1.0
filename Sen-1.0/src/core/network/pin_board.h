@@ -21,7 +21,6 @@ class PinBoard : public QObject {
     QML_ANONYMOUS
     Q_PROPERTY(QVariantList pins READ pins NOTIFY pinsChanged FINAL)
     Q_PROPERTY(bool loaded READ loaded NOTIFY pinsChanged FINAL)
-    Q_PROPERTY(int pinLimit READ pinLimit NOTIFY pinsChanged FINAL)
 
 public:
     static constexpr int kMessageTopic = 2;
@@ -43,7 +42,6 @@ public:
 
     QVariantList pins() const { return m_boards.value(m_current).topics; }
     bool loaded() const { return m_boards.value(m_current).loaded; }
-    int pinLimit() const { return m_boards.value(m_current).limit; }
 
     void setCurrent(const QString& convId);
     void reset();
@@ -72,7 +70,6 @@ private:
     struct Board {
         QVariantList topics;
         qint64 version{0};
-        int limit{0};
         bool loaded{false};
     };
     QString t(const QString& vi, const QString& en) const { return m_hooks.tr ? m_hooks.tr(vi, en) : vi; }

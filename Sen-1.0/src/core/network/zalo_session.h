@@ -176,7 +176,6 @@ public:
                         qint64 startTime, int repeat, Callback cb);
     void listReminders(const QString& threadId, bool isGroup, Callback cb);
     void removeReminder(const QString& threadId, bool isGroup, const QString& reminderId, Callback cb);
-    void createNote(const QString& groupId, const QString& title, bool pin, Callback cb);
     void fetchFriendPins(const QString& userId, qint64 version, Callback cb);
     void createFriendPin(const QString& userId, const QJsonObject& topic, qint64 version, Callback cb);
     void unpinFriendPins(const QString& userId, const QJsonArray& topics, qint64 version, Callback cb);
@@ -236,11 +235,6 @@ public:
     void scanUrl(const QString& url, Callback cb);
     void sendReport(const QString& threadId, bool isGroup, int reason, const QString& content, Callback cb);
     void upgradeGroupToCommunity(const QString& groupId, Callback cb);
-    void fetchBankList(Callback cb);
-    void fetchBankAccounts(int page, int limit, Callback cb);
-    void createBankAccount(int binBank, const QString& numAccBank, const QString& nameAccBank, Callback cb);
-    void sendBankCard(const QString& threadId, bool isGroup, int binBank, const QString& numAccBank,
-                      const QString& nameAccBank, Callback cb, const QString& cliMsgId = QString());
     void fetchMediaStorePreview(const QString& threadId, bool isSendToMe, int limit, Callback cb);
 
     void connectRealtime();
@@ -284,9 +278,6 @@ signals:
     void syncV2ReleaseAcked(const QString& reqId);
 
 public:
-    QJsonObject kikiAssistantConfig() const {
-        return m_serverSettings.value(QStringLiteral("features")).toObject().value(QStringLiteral("kiki_assistant")).toObject();
-    }
     QStringList serviceUrls(const QString& service) const;
     void setLoginInfoForTesting(const QJsonObject& info) {
         m_loginInfo = info;

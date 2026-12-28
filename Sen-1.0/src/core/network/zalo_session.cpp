@@ -1879,14 +1879,6 @@ void ZaloSession::removeReminder(const QString& threadId, bool isGroup, const QS
     apiPost("group_board", apiRoute("board.oneone.remove"), {{"uid", threadId}, {"reminderId", reminderId}}, cb);
 }
 
-void ZaloSession::createNote(const QString& groupId, const QString& title, bool pin, Callback cb) {
-    QJsonObject params{{"grid", groupId}, {"type", 0}, {"color", -16777216}, {"emoji", QString()},
-                       {"startTime", -1}, {"duration", -1},
-                       {"params", compactJson(QJsonObject{{"title", title}})},
-                       {"repeat", 0}, {"src", 1}, {"imei", m_imei}, {"pinAct", pin ? 1 : 0}};
-    apiPost("group_board", apiRoute("board.topic.createv2"), params, cb);
-}
-
 void ZaloSession::unpinGroupPins(const QString& groupId, const QJsonArray& topics, qint64 boardVersion, Callback cb) {
     if (topics.size() == 1) {
         apiGet("group_board", apiRoute("board.unpinv2"),
@@ -2175,40 +2167,6 @@ void ZaloSession::upgradeGroupToCommunity(const QString& groupId, Callback cb) {
     apiGet("group", apiRoute("group.upgrade.community"), QJsonObject{
         {"grId", groupId},
         {"language", "vi"},
-    }, cb);
-}
-
-void ZaloSession::fetchBankList(Callback cb) {
-    apiGet("zimsg", apiRoute("transfer.conf"), QJsonObject{}, cb);
-}
-
-void ZaloSession::fetchBankAccounts(int page, int limit, Callback cb) {
-    apiGet("zimsg", apiRoute("transfer.list"), QJsonObject{
-        {"page", page},
-        {"limit", limit},
-    }, cb);
-}
-
-void ZaloSession::createBankAccount(int binBank, const QString& numAccBank, const QString& nameAccBank, Callback cb) {
-    apiPost("zimsg", apiRoute("transfer.create"), QJsonObject{
-        {"bin", binBank},
-        {"bank_number", numAccBank},
-        {"holder_name", nameAccBank.trimmed().toUpper()},
-        {"language", "vi"},
-    }, cb);
-}
-
-void ZaloSession::sendBankCard(const QString& threadId, bool isGroup, int binBank, const QString& numAccBank,
-                               const QString& nameAccBank, Callback cb, const QString& cliMsgId) {
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    apiPost("zimsg", apiRoute("transfer.card"), QJsonObject{
-        {"binBank", binBank},
-        {"numAccBank", numAccBank},
-        {"nameAccBank", nameAccBank.trimmed().isEmpty() ? QStringLiteral("---") : nameAccBank.trimmed().toUpper()},
-        {"cliMsgId", cliMsgId.isEmpty() ? QString::number(now) : cliMsgId},
-        {"tsMsg", now},
-        {"destUid", threadId},
-        {"destType", isGroup ? 1 : 0},
     }, cb);
 }
 
