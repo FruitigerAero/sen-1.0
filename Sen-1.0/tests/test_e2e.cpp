@@ -1543,6 +1543,43 @@ private slots:
         QVERIFY(!sent.first().second.contains("mentionInfo"));
     }
 
+    void testFullAvatarCacheAndProfileReset() {
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        QSignalSpy avatarSpy(&client, &ZaloClient::fullAvatarChanged);
+
+        const QString small = QStringLiteral("https://example.com/small.jpg");
+        const QString full = QStringLiteral("https://example.com/full.jpg");
+        client.setUserForTesting(QStringLiteral("u-peer"), QStringLiteral("Peer"), small);
+        client.rememberFullAvatarForTesting(QStringLiteral("u-peer"), full, small);
+        QCOMPARE(avatarSpy.count(), 1);
+        QCOMPARE(client.fullAvatarOf(QStringLiteral("u-peer")), full);
+
+        client.setUserForTesting(QStringLiteral("u-peer"), QStringLiteral("Peer"),
+                                 QStringLiteral("https://example.com/new-small.jpg"));
+        QVERIFY(client.fullAvatarOf(QStringLiteral("u-peer")).isEmpty());
+
+        client.rememberFullAvatarForTesting(QStringLiteral("u-peer"), QStringLiteral("file:///etc/passwd"),
+                                            QStringLiteral("https://example.com/new-small.jpg"));
+        QVERIFY(client.fullAvatarOf(QStringLiteral("u-peer")).isEmpty());
+
+        client.applyGroupInfoForTesting(QJsonObject{
+            {QStringLiteral("g2"), QJsonObject{
+                {QStringLiteral("name"), QStringLiteral("Group")},
+                {QStringLiteral("avt"), QStringLiteral("https://example.com/g2-small.jpg")},
+                {QStringLiteral("fullAvt"), QStringLiteral("https://example.com/g2-full.jpg")},
+                {QStringLiteral("totalMember"), 2}}}});
+        QCOMPARE(client.fullAvatarOf(QStringLiteral("g2")), QStringLiteral("https://example.com/g2-full.jpg"));
+
+        client.rememberFullAvatarForTesting(QStringLiteral("u-peer"), full,
+                                            QStringLiteral("https://example.com/new-small.jpg"));
+        client.viewProfile(QStringLiteral("u-peer"));
+        QCOMPARE(client.profileFullAvatar(), full);
+        client.viewProfile(QStringLiteral("u-me"));
+        QVERIFY(client.profileIsSelf());
+        QVERIFY(client.profileFullAvatar().isEmpty());
+    }
+
     void testFailedImageRetryRequests() {
         const QString url = QStringLiteral("https://example.invalid/image.jpg?key=1");
         AvatarImageProvider::markTransient(url, true);

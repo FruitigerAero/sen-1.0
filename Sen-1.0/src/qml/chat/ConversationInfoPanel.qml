@@ -47,6 +47,8 @@ Rectangle {
     property var sharedFiles: []
     property var sharedLinks: []
     property bool sharedExpanded: true
+    property string shownAvatarThumb: ""
+    property string trackedConvId: ""
 
     function refreshMembers(): void {
         if (!root.visible || !ZaloClient.currentConversationIsGroup) {
@@ -69,6 +71,45 @@ Rectangle {
     function requestServerShared(): void {
         if (!root.visible || ZaloClient.currentConversationId.length === 0) return;
         ZaloClient.fetchConversationSharedMedia(ZaloClient.currentConversationId);
+    }
+
+    function prefetchAvatar(): void {
+        if (!root.visible || !root.presented) return;
+        if (ZaloClient.currentConversationAvatar.length > 0)
+            ZaloClient.requestFullAvatar(ZaloClient.currentConversationId);
+    }
+
+    function openAvatar(): void {
+        if (!ZaloClient.currentConversationIsGroup) {
+            ZaloClient.viewProfile(ZaloClient.currentConversationId);
+            return;
+        }
+        const avatar = ZaloClient.currentConversationAvatar;
+        if (avatar.length === 0) return;
+        const full = ZaloClient.fullAvatarOf(ZaloClient.currentConversationId);
+        root.shownAvatarThumb = full.length > 0 ? "" : avatar;
+        if (full.length === 0) root.prefetchAvatar();
+        ImageViewerState.show([{
+            url: full.length > 0 ? full : avatar,
+            thumb: avatar,
+            senderName: ZaloClient.currentConversationName,
+            isVideo: false
+        }], 0);
+    }
+
+    function upgradeShownAvatar(threadId: string): void {
+        if (root.shownAvatarThumb.length === 0 || threadId !== ZaloClient.currentConversationId) return;
+        const full = ZaloClient.fullAvatarOf(threadId);
+        if (full.length === 0) return;
+        const shown = root.shownAvatarThumb;
+        root.shownAvatarThumb = "";
+        if (full === shown) return;
+        ImageViewerState.replaceShown(shown, [{
+            url: full,
+            thumb: ZaloClient.currentConversationAvatar,
+            senderName: ZaloClient.currentConversationName,
+            isVideo: false
+        }]);
     }
 
     function openViewer(msgId: string): void {
@@ -108,17 +149,26 @@ Rectangle {
         return (ms < Date.now() ? I18n.t("Quá hạn ", "Overdue ") : I18n.t("Hạn ", "Due ")) + text;
     }
 
-    Component.onCompleted: { root.refreshMembers(); root.refreshShared(); root.requestServerShared(); }
-    onVisibleChanged: { root.refreshMembers(); root.refreshShared(); root.requestServerShared(); }
+    Component.onCompleted: { root.trackedConvId = ZaloClient.currentConversationId; root.refreshMembers(); root.refreshShared(); root.requestServerShared(); root.prefetchAvatar(); }
+    onVisibleChanged: { root.refreshMembers(); root.refreshShared(); root.requestServerShared(); root.prefetchAvatar(); }
+    onPresentedChanged: if (root.presented) root.prefetchAvatar()
     Connections {
         target: ZaloClient
         function onCurrentConversationChanged() {
+            const cid = ZaloClient.currentConversationId;
+            const switched = cid !== root.trackedConvId;
+            root.trackedConvId = cid;
+            if (switched) root.shownAvatarThumb = "";
             nameEditRow.isEditingName = false;
             nameEditRow.editingConvId = "";
             root.showAllMembers = false;
             root.refreshMembers();
             root.refreshShared();
             root.requestServerShared();
+            root.prefetchAvatar();
+        }
+        function onFullAvatarChanged(threadId: string) {
+            root.upgradeShownAvatar(threadId);
         }
         function onGroupMembersChanged(groupId: string) {
             if (groupId === ZaloClient.currentConversationId) root.refreshMembers();
@@ -622,18 +672,7 @@ Rectangle {
                             hoverEnabled: true
                             cursorShape: (!ZaloClient.currentConversationIsGroup || ZaloClient.currentConversationAvatar.length > 0)
                                          ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            onClicked: {
-                                if (!ZaloClient.currentConversationIsGroup) {
-                                    ZaloClient.viewProfile(ZaloClient.currentConversationId);
-                                } else if (ZaloClient.currentConversationAvatar.length > 0) {
-                                    ImageViewerState.show([{
-                                        url: ZaloClient.currentConversationAvatar,
-                                        thumb: ZaloClient.currentConversationAvatar,
-                                        senderName: ZaloClient.currentConversationName,
-                                        isVideo: false
-                                    }], 0);
-                                }
-                            }
+                            onClicked: root.openAvatar()
                             ToolTip.visible: containsMouse && (!ZaloClient.currentConversationIsGroup || ZaloClient.currentConversationAvatar.length > 0)
                             ToolTip.text: !ZaloClient.currentConversationIsGroup
                                           ? I18n.t("Xem thông tin cá nhân", "View profile")

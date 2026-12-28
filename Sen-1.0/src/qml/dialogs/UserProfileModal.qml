@@ -18,6 +18,8 @@ Item {
     property bool isEditing: false
     property bool detailsExpanded: false
     property int editGender: ZaloClient.profileGender
+    property string avatarShownThumb: ""
+    property string avatarShownUser: ""
 
     // Bento profile state: only details Sen actually has are shown below.
     property var sharedMedia: []
@@ -78,6 +80,35 @@ Item {
         }
         return raw;
     }
+    function openProfileAvatar(): void {
+        const avatar = ZaloClient.profileAvatar;
+        if ((avatar || "").length === 0) return;
+        const full = ZaloClient.profileFullAvatar;
+        const url = full.length > 0 ? full : avatar;
+        root.avatarShownThumb = full.length > 0 ? "" : avatar;
+        root.avatarShownUser = ZaloClient.profileUserId;
+        ImageViewerState.show([{
+            url: url,
+            thumb: avatar,
+            senderName: ZaloClient.profileDisplayName,
+            isVideo: false
+        }], 0);
+    }
+    function upgradeProfileAvatar(threadId: string): void {
+        if (root.avatarShownThumb.length === 0 || threadId !== root.avatarShownUser
+                || threadId !== ZaloClient.profileUserId) return;
+        const full = ZaloClient.profileFullAvatar;
+        if (full.length === 0) return;
+        const shown = root.avatarShownThumb;
+        root.avatarShownThumb = "";
+        if (full === shown) return;
+        ImageViewerState.replaceShown(shown, [{
+            url: full,
+            thumb: ZaloClient.profileAvatar,
+            senderName: ZaloClient.profileDisplayName,
+            isVideo: false
+        }]);
+    }
     function callProfile(video: bool): void {
         const uid = ZaloClient.profileUserId;
         const name = ZaloClient.profileDisplayName;
@@ -132,6 +163,8 @@ Item {
         if (!visible) {
             isEditing = false;
             detailsExpanded = false;
+            avatarShownThumb = "";
+            avatarShownUser = "";
         } else {
             editGender = ZaloClient.profileGender;
             if (nameEdit) nameEdit.text = ZaloClient.profileDisplayName;
@@ -145,6 +178,10 @@ Item {
     Connections {
         target: ZaloClient
         function onCurrentProfileChanged() {
+            if (root.avatarShownUser.length > 0 && root.avatarShownUser !== ZaloClient.profileUserId) {
+                root.avatarShownThumb = "";
+                root.avatarShownUser = "";
+            }
             if (!root.isEditing) {
                 root.editGender = ZaloClient.profileGender;
                 if (nameEdit) nameEdit.text = ZaloClient.profileDisplayName;
@@ -152,6 +189,9 @@ Item {
                 if (bioEdit) bioEdit.text = ZaloClient.profileBio;
             }
             root.refreshProfileExtras();
+        }
+        function onFullAvatarChanged(threadId: string) {
+            root.upgradeProfileAvatar(threadId);
         }
         function onSharedMediaUpdated(convId: string) {
             if (convId === ZaloClient.profileUserId) root.refreshShared();
@@ -323,16 +363,7 @@ Item {
                         enabled: (ZaloClient.profileAvatar || "").length > 0
                         hoverEnabled: true
                         cursorShape: (ZaloClient.profileAvatar || "").length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: {
-                            if ((ZaloClient.profileAvatar || "").length > 0) {
-                                ImageViewerState.show([{
-                                    url: ZaloClient.profileAvatar,
-                                    thumb: ZaloClient.profileAvatar,
-                                    senderName: ZaloClient.profileDisplayName,
-                                    isVideo: false
-                                }], 0);
-                            }
-                        }
+                        onClicked: root.openProfileAvatar()
                         ToolTip.visible: containsMouse && (ZaloClient.profileAvatar || "").length > 0
                         ToolTip.delay: 600
                         ToolTip.text: I18n.t("Xem ảnh đại diện", "View avatar")

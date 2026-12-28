@@ -931,6 +931,10 @@ void ZaloSession::fetchUserInfo(const QStringList& userIds, Callback cb) {
             cb);
 }
 
+void ZaloSession::fetchFullAvatar(const QString& userId, Callback cb) {
+    apiGet("profile", apiRoute("social.profile.avatar"), {{"fid", userId}, {"imei", m_imei}}, cb);
+}
+
 void ZaloSession::fetchGroupHistory(const QString& groupId, int count, Callback cb) {
     apiGet("group", apiRoute("group.history"), {{"grid", groupId}, {"count", count}}, cb);
 }

@@ -91,6 +91,7 @@ public:
     void fetchGroupInfo(const QStringList& groupIds, Callback cb);
     void fetchPinnedConversations(Callback cb);
     void fetchUserInfo(const QStringList& userIds, Callback cb);
+    void fetchFullAvatar(const QString& userId, Callback cb);
     void fetchGroupHistory(const QString& groupId, int count, Callback cb);
     void fetchLastMessages(const QStringList& threadIds, const QSet<QString>& groupIds, Callback cb);
     void fetchLastMessagesWithMap(const QJsonObject& map, Callback cb);

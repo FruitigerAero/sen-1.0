@@ -53,6 +53,12 @@ QtObject {
         open = items.length > 0;
     }
 
+    function replaceShown(shownUrl: string, list: var): void {
+        if (!open || count !== 1 || currentUrl !== shownUrl) return;
+        items = list || [];
+        syncCurrent();
+    }
+
     function close(): void {
         open = false;
         items = [];

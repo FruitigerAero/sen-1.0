@@ -180,6 +180,7 @@
     "setting.me": "/api/setting/me",
     "setting.update": "/api/setting/update",
     "social.avatar-list": "/api/social/avatar-list",
+    "social.profile.avatar": "/api/social/profile/avatar",
     "social.del-avatars": "/api/social/del-avatars",
     "social.friend.getfriends": "/api/social/friend/getfriends",
     "social.friend.getprofiles.v2": "/api/social/friend/getprofiles/v2",

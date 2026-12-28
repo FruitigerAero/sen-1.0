@@ -157,6 +157,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QString profileDisplayName READ profileDisplayName NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(QString profileZaloName READ profileZaloName NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(QString profileAvatar READ profileAvatar NOTIFY currentProfileChanged FINAL)
+    Q_PROPERTY(QString profileFullAvatar READ profileFullAvatar NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(QString profileCover READ profileCover NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(int profileGender READ profileGender NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(QString profileDob READ profileDob NOTIFY currentProfileChanged FINAL)
@@ -388,7 +389,10 @@ public:
     QString profileDisplayName() const;
     QString profileZaloName() const;
     QString profileAvatar() const;
+    QString profileFullAvatar() const;
     QString profileCover() const;
+    Q_INVOKABLE QString fullAvatarOf(const QString& threadId) const;
+    Q_INVOKABLE void requestFullAvatar(const QString& threadId);
     int profileGender() const;
     QString profileDob() const;
     QString profileBio() const;
@@ -574,6 +578,9 @@ public:
     void setScanUrlForTesting(std::function<void(const QString&)> cb) { m_scanUrlForTesting = std::move(cb); }
     void applyAliasesForTesting(const QHash<QString, QString>& aliases) { applyAliases(aliases); }
     void applyGroupInfoForTesting(const QJsonObject& gridInfoMap) { applyGroupInfo(gridInfoMap); }
+    void rememberFullAvatarForTesting(const QString& threadId, const QString& url, const QString& thumb) {
+        rememberFullAvatar(threadId, url, thumb);
+    }
     Models::MessageItem toMessageItemForTesting(const QJsonObject& msg, bool isGroup) const {
         QString thread, preview;
         return toMessageItem(msg, isGroup, &thread, &preview);
@@ -932,6 +939,7 @@ signals:
     void conversationStatusChanged();
     void presenceChanged();
     void currentConversationBackgroundChanged();
+    void fullAvatarChanged(const QString& threadId);
     void chatBackgroundImageChanged();
     void attachmentStateChanged();
     void uploadsChanged();
@@ -953,6 +961,10 @@ private:
         QString name;
         QString avatar;
         int memberCount{0};
+    };
+    struct FullAvatar {
+        QString url;
+        QString thumb;
     };
     struct MessageParseContext {
         const QJsonObject& msg;
@@ -1139,6 +1151,10 @@ private:
     void resolveZInstantBankCard(const QString& convId, const QString& msgId, const QString& dataUrl);
     QString threadOfMessage(const QString& msgId) const;
     bool isGroupThread(const QString& threadId) const;
+    QString listAvatarOf(const QString& threadId) const;
+    bool knowsFullAvatar(const QString& threadId) const;
+    void rememberFullAvatar(const QString& threadId, const QString& url, const QString& thumb);
+    void requestFullGroupAvatar(const QString& groupId);
     void handleMobileSyncControl(const QJsonObject& content);
     void setMobileSyncState(int state, const QString& status, int progress = 0);
     QNetworkAccessManager* ensureNetworkNam();
@@ -1203,6 +1219,8 @@ private:
 
     QHash<QString, Profile> m_users;
     QHash<QString, Profile> m_groups;
+    QHash<QString, FullAvatar> m_fullAvatars;
+    QSet<QString> m_fullAvatarPending;
     QSet<QString> m_friendIds;
     QSet<QString> m_groupIds;
     QSet<QString> m_pendingUserLookups;
@@ -1385,6 +1403,7 @@ private:
         QString displayName;
         QString zaloName;
         QString avatar;
+        QString fullAvatar;
         QString cover;
         int gender{0};
         qint64 dob{0};

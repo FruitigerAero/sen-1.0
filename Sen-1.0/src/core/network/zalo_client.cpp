@@ -483,6 +483,18 @@ void ZaloClient::setupSearch() {
         connect(this, &ZaloClient::currentConversationChanged, this, &ZaloClient::composerStateChanged);
         connect(this, &ZaloClient::currentConversationChanged, this, &ZaloClient::conversationStatusChanged);
         connect(this, &ZaloClient::currentConversationChanged, this, &ZaloClient::currentConversationBackgroundChanged);
+        connect(this, &ZaloClient::currentConversationChanged, this, [this]() {
+            if (m_chatBackgroundMode == QLatin1String("avatar") && !m_currentConvId.isEmpty()
+                && !isGroupThread(m_currentConvId))
+                requestFullAvatar(m_currentConvId);
+        });
+        connect(this, &ZaloClient::fullAvatarChanged, this, [this](const QString& threadId) {
+            if (!m_showUserProfileModal || m_activeProfile.userId != threadId) return;
+            const QString next = fullAvatarOf(threadId);
+            if (next == m_activeProfile.fullAvatar) return;
+            m_activeProfile.fullAvatar = next;
+            emit currentProfileChanged();
+        });
         connect(this, &ZaloClient::loginStateChanged, this, [this]() {
             if (m_isLoggedIn) m_pinBoard->reload();
         });
@@ -1153,6 +1165,8 @@ void ZaloClient::logout() {
     m_currentConvAvatar.clear();
     m_users.clear();
     m_groups.clear();
+    m_fullAvatars.clear();
+    m_fullAvatarPending.clear();
     m_groupVersions.clear();
     m_groupRosters.clear();
     m_groupMembersCache.clear();
@@ -1450,6 +1464,7 @@ void ZaloClient::applyGroupInfo(const QJsonObject& map) {
         QString avatar = g.value("avt").toString();
         if (avatar.isEmpty()) avatar = g.value("fullAvt").toString();
         m_groups[it.key()] = {g.value("name").toString(), avatar, g.value("totalMember").toInt()};
+        rememberFullAvatar(it.key(), g.value("fullAvt").toString(), avatar);
         m_groupIds.insert(it.key());
         m_groupAdmin->rememberSettings(it.key(), g.value("setting").toObject());
         if (it.key() == m_currentConvId) emit composerStateChanged();
