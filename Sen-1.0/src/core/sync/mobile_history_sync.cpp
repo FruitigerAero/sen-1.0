@@ -442,7 +442,7 @@ QVector<MobileHistorySync::BackupConversation> MobileHistorySync::readBackupDire
             db.close();
         }
         QSqlDatabase::removeDatabase(connName);
-        if (!conv.rows.isEmpty()) out.append(conv);
+        if (!conv.rows.isEmpty()) out.append(std::move(conv));
         else if (stats) ++stats->noRows;
     }
     return out;

@@ -934,6 +934,41 @@ private slots:
         QCOMPARE(secondContent.value("description").toString(), QStringLiteral("Biên lai"));
     }
 
+    void testGroupCallCardsAndServerText() {
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setAppLanguage(QStringLiteral("vi"));
+
+        const QJsonObject endedMsg{
+            {"msgId", "m-gcall-end"}, {"uidFrom", "u-peer"}, {"idTo", "g1"},
+            {"ts", "1700000020000"}, {"msgType", "webchat"}, {"content", "Group call ended"}
+        };
+        const auto ended = client.toMessageItemForTesting(endedMsg, true);
+        QCOMPARE(ended.messageType, QStringLiteral("call"));
+        QCOMPARE(ended.text, QString::fromUtf8("Cuộc gọi nhóm đã kết thúc"));
+        QVERIFY(ended.extra.value("group").toBool());
+
+        const QJsonObject recommended{
+            {"msgId", "m-gcall-start"}, {"uidFrom", "u-peer"}, {"idTo", "g1"},
+            {"ts", "1700000021000"}, {"msgType", "chat.recommended"},
+            {"content", QJsonObject{{"title", "sendGroupCallMessage"}, {"href", "https://zalo.me/x"}}}
+        };
+        const auto started = client.toMessageItemForTesting(recommended, true);
+        QCOMPARE(started.messageType, QStringLiteral("call"));
+        QCOMPARE(started.text, QString::fromUtf8("Cuộc gọi nhóm đến"));
+        QVERIFY(started.extra.value("group").toBool());
+        QVERIFY(started.href.isEmpty());
+
+        const QJsonObject actionListMsg{
+            {"msgId", "m-proto"}, {"uidFrom", "u-peer"}, {"idTo", "u-me"},
+            {"ts", "1700000022000"}, {"msgType", "webchat"},
+            {"content", QJsonObject{{"action", "msginfo.actionlist"}, {"title", "sendGroupCallMessage"}}}
+        };
+        const auto proto = client.toMessageItemForTesting(actionListMsg, false);
+        QCOMPARE(proto.messageType, QStringLiteral("system"));
+        QCOMPARE(proto.text, QString::fromUtf8("Thông báo hệ thống"));
+    }
+
     void testMuteWindowAndReplayRules() {
         using namespace Sen::Core::Network::Detail;
         const qint64 now = QDateTime::currentSecsSinceEpoch();

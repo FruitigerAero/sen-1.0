@@ -593,22 +593,26 @@ void ZaloClient::setupCalls() {
         notifyIncomingCallDbus(name);
     });
     connect(m_calls, &Call::CallBridge::callFinished, this,
-            [this](const QString& peerId, bool outgoing, int seconds, bool isVideo) {
+            [this](const QString& peerId, bool outgoing, int seconds, bool isVideo, bool groupCall) {
+        if (groupCall && peerId.isEmpty()) return;
         const QString targetId = peerId.isEmpty() ? m_currentConvId : peerId;
-        const bool isGroup = !targetId.isEmpty() && isGroupThread(targetId);
+        const bool isGroup = groupCall || (!targetId.isEmpty() && isGroupThread(targetId));
         if (!targetId.isEmpty()) {
             const qint64 now = QDateTime::currentMSecsSinceEpoch();
-            if (isGroup) {
-                addSystemNotice(targetId, true, L("Cuộc gọi nhóm đã kết thúc", "Group call ended"), now);
+            Models::MessageItem item;
+            item.id = groupCall ? QStringLiteral("gcall-%1-%2").arg(now).arg(qHash(targetId), 0, 16)
+                                : QStringLiteral("local-call-%1").arg(now);
+            item.ts = now;
+            item.timeStr = QDateTime::fromMSecsSinceEpoch(now).toString("HH:mm");
+            item.isMine = outgoing;
+            item.senderName = outgoing ? L("Tôi", "Me") : displayNameOf(targetId);
+            if (groupCall) {
+                item.messageType = QStringLiteral("system");
+                item.senderId = QStringLiteral("system");
+                item.text = L("Cuộc gọi nhóm đã kết thúc", "Group call ended");
             } else {
-                Models::MessageItem item;
-                item.id = QStringLiteral("local-call-%1").arg(now);
                 item.messageType = "call";
-                item.isMine = outgoing;
                 item.senderId = outgoing ? (m_myUid.isEmpty() ? "0" : m_myUid) : targetId;
-                item.senderName = outgoing ? L("Tôi", "Me") : displayNameOf(targetId);
-                item.ts = now;
-                item.timeStr = QDateTime::fromMSecsSinceEpoch(now).toString("HH:mm");
                 const bool video = isVideo;
                 const bool missed = seconds <= 0;
                 if (missed) {
@@ -631,13 +635,15 @@ void ZaloClient::setupCalls() {
                                              : L("%1 giây", "%1 s").arg(seconds);
                 }
                 item.extra = {{"video", video}, {"missed", missed}, {"outgoing", outgoing}, {"seconds", seconds},
-                              {"duration", duration}};
-                mergeCachedThread(targetId);
-                touchResidentThread(targetId);
-                m_messageModel->mergeMessages(targetId, {item});
-                m_conversationModel->recordMessage(targetId, "[" + item.text + "]",
-                                                  outgoing ? L("Bạn: ", "You: ") : (item.senderName + ": "), now, false);
+                              {"duration", duration}, {"group", isGroup}};
             }
+            mergeCachedThread(targetId);
+            touchResidentThread(targetId);
+            m_messageModel->mergeMessages(targetId, {item});
+            if (groupCall && m_offlineStore) m_offlineStore->saveMessage(targetId, item, {}, true);
+            const QString prefix = item.senderName.isEmpty() ? QString() : item.senderName + ": ";
+            m_conversationModel->recordMessage(targetId, "[" + item.text + "]",
+                                              outgoing ? L("Bạn: ", "You: ") : prefix, now, false);
         }
         if (m_isLoggedIn && m_apiClient && m_apiClient->session()) {
             const QPointer<ZaloClient> self(this);
@@ -2497,6 +2503,7 @@ void ZaloClient::rebuildContactsNow() {
         c.id = uid;
         c.name = displayNameOf(uid);
         c.avatarUrl = p.avatar;
+        c.isOnline = m_onlineIds.contains(uid);
         c.category = "friends";
         items.append(c);
     }
@@ -2507,10 +2514,14 @@ void ZaloClient::rebuildContactsNow() {
         c.avatarUrl = it->avatar;
         c.isGroup = true;
         c.memberCount = it->memberCount;
+        c.isOnline = m_onlineIds.contains(c.id);
         c.category = "groups";
         items.append(c);
     }
-    items += m_friendRequests;
+    for (Models::ContactItem c : m_friendRequests) {
+        c.isOnline = m_onlineIds.contains(c.id);
+        items.append(c);
+    }
     m_contactModel->setContacts(items);
     m_contactModel->setOnlineIds(m_onlineIds);
     syncFriendContext();

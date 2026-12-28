@@ -167,7 +167,7 @@ signals:
     void micStateChanged();
     void devicesChanged();
     void incomingCall(const QString& peerName);
-    void callFinished(const QString& peerId, bool outgoing, int durationSec, bool isVideo);
+    void callFinished(const QString& peerId, bool outgoing, int durationSec, bool isVideo, bool isGroup);
     void videoFrameReceived(bool isKey, const QString& codec, const QByteArray& data, int src);
     void peerVideoChanged();
     void peerVideoResetRequested();

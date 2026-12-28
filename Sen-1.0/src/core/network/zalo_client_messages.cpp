@@ -58,6 +58,32 @@ QString localizedServerNotice(const QString& text, bool english) {
                    : QStringLiteral("%1 không muốn nhận tin nhắn từ người lạ.").arg(who);
 }
 
+bool isGroupCallEndedText(const QString& text) {
+    const QString t = text.trimmed();
+    return t.compare(QLatin1String("Group call ended"), Qt::CaseInsensitive) == 0
+        || t.compare(QLatin1String("Group call end"), Qt::CaseInsensitive) == 0;
+}
+
+bool isGroupCallStartTitle(const QString& title) {
+    return title.trimmed().compare(QLatin1String("sendGroupCallMessage"), Qt::CaseInsensitive) == 0;
+}
+
+void applyGroupCallCard(Models::MessageItem& item, QString& label, bool ended, bool english) {
+    if (ended) {
+        item.text = english ? QStringLiteral("Group call ended") : QStringLiteral("Cuộc gọi nhóm đã kết thúc");
+    } else if (item.isMine) {
+        item.text = english ? QStringLiteral("Outgoing group call") : QStringLiteral("Cuộc gọi nhóm đi");
+    } else {
+        item.text = english ? QStringLiteral("Incoming group call") : QStringLiteral("Cuộc gọi nhóm đến");
+    }
+    item.messageType = QStringLiteral("call");
+    item.mediaUrl.clear();
+    item.href.clear();
+    item.extra = {{"video", false}, {"missed", false}, {"outgoing", item.isMine}, {"seconds", 0},
+                  {"duration", QString()}, {"group", true}};
+    label = item.text;
+}
+
 QString draftMentionsGroup(const QString& uid) { return QStringLiteral("draftMentions/") + uid; }
 
 QVariantList cleanDraftMentions(const QString& draft, const QVariantList& mentions) {
@@ -249,7 +275,7 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
         QString text = localized.trimmed();
         if (text.isEmpty()) text = obj.value("title").toString().trimmed();
         if (text.isEmpty()) text = obj.value("description").toString().trimmed();
-        item.text = text;
+        item.text = displayServerText(localizedServerNotice(text, m_appLanguage == QLatin1String("en")));
         if (item.text.isEmpty()) item.text = L("Thông báo hệ thống", "System notice");
         label = item.text;
     } else if (type == "chat.photo" || type == "chat.gif" || type == "chat.doodle") {
@@ -280,6 +306,9 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
         parseContactContent(ctx);
     } else {
         parseFallbackContent(ctx);
+    }
+    if (item.messageType == QLatin1String("text") && isGroupCallEndedText(item.text)) {
+        applyGroupCallCard(item, label, true, m_appLanguage == QLatin1String("en"));
     }
     finishMessageItem(msg, type, threadId, preview, item, label);
     return item;
@@ -706,6 +735,8 @@ void ZaloClient::parseRecommendedContent(MessageParseContext& ctx) const {
                       {"official", obj.value("action").toString() == QLatin1String("recommened.vip")}};
         if (item.text.isEmpty()) item.text = L("Danh thiếp", "Contact card");
         label = L("[Danh thiếp] ", "[Contact card] ") + item.text;
+    } else if (isGroupCallStartTitle(obj.value("title").toString())) {
+        applyGroupCallCard(item, label, false, m_appLanguage == QLatin1String("en"));
     } else {
         const bool english = m_appLanguage == QLatin1String("en");
         const QString title = displayServerText(localizedServerNotice(obj.value("title").toString(), english));
@@ -879,9 +910,13 @@ void ZaloClient::finishMessageItem(const QJsonObject& msg, const QString& type, 
     if (!snapshotReaction.isEmpty()) item.reaction = snapshotReaction;
 
     const QJsonArray seenUids = msg.value(QLatin1String("seenUids")).toArray();
+    QSet<QString> seenHave(item.seenUids.cbegin(), item.seenUids.cend());
     for (const QJsonValue& v : seenUids) {
         const QString u = idOf(v);
-        if (!u.isEmpty() && u != QLatin1String("0") && !item.seenUids.contains(u)) item.seenUids.append(u);
+        if (!u.isEmpty() && u != QLatin1String("0") && !seenHave.contains(u)) {
+            seenHave.insert(u);
+            item.seenUids.append(u);
+        }
     }
     if (!item.seenUids.isEmpty() && item.isMine && item.status.isEmpty()) item.status = QStringLiteral("seen");
 

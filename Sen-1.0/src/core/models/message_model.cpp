@@ -542,6 +542,7 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
             const int total = baseSize + appended.size();
             for (int i = total - 1; i >= 0; --i) {
                 const MessageItem& cand = at(i);
+                if (i < baseSize && cand.ts < m.ts - 120000) break;
                 if (cand.messageType == QLatin1String("call")
                     && cand.id.startsWith(QLatin1String("local-call-"))
                     && qAbs(cand.ts - m.ts) <= 120000) {
@@ -572,8 +573,12 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
                 merged.status = QStringLiteral("delivered");
             }
             if (merged.reaction.isEmpty()) merged.reaction = existing.reaction;
+            QSet<QString> seenHave(merged.seenUids.cbegin(), merged.seenUids.cend());
             for (const QString& u : existing.seenUids) {
-                if (!merged.seenUids.contains(u)) merged.seenUids.append(u);
+                if (!seenHave.contains(u)) {
+                    seenHave.insert(u);
+                    merged.seenUids.append(u);
+                }
             }
             if (existing.isRecalled) {
                 merged.isRecalled = true;

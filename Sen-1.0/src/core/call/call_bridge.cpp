@@ -91,7 +91,7 @@ CallBridge::CallBridge(Network::ZaloSession* session, QObject* parent)
         emit cameraStateChanged();
         if (!savedPeer.isEmpty() && !savedGroup && !savedBubble) {
             m_bubbleEmitted = true;
-            emit callFinished(savedPeer, savedOutgoing, 0, savedVideo);
+            emit callFinished(savedPeer, savedOutgoing, 0, savedVideo, false);
         }
     });
     refreshAvailability();
@@ -391,7 +391,7 @@ bool CallBridge::ensureEngine() {
         }
         if (!peer.isEmpty() && !isGroup && !bubbleEmitted) {
             m_bubbleEmitted = true;
-            emit callFinished(peer, outgoing, 0, wasVideo);
+            emit callFinished(peer, outgoing, 0, wasVideo, false);
         }
     });
     connect(m_process, &QProcess::errorOccurred, this, [this, self, gen, proc](QProcess::ProcessError error) {
@@ -526,8 +526,9 @@ void CallBridge::onEngineFrame(const QJsonObject& frame) {
         } else if (command == "bubble") {
             m_bubbleEmitted = true;
             const QString peer = data.value("partnerId").toVariant().toString();
-            emit callFinished(peer.isEmpty() ? m_activePeer : peer, data.value("role").toBool(),
-                              data.value("duration").toInt(), m_isVideoMode);
+            const bool group = data.value("group").toBool();
+            const QString target = (group && !m_activePeer.isEmpty()) || peer.isEmpty() ? m_activePeer : peer;
+            emit callFinished(target, data.value("role").toBool(), data.value("duration").toInt(), m_isVideoMode, group);
         }
         return;
     }
