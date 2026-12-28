@@ -22,6 +22,7 @@
 #include <iostream>
 #include <cstdlib>
 #include <fstream>
+#include <functional>
 #include <string>
 
 #include "core/platform/private_temp.h"
@@ -364,7 +365,11 @@ void migrateLegacySettings() {
     QFile::remove(legacy.fileName());
 }
 
-int main(int argc, char* argv[]) {
+
+namespace {
+
+
+void configureAllocator() {
 #ifdef __GLIBC__
     mallopt(M_ARENA_MAX, 2);
     mallopt(M_MMAP_THRESHOLD, 256 * 1024);
@@ -374,7 +379,9 @@ int main(int argc, char* argv[]) {
     constexpr int kPrSetMemoryMerge = 67;
     ::prctl(kPrSetMemoryMerge, 1, 0, 0, 0);
 #endif
+}
 
+void configureStartup() {
     configureBundledQtEnv();
     QCoreApplication::setOrganizationName("Sen");
     QCoreApplication::setApplicationName("Sen");
@@ -388,33 +395,46 @@ int main(int argc, char* argv[]) {
         if (!file.exists() && file.open(QIODevice::WriteOnly)) file.close();
         QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     }
+}
+
+bool runCheckDeps(int argc, char* argv[], int* exitCode) {
     for (int i = 1; i < argc; ++i) {
         if (QByteArray(argv[i]) != "--check-deps") continue;
         if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", "offscreen");
         QGuiApplication probe(argc, argv);
-        return Sen::Core::Platform::DependencyReport::run();
+        *exitCode = Sen::Core::Platform::DependencyReport::run();
+        return true;
     }
+    return false;
+}
+
+bool isForegroundRun(int argc, char* argv[]) {
     bool foregroundRun = qEnvironmentVariableIsSet("SEN_DEBUG");
     for (int i = 1; i < argc && !foregroundRun; ++i) {
         const QByteArray a(argv[i]);
         foregroundRun = a == "--debug" || a == "--test-gui" || a.startsWith("--screenshot")
                         || a == "-h" || a == "--help" || a == "--version" || a == "-v";
     }
-    if (!foregroundRun) {
-        const QString logDir = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath("logs");
-        QDir().mkpath(logDir);
-        const QString logFile = QDir(logDir).filePath("sen.log");
-        if (QFileInfo(logFile).size() > 2 * 1024 * 1024) {
-            const QString backup = logFile + QStringLiteral(".1");
-            QFile::remove(backup);
-            QFile::rename(logFile, backup);
-        }
-        const QByteArray logPath = logFile.toLocal8Bit();
-        if (std::freopen(logPath.constData(), "a", stdout)) std::setvbuf(stdout, nullptr, _IOLBF, 0);
-        if (std::freopen(logPath.constData(), "a", stderr)) std::setvbuf(stderr, nullptr, _IOLBF, 0);
-        QFile::setPermissions(logFile, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-    }
+    return foregroundRun;
+}
 
+void redirectLogsIfDetached(int argc, char* argv[]) {
+    if (isForegroundRun(argc, argv)) return;
+    const QString logDir = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath("logs");
+    QDir().mkpath(logDir);
+    const QString logFile = QDir(logDir).filePath("sen.log");
+    if (QFileInfo(logFile).size() > 2 * 1024 * 1024) {
+        const QString backup = logFile + QStringLiteral(".1");
+        QFile::remove(backup);
+        QFile::rename(logFile, backup);
+    }
+    const QByteArray logPath = logFile.toLocal8Bit();
+    if (std::freopen(logPath.constData(), "a", stdout)) std::setvbuf(stdout, nullptr, _IOLBF, 0);
+    if (std::freopen(logPath.constData(), "a", stderr)) std::setvbuf(stderr, nullptr, _IOLBF, 0);
+    QFile::setPermissions(logFile, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+}
+
+Sen::Core::Platform::RenderProfile configureRuntimeEnvironment() {
     if (qEnvironmentVariableIsEmpty("QT_MESSAGE_PATTERN")) {
         qputenv("QT_MESSAGE_PATTERN", "[%{time hh:mm:ss.zzz}] %{if-category}%{category}: %{endif}%{message}");
     }
@@ -447,8 +467,10 @@ int main(int argc, char* argv[]) {
         if (uiScale != 100)
             qputenv("QT_SCALE_FACTOR", Sen::Core::Platform::ThemeManager::uiScaleFactor(uiScale));
     }
+    return renderProfile;
+}
 
-    QGuiApplication app(argc, argv);
+void configureGuiApplication(QGuiApplication& app) {
     QImageReader::setAllocationLimit(64);
     if (qEnvironmentVariableIsSet("SEN_IM_DEBUG")) {
         std::cerr << "[sen] platform: " << QGuiApplication::platformName().toStdString()
@@ -463,70 +485,78 @@ int main(int argc, char* argv[]) {
     app.setWindowIcon(QIcon(":/Sen/assets/icons/sen-icon.svg"));
     QPixmapCache::setCacheLimit(2048);
     Sen::Core::Platform::WheelBoost::applyWheelScrollLines(app.styleHints());
-    Sen::Core::Platform::WheelBoost wheelBoost;
-    Sen::Core::Platform::MiddleAutoScroll middleAutoScroll;
+}
 
-    QCommandLineParser parser;
-    parser.setApplicationDescription("Sen - Native Qt6 (C++/QML) messaging client for Zalo on Linux");
-    parser.addHelpOption();
-    parser.addVersionOption();
-    QCommandLineOption testGuiOption("test-gui", "Run headless GUI sanity check and exit automatically.");
-    parser.addOption(testGuiOption);
-    QCommandLineOption tabOption("tab", "Select default navigation tab (messages, contacts, cloud).", "name");
-    parser.addOption(tabOption);
-    QCommandLineOption screenshotOption("screenshot", "Render the main window to an image file and exit (headless verification).", "path");
-    parser.addOption(screenshotOption);
-    QCommandLineOption screenshotDelayOption("screenshot-delay", "Delay in milliseconds before capturing the screenshot (default 2500).", "ms", "2500");
-    parser.addOption(screenshotDelayOption);
-    QCommandLineOption hiddenOption("hidden", "Start hidden in the system tray.");
-    parser.addOption(hiddenOption);
-    QCommandLineOption autostartOption("autostart", "Launched by the desktop's autostart entry (honours \"start minimized\").");
-    parser.addOption(autostartOption);
-    QCommandLineOption debugOption("debug", "Keep logs on the terminal and let Ctrl+C quit (default: detach, log to file).");
-    parser.addOption(debugOption);
-    QCommandLineOption printApiOption("print-api", "Print a value from assets/config/api.json and exit.", "key");
-    parser.addOption(printApiOption);
-    QCommandLineOption convertOption("convert-emoticons", "Diagnostic: print text as sent on the wire and exit.", "text");
-    parser.addOption(convertOption);
-    QCommandLineOption apiCallOption("api-call", "Diagnostic: signed API call service|path|json.", "spec");
-    parser.addOption(apiCallOption);
-    QCommandLineOption syncStartOption("sync-start", "Diagnostic: request phone history sync.");
-    parser.addOption(syncStartOption);
-    QCommandLineOption syncCryptoOption("sync-crypto-check", "Diagnostic: sync V2 X25519 agreement.");
-    parser.addOption(syncCryptoOption);
-    QCommandLineOption rustCheckOption("rust-check", "Diagnostic: exercise core helpers.");
-    parser.addOption(rustCheckOption);
-    QCommandLineOption foldOption("fold", "Diagnostic: fold text for search.", "text");
-    parser.addOption(foldOption);
-    QCommandLineOption paramsOption("params", "Diagnostic: ParamsEncryptor (type:imei:launch:ext).", "spec");
-    parser.addOption(paramsOption);
-    QCommandLineOption fetchMsgOption("fetch-msg", "Diagnostic: fetch a message by id (conv:msg).", "spec");
-    parser.addOption(fetchMsgOption);
-    QCommandLineOption m3Option("m3", "Diagnostic: M3 scheme (seedHex:dark).", "spec");
-    parser.addOption(m3Option);
-    QCommandLineOption cryptoCheckOption("crypto-check", "Diagnostic: AES/zlib round-trip.");
-    parser.addOption(cryptoCheckOption);
-    QCommandLineOption cryptoOption("crypto", "Diagnostic: md5/signKey check.", "text");
-    parser.addOption(cryptoOption);
-    QCommandLineOption suggestOption("suggest", "Diagnostic: emoji suggestions (query:language).", "spec");
-    parser.addOption(suggestOption);
-    QCommandLineOption printMediaOption("print-media", "Diagnostic: print ffmpeg args (h:speed:pitch).", "spec");
-    parser.addOption(printMediaOption);
-    QCommandLineOption probeOption("probe-thread", "Diagnostic: probe history for thread cursor (id:cursor).", "spec");
-    parser.addOption(probeOption);
-    QCommandLineOption openConvOption("open-conv", "Diagnostic: open a conversation after login.", "id");
-    parser.addOption(openConvOption);
-    QCommandLineOption printFontOption("print-font", "Diagnostic: print the UI font family and exit.");
-    parser.addOption(printFontOption);
-    QCommandLineOption testAvatarOption("test-avatar", "Diagnostic: render presence icons and exit.");
-    parser.addOption(testAvatarOption);
-    QCommandLineOption testVideoOption("test-video", "Diagnostic: open a local video in the ImageViewer and capture a frame.", "file");
-    parser.addOption(testVideoOption);
+struct CliOptions {
+    QCommandLineOption testGuiOption{"test-gui", "Run headless GUI sanity check and exit automatically."};
+    QCommandLineOption tabOption{"tab", "Select default navigation tab (messages, contacts, cloud).", "name"};
+    QCommandLineOption screenshotOption{"screenshot", "Render the main window to an image file and exit (headless verification).", "path"};
+    QCommandLineOption screenshotDelayOption{"screenshot-delay", "Delay in milliseconds before capturing the screenshot (default 2500).", "ms", "2500"};
+    QCommandLineOption hiddenOption{"hidden", "Start hidden in the system tray."};
+    QCommandLineOption autostartOption{"autostart", "Launched by the desktop's autostart entry (honours \"start minimized\")."};
+    QCommandLineOption debugOption{"debug", "Keep logs on the terminal and let Ctrl+C quit (default: detach, log to file)."};
+    QCommandLineOption printApiOption{"print-api", "Print a value from assets/config/api.json and exit.", "key"};
+    QCommandLineOption convertOption{"convert-emoticons", "Diagnostic: print text as sent on the wire and exit.", "text"};
+    QCommandLineOption apiCallOption{"api-call", "Diagnostic: signed API call service|path|json.", "spec"};
+    QCommandLineOption syncStartOption{"sync-start", "Diagnostic: request phone history sync."};
+    QCommandLineOption syncCryptoOption{"sync-crypto-check", "Diagnostic: sync V2 X25519 agreement."};
+    QCommandLineOption rustCheckOption{"rust-check", "Diagnostic: exercise core helpers."};
+    QCommandLineOption foldOption{"fold", "Diagnostic: fold text for search.", "text"};
+    QCommandLineOption paramsOption{"params", "Diagnostic: ParamsEncryptor (type:imei:launch:ext).", "spec"};
+    QCommandLineOption fetchMsgOption{"fetch-msg", "Diagnostic: fetch a message by id (conv:msg).", "spec"};
+    QCommandLineOption m3Option{"m3", "Diagnostic: M3 scheme (seedHex:dark).", "spec"};
+    QCommandLineOption cryptoCheckOption{"crypto-check", "Diagnostic: AES/zlib round-trip."};
+    QCommandLineOption cryptoOption{"crypto", "Diagnostic: md5/signKey check.", "text"};
+    QCommandLineOption suggestOption{"suggest", "Diagnostic: emoji suggestions (query:language).", "spec"};
+    QCommandLineOption printMediaOption{"print-media", "Diagnostic: print ffmpeg args (h:speed:pitch).", "spec"};
+    QCommandLineOption probeOption{"probe-thread", "Diagnostic: probe history for thread cursor (id:cursor).", "spec"};
+    QCommandLineOption openConvOption{"open-conv", "Diagnostic: open a conversation after login.", "id"};
+    QCommandLineOption printFontOption{"print-font", "Diagnostic: print the UI font family and exit."};
+    QCommandLineOption testAvatarOption{"test-avatar", "Diagnostic: render presence icons and exit."};
+    QCommandLineOption testVideoOption{"test-video", "Diagnostic: open a local video in the ImageViewer and capture a frame.", "file"};
     // Read by MobileHistorySync via QCoreApplication::arguments(); registered so the parser accepts it.
-    QCommandLineOption forceSyncV2Option("force-sync-v2", "Debug: use phone history Sync v2 directly (same as SEN_FORCE_SYNC_V2=1).");
-    parser.addOption(forceSyncV2Option);
-    parser.process(app);
+    QCommandLineOption forceSyncV2Option{"force-sync-v2", "Debug: use phone history Sync v2 directly (same as SEN_FORCE_SYNC_V2=1)."};
+};
 
+void registerCliOptions(QCommandLineParser& parser, CliOptions& options) {
+    parser.addOption(options.testGuiOption);
+    parser.addOption(options.tabOption);
+    parser.addOption(options.screenshotOption);
+    parser.addOption(options.screenshotDelayOption);
+    parser.addOption(options.hiddenOption);
+    parser.addOption(options.autostartOption);
+    parser.addOption(options.debugOption);
+    parser.addOption(options.printApiOption);
+    parser.addOption(options.convertOption);
+    parser.addOption(options.apiCallOption);
+    parser.addOption(options.syncStartOption);
+    parser.addOption(options.syncCryptoOption);
+    parser.addOption(options.rustCheckOption);
+    parser.addOption(options.foldOption);
+    parser.addOption(options.paramsOption);
+    parser.addOption(options.fetchMsgOption);
+    parser.addOption(options.m3Option);
+    parser.addOption(options.cryptoCheckOption);
+    parser.addOption(options.cryptoOption);
+    parser.addOption(options.suggestOption);
+    parser.addOption(options.printMediaOption);
+    parser.addOption(options.probeOption);
+    parser.addOption(options.openConvOption);
+    parser.addOption(options.printFontOption);
+    parser.addOption(options.testAvatarOption);
+    parser.addOption(options.testVideoOption);
+    parser.addOption(options.forceSyncV2Option);
+}
+
+bool runEarlyDiagnostics(const QCommandLineParser& parser, const CliOptions& options, int* exitCode) {
+    const auto& m3Option = options.m3Option;
+    const auto& cryptoCheckOption = options.cryptoCheckOption;
+    const auto& cryptoOption = options.cryptoOption;
+    const auto& suggestOption = options.suggestOption;
+    const auto& printMediaOption = options.printMediaOption;
+    const auto& printFontOption = options.printFontOption;
+    const auto& printApiOption = options.printApiOption;
+    const auto& convertOption = options.convertOption;
     if (parser.isSet(m3Option)) {
         const QStringList parts = parser.value(m3Option).split(QLatin1Char(':'));
         const QColor seed(parts.value(0));
@@ -535,7 +565,7 @@ int main(int argc, char* argv[]) {
         std::cout << "primary=" << scheme.primary.name().toStdString()
                   << " surface=" << scheme.surface.name().toStdString()
                   << " onSurface=" << scheme.onSurface.name().toStdString() << std::endl;
-        return 0;
+        *exitCode = 0; return true;
     }
 
     if (parser.isSet(cryptoCheckOption)) {
@@ -548,7 +578,7 @@ int main(int argc, char* argv[]) {
         const QByteArray decrypted = ZC::decodeAES(keyB64, encrypted, &ok);
         std::cout << "enc=" << encrypted.toStdString() << std::endl;
         std::cout << "dec=" << decrypted.toStdString() << " ok=" << ok << std::endl;
-        return 0;
+        *exitCode = 0; return true;
     }
 
     if (parser.isSet(cryptoOption)) {
@@ -557,7 +587,7 @@ int main(int argc, char* argv[]) {
                                       {QStringLiteral("b"), QStringLiteral("2")}};
         std::cout << "md5: " << Sen::Core::Network::ZaloCrypto::md5Hex(text).toStdString() << std::endl;
         std::cout << "sign: " << Sen::Core::Network::ZaloCrypto::signKey(QStringLiteral("test"), params).toStdString() << std::endl;
-        return 0;
+        *exitCode = 0; return true;
     }
 
     if (parser.isSet(suggestOption)) {
@@ -572,7 +602,7 @@ int main(int argc, char* argv[]) {
                       << qPrintable(item.value(QStringLiteral("code")).toString()) << " "
                       << qPrintable(item.value(QStringLiteral("label")).toString()) << std::endl;
         }
-        return 0;
+        *exitCode = 0; return true;
     }
 
     if (parser.isSet(printMediaOption)) {
@@ -583,12 +613,12 @@ int main(int argc, char* argv[]) {
         std::cout << "media args: "
                   << Sen::Core::Media::MediaUtils::transformArguments("/in.mp4", "/out.mp4", h, speed, pitch, false)
                          .join(QLatin1Char(' ')).toStdString() << std::endl;
-        return 0;
+        *exitCode = 0; return true;
     }
 
     if (parser.isSet(printFontOption)) {
         std::cout << "ui font: " << Sen::Core::Platform::ThemeManager::uiFontFamily().toStdString() << std::endl;
-        return 0;
+        *exitCode = 0; return true;
     }
 
     if (parser.isSet(printApiOption)) {
@@ -597,39 +627,29 @@ int main(int argc, char* argv[]) {
         const QString key = parser.value(printApiOption);
         std::cout << "Sen api value: " << Sen::Core::Network::ApiConfig::instance().value(key).toStdString() << std::endl;
         std::cout << "Sen api route: " << Sen::Core::Network::ApiConfig::instance().route(key).toStdString() << std::endl;
-        return 0;
+        *exitCode = 0; return true;
     }
 
     if (parser.isSet(convertOption)) {
         std::cout << "wire: " << Sen::Core::Models::MessageModel::convertForSending(parser.value(convertOption)).toStdString() << std::endl;
-        return 0;
+        *exitCode = 0; return true;
     }
+    return false;
+}
 
-    if (parser.isSet(testGuiOption)) {
-        QTimer::singleShot(1000, &app, &QGuiApplication::quit);
-    }
-
-    Sen::Core::Platform::SingleInstance singleInstance(Sen::Core::Platform::SingleInstance::defaultId());
-    const bool diagnosticRun = parser.isSet(testGuiOption) || parser.isSet(screenshotOption);
-    if (!diagnosticRun && qEnvironmentVariable("SEN_ALLOW_MULTIPLE") != QLatin1String("1")
-        && !singleInstance.start()) {
-        std::cout << "Sen đang chạy: đã chuyển tới cửa sổ hiện có." << std::endl;
-        return 0;
-    }
-
-    if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
-        QQuickStyle::setStyle("Basic");
-    }
-
-    Sen::Core::Platform::ThemeManager::registerEmojiFallbackFont();
-    auto themeManager = new Sen::Core::Platform::ThemeManager(&app);
-    Q_UNUSED(themeManager);
-    const auto zaloClientOwner = std::make_unique<Sen::Core::Network::ZaloClient>();
-    auto* zaloClient = zaloClientOwner.get();
+bool runClientDiagnostics(const QCommandLineParser& parser, const CliOptions& options,
+                          QGuiApplication& app, Sen::Core::Network::ZaloClient* zaloClient, int* exitCode) {
+    const auto& syncStartOption = options.syncStartOption;
+    const auto& syncCryptoOption = options.syncCryptoOption;
+    const auto& rustCheckOption = options.rustCheckOption;
+    const auto& foldOption = options.foldOption;
+    const auto& apiCallOption = options.apiCallOption;
+    const auto& paramsOption = options.paramsOption;
+    const auto& fetchMsgOption = options.fetchMsgOption;
     if (parser.isSet(syncStartOption)) {
         QTimer::singleShot(5000, zaloClient, [zaloClient]() { zaloClient->requestMobileSync(); });
         QTimer::singleShot(45000, &app, []() { QGuiApplication::quit(); });
-        return app.exec();
+        *exitCode = app.exec(); return true;
     }
 
     if (parser.isSet(syncCryptoOption)) {
@@ -646,7 +666,7 @@ int main(int argc, char* argv[]) {
         std::cout << "agree=" << ab.size()
                   << " match=" << (ab == expected ? 1 : 0)
                   << " hex=" << QString::fromLatin1(ab.toHex()).toStdString() << std::endl;
-        return 0;
+        *exitCode = 0; return true;
     }
 
     if (parser.isSet(rustCheckOption)) {
@@ -698,12 +718,12 @@ int main(int argc, char* argv[]) {
                   << " props=" << Network::ZaloSession::textPropertiesJson(QJsonArray{
                       QJsonObject{{"start", 0}, {"len", 3}, {"st", QStringLiteral("b")}},
                       QJsonObject{{"start", -1}, {"len", 2}, {"st", QStringLiteral("i")}}}).toStdString() << std::endl;
-        return 0;
+        *exitCode = 0; return true;
     }
 
     if (parser.isSet(foldOption)) {
         std::cout << Sen::Core::Models::foldForSearch(parser.value(foldOption)).toStdString() << std::endl;
-        return 0;
+        *exitCode = 0; return true;
     }
 
     if (parser.isSet(apiCallOption)) {
@@ -721,9 +741,9 @@ int main(int argc, char* argv[]) {
             QTimer::singleShot(12000, zaloClient, [zaloClient, parts]() {
                 zaloClient->debugApiCall(parts[0], parts[1], parts[2]);
             });
-            return app.exec();
+            *exitCode = app.exec(); return true;
         }
-        return 0;
+        *exitCode = 0; return true;
     }
 
     if (parser.isSet(paramsOption)) {
@@ -733,7 +753,7 @@ int main(int argc, char* argv[]) {
                 p[0].toInt(), p[1], p[2].toLongLong(), p.value(3));
             std::cout << "zcid=" << e.zcid().toStdString() << " key=" << e.encryptKey().toStdString() << std::endl;
         }
-        return 0;
+        *exitCode = 0; return true;
     }
 
     if (parser.isSet(fetchMsgOption)) {
@@ -752,11 +772,18 @@ int main(int argc, char* argv[]) {
             QTimer::singleShot(12000, zaloClient, [zaloClient, spec, colon]() {
                 zaloClient->fetchMessageById(spec.mid(colon + 1), spec.left(colon));
             });
-            return app.exec();
+            *exitCode = app.exec(); return true;
         }
     }
-    auto trayController = new Sen::Core::Platform::SystemTrayController(&app);
+    return false;
+}
 
+void setupTray(QGuiApplication& app, Sen::Core::Platform::ThemeManager* themeManager,
+               Sen::Core::Platform::SystemTrayController* trayController,
+               Sen::Core::Network::ZaloClient* zaloClient,
+               const QCommandLineParser& parser, const CliOptions& options) {
+    const auto& hiddenOption = options.hiddenOption;
+    const auto& autostartOption = options.autostartOption;
     const auto applyAccentIcon = [&app, themeManager, trayController]() {
         const QColor accent = themeManager->systemAccentColor().isValid()
                                   ? themeManager->systemAccentColor()
@@ -790,7 +817,13 @@ int main(int argc, char* argv[]) {
                      trayController, &Sen::Core::Platform::SystemTrayController::setUnreadCount);
     trayController->setUnreadCount(zaloClient->conversationModel()->totalUnreadCount(),
                                    zaloClient->conversationModel()->hasAnyUnreadMention());
+}
 
+void applyNavigationOptions(const QCommandLineParser& parser, const CliOptions& options,
+                           QGuiApplication& app, Sen::Core::Network::ZaloClient* zaloClient) {
+    const auto& tabOption = options.tabOption;
+    const auto& openConvOption = options.openConvOption;
+    const auto& probeOption = options.probeOption;
     if (parser.isSet(tabOption)) {
         const QString tab = parser.value(tabOption);
         zaloClient->setCurrentNavigationTab(tab);
@@ -828,8 +861,9 @@ int main(int argc, char* argv[]) {
             });
         }
     }
+}
 
-    QQmlApplicationEngine engine;
+void configureQmlEngine(QQmlApplicationEngine& engine, QGuiApplication& app) {
     QObject::connect(&engine, &QQmlEngine::warnings, &app, [](const QList<QQmlError>& errors) {
         for (const QQmlError& error : errors)
             std::cerr << "[qml] " << error.toString().toStdString() << std::endl;
@@ -846,7 +880,12 @@ int main(int argc, char* argv[]) {
     engine.addImageProvider("appicon", new Sen::Core::Platform::AppIconImageProvider);
     engine.addImportPath("qrc:/");
     engine.addImportPath("qrc:/qt/qml");
+}
 
+void connectRootObjectCreated(QQmlApplicationEngine& engine, QGuiApplication& app,
+                              Sen::Core::Platform::SystemTrayController* trayController,
+                              Sen::Core::Network::ZaloClient* zaloClient,
+                              Sen::Core::Platform::SingleInstance& singleInstance) {
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreated,
                      &app, [trayController, zaloClient, &singleInstance](QObject* obj, const QUrl& objUrl) {
         if (!obj) {
@@ -883,7 +922,12 @@ int main(int argc, char* argv[]) {
 
         }
     }, Qt::QueuedConnection);
+}
 
+bool runGuiDiagnostics(const QCommandLineParser& parser, const CliOptions& options,
+                       QGuiApplication& app, QQmlApplicationEngine& engine, int* exitCode) {
+    const auto& testAvatarOption = options.testAvatarOption;
+    const auto& testVideoOption = options.testVideoOption;
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     if (parser.isSet(testAvatarOption)) {
         const QByteArray avatarQml = R"QML(
@@ -926,7 +970,8 @@ Window {
             QGuiApplication::quit();
         });
         engine.loadData(avatarQml);
-        return app.exec();
+        *exitCode = app.exec();
+        return true;
     }
     if (parser.isSet(testVideoOption)) {
         auto* state = engine.singletonInstance<QObject*>("Sen", "ImageViewerState");
@@ -966,16 +1011,84 @@ Window {
 }
 )QML";
         engine.loadData(diagnosticQml);
-        return app.exec();
+        *exitCode = app.exec();
+        return true;
     }
 #endif
+    return false;
+}
 
-#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
-    engine.loadFromModule("Sen", "Main");
-#else
-    engine.load(QUrl(QStringLiteral("qrc:/Sen/src/qml/Main.qml")));
+void wireMainWindow(QQuickWindow* window, QGuiApplication& app, QQmlApplicationEngine& engine,
+                    Sen::Core::Network::ZaloClient* zaloClient,
+                    const Sen::Core::Platform::RenderProfile& renderProfile,
+                    const std::function<void()>& performRestart) {
+    auto attemptMarked = std::make_shared<bool>(false);
+    auto firstFrameSwapped = std::make_shared<bool>(false);
+    if (window->isVisible() && renderProfile.guarded()) {
+        *attemptMarked = true;
+        Sen::Core::Platform::RenderGuard::markAttempt(renderProfile.backend);
+    }
+    auto firstFrame = std::make_shared<QMetaObject::Connection>();
+    *firstFrame = QObject::connect(window, &QQuickWindow::frameSwapped, window, [firstFrame, firstFrameSwapped]() {
+        *firstFrameSwapped = true;
+        Sen::Core::Platform::RenderGuard::markFirstFrame();
+        QObject::disconnect(*firstFrame);
+    });
+    auto* bgTrimTimer = new QTimer(window);
+    bgTrimTimer->setSingleShot(true);
+    bgTrimTimer->setInterval(30000);
+    QObject::connect(bgTrimTimer, &QTimer::timeout, window, [window, &engine, zaloClient]() {
+        if (window->isVisible()) return;
+        if (zaloClient->calls() && !zaloClient->calls()->phase().isEmpty()
+            && zaloClient->calls()->phase() != QLatin1String("ended")) {
+            return;
+        }
+        zaloClient->trimMemoryForBackground();
+        QPixmapCache::clear();
+        engine.trimComponentCache();
+        engine.collectGarbage();
+        window->releaseResources();
+#ifdef __GLIBC__
+        malloc_trim(0);
 #endif
+        markColdAnonymousMappings();
+    });
+    zaloClient->setWindowVisible(window->isVisible());
+    QObject::connect(window, &QWindow::visibleChanged, bgTrimTimer,
+                     [bgTrimTimer, zaloClient, attemptMarked, firstFrameSwapped, renderProfile](bool visible) {
+        if (visible && !*attemptMarked && !*firstFrameSwapped && renderProfile.guarded()) {
+            *attemptMarked = true;
+            Sen::Core::Platform::RenderGuard::markAttempt(renderProfile.backend);
+        }
+        zaloClient->setWindowVisible(visible);
+        if (visible) bgTrimTimer->stop();
+        else bgTrimTimer->start();
+    });
+    if (!window->isVisible()) bgTrimTimer->start();
+    QObject::connect(window, &QQuickWindow::sceneGraphError, &app,
+                     [renderProfile, performRestart](QQuickWindow::SceneGraphError, const QString& message) {
+        std::cerr << "[sen] scene graph error: " << message.toStdString() << std::endl;
+        if (!renderProfile.guarded()) return;
+        Sen::Core::Platform::RenderGuard::recordFailure(renderProfile.backend);
+        performRestart();
+    });
+    QObject::connect(zaloClient, &Sen::Core::Network::ZaloClient::memoryTrimRequested, window, [window, &engine]() {
+        engine.collectGarbage();
+        engine.trimComponentCache();
+        window->releaseResources();
+#ifdef __GLIBC__
+        malloc_trim(0);
+#endif
+    });
+}
 
+void wireMainWindowLifecycle(QGuiApplication& app, QQmlApplicationEngine& engine,
+                             Sen::Core::Network::ZaloClient* zaloClient,
+                             Sen::Core::Platform::SystemTrayController* trayController,
+                             Sen::Core::Platform::SingleInstance& singleInstance,
+                             Sen::Core::Platform::WheelBoost& wheelBoost,
+                             Sen::Core::Platform::MiddleAutoScroll& middleAutoScroll,
+                             const Sen::Core::Platform::RenderProfile& renderProfile) {
     QObject::connect(&app, &QCoreApplication::aboutToQuit, zaloClient, [zaloClient, trayController]() {
         Sen::Core::Platform::RenderGuard::markFirstFrame();
         if (zaloClient->calls()) zaloClient->calls()->shutdown();
@@ -1007,75 +1120,85 @@ Window {
         QCoreApplication::exit(0);
     };
     QObject::connect(zaloClient, &Sen::Core::Network::ZaloClient::restartRequested, &app, performRestart);
-
     for (QObject* obj : engine.rootObjects()) {
         auto* window = qobject_cast<QQuickWindow*>(obj);
         if (!window) continue;
         window->installEventFilter(&wheelBoost);
         window->installEventFilter(&middleAutoScroll);
-        auto attemptMarked = std::make_shared<bool>(false);
-        auto firstFrameSwapped = std::make_shared<bool>(false);
-        if (window->isVisible() && renderProfile.guarded()) {
-            *attemptMarked = true;
-            Sen::Core::Platform::RenderGuard::markAttempt(renderProfile.backend);
-        }
-        auto firstFrame = std::make_shared<QMetaObject::Connection>();
-        *firstFrame = QObject::connect(window, &QQuickWindow::frameSwapped, window, [firstFrame, firstFrameSwapped]() {
-            *firstFrameSwapped = true;
-            Sen::Core::Platform::RenderGuard::markFirstFrame();
-            QObject::disconnect(*firstFrame);
-        });
-        auto* bgTrimTimer = new QTimer(window);
-        bgTrimTimer->setSingleShot(true);
-        bgTrimTimer->setInterval(30000);
-        QObject::connect(bgTrimTimer, &QTimer::timeout, window, [window, &engine, zaloClient]() {
-            if (window->isVisible()) return;
-            if (zaloClient->calls() && !zaloClient->calls()->phase().isEmpty()
-                && zaloClient->calls()->phase() != QLatin1String("ended")) {
-                return;
-            }
-            zaloClient->trimMemoryForBackground();
-            QPixmapCache::clear();
-            engine.trimComponentCache();
-            engine.collectGarbage();
-            window->releaseResources();
-#ifdef __GLIBC__
-            malloc_trim(0);
-#endif
-            markColdAnonymousMappings();
-        });
-        zaloClient->setWindowVisible(window->isVisible());
-        QObject::connect(window, &QWindow::visibleChanged, bgTrimTimer,
-                         [bgTrimTimer, zaloClient, attemptMarked, firstFrameSwapped, renderProfile](bool visible) {
-            if (visible && !*attemptMarked && !*firstFrameSwapped && renderProfile.guarded()) {
-                *attemptMarked = true;
-                Sen::Core::Platform::RenderGuard::markAttempt(renderProfile.backend);
-            }
-            zaloClient->setWindowVisible(visible);
-            if (visible) bgTrimTimer->stop();
-            else bgTrimTimer->start();
-        });
-        if (!window->isVisible()) bgTrimTimer->start();
-        QObject::connect(window, &QQuickWindow::sceneGraphError, &app,
-                         [renderProfile, performRestart](QQuickWindow::SceneGraphError, const QString& message) {
-            std::cerr << "[sen] scene graph error: " << message.toStdString() << std::endl;
-            if (!renderProfile.guarded()) return;
-            Sen::Core::Platform::RenderGuard::recordFailure(renderProfile.backend);
-            performRestart();
-        });
-        QObject::connect(zaloClient, &Sen::Core::Network::ZaloClient::memoryTrimRequested, window, [window, &engine]() {
-            engine.collectGarbage();
-            engine.trimComponentCache();
-            window->releaseResources();
-#ifdef __GLIBC__
-            malloc_trim(0);
-#endif
-        });
+        wireMainWindow(window, app, engine, zaloClient, renderProfile, performRestart);
+    }
+}
+
+}
+
+int main(int argc, char* argv[]) {
+    configureAllocator();
+    configureStartup();
+    int exitCode = 0;
+    if (runCheckDeps(argc, argv, &exitCode)) return exitCode;
+    redirectLogsIfDetached(argc, argv);
+
+    const auto renderProfile = configureRuntimeEnvironment();
+
+    QGuiApplication app(argc, argv);
+    configureGuiApplication(app);
+    Sen::Core::Platform::WheelBoost wheelBoost;
+    Sen::Core::Platform::MiddleAutoScroll middleAutoScroll;
+
+    QCommandLineParser parser;
+    parser.setApplicationDescription("Sen - Native Qt6 (C++/QML) messaging client for Zalo on Linux");
+    parser.addHelpOption();
+    parser.addVersionOption();
+    CliOptions options;
+    registerCliOptions(parser, options);
+    parser.process(app);
+
+    if (runEarlyDiagnostics(parser, options, &exitCode)) return exitCode;
+
+    if (parser.isSet(options.testGuiOption)) {
+        QTimer::singleShot(1000, &app, &QGuiApplication::quit);
     }
 
-    if (parser.isSet(screenshotOption)) {
-        const QString shotPath = parser.value(screenshotOption);
-        QTimer::singleShot(parser.value(screenshotDelayOption).toInt(), &app, [&engine, shotPath]() {
+    Sen::Core::Platform::SingleInstance singleInstance(Sen::Core::Platform::SingleInstance::defaultId());
+    const bool diagnosticRun = parser.isSet(options.testGuiOption) || parser.isSet(options.screenshotOption);
+    if (!diagnosticRun && qEnvironmentVariable("SEN_ALLOW_MULTIPLE") != QLatin1String("1")
+        && !singleInstance.start()) {
+        std::cout << "Sen đang chạy: đã chuyển tới cửa sổ hiện có." << std::endl;
+        return 0;
+    }
+
+    if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
+        QQuickStyle::setStyle("Basic");
+    }
+
+    Sen::Core::Platform::ThemeManager::registerEmojiFallbackFont();
+    auto themeManager = new Sen::Core::Platform::ThemeManager(&app);
+    Q_UNUSED(themeManager);
+    const auto zaloClientOwner = std::make_unique<Sen::Core::Network::ZaloClient>();
+    auto* zaloClient = zaloClientOwner.get();
+    if (runClientDiagnostics(parser, options, app, zaloClient, &exitCode)) return exitCode;
+
+    auto trayController = new Sen::Core::Platform::SystemTrayController(&app);
+    setupTray(app, themeManager, trayController, zaloClient, parser, options);
+    applyNavigationOptions(parser, options, app, zaloClient);
+
+    QQmlApplicationEngine engine;
+    configureQmlEngine(engine, app);
+    connectRootObjectCreated(engine, app, trayController, zaloClient, singleInstance);
+    if (runGuiDiagnostics(parser, options, app, engine, &exitCode)) return exitCode;
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
+    engine.loadFromModule("Sen", "Main");
+#else
+    engine.load(QUrl(QStringLiteral("qrc:/Sen/src/qml/Main.qml")));
+#endif
+
+    wireMainWindowLifecycle(app, engine, zaloClient, trayController, singleInstance,
+                            wheelBoost, middleAutoScroll, renderProfile);
+
+    if (parser.isSet(options.screenshotOption)) {
+        const QString shotPath = parser.value(options.screenshotOption);
+        QTimer::singleShot(parser.value(options.screenshotDelayOption).toInt(), &app, [&engine, shotPath]() {
             for (QObject* obj : engine.rootObjects()) {
                 if (auto* window = qobject_cast<QQuickWindow*>(obj)) {
                     window->grabWindow().save(shotPath);
