@@ -451,6 +451,7 @@ void ZaloClient::blockUser(const QString& userId) {
     m_apiClient->session()->blockUser(userId, [this, userId, gen](bool ok, const QJsonValue&, const QString& err, int code) {
         if (gen != m_accountLoadGen) return;
         if (ok) {
+            refreshBlockedUsers();
             emit notice(L("Bạn đã chặn tin nhắn và cuộc gọi từ người này", "You blocked messages and calls from this person"));
             return;
         }
@@ -480,6 +481,7 @@ void ZaloClient::unblockUser(const QString& userId) {
     m_apiClient->session()->unblockUser(userId, [this, userId, gen](bool ok, const QJsonValue&, const QString& err, int code) {
         if (gen != m_accountLoadGen) return;
         if (ok) {
+            refreshBlockedUsers();
             emit notice(L("Đã bỏ chặn người dùng này", "User unblocked"));
             return;
         }
@@ -489,6 +491,54 @@ void ZaloClient::unblockUser(const QString& userId) {
         emit composerStateChanged();
         emit notice(L("Không thể bỏ chặn: ", "Failed to unblock: ") + friendlyError(err, code));
     });
+}
+
+void ZaloClient::refreshBlockedUsers() {
+    if (!m_isLoggedIn || !m_apiClient->session()) return;
+    constexpr int kCount = 100;
+    constexpr int kMaxPages = 100;
+    const quint64 gen = ++m_blockedFetchGen;
+    m_blockedPendingIds.clear();
+    auto requestPage = std::make_shared<std::function<void(int)>>();
+    const std::weak_ptr<std::function<void(int)>> weakRequest = requestPage;
+    *requestPage = [this, gen, weakRequest](int page) {
+        if (!m_isLoggedIn || !m_apiClient->session()) return;
+        m_apiClient->session()->fetchBlockedUsers(page, kCount, [this, gen, page, keep = weakRequest.lock()](bool ok, const QJsonValue& data, const QString&, int) {
+            if (!m_isLoggedIn || gen != m_blockedFetchGen) return;
+            const QJsonObject obj = data.toObject();
+            const bool wellFormed = ok && (obj.contains("profiles") || data.isArray());
+            if (!wellFormed) {
+                m_blockedPendingIds.clear();
+                return;
+            }
+            const QJsonArray arr = obj.contains("profiles") ? obj.value("profiles").toArray() : data.toArray();
+            for (const QJsonValue& v : arr) {
+                const QJsonObject u = v.toObject();
+                const QString uid = idOf(u.value("userId"));
+                if (uid.isEmpty() || m_blockedPendingIds.contains(uid)) continue;
+                m_blockedPendingIds.insert(uid);
+                const QString name = pickName(u);
+                const QString avatar = pickAvatar(u);
+                if (!name.isEmpty() || !avatar.isEmpty()) {
+                    Profile p = m_users.value(uid);
+                    if (!name.isEmpty()) p.name = name;
+                    if (!avatar.isEmpty()) p.avatar = avatar;
+                    m_users.insert(uid, p);
+                }
+            }
+            if (arr.size() >= kCount && page < kMaxPages && keep) {
+                (*keep)(page + 1);
+                return;
+            }
+            if (m_blockedIds != m_blockedPendingIds) {
+                m_blockedIds = m_blockedPendingIds;
+                emit composerStateChanged();
+                emit currentProfileChanged();
+            }
+            m_blockedPendingIds.clear();
+        });
+    };
+    (*requestPage)(1);
 }
 
 void ZaloClient::removeFriend(const QString& userId) {
@@ -1552,11 +1602,6 @@ QString ZaloClient::rendererBackend() const {
     }
 }
 
-QNetworkAccessManager* ZaloClient::ensureNetworkNam() {
-    if (!m_networkNam) m_networkNam = new QNetworkAccessManager(this);
-    return m_networkNam;
-}
-
 void ZaloClient::trimMessageCaches() {
     if (m_rawMessages.size() <= kRawMessageCacheMax) return;
     QStringList removeIds;
@@ -1700,31 +1745,6 @@ void ZaloClient::stopSoundPreview() {
     m_isPreviewPlaying = false;
     m_currentPreviewSound.clear();
     emit previewPlayingChanged();
-}
-
-#ifdef SEN_TESTING
-void ZaloClient::triggerSimulatedIncomingCall(const QString& callerName) {
-    m_incomingCallerName = callerName.isEmpty() ? L("Người gọi Zalo", "Zalo caller") : callerName;
-    m_incomingCallActive = true;
-    m_callEngine->startCall("peer-incoming", m_incomingCallerName, false);
-    emit incomingCallStateChanged(true);
-
-    notifyIncomingCallDbus(m_incomingCallerName);
-}
-#endif
-
-void ZaloClient::answerCall(bool withCamera) {
-    m_incomingCallActive = false;
-    m_callEngine->answerCall(withCamera);
-    if (m_calls) m_calls->accept(!withCamera);
-    emit incomingCallStateChanged(false);
-}
-
-void ZaloClient::declineCall() {
-    m_incomingCallActive = false;
-    m_callEngine->declineCall();
-    if (m_calls) m_calls->reject();
-    emit incomingCallStateChanged(false);
 }
 
 QVariantMap ZaloClient::getDiskUsage(const QString& path) {
@@ -1917,16 +1937,7 @@ void ZaloClient::executeScreenshotCapture() {
         }
 
         m_screenshotRequest.clear();
-        QScreen* screen = QGuiApplication::primaryScreen();
-        if (screen) {
-            QPixmap pix = screen->grabWindow(0);
-            if (!pix.isNull() && pix.save(tempPath, "PNG")) {
-                emit requestRestoreAfterScreenshot();
-                sendFile(tempPath);
-                emit notice(L("Đã chụp và gửi ảnh màn hình toàn cảnh", "Captured and sent full screen screenshot"));
-                return;
-            }
-        }
+        // Portal call failed - notify user instead of sending full screen
         emit requestRestoreAfterScreenshot();
         emit notice(L("Không mở được công cụ chụp màn hình (hãy cài đặt spectacle, gnome-screenshot hoặc xdg-desktop-portal)",
                       "Couldn't open screenshot tool (needs spectacle, gnome-screenshot, or xdg-desktop-portal)"));
@@ -1939,7 +1950,12 @@ void ZaloClient::onScreenshotResponse(uint response, const QVariantMap& results)
                                              SLOT(onScreenshotResponse(uint,QVariantMap)));
     m_screenshotRequest.clear();
     emit requestRestoreAfterScreenshot();
-    if (response != 0) return;
+    // User cancelled the portal dialog or portal failed - do NOT send full screenshot
+    // to prevent accidentally sending sensitive screen contents.
+    if (response != 0) {
+        emit notice(L("Screenshot cancelled", "Screenshot cancelled"));
+        return;
+    }
     const QString uri = results.value(QStringLiteral("uri")).toString();
     if (uri.isEmpty() || m_screenshotTarget.isEmpty()) return;
     if (m_screenshotTarget != m_currentConvId) {

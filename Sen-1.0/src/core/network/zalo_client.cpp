@@ -50,7 +50,6 @@ void ZaloClient::setupCoreModels() {
     m_conversationModel->setCategoryFilter(QString());
     m_messageModel = new Models::MessageModel(this);
     m_contactModel = new Models::ContactModel(this);
-    m_callEngine = new Call::ZCallEngine(this);
     m_offlineStore = new Offline::ZaloOfflineStore(this);
     m_apiClient = new ZaloApiClient(this);
 
@@ -65,19 +64,6 @@ void ZaloClient::setupCoreModels() {
             [this](const QModelIndex&, int first, int last) { queueUnknownSenders(first, last); });
     connect(m_messageModel, &QAbstractItemModel::modelReset, this,
             [this]() { queueUnknownSenders(0, m_messageModel->rowCount() - 1); });
-
-    connect(m_callEngine, &Call::ZCallEngine::callStateChanged, this, [this](int state) {
-        if (state == static_cast<int>(Call::CallState::RingingIncoming)) {
-            m_incomingCallActive = true;
-            m_incomingCallerName = m_callEngine->currentCaller();
-            emit incomingCallStateChanged(true);
-        } else if (state == static_cast<int>(Call::CallState::Idle) ||
-                   state == static_cast<int>(Call::CallState::Ended) ||
-                   state == static_cast<int>(Call::CallState::Declined)) {
-            m_incomingCallActive = false;
-            emit incomingCallStateChanged(false);
-        }
-    });
 }
 
 void ZaloClient::wireLoginSignals() {
@@ -345,34 +331,36 @@ void ZaloClient::setupStores() {
         m_labelManager = new LabelManager(std::move(hooks), this);
     }
     {
-        ConversationMemory::Hooks hooks;
-        hooks.account = [this]() { return m_myUid; };
-        hooks.messageById = [this](const QString& msgId) { return m_messageModel->getMessageById(msgId); };
-        hooks.conversationIdForMessage = [this](const QString& msgId) {
+        DraftAndReplyLaterStore::Hooks hooks;
+        hooks.myUid = [this]() { return m_myUid; };
+        hooks.isHiddenThread = [this](const QString& id) { return m_hiddenThreads.contains(id); };
+        hooks.messageById = [this](const QString& id) { return m_messageModel->getMessageById(id); };
+        hooks.messageConvId = [this](const QString& id) {
             QString convId;
-            if (m_offlineStore) m_offlineStore->messageTs(msgId, &convId);
+            if (m_offlineStore) m_offlineStore->messageTs(id, &convId);
             return convId;
         };
-        hooks.conversation = [this](const QString& convId) {
-            const Models::ConversationItem conv = m_conversationModel->conversation(convId);
-            return QVariantMap{{"found", !conv.id.isEmpty()},
-                               {"name", conv.name},
-                               {"avatar", conv.avatarUrl},
-                               {"isGroup", conv.isGroup}};
-        };
         hooks.currentConvId = [this]() { return m_currentConvId; };
-        hooks.currentConvName = [this]() { return m_currentConvName; };
-        hooks.currentConvAvatar = [this]() { return m_currentConvAvatar; };
-        hooks.currentConvIsGroup = [this]() { return currentConversationIsGroup(); };
+        hooks.conversation = [this](const QString& id) {
+            const Models::ConversationItem c = m_conversationModel->conversation(id);
+            return QVariantMap{{"id", c.id}, {"name", c.name}, {"avatar", c.avatarUrl}, {"isGroup", c.isGroup}};
+        };
+        hooks.currentConversation = [this]() {
+            return QVariantMap{{"name", m_currentConvName}, {"avatar", m_currentConvAvatar},
+                               {"isGroup", currentConversationIsGroup()}};
+        };
         hooks.userName = [this](const QString& uid) { return m_users.value(uid).name; };
-        hooks.isHidden = [this](const QString& id) { return m_hiddenThreads.contains(id); };
-        hooks.notice = [this](const QString& text) { emit notice(text); };
         hooks.tr = [this](const QString& vi, const QString& en) { return L(vi, en); };
-        hooks.setDraft = [this](const QString& convId, const QString& text) { m_conversationModel->setDraft(convId, text); };
-        hooks.draft = [this](const QString& convId) { return m_conversationModel->draft(convId); };
+        hooks.notice = [this](const QString& text) { emit notice(text); };
+        hooks.draft = [this](const QString& id) { return m_conversationModel->draft(id); };
+        hooks.applyDraft = [this](const QString& id, const QString& text) { m_conversationModel->setDraft(id, text); };
         hooks.clearDrafts = [this]() { m_conversationModel->clearDrafts(); };
-        m_memory = new ConversationMemory(std::move(hooks), this);
-        connect(m_memory, &ConversationMemory::replyLaterChanged, this, &ZaloClient::replyLaterChanged);
+        m_draftAndReplyLaterStore = new DraftAndReplyLaterStore(std::move(hooks), this);
+        connect(m_draftAndReplyLaterStore, &DraftAndReplyLaterStore::replyLaterChanged,
+                this, &ZaloClient::replyLaterChanged);
+        connect(this, &ZaloClient::userProfileChanged, this,
+                [this]() { m_draftAndReplyLaterStore->loadReplyLater(); });
+        m_draftAndReplyLaterStore->loadReplyLater();
     }
     {
         StickerStore::Hooks hooks;
@@ -498,8 +486,6 @@ void ZaloClient::setupSearch() {
         m_hiddenRefreshTimer = new QTimer(this);
         m_hiddenRefreshTimer->setInterval(24 * 60 * 60 * 1000);
         connect(m_hiddenRefreshTimer, &QTimer::timeout, this, &ZaloClient::loadHiddenConversations);
-        connect(this, &ZaloClient::userProfileChanged, this, [this]() { loadReplyLater(); });
-        loadReplyLater();
         connect(this, &ZaloClient::currentConversationChanged, this, [this]() {
             m_pinBoard->setCurrent(m_currentConvId);
             if (m_currentConvId == m_remindersConvId) return;
@@ -1202,7 +1188,7 @@ void ZaloClient::logout() {
     m_userName.clear();
     m_userPhone.clear();
     m_userAvatar.clear();
-    if (m_memory) m_memory->clearOnLogout();
+    m_draftAndReplyLaterStore->clearForLogout();
     if (!m_myUid.isEmpty()) QSettings().remove(QStringLiteral("draftMentions/") + m_myUid);
     m_draftMentions.clear();
     m_myUid.clear();
@@ -2407,21 +2393,6 @@ void ZaloClient::removeReminder(const QString& reminderId) {
         [this, conv](bool ok, const QJsonValue&, const QString& error, int code) {
             if (!ok) { emit notice(L("Không thể xóa nhắc hẹn: ", "Couldn't delete reminder: ") + friendlyError(error, code)); return; }
             if (conv == m_currentConvId) loadReminders();
-        });
-}
-
-void ZaloClient::createNote(const QString& title) {
-    if (!m_isLoggedIn || m_currentConvId.isEmpty() || title.trimmed().isEmpty()) return;
-    if (!isGroupThread(m_currentConvId)) {
-        emit notice(L("Ghi chú chỉ dùng trong nhóm", "Notes are only available in groups"));
-        return;
-    }
-    const QString conv = m_currentConvId;
-    m_apiClient->session()->createNote(conv, title.trimmed(), true,
-        [this, conv](bool ok, const QJsonValue&, const QString& error, int code) {
-            if (!ok) { emit notice(L("Không thể tạo ghi chú: ", "Couldn't create note: ") + friendlyError(error, code)); return; }
-            emit notice(L("Đã tạo ghi chú", "Note created"));
-            if (conv == m_currentConvId && m_pinBoard) m_pinBoard->reload();
         });
 }
 

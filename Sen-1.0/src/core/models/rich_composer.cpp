@@ -1,9 +1,6 @@
 #include "rich_composer.h"
 
 #include <QColor>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QJsonValue>
 #include <QCoreApplication>
 #include <QFont>
 #include <QGuiApplication>
@@ -529,10 +526,6 @@ void RichComposer::refresh(int start, int end) {
     if (state == m_active) return;
     m_active = state;
     emit activeChanged();
-}
-
-bool RichComposer::hasFormatting() const {
-    return !styles().isEmpty();
 }
 
 QVariantList RichComposer::styles() const {

@@ -28,7 +28,6 @@ public:
     Q_INVOKABLE void usage();
     Q_INVOKABLE void clear(const QString& key);
     Q_INVOKABLE bool openDownloadsFolder() const;
-    Q_INVOKABLE qint64 prune();
     void pruneAsync();
 
     void setAvatarMemoryCleaner(std::function<void()> cleaner) { m_avatarMemoryCleaner = std::move(cleaner); }

@@ -256,8 +256,8 @@ void ZaloClient::sendGifFromUrl(const QString& url, const QString& title) {
     const QUrl remote(url);
     if (!remote.isValid() || remote.scheme().isEmpty()) return;
 
-    QNetworkAccessManager* nam = ensureNetworkNam();
-    if (!nam) return;
+    if (!m_gifNam) m_gifNam = new QNetworkAccessManager(this);
+    QNetworkAccessManager* nam = m_gifNam;
     const QString path = Platform::privateTempFilePath(QStringLiteral("chatplus-gif"), QStringLiteral(".gif"));
     if (path.isEmpty()) return;
     auto file = std::make_shared<QFile>(path);
@@ -313,10 +313,6 @@ void ZaloClient::sendGifFromUrl(const QString& url, const QString& title) {
                                       "Couldn't download the GIF. Check your connection."));
         }
     });
-}
-
-void ZaloClient::searchStickers(const QString& keyword) {
-    m_stickerStore->search(keyword);
 }
 
 void ZaloClient::sendStickerItem(qint64 stickerId, qint64 cateId, int type) {
@@ -761,10 +757,6 @@ void ZaloClient::changeGroupAvatar(const QString& groupId, const QString& fileUr
         loadGroupInfo({groupId});
         emit notice(L("Đã đổi ảnh nhóm.", "Group photo changed."));
     });
-}
-
-QVariantList ZaloClient::systemSounds() const {
-    return Platform::SoundEngine::systemSounds();
 }
 
 void ZaloClient::loadSystemSoundsAsync() {
@@ -1561,7 +1553,7 @@ void ZaloClient::loadHiddenConversations() {
 void ZaloClient::applyHiddenSet(const QSet<QString>& ids) {
     m_hiddenThreads = ids;
     m_conversationModel->setHiddenThreads(m_hiddenThreads);
-    if (m_memory) m_memory->pruneHiddenThreads(m_hiddenThreads);
+    m_draftAndReplyLaterStore->dropHiddenThreads(m_hiddenThreads);
     emit conversationFlagsChanged();
 }
 

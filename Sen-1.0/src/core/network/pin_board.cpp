@@ -233,10 +233,8 @@ void PinBoard::load(const QString& convId, const std::function<void(bool)>& afte
 void PinBoard::applyList(const QString& convId, const QJsonObject& data, bool group) {
     Board& b = m_boards[convId];
     qint64 version = 0;
-    int limit = 0;
-    b.topics = parseList(data, group, &version, &limit);
+    b.topics = parseList(data, group, &version, nullptr);
     b.version = version;
-    if (limit > 0) b.limit = limit;
     b.loaded = true;
     changed(convId);
 }

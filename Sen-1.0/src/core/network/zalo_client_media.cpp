@@ -6,6 +6,7 @@
 
 #include <QCoreApplication>
 #include <QThreadPool>
+#include <memory>
 
 namespace Sen::Core::Network {
 
@@ -457,7 +458,16 @@ void ZaloClient::applyVideoPitch(const QString& url, double pitchRatio) {
     auto* proc = new QProcess(this);
     proc->start(QStringLiteral("ffmpeg"),
                 Sen::Core::Media::MediaUtils::transformArguments(input, output, 0, 1.0, pitchRatio, true));
-    connect(proc, &QProcess::finished, this, [this, proc, url, output](int code) {
+    auto settled = std::make_shared<bool>(false);
+    connect(proc, &QProcess::errorOccurred, this, [this, proc, settled, url](QProcess::ProcessError) {
+        if (*settled) return;
+        *settled = true;
+        emit videoPitchReady(url, QString(), QStringLiteral("pitch_failed"));
+        proc->deleteLater();
+    });
+    connect(proc, &QProcess::finished, this, [this, proc, url, output, settled](int code) {
+        if (*settled) { proc->deleteLater(); return; }
+        *settled = true;
         const QString error = code == 0 ? QString() : QStringLiteral("pitch_failed");
         emit videoPitchReady(url, error.isEmpty() ? QUrl::fromLocalFile(output).toString() : QString(), error);
         proc->deleteLater();
@@ -480,11 +490,20 @@ void ZaloClient::downloadVideoConfigured(const QString& url, int height, double 
     if (height > 0) name += QStringLiteral("-%1p").arg(height);
     if (!qFuzzyCompare(speed, 1.0)) name += QStringLiteral("-%1x").arg(speed, 0, 'f', 2);
     if (!qFuzzyCompare(pitchRatio, 1.0)) name += QStringLiteral("-pitch%1").arg(qRound(pitchRatio * 100));
-    const QString output = dir + QLatin1Char('/') + name + QStringLiteral(".mp4");
+    const QString output = uniqueFilePath(dir, name + QStringLiteral(".mp4"));
     auto* proc = new QProcess(this);
     proc->start(QStringLiteral("ffmpeg"),
                 Sen::Core::Media::MediaUtils::transformArguments(input, output, height, speed, pitchRatio, false));
-    connect(proc, &QProcess::finished, this, [this, proc, output](int code) {
+    auto settled = std::make_shared<bool>(false);
+    connect(proc, &QProcess::errorOccurred, this, [this, proc, settled](QProcess::ProcessError) {
+        if (*settled) return;
+        *settled = true;
+        emit notice(L("Không thể lưu video. FFmpeg có thể chưa được cài đặt.", "Couldn't save the video. FFmpeg may not be installed."));
+        proc->deleteLater();
+    });
+    connect(proc, &QProcess::finished, this, [this, proc, output, settled](int code) {
+        if (*settled) { proc->deleteLater(); return; }
+        *settled = true;
         if (code == 0)
             emit notice(L("Đã lưu video vào ", "Video saved to ") + output);
         else

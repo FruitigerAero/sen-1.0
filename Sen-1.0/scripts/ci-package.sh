@@ -39,7 +39,9 @@ echo "==> Target arch ${WANT_ARCH} on host $(uname -m): emulated=${EMULATED}"
 echo "==> Running ${BUILD_SCRIPT}..."
 "${DOCKER}" run --name "${CONTAINER}" --platform "${PLATFORM}" -u 0:0 -e HOME=/tmp -e SEN_EMULATED="${EMULATED}" \
     "${IMAGE}" \
-    bash -eo pipefail -c "cd /workspace && ${BUILD_SCRIPT}"
+    bash -eo pipefail -c "
+        cd /workspace && ${BUILD_SCRIPT}
+    "
 
 echo "==> Copying /workspace/dist out of the container..."
 mkdir -p "${DIST_DIR}"

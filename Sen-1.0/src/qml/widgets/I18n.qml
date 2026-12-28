@@ -56,7 +56,6 @@ QtObject {
             "nav_messages": "Tin nhắn",
             "nav_contacts": "Danh bạ",
             "nav_cloud": "zCloud Lưu trữ",
-            "nav_tools": "Công cụ doanh nghiệp",
             "nav_settings": "Cài đặt Sen",
 
             "menu_account_info": "Thông tin tài khoản",
@@ -146,7 +145,6 @@ QtObject {
             "nav_messages": "Messages",
             "nav_contacts": "Contacts",
             "nav_cloud": "zCloud Storage",
-            "nav_tools": "Business Tools",
             "nav_settings": "Sen Settings",
 
             "menu_account_info": "Account Info",

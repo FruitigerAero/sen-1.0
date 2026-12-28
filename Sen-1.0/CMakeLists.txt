@@ -76,8 +76,6 @@ set(SEN_SOURCES
     src/core/fs/file_utils.cpp
     src/core/media/media_utils.h
     src/core/media/media_utils.cpp
-    src/core/call/zcall_engine.h
-    src/core/call/zcall_engine.cpp
     src/core/call/call_bridge.h
     src/core/call/camera_sender.h
     src/core/call/call_bridge.cpp
@@ -116,8 +114,8 @@ set(SEN_SOURCES
     src/core/network/sticker_store.cpp
     src/core/network/gif_store.cpp
     src/core/network/pin_board.h
-    src/core/network/conversation_memory.h
-    src/core/network/conversation_memory.cpp
+    src/core/network/draft_and_reply_later_store.h
+    src/core/network/draft_and_reply_later_store.cpp
     src/core/models/message_search_model.h
     src/core/network/pin_board.cpp
     src/core/models/message_search_model.cpp
@@ -178,7 +176,6 @@ set(SEN_SOURCES
     src/core/platform/render_profile.cpp
     src/core/platform/dependency_report.cpp
     src/core/platform/multimedia_support.cpp
-    src/core/platform/app_updater.cpp
     src/core/platform/file_picker.h
     src/core/platform/file_picker.cpp
     src/core/platform/browser_session_reader.h

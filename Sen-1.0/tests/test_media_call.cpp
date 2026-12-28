@@ -58,48 +58,6 @@ void TestSystem::testSoundEngineIsLazy() {
         engine.stop();
     }
 
-void TestSystem::testIncomingCallWorkflow() {
-        ZaloClient client;
-        QSignalSpy callSpy(&client, &ZaloClient::incomingCallStateChanged);
-
-        client.triggerSimulatedIncomingCall("Trần Thị B");
-        QCOMPARE(callSpy.count(), 1);
-
-        client.answerCall();
-        QCOMPARE(callSpy.count(), 2);
-    }
-
-void TestSystem::testCallEngineLifecycleAndCrypto() {
-        ZCallEngine engine;
-        QCOMPARE(engine.callState(), CallState::Idle);
-
-        QByteArray zrtpSecret = "MY-ZRTP-SECRET";
-        QByteArray salt = "SALT-16BYTES1234";
-        QByteArray srtpKey = ZCallEngine::deriveSrtpMasterKey(zrtpSecret, salt);
-        QCOMPARE(srtpKey.size(), 16);
-
-        engine.startCall("peer-uid-1", "Võ Thị Sáu", false);
-        QCOMPARE(engine.callState(), CallState::CallingOutgoing);
-        QCOMPARE(engine.currentCaller(), QString("Võ Thị Sáu"));
-
-        engine.setMutedMic(true);
-        QCOMPARE(engine.isMutedMic(), true);
-        engine.setMutedSpeaker(true);
-        QCOMPARE(engine.isMutedSpeaker(), true);
-        engine.startScreenShare();
-        QCOMPARE(engine.isScreenSharing(), true);
-        engine.stopScreenShare();
-        QCOMPARE(engine.isScreenSharing(), false);
-
-        engine.endCall();
-        QCOMPARE(engine.callState(), CallState::Ended);
-
-        QVector<AudioDevice> inputs = engine.getAudioDevices(true);
-        QVERIFY(!inputs.isEmpty());
-        QVector<AudioDevice> outputs = engine.getAudioDevices(false);
-        QVERIFY(!outputs.isEmpty());
-    }
-
 void TestSystem::testMediaUtilsThumbnails() {
         QImage testImg(100, 100, QImage::Format_RGB32);
         testImg.fill(Qt::blue);

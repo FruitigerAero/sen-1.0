@@ -26,11 +26,6 @@ class ZaloOfflineStore : public QObject {
     Q_OBJECT
     QML_ANONYMOUS
 
-    Q_PROPERTY(bool isOfflineActive READ isOfflineActive NOTIFY offlineStateChanged FINAL)
-    Q_PROPERTY(QString syncState READ syncState NOTIFY syncStateChanged FINAL)
-    Q_PROPERTY(bool isDegraded READ isDegraded NOTIFY databaseStateChanged FINAL)
-    Q_PROPERTY(QString databaseError READ databaseError NOTIFY databaseStateChanged FINAL)
-
 public:
     explicit ZaloOfflineStore(QObject* parent = nullptr);
     ~ZaloOfflineStore();

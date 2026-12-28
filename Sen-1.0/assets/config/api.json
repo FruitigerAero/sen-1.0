@@ -19,6 +19,8 @@
     "template.photoOriginalSend": "/api/%1/photo_original/send?",
     "template.photoUrl": "/api/%1/photo_url?",
     "template.upload": "/api/%1/",
+    "url.github.issues": "https://github.com/cpfriend1721994/sen/issues",
+    "url.github.repo": "https://github.com/cpfriend1721994/sen",
     "url.group.placeholder": "https://zalo.me/g/…",
     "url.help": "https://help.zalo.me/",
     "url.id.checkSession": "https://id.zalo.me/account/checksession?continue=https%3A%2F%2Fchat.zalo.me%2Findex.html",

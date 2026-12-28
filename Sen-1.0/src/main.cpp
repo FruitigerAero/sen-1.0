@@ -37,7 +37,6 @@
 #include "core/sync/v2/sync_v2_frames.h"
 #include "core/sync/v2/sync_v2_crypto.h"
 #include <QJsonDocument>
-#include "core/platform/app_updater.h"
 #include "core/network/zalo_session.h"
 #include "core/offline/offline_store.h"
 #include "core/platform/material_color.h"
@@ -501,7 +500,7 @@ struct CliOptions {
     QCommandLineOption apiCallOption{"api-call", "Diagnostic: signed API call service|path|json.", "spec"};
     QCommandLineOption syncStartOption{"sync-start", "Diagnostic: request phone history sync."};
     QCommandLineOption syncCryptoOption{"sync-crypto-check", "Diagnostic: sync V2 X25519 agreement."};
-    QCommandLineOption rustCheckOption{"rust-check", "Diagnostic: exercise core helpers."};
+    QCommandLineOption helpersCheckOption{"helpers-check", "Diagnostic: exercise app helpers."};
     QCommandLineOption foldOption{"fold", "Diagnostic: fold text for search.", "text"};
     QCommandLineOption paramsOption{"params", "Diagnostic: ParamsEncryptor (type:imei:launch:ext).", "spec"};
     QCommandLineOption fetchMsgOption{"fetch-msg", "Diagnostic: fetch a message by id (conv:msg).", "spec"};
@@ -532,7 +531,7 @@ void registerCliOptions(QCommandLineParser& parser, CliOptions& options) {
     parser.addOption(options.apiCallOption);
     parser.addOption(options.syncStartOption);
     parser.addOption(options.syncCryptoOption);
-    parser.addOption(options.rustCheckOption);
+    parser.addOption(options.helpersCheckOption);
     parser.addOption(options.foldOption);
     parser.addOption(options.paramsOption);
     parser.addOption(options.fetchMsgOption);
@@ -573,7 +572,7 @@ bool runEarlyDiagnostics(const QCommandLineParser& parser, const CliOptions& opt
         namespace ZC = Sen::Core::Network::ZaloCrypto;
         const QByteArray key = QByteArray::fromHex(ZC::md5Hex(QByteArray("test")).toLatin1());
         const QString keyB64 = QString::fromLatin1(key.toBase64());
-        const QByteArray plain = "hello rust crypto";
+        const QByteArray plain = "hello crypto";
         const QString encrypted = ZC::encodeAES(keyB64, plain);
         bool ok = false;
         const QByteArray decrypted = ZC::decodeAES(keyB64, encrypted, &ok);
@@ -642,7 +641,7 @@ bool runClientDiagnostics(const QCommandLineParser& parser, const CliOptions& op
                           QGuiApplication& app, Sen::Core::Network::ZaloClient* zaloClient, int* exitCode) {
     const auto& syncStartOption = options.syncStartOption;
     const auto& syncCryptoOption = options.syncCryptoOption;
-    const auto& rustCheckOption = options.rustCheckOption;
+    const auto& helpersCheckOption = options.helpersCheckOption;
     const auto& foldOption = options.foldOption;
     const auto& apiCallOption = options.apiCallOption;
     const auto& paramsOption = options.paramsOption;
@@ -670,7 +669,7 @@ bool runClientDiagnostics(const QCommandLineParser& parser, const CliOptions& op
         *exitCode = 0; return true;
     }
 
-    if (parser.isSet(rustCheckOption)) {
+    if (parser.isSet(helpersCheckOption)) {
         using namespace Sen::Core;
         std::cout << "style_b=" << Models::RichComposer::isKnownStyle(QStringLiteral("b"))
                   << " style_junk=" << Models::RichComposer::isKnownStyle(QStringLiteral("junk"))
@@ -703,18 +702,13 @@ bool runClientDiagnostics(const QCommandLineParser& parser, const CliOptions& op
         QVector<QByteArrayView> frames;
         const bool splitOk = Sync::V2::splitFrames(QByteArray::fromBase64("GQAAABIXCgJwMRIRCgZzZW5kZXIQKjoFaGVsbG8="), &frames);
         std::cout << "frames=" << splitOk << " n=" << frames.size() << std::endl;
-        std::cout << "crypto_status=" << Sync::V2::cryptoStatusName(Sync::V2::CryptoStatus::AuthFailed).toStdString()
-                  << " package=" << Platform::packageKindKey(Platform::PackageKind::AppImage).toStdString() << std::endl;
+        std::cout << "crypto_status=" << Sync::V2::cryptoStatusName(Sync::V2::CryptoStatus::AuthFailed).toStdString() << std::endl;
         using Offline = Sen::Core::Offline::ZaloOfflineStore;
         std::cout << "fts=" << Offline::ftsQuery(QStringLiteral("Tiếng Việt Đẹp")).toStdString()
                   << " animated=" << Offline::isAnimatedImageHref(QString(), QStringLiteral("https://media.zalo.me/a.gif"))
                   << " expiry=" << Offline::expiryOf(QJsonObject{{QStringLiteral("ttl"), 10}}, 1000) << std::endl;
-        namespace Updater = Sen::Core::Platform;
         std::cout << "intern=" << Models::MessageModel::internMessageType(QStringLiteral("chat.photo")).toStdString()
-                  << "|" << Models::MessageModel::internStatus(QStringLiteral("seen")).toStdString()
-                  << " sha=" << Updater::parseSha256ForFile(
-                      QByteArray("aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999  ChatPlus-x86_64.AppImage\n"),
-                      QStringLiteral("ChatPlus-x86_64.AppImage")).toStdString() << std::endl;
+                  << "|" << Models::MessageModel::internStatus(QStringLiteral("seen")).toStdString() << std::endl;
         std::cout << "msg_type=" << Network::ZaloSession::clientMessageType(QStringLiteral("chat.video.msg"))
                   << " props=" << Network::ZaloSession::textPropertiesJson(QJsonArray{
                       QJsonObject{{"start", 0}, {"len", 3}, {"st", QStringLiteral("b")}},

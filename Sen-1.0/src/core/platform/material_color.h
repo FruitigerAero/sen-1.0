@@ -9,7 +9,6 @@
 // to material-color-utilities.
 
 #include <QColor>
-#include <QDebug>
 #include <algorithm>
 #include <cmath>
 

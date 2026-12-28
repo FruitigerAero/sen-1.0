@@ -1110,14 +1110,6 @@ QVariantList EmojiCatalog::categories() const {
     return out;
 }
 
-QString EmojiCatalog::currentCategoryNameVi() const {
-    return QString::fromUtf8(kCategories[findCategoryPos(m_currentCategory)].nameVi);
-}
-
-QString EmojiCatalog::currentCategoryNameEn() const {
-    return QString::fromUtf8(kCategories[findCategoryPos(m_currentCategory)].nameEn);
-}
-
 void EmojiCatalog::ensureRecentLoaded() const {
     if (m_recentLoaded) return;
     m_recentLoaded = true;

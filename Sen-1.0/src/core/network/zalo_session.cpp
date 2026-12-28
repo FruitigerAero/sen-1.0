@@ -154,6 +154,26 @@ void obtainSessionKeyAsync(bool createIfMissing, QObject* context, std::function
                 if (done) done(result.value);
                 return;
             }
+            if (result.status == Platform::SecretStore::ReadStatus::Unavailable) {
+                // No keyring backend available - try fallback key file instead of plaintext.
+                const QString fallbackPath = sessionKeyFile();
+                const QByteArray fallback = readSessionKeyFile(fallbackPath);
+                if (fallback.size() == 32) {
+                    if (done) done(fallback);
+                    return;
+                }
+                if (!createIfMissing) {
+                    if (done) done({});
+                    return;
+                }
+                QByteArray key(32, Qt::Uninitialized);
+                if (RAND_bytes(reinterpret_cast<unsigned char*>(key.data()), key.size()) != 1) {
+                    if (done) done({});
+                    return;
+                }
+                if (done) done(writeSessionKeyFile(fallbackPath, key) ? key : QByteArray());
+                return;
+            }
             if (result.status != Platform::SecretStore::ReadStatus::Missing) {
                 if (done) done({});
                 return;
@@ -345,13 +365,9 @@ void ZaloSession::saveCredentials(const QString& path, QObject* context, std::fu
                 if (done) done(!encrypted.isEmpty() && writeCredentialsFile(path, encrypted));
                 return;
             }
-            QFile existing(path);
-            if (existing.exists() && (!existing.open(QIODevice::ReadOnly)
-                                      || existing.read(qstrlen(kSessionEncPrefix)).startsWith(kSessionEncPrefix))) {
-                if (done) done(false);
-                return;
-            }
-            if (done) done(writeCredentialsFile(path, plain));
+            // Keyring unavailable and no fallback key file exists - fail closed
+            // to prevent storing unencrypted session cookies.
+            if (done) done(false);
         });
 }
 
@@ -2063,14 +2079,6 @@ void ZaloSession::removeReminder(const QString& threadId, bool isGroup, const QS
     apiPost("group_board", apiRoute("board.oneone.remove"), {{"uid", threadId}, {"reminderId", reminderId}}, cb);
 }
 
-void ZaloSession::createNote(const QString& groupId, const QString& title, bool pin, Callback cb) {
-    QJsonObject params{{"grid", groupId}, {"type", 0}, {"color", -16777216}, {"emoji", QString()},
-                       {"startTime", -1}, {"duration", -1},
-                       {"params", compactJson(QJsonObject{{"title", title}})},
-                       {"repeat", 0}, {"src", 1}, {"imei", m_imei}, {"pinAct", pin ? 1 : 0}};
-    apiPost("group_board", apiRoute("board.topic.createv2"), params, cb);
-}
-
 void ZaloSession::unpinGroupPins(const QString& groupId, const QJsonArray& topics, qint64 boardVersion, Callback cb) {
     if (topics.size() == 1) {
         apiGet("group_board", apiRoute("board.unpinv2"),
@@ -2142,6 +2150,11 @@ void ZaloSession::unblockUser(const QString& userId, Callback cb) {
         {"imei", m_imei}
     };
     apiPost("friend", apiRoute("friend.unblock"), params, cb);
+}
+
+void ZaloSession::fetchBlockedUsers(int page, int count, Callback cb) {
+    apiGet("friend", apiRoute("friend.blocklistv2"),
+           {{"page", qMax(1, page)}, {"count", qBound(1, count, 100)}, {"avatar", 75}}, cb);
 }
 
 void ZaloSession::removeFriend(const QString& userId, Callback cb) {

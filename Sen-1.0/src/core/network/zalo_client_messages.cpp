@@ -1709,20 +1709,16 @@ void ZaloClient::forgetRecalledContent(const QString& msgId) {
     revalidateReplyTarget();
 }
 
-void ZaloClient::loadReplyLater() {
-    if (m_memory) m_memory->loadReplyLater();
-}
-
 bool ZaloClient::isReplyLater(const QString& msgId) const {
-    return m_memory && m_memory->isReplyLater(msgId);
+    return m_draftAndReplyLaterStore->isReplyLater(msgId);
 }
 
 bool ZaloClient::saveReplyLater(const QString& msgId) {
-    return m_memory && m_memory->saveReplyLater(msgId);
+    return m_draftAndReplyLaterStore->saveReplyLater(msgId);
 }
 
 bool ZaloClient::removeReplyLater(const QString& msgId) {
-    return m_memory && m_memory->removeReplyLater(msgId);
+    return m_draftAndReplyLaterStore->removeReplyLater(msgId);
 }
 
 void ZaloClient::sendAttachment(const QString& type, const QString& name, const QString& url) {
@@ -3081,7 +3077,7 @@ void ZaloClient::setDraftWithMentions(const QString& convId, const QString& text
     const bool sameText = draftFor(convId) == clean;
     const bool sameTags = m_draftMentions.value(convId) == tags;
     if (sameText && sameTags) return;
-    if (!sameText && m_memory) m_memory->setDraft(convId, clean);
+    if (!sameText) m_draftAndReplyLaterStore->setDraft(convId, clean);
     if (tags.isEmpty()) m_draftMentions.remove(convId);
     else m_draftMentions.insert(convId, tags);
     if (m_myUid.isEmpty() || (tags.isEmpty() && sameTags)) return;
@@ -3117,11 +3113,11 @@ void ZaloClient::dropLockedDraft(const QString& convId) {
 }
 
 QString ZaloClient::draftFor(const QString& convId) const {
-    return m_memory ? m_memory->draftFor(convId) : QString();
+    return m_draftAndReplyLaterStore->draftFor(convId);
 }
 
 void ZaloClient::loadDrafts() {
-    if (m_memory) m_memory->loadDrafts();
+    m_draftAndReplyLaterStore->loadDrafts();
     m_draftMentions.clear();
     if (m_myUid.isEmpty()) return;
     QSettings settings;

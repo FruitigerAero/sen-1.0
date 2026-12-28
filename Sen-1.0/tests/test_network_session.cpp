@@ -180,10 +180,6 @@ void TestSystem::testZaloApiClientEndpoints() {
         ZaloApiClient client;
         QCOMPARE(client.networkStatus(), QString("CONNECTED"));
 
-        QSignalSpy netSpy(&client, &ZaloApiClient::networkStatusChanged);
-        client.pingConnectivity();
-        QCOMPARE(client.networkStatus(), QString("CHECKING"));
-
         client.generateQrToken();
 
         bool called = false;
@@ -196,7 +192,6 @@ void TestSystem::testZaloApiClientEndpoints() {
 
 void TestSystem::testZaloClientWrappersIntegration() {
         ZaloClient client;
-        QVERIFY(client.callEngine() != nullptr);
         QVERIFY(client.offlineStore() != nullptr);
         QVERIFY(client.apiClient() != nullptr);
 

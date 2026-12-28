@@ -222,15 +222,6 @@ qint64 StorageManager::pruneDirectory(const QString& dir, qint64 limitBytes, qin
     return freed;
 }
 
-qint64 StorageManager::prune() {
-    cleanTemporaryFiles();
-    qint64 freed = pruneDirectory(directory("avatars"), qint64(m_avatarLimitMb) * kMb, qint64(m_maxAgeDays) * kDayMs);
-    freed += pruneDirectory(directory("voice"), -1, kDayMs);
-    freed += pruneDirectory(directory("videos"), 2 * kGb, qint64(m_maxAgeDays) * kDayMs);
-    if (freed > 0) emit usageChanged();
-    return freed;
-}
-
 void StorageManager::pruneAsync() {
     const int limitMb = m_avatarLimitMb;
     const int maxAgeDays = m_maxAgeDays;

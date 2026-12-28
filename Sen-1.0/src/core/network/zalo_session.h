@@ -203,7 +203,6 @@ public:
                         qint64 startTime, int repeat, Callback cb);
     void listReminders(const QString& threadId, bool isGroup, Callback cb);
     void removeReminder(const QString& threadId, bool isGroup, const QString& reminderId, Callback cb);
-    void createNote(const QString& groupId, const QString& title, bool pin, Callback cb);
     void fetchFriendPins(const QString& userId, qint64 version, Callback cb);
     void createFriendPin(const QString& userId, const QJsonObject& topic, qint64 version, Callback cb);
     void unpinFriendPins(const QString& userId, const QJsonArray& topics, qint64 version, Callback cb);
@@ -213,6 +212,7 @@ public:
     void updateProfileBio(const QString& status, Callback cb);
     void blockUser(const QString& userId, Callback cb);
     void unblockUser(const QString& userId, Callback cb);
+    void fetchBlockedUsers(int page, int count, Callback cb);
     void removeFriend(const QString& userId, Callback cb);
 
     void fetchGroupMembersInfo(const QStringList& memberIds, Callback cb);

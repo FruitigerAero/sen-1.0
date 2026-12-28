@@ -310,15 +310,6 @@ void TestSystem::testAboutVersionComparison() {
         QVERIFY(!client.rendererBackend().isEmpty());
     }
 
-void TestSystem::testAppUpdaterPolicyAndVerify() {
-        using namespace Sen::Core::Platform;
-        const QByteArray newBytes("new-appimage-payload");
-        const QString expectedHex = QString::fromLatin1(
-            QCryptographicHash::hash(newBytes, QCryptographicHash::Sha256).toHex());
-        const QByteArray sums = expectedHex.toUtf8() + "  dist/Sen-1.2.5-x86_64.AppImage\n";
-        QCOMPARE(parseSha256ForFile(sums, QStringLiteral("Sen-1.2.5-x86_64.AppImage")), expectedHex);
-    }
-
 void TestSystem::testSettingsRoundTripAndUrlPolicy() {
         QSettings settings;
         settings.remove(QStringLiteral("settings/showLabelFolders"));

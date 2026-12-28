@@ -38,7 +38,7 @@ for expected in \
     "${ENGINE_BUILD_DIR}/audio/sen-call-audio"; do
     if [ ! -f "${expected}" ]; then
         echo "❌ Expected file not found: ${expected}" >&2
-        echo "Please build Sen first (engines live under ${ROOT_DIR}/build)." >&2
+        echo "Please build Sen first (the call engines live under ${ROOT_DIR}/build)." >&2
         exit 1
     fi
 done

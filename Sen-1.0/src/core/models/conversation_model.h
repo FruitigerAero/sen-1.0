@@ -43,7 +43,6 @@ class ConversationModel : public QAbstractListModel {
     Q_PROPERTY(QString searchQuery READ searchQuery WRITE setSearchFilter NOTIFY filterChanged FINAL)
     Q_PROPERTY(int labelFilter READ labelFilter WRITE setLabelFilter NOTIFY filterChanged FINAL)
     Q_PROPERTY(QString typeFilter READ typeFilter WRITE setTypeFilter NOTIFY filterChanged FINAL)
-    Q_PROPERTY(bool strangerOnly READ strangerOnly WRITE setStrangerOnly NOTIFY filterChanged FINAL)
     Q_PROPERTY(QString viewMode READ viewMode WRITE setViewMode NOTIFY filterChanged FINAL)
     Q_PROPERTY(int totalUnreadCount READ totalUnreadCount NOTIFY unreadCountChanged FINAL)
     Q_PROPERTY(int archivedUnreadCount READ archivedUnreadCount NOTIFY unreadCountChanged FINAL)
@@ -99,8 +98,6 @@ public:
     void setArchivedThreads(const QSet<QString>& ids);
     void setSplitPriorityInbox(bool enabled);
     bool splitPriorityInbox() const { return m_splitPriorityInbox; }
-    bool strangerOnly() const { return m_strangerOnly; }
-    Q_INVOKABLE void setStrangerOnly(bool on);
     void setFriendContext(const QSet<QString>& friends, const QSet<QString>& officials, const QString& myUid, bool known);
     Q_INVOKABLE bool isStranger(const QString& convId) const;
     void applyLabels(const QHash<QString, QVariantMap>& labels);
@@ -174,7 +171,6 @@ private:
     bool m_hiddenPinReveal{false};
     QSet<QString> m_archivedIds;
     bool m_splitPriorityInbox{true};
-    bool m_strangerOnly{false};
     bool m_friendsKnown{false};
     QSet<QString> m_friendIds;
     QSet<QString> m_officialIds;

@@ -25,7 +25,6 @@ class QNetworkAccessManager;
 #include "models/message_model.h"
 #include "models/contact_model.h"
 
-#include "call/zcall_engine.h"
 #include "call/call_bridge.h"
 #include "offline/offline_store.h"
 #include "network/zalo_api_client.h"
@@ -34,7 +33,7 @@ class QNetworkAccessManager;
 #include "network/sticker_store.h"
 #include "network/gif_store.h"
 #include "network/pin_board.h"
-#include "network/conversation_memory.h"
+#include "network/draft_and_reply_later_store.h"
 #include "models/rich_composer.h"
 #include "models/message_search_model.h"
 #include "models/emoji_catalog.h"
@@ -57,7 +56,6 @@ class GifStore;
 class ZaloClient : public QObject {
     Q_OBJECT
 
-    Q_PROPERTY(Sen::Core::Call::ZCallEngine* callEngine READ callEngine CONSTANT FINAL)
     Q_PROPERTY(Sen::Core::Offline::ZaloOfflineStore* offlineStore READ offlineStore CONSTANT FINAL)
     Q_PROPERTY(Sen::Core::Network::ZaloApiClient* apiClient READ apiClient CONSTANT FINAL)
     Q_PROPERTY(Sen::Core::Call::CallBridge* calls READ calls CONSTANT FINAL)
@@ -354,7 +352,6 @@ public:
     Q_INVOKABLE void startGroupCall(bool isVideo = false);
     bool isConnected() const { return m_isConnected; }
 
-
     Models::ConversationModel* conversationModel() const { return m_conversationModel; }
     Models::MessageModel* messageModel() const { return m_messageModel; }
     Models::ContactModel* contactModel() const { return m_contactModel; }
@@ -363,7 +360,6 @@ public:
     Q_INVOKABLE void setAppLanguage(const QString& lang);
 
     Q_INVOKABLE void openConversationWithContact(const QString& id, const QString& name, const QString& avatarUrl);
-    Call::ZCallEngine* callEngine() const { return m_callEngine; }
     Offline::ZaloOfflineStore* offlineStore() const { return m_offlineStore; }
     // Clears stored message data only (keeps owner id, sync flags and cursor)
     // and refreshes the open chat from the now-empty cache.
@@ -484,7 +480,6 @@ public:
     Q_INVOKABLE QVariantList takeParkedAttachments(const QString& convId);
     Q_INVOKABLE QVariantMap fileInfoForUrl(const QString& fileUrlOrPath);
 
-
     Q_INVOKABLE void changeFriendAlias(const QString& friendId, const QString& newAlias);
     Q_INVOKABLE void sendContactCard(const QString& targetThreadId, const QString& contactId, const QString& contactName, const QString& phone = QString());
 
@@ -525,7 +520,7 @@ public:
     Q_INVOKABLE void setAntiPeeking(bool val);
     Q_INVOKABLE void confirmAntiPeeking(bool val);
     QVariantMap replyTarget() const { return m_replyTarget; }
-    QVariantList replyLater() const { return m_memory ? m_memory->replyLater() : QVariantList{}; }
+    QVariantList replyLater() const { return m_draftAndReplyLaterStore->replyLater(); }
     QVariantList scheduledMessages() const;
     bool historyExhausted() const { return m_historyExhausted.contains(m_currentConvId); }
     void setNotifySound(bool val);
@@ -705,7 +700,6 @@ public:
     Q_INVOKABLE void loadReminders();
     Q_INVOKABLE void createReminder(const QString& title, qint64 startTimeMs, const QString& emoji, int repeat);
     Q_INVOKABLE void removeReminder(const QString& reminderId);
-    Q_INVOKABLE void createNote(const QString& title);
     QString playingVoiceId() const { return m_playingVoiceId; }
     Q_INVOKABLE void toggleVoice(const QString& msgId, const QString& url);
 
@@ -760,7 +754,6 @@ public:
 
     Q_INVOKABLE void sendFile(const QString& fileUrlOrPath, const QString& caption = QString());
     Q_INVOKABLE bool canSendFiles(const QStringList& fileUrls);
-    Q_INVOKABLE void searchStickers(const QString& keyword);
     Q_INVOKABLE void sendStickerItem(qint64 stickerId, qint64 cateId, int type);
     Q_INVOKABLE void sendCustomEmoji(const QString& id);
     Q_INVOKABLE void sendGifFromUrl(const QString& url, const QString& title = QString());
@@ -771,7 +764,6 @@ public:
     Q_INVOKABLE void changeMyAvatar(const QString& fileUrlOrPath);
     Q_INVOKABLE void changeGroupAvatar(const QString& groupId, const QString& fileUrlOrPath);
     Q_INVOKABLE QVariantList reactionList() const;
-    Q_INVOKABLE QVariantList systemSounds() const;
     Q_INVOKABLE void loadSystemSoundsAsync();
     QVariantList cachedSystemSounds() const { return m_cachedSystemSounds; }
     Q_INVOKABLE bool canRecall(const QString& msgId) const;
@@ -867,14 +859,11 @@ public:
     Q_INVOKABLE void retryScheduledMessage(const QString& id);
 
 #ifdef SEN_TESTING
-    void triggerSimulatedIncomingCall(const QString& callerName = "Người gọi Zalo");
     void setTrayAvailableForTesting(int mode) { m_trayAvailableOverride = mode; emit settingsChanged(); }
     void triggerNotificationActionForTesting(const QString& key, const QString& action, const QString& token = {}) {
         onNotificationAction(key, action, token);
     }
 #endif
-    Q_INVOKABLE void answerCall(bool withCamera = true);
-    Q_INVOKABLE void declineCall();
     Q_INVOKABLE void requestScreenshot(bool hideWindow = false);
     Q_INVOKABLE void printMedia(const QString& url);
     Q_INVOKABLE QVariantMap windowGeometry() const;
@@ -896,6 +885,7 @@ public:
     Q_INVOKABLE void joinGroupInvite(const QString& groupId);
     Q_INVOKABLE void deleteGroupInvite(const QString& groupId, bool blockFuture = false);
     Q_INVOKABLE void refreshFriendRecommendations();
+    Q_INVOKABLE void refreshBlockedUsers();
     Q_INVOKABLE void scanAndOpenUrl(const QString& url);
     Q_INVOKABLE void reportAbuse(const QString& threadId, bool isGroup, int reason = 0, const QString& content = QString());
     Q_INVOKABLE void upgradeGroupToCommunity(const QString& groupId);
@@ -945,7 +935,6 @@ signals:
     void debugApiResult(const QString& json);
     void revealRequested(const QString& msgId);
     void messageSent(const QString& text);
-    void incomingCallStateChanged(bool active);
     void screenshotCaptured(const QString& uri);
     void clipboardAttachmentsReady(const QVariantList& items);
     void systemSoundsChanged();
@@ -1205,7 +1194,6 @@ private:
     void requestFullGroupAvatar(const QString& groupId);
     void handleMobileSyncControl(const QJsonObject& content);
     void setMobileSyncState(int state, const QString& status, int progress = 0);
-    QNetworkAccessManager* ensureNetworkNam();
     void trimMessageCaches();
 
     QHash<QString, QJsonObject> m_rawMessages;
@@ -1343,6 +1331,7 @@ private:
     QHash<QString, QVariantList> m_parkedAttachments;
     QMediaPlayer* m_voicePlayer{nullptr};
     QString m_playingVoiceId;
+    qreal m_voicePlaybackRate{1.0};
     QHash<QString, QString> m_aliases;
     bool m_realtimeWasUp{false};
     QTimer* m_labelDebounce{nullptr};
@@ -1376,7 +1365,6 @@ private:
     void fetchCloudHistoryPage(const QString& convId, bool isGroup, bool isMyCloud, const QString& cursor,
                                bool useOld, bool initialOpen, bool allowOldFollowup);
     QVariantMap m_replyTarget;
-    void loadReplyLater();
     class MessageScheduler* m_scheduler{nullptr};
     Platform::DesktopNotifications* m_notifications{nullptr};
     Media::VoiceRecorder* m_voiceRecorder{nullptr};
@@ -1390,7 +1378,7 @@ private:
     Models::EmojiCatalog* m_emojiCatalog{nullptr};
     Models::CustomEmojiStore* m_customEmojiStore{nullptr};
     PinBoard* m_pinBoard{nullptr};
-    ConversationMemory* m_memory{nullptr};
+    DraftAndReplyLaterStore* m_draftAndReplyLaterStore{nullptr};
     Models::MessageSearchModel* m_messageSearch{nullptr};
     Models::MessageSearchModel* m_fileSearch{nullptr};
     Models::MessageSearchModel* m_peopleSearch{nullptr};
@@ -1443,9 +1431,6 @@ private:
     QString m_currentConvName;
     QString m_currentConvAvatar;
     bool m_isConnected{false};
-
-    bool m_incomingCallActive{false};
-    QString m_incomingCallerName;
 
     bool m_showSettingsModal{false};
     QString m_settingsInitialTab{"appearance"};
@@ -1514,6 +1499,8 @@ private:
     QVariantList m_groupInvites;
     QVariantList m_friendRecommendations;
     QVariantList m_profileRelatedGroups;
+    quint64 m_blockedFetchGen{0};
+    QSet<QString> m_blockedPendingIds;
     QVariantList m_cachedSystemSounds;
     bool m_systemSoundsLoaded{false};
     bool m_systemSoundsLoading{false};
@@ -1538,13 +1525,12 @@ private:
     bool m_isPreviewPlaying{false};
     QString m_currentPreviewSound{""};
     QTimer* m_previewTimer{nullptr};
-    QNetworkAccessManager* m_networkNam{nullptr};
+    QNetworkAccessManager* m_gifNam{nullptr};
     QString m_appLanguage{"en"};
 
     Models::ConversationModel* m_conversationModel{nullptr};
     Models::MessageModel* m_messageModel{nullptr};
     Models::ContactModel* m_contactModel{nullptr};
-    Call::ZCallEngine* m_callEngine{nullptr};
     Offline::ZaloOfflineStore* m_offlineStore{nullptr};
     ZaloApiClient* m_apiClient{nullptr};
 };
