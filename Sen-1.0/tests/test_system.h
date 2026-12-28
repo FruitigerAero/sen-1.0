@@ -1,0 +1,329 @@
+#pragma once
+
+#include "test_isolation.h"
+#include <QtTest>
+#include <QGuiApplication>
+#include <QInputMethodEvent>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQmlEngine>
+#include <QNetworkCookie>
+#include <QNetworkReply>
+#include <QSettings>
+#include <QSoundEffect>
+#include <QQmlComponent>
+#include <QPointer>
+#include <QQuickItem>
+#include <QQuickWindow>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
+#include <sys/stat.h>
+#include <QProcess>
+#include <QScopeGuard>
+#include <QSignalSpy>
+#include <QSemaphore>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QQuickImageProvider>
+#include <QDateTime>
+#include <QBuffer>
+#include <QElapsedTimer>
+#include <functional>
+#include <algorithm>
+#include <QTemporaryDir>
+#include <QTemporaryFile>
+#include <QThread>
+#include <QPasswordDigestor>
+#include <QStandardPaths>
+#include <QFileInfo>
+#include <QDir>
+#include <QUrl>
+#include <QUrlQuery>
+#include <QVideoSink>
+#include <QPainter>
+#include <QDBusArgument>
+#include <QDBusMetaType>
+#include <QDBusVariant>
+#include <QSqlQuery>
+#include "multimedia_support.h"
+#include "platform/app_updater.h"
+
+#include "core/network/zalo_client.h"
+#include "core/network/zalo_crypto.h"
+#include "core/platform/theme_manager.h"
+#include "core/platform/app_icon.h"
+#include "core/platform/system_tray.h"
+#include "core/platform/wheel_boost.h"
+#include "core/platform/middle_autoscroll.h"
+#include "core/network/zalo_client_internal.h"
+#include "core/network/zalo_session_helpers.h"
+#include <QStyleHints>
+#include <QWheelEvent>
+#include "core/crypto/db_cross.h"
+#include "core/models/conversation_model.h"
+#include "core/models/message_model.h"
+#include "core/fs/file_utils.h"
+#include "core/platform/file_picker.h"
+#include "core/media/media_utils.h"
+#include "core/call/zcall_engine.h"
+#include "core/offline/offline_store.h"
+#include "core/network/zalo_api_client.h"
+#include "core/network/zalo_session.h"
+#include "core/network/sticker_store.h"
+#include "core/models/rich_composer.h"
+#include <QTextDocument>
+#include "core/platform/avatar_image_provider.h"
+#include "core/platform/icon_image_provider.h"
+#include "core/platform/sound_engine.h"
+#include "core/call/call_bridge.h"
+#include "core/call/h264_codec.h"
+#include "core/call/camera_sender.h"
+#include "core/media/voice_recorder.h"
+#include "core/network/message_scheduler.h"
+#include "core/platform/app_lock.h"
+#include "core/platform/desktop_notifications.h"
+#include "core/platform/shortcut_map.h"
+#include "core/platform/single_instance.h"
+#include "core/platform/storage_manager.h"
+#include "core/platform/private_temp.h"
+#include "core/platform/secret_store.h"
+#include "core/sync/mobile_history_sync.h"
+#include "core/platform/render_profile.h"
+
+#include <QSqlDatabase>
+#include <QSqlQuery>
+#include <lzma.h>
+#include <openssl/evp.h>
+#include <openssl/rsa.h>
+#include <openssl/x509.h>
+
+using namespace Sen::Core::Network;
+using namespace Sen::Core::Platform;
+using namespace Sen::Core::Models;
+using namespace Sen::Core::Crypto;
+using namespace Sen::Core::Fs;
+using namespace Sen::Core::Media;
+using namespace Sen::Core::Call;
+using namespace Sen::Core::Offline;
+
+
+inline void loadMainWindow(QQmlApplicationEngine& engine) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
+    engine.loadFromModule("Sen", "Main");
+#else
+    engine.load(QUrl(QStringLiteral("qrc:/Sen/src/qml/Main.qml")));
+#endif
+}
+
+class TestSystem : public QObject {
+    Q_OBJECT
+
+private slots:
+    void initTestCase();
+    void testAppIconFollowsThemeAccent();
+    void testMessageSearchFtsAndRawCodec();
+    void testCliMsgIdLookupsUseIndex();
+    void testSystemFontFamilyFromSpec();
+    void testFilePickerHelpersWithoutQtQuickDialogs();
+    void testUiFontNeverFallsBackToEmojiFamily();
+    void testKdeGlobalsThemeParsing();
+    void testPortalAndGtkThemeParsing();
+    void init();
+    void cleanupTestCase();
+    void testQmlEngineStartup();
+    void testConversationSearchFeature();
+    void testGlobalSearchGroupsAndMessages();
+    void testFileSearchRunsInBackgroundAndIgnoresStaleResults();
+    void testHiddenConversationsZaloStyle();
+    void testGroupRemovalKeepsHistoryReadOnly();
+    void testMessageTtlExpiry();
+    void testQuietMessageTypesSkipUnreadAndNotifications();
+    void testGroupSenderNamesResolveAtDisplayTime();
+    void testGroupSeenSurvivesRestart();
+    void testOfficialAccountDetectionPersists();
+    void testSystemAccountThreadsHideCallAndGroupActions();
+    void testUndoEventsAndAccountStates();
+    void testLocationMessageCard();
+    void testCachedParseMigrationAndSpecialCards();
+    void testUnreadCountAggregation();
+    void testPollMessageRendersInChat();
+    void testReplyLaterPersists();
+    void testHiddenChatsNeverLeakThroughReplyLaterOrOpenPaths();
+    void testLogoutRemovesPrivateStateAndSettingsFileIsPrivate();
+    void testNoMultimediaBackendDegradesHonestly();
+    void testPollViewAndMessages();
+    void testReadPointsPersistAndCoverLateMessages();
+    void testPhoneSyncTransferErrorOrder();
+    void testReadChatUnreadPersistedForSubChat();
+    void testMessageStreamFeatures();
+    void testSoundPreviewLifecycle();
+    void testAuthValidationEdgeCases();
+    void testIncomingCallWorkflow();
+    void testCryptoEngineSafety();
+    void testInteractiveFeaturesAndNavigation();
+    void testRealMessageInteraction();
+    void testFileUtilsAndDiskUsage();
+    void testMediaUtilsThumbnails();
+    void testCallEngineLifecycleAndCrypto();
+    void testOfflineStoreSqlite();
+    void testOfflineStoreFailureInjection();
+    void testOfflineBatchWithSavepointOps();
+    void testGapFillContinuationDecision();
+    void testFetchCursorRestoredFromOfflineMeta();
+    void testOfflineCacheTimelineAndOwner();
+    void testClearOfflineMessagesPreservesMetaAndRefreshesOpenChat();
+    void testOfflineOwnerlessCacheIsAdopted();
+    void testOfflineStorePagingSameTimestamp();
+    void testMobileHistoryBackupPipeline();
+    void testBulkHistoryImportPerformance();
+    void testHistoryImportMemoryFootprint();
+    void testRenderProfileDecisions();
+    void testRenderGuardRemembersVulkanFailure();
+    void testRenderGuardFallsBackToSoftware();
+    void testSoundEngineIsLazy();
+    void testRequestsUseHttp11();
+    void testSessionHeadersAndZaloappDownloadCookies();
+    void testExternalUrlNormalisation();
+    void testLinkCardHrefFallbacks();
+    void testExternalLaunchEnvironmentDropsBundledRuntime();
+    void testUniqueDownloadFilePath();
+    void testMobileSyncDownloadRetryPolicy();
+    void testMobileSyncBackupIntegrity();
+    void testMobileSyncBackupDownloadCap();
+    void testReplySizeCap();
+    void testTypedQmlSingletons();
+    void testMyDocumentsIsNotTheLastChat();
+    void testChatScrollbarDragIsNotPulledBack();
+    void testLongChatMotionFrames();
+    void testReactionJumpKeepsMessageBelowPinBar();
+    void testExpiredMediaRunKeepsHoverActions();
+    void testGroupedMessagesAreTightAndAligned();
+    void testBubbleCornersHaveNoStripOrNotch();
+    void testReactionsNeverCoverTextAndHoverBarSitsBeside();
+    void testSharedPanelIsFirstCollapsibleAndDockedOnlyWhenWide();
+    void testMockupChatElements();
+    void testWelcomeBentoCountsPinnedAndSync();
+    void testProfileBentoShowsOnlyRealDetails();
+    void testUploadTrayShowsProgressAndCancel();
+    void testDropFilesAskBeforeSending();
+    void testDelayedLoadingPlaceholderAppearsAfter300ms();
+    void testUiGalleryScreenshots();
+    void testWebcontentSystemMessagesAndAppOnlyLinks();
+    void testAntiPeekingQuickSwitch();
+    void testCrossDeviceSyncControls();
+    void testBatchOneMessageTypesAndRoster();
+    void testSharedItemsAndPollDetail();
+    void testZaloApiClientEndpoints();
+    void testZaloClientWrappersIntegration();
+    void testCallBridgeFraming();
+    void testSocketQueuesAndFailoverRules();
+    void testIncomingDedupeReadPointsQuoteAndReply();
+    void testCallTransportKeyFile();
+    void testMessagingRegressions();
+    void testGroupPollsAndManagement();
+    void testGroupAdminLinksRequestsAndInvites();
+    void testRichComposerMediaRunsAndCompositeAvatars();
+    void testCallStartLaunchesEngine();
+    void testCallEngineDiscovery();
+    void testLabelsAndContactCards();
+    void testCameraSenderEncodesFrames();
+    void testUnreadReactionsOnOwnMessages();
+    void testReactionRemovalNotRevivedByReplay();
+    void testReactionDetails();
+    void testReactionHistoryPersists();
+    void testStickerStore();
+    void testBoardServiceHost();
+    void testReactionEventsFromSocketShapes();
+    void testReactionMultipleTapsPerPerson();
+    void testReactionSnapshotAndFallbackIds();
+    void testPinMediaCandidatesPreferLiveMessageUrls();
+    void testPinBoard();
+    void testMemoryAndStorageTuning();
+    void testFullProfileSuite();
+    void testMediaImageProviderScalesLocalFile();
+    void testMediaImageProviderReportsFailureReason();
+    void testChatBackgroundModes();
+    void testTdesktopMemoryOptimizations();
+    void testComprehensiveMemoryLifecycle();
+    void testSystemThemePaletteSnapshot();
+    void testPeerVideoDecodeToSink();
+    void testSingleInstanceActivatesPrimary();
+    void testDesktopNotificationActions();
+    void testUnreadMarkerDraftsAndNavigation();
+    void testMessageSchedulerSplit();
+    void testMessageSchedulerSendingTimeout();
+    void testForgetSessionDeletesEncryptionKeys();
+    void testForgetSessionKeepsSchedulerKeyOnExpiry();
+    void testMessageSchedulerOverdueBatchSequencing();
+    void testMessageSchedulerEncryptsPayloadAndMigratesPlaintext();
+    void testMessageSchedulerUnavailableKeyDoesNotOverwrite();
+    void testSecretStoreAsyncTimeoutAndCache();
+    void testPrivateTempFilesAreOwnerOnlyAndCleaned();
+    void testSentMediaUsesServerUrlAfterUpload();
+    void reactionSnapshotShapes_data();
+    void reactionSnapshotShapes();
+    void phoneAndOwnProfileNormalisation_data();
+    void phoneAndOwnProfileNormalisation();
+    void ownProfileIsFoundUnderWrappers();
+    void muteSnapshotHandlesIndefiniteExpiryAndUnits();
+    void loginReplyClassification();
+    void realtimeRejectsUnsafeSocketUrl();
+    void credentialsFileLoadRules();
+    void credentialsSaveNeverDowngrades();
+    void testPrivateAppDataModes();
+    void testDebugLogFilesArePrivate();
+    void offlineSaveStatsCountInsertUpdateDedupe();
+    void syncUndoAndPollRowsAreImported();
+    void testCollectBackupIds();
+    void syncRowWithoutIdIsCountedAsSkipped();
+    void syncMsgType20IsTextNotSkipped();
+    void testWheelBoostScalesTouchpadOnly();
+    void testMiddleAutoScrollHoldAndToggle();
+    void testShortcutTableAndPasscodeLock();
+    void testAppLockStoredIterations();
+    void testAppLockLockoutOnPasscodeChange();
+    void testOversizedGifRejected();
+    void testStoragePruneAndVoiceRecorder();
+    void testSyncPromptStickersAndReactionList();
+    void testSystemSoundsAutostartAndTray();
+    void testIconProviderAntialiases();
+    void testVideoCallAndMobileSync();
+    void testPresenceAndStatusFormatting();
+    void testAuthenticUserAccountSessionAndResponsiveLayout();
+    void testNetworkChaosAndMalformedJsonFuzzing();
+    void testCorruptedStorageRecovery();
+    void testGroupAOptimizationsLockIn();
+    void testUiFeatureSettingsAndKikiFallback();
+    void testSmartMobileSyncOfferLogic();
+    void partialMobileSyncStaysRetryable();
+    void clearOfflineMessagesCancelsSync();
+    void testAutoStartupMobileSyncPolicy();
+    void testAboutVersionComparison();
+    void testAppUpdaterPolicyAndVerify();
+    void testSettingsRoundTripAndUrlPolicy();
+    void testProductionSettingsFileAndRoundTrip();
+    void testLinkScanRoutingSpy();
+    void testReleasePackagingNamesConsistent();
+    void testComposeGuiPathsAndMounts();
+    void testLocalFileRiskGate();
+    void testSidebarTypeFilterStranger();
+    void testImePreeditEnterToSendAndComposerIndent();
+    void testTypingIndicatorGroupAndHistory();
+    void testBankCardAndScreenShare();
+    void testCallMinimizeAndNetworkRetry();
+    void testImageClickOpensPreview();
+    void testGroupSidebarSenderPrefix();
+    void testCallHangupPreUiSocketAndGroupSignalParams();
+    void testRoundedImageReloadKeepsMaskChildrenStable();
+    void testGroupImageThenTextViewedOnPhoneHistorySync();
+    void testStartupSnapshotDoesNotHideMissedGap();
+    void testGapFillHonorsRecentStorageFlag();
+    void testEmptyCloudPageFlagsUnresolvedGap();
+    void testCloudHistoryFallbackAndExhaustedErrorCode();
+    void testPhase1To3Regressions();
+    void testUpstreamAdaptations();
+    void testEmojiFallbackRendersColorAndAscii();
+    void testCallEndAndNotificationRecovery();
+    void testSystemTraySniAndDbusMenu();
+};

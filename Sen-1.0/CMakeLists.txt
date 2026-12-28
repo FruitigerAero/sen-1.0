@@ -518,6 +518,16 @@ if(BUILD_TESTING)
     endif()
     add_executable(test_system
         tests/test_system.cpp
+        tests/test_system.h
+        tests/test_ui_theme.cpp
+        tests/test_chat_ui.cpp
+        tests/test_messages.cpp
+        tests/test_offline_sync.cpp
+        tests/test_network_session.cpp
+        tests/test_media_call.cpp
+        tests/test_reactions_stickers.cpp
+        tests/test_storage_security.cpp
+        tests/test_system_platform.cpp
         $<TARGET_OBJECTS:sen_test_core>
         ${SEN_QT_RCC_DIR}/qrc_sen_raw_qml_0.cpp
         ${SEN_QT_RCC_DIR}/qrc_qmake_Sen.cpp
