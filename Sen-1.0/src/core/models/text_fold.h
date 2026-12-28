@@ -7,6 +7,14 @@
 
 namespace Sen::Core::Models {
 
+inline QString leftWhole(const QString& text, qsizetype maxChars) {
+    if (maxChars <= 0) return {};
+    if (text.size() <= maxChars) return text;
+    qsizetype cut = maxChars;
+    if (text.at(cut - 1).isHighSurrogate() && text.at(cut).isLowSurrogate()) --cut;
+    return text.first(cut);
+}
+
 inline QString foldForSearch(const QString& text) {
     const QString decomposed = text.normalized(QString::NormalizationForm_D);
     QString out;

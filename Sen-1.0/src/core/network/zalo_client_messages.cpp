@@ -1,4 +1,5 @@
 #include "api_config.h"
+#include "models/text_fold.h"
 #include "zalo_client_internal.h"
 
 namespace Sen::Core::Network {
@@ -706,7 +707,7 @@ void ZaloClient::finishMessageItem(const QJsonObject& msg, const QString& type, 
     }
 
     if (preview) {
-        *preview = label.simplified();
+        *preview = Models::leftWhole(label.simplified(), 200);
     }
     if (const qint64 expireOn = Offline::ZaloOfflineStore::expiryOf(msg, item.ts); expireOn > 0) {
         item.extra.insert(QStringLiteral("expireOn"), expireOn);
@@ -1392,7 +1393,7 @@ void ZaloClient::sendTextNow(const QString& convId, bool isGroup, const QString&
                 return;
             }
             emit notice(L("Không gửi được tin nhắn (%1): ", "Message not sent (%1): ").arg(friendlyError(error, code))
-                        + text.left(40));
+                        + Models::leftWhole(text, 40));
         }
     };
     ZaloSession* session = m_apiClient->session();
@@ -2132,6 +2133,7 @@ void ZaloClient::handleGroupControl(const QString& act, const QJsonObject& data)
                 else m_groupRosters[gid].admins.remove(id);
             }
             m_groupMembersCache.remove(gid);
+            dropLockedDraft(gid);
             emit groupMembersChanged(gid);
             if (gid == m_currentConvId) emit composerStateChanged();
         }
@@ -2176,6 +2178,7 @@ void ZaloClient::markThreadReadOnly(const QString& id, const QString& reason, qi
     const bool fresh = m_readOnlyThreads.value(id) != reason;
     m_readOnlyThreads.insert(id, reason);
     saveReadOnlyThreads();
+    dropLockedDraft(id);
     if (fresh) {
         addSystemNotice(id, true, reason == QLatin1String("disbanded")
                                       ? L("Trưởng nhóm đã giải tán nhóm", "The owner disbanded the group")
@@ -2193,6 +2196,7 @@ void ZaloClient::loadReadOnlyThreads() {
     m_strangerLocks.clear();
     const QVariantMap locks = settings.value(QStringLiteral("strangerLocks/") + m_myUid).toMap();
     for (auto it = locks.cbegin(); it != locks.cend(); ++it) m_strangerLocks.insert(it.key(), it.value().toLongLong());
+    for (auto it = m_readOnlyThreads.cbegin(); it != m_readOnlyThreads.cend(); ++it) dropLockedDraft(it.key());
     scheduleStrangerUnlock();
     emit composerStateChanged();
 }
@@ -2298,15 +2302,20 @@ void ZaloClient::syncFriendContext() {
 
 QString ZaloClient::composerLockReason() const {
     if (m_currentConvId.isEmpty()) return {};
-    if (m_readOnlyThreads.contains(m_currentConvId))
-        return L("Bạn không thể gửi tin nhắn vào nhóm được nữa", "You can no longer send messages to this group");
     if (isStrangerLocked(m_currentConvId))
         return friendlyError(QString(), 804) + QLatin1Char(' ')
                + L("Bạn có thể trả lời lại lúc %1.", "You can reply again at %1.")
                      .arg(QDateTime::fromMSecsSinceEpoch(m_strangerLocks.value(m_currentConvId)).toString("HH:mm dd/MM/yyyy"));
-    if (!isGroupThread(m_currentConvId)) return {};
-    if (m_groupAdmin->settingsOf(m_currentConvId).value("lockSendMsg").toVariant().toInt() != 1) return {};
-    const auto roster = m_groupRosters.constFind(m_currentConvId);
+    return composerLockReasonFor(m_currentConvId);
+}
+
+QString ZaloClient::composerLockReasonFor(const QString& convId) const {
+    if (convId.isEmpty()) return {};
+    if (m_readOnlyThreads.contains(convId))
+        return L("Bạn không thể gửi tin nhắn vào nhóm được nữa", "You can no longer send messages to this group");
+    if (!isGroupThread(convId)) return {};
+    if (m_groupAdmin->settingsOf(convId).value("lockSendMsg").toVariant().toInt() != 1) return {};
+    const auto roster = m_groupRosters.constFind(convId);
     if (roster == m_groupRosters.cend() || roster->members.isEmpty()
         || roster->creator == m_myUid || roster->admins.contains(m_myUid)) return {};
     return L("Nhóm không cho phép thành viên gửi tin nhắn", "Only admins can send messages in this group");
@@ -2683,7 +2692,7 @@ void ZaloClient::showMessageNotification(const QString& threadId, const QString&
     Platform::DesktopNotifications::Request request;
     const bool hide = m_antiPeeking || m_appLock->locked();
     request.title = hide || title.isEmpty() ? QStringLiteral("Sen") : title;
-    request.body = hide ? L("Bạn có tin nhắn mới", "You have a new message") : body.left(200);
+    request.body = hide ? L("Bạn có tin nhắn mới", "You have a new message") : Models::leftWhole(body, 200);
     request.category = QStringLiteral("im.received");
     request.actions = {{QStringLiteral("default"), L("Mở", "Open")},
                        {QStringLiteral("mark-read"), L("Đánh dấu đã đọc", "Mark as read")}};
@@ -2763,7 +2772,13 @@ void ZaloClient::sendVoiceMessage(const QString& convId, const QString& filePath
 }
 
 void ZaloClient::setDraft(const QString& convId, const QString& text) {
-    if (m_memory) m_memory->setDraft(convId, text);
+    if (!m_memory) return;
+    const QString clean = composerLockReasonFor(convId).isEmpty() ? text : QString();
+    m_memory->setDraft(convId, clean);
+}
+
+void ZaloClient::dropLockedDraft(const QString& convId) {
+    if (!draftFor(convId).isEmpty() && !composerLockReasonFor(convId).isEmpty()) setDraft(convId, QString());
 }
 
 QString ZaloClient::draftFor(const QString& convId) const {

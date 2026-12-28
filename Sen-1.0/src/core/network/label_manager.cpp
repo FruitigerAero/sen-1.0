@@ -1,6 +1,7 @@
 #include "label_manager.h"
 
 #include "zalo_session.h"
+#include "models/text_fold.h"
 
 #include <QDateTime>
 #include <QJsonDocument>
@@ -72,7 +73,7 @@ QVariantList LabelManager::labels() const {
         QString text = l.value("text").toString();
         if (text.isEmpty()) text = l.value("textKey").toString();
         out.append(QVariantMap{{"id", idOf(l)},
-                               {"text", text.left(kMaxNameLength)},
+                               {"text", Models::leftWhole(text, kMaxNameLength)},
                                {"color", colorOf(l)},
                                {"emoji", l.value("emoji").toString()},
                                {"count", l.value("conversations").toArray().size()}});

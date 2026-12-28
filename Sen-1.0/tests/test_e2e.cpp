@@ -13,6 +13,7 @@
 #include "core/media/voice_recorder.h"
 #include "core/models/conversation_model.h"
 #include "core/models/message_model.h"
+#include "core/models/text_fold.h"
 #include "core/offline/offline_store.h"
 #include "core/network/sticker_store.h"
 #include "sync/mobile_history_sync.h"
@@ -486,6 +487,59 @@ private slots:
         QCOMPARE(nested.value("name").toString(), QStringLiteral("Nested"));
         QCOMPARE(nested.value("iconUrl").toString(), QStringLiteral("https://example.com/n.png"));
         QVERIFY(StickerStore::describeCategory(5, QJsonObject{}).isEmpty());
+    }
+
+    void testLeftWholeKeepsSurrogatePairs() {
+        QCOMPARE(leftWhole(QStringLiteral("abcdef"), 3), QStringLiteral("abc"));
+        const QString emoji = QString::fromUtf8("😀x");
+        QCOMPARE(emoji.size(), 3);
+        QCOMPARE(leftWhole(emoji, 1), QString());
+        QCOMPARE(leftWhole(emoji, 2), QString::fromUtf8("😀"));
+        QCOMPARE(leftWhole(emoji, 3), emoji);
+    }
+
+    void testLockedGroupKeepsNoDraft() {
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-dl-me"));
+        auto group = [](const QString& name, const QString& creator, int locked) {
+            QJsonObject g{{"name", name}, {"totalMember", 3}, {"creatorId", creator},
+                          {"memVerList", QJsonArray{QStringLiteral("u-dl-me"), creator}}};
+            if (locked >= 0) g.insert("setting", QJsonObject{{"lockSendMsg", locked}});
+            return g;
+        };
+        client.applyGroupInfoForTesting(QJsonObject{
+            {QStringLiteral("g-dl-lock"), group(QStringLiteral("Fixture Locked"), QStringLiteral("u-dl-owner"), 1)},
+            {QStringLiteral("g-dl-own"), group(QStringLiteral("Fixture Own"), QStringLiteral("u-dl-me"), 1)},
+            {QStringLiteral("g-dl-late"), group(QStringLiteral("Fixture Late"), QStringLiteral("u-dl-owner"), -1)},
+        });
+
+        client.setDraft(QStringLiteral("g-dl-lock"), QStringLiteral("u"));
+        QVERIFY(client.draftFor(QStringLiteral("g-dl-lock")).isEmpty());
+        client.reloadDraftsForTesting();
+        QVERIFY(client.draftFor(QStringLiteral("g-dl-lock")).isEmpty());
+
+        client.setDraft(QStringLiteral("g-dl-own"), QStringLiteral("fixture own draft"));
+        QCOMPARE(client.draftFor(QStringLiteral("g-dl-own")), QStringLiteral("fixture own draft"));
+
+        client.setDraft(QStringLiteral("g-dl-late"), QStringLiteral("fixture late draft"));
+        QCOMPARE(client.draftFor(QStringLiteral("g-dl-late")), QStringLiteral("fixture late draft"));
+        client.applyGroupInfoForTesting(QJsonObject{
+            {QStringLiteral("g-dl-late"), group(QStringLiteral("Fixture Late"), QStringLiteral("u-dl-owner"), 1)},
+        });
+        QVERIFY(client.draftFor(QStringLiteral("g-dl-late")).isEmpty());
+        client.reloadDraftsForTesting();
+        QVERIFY(client.draftFor(QStringLiteral("g-dl-late")).isEmpty());
+
+        client.setDraft(QStringLiteral("g-dl-late"), QStringLiteral("fixture removed draft"));
+        client.handleGroupControlForTesting(QStringLiteral("remove_member"), QJsonObject{
+            {"groupId", QStringLiteral("g-dl-late")}, {"sourceId", QStringLiteral("u-dl-owner")},
+            {"updateMembers", QJsonArray{QJsonObject{{"id", QStringLiteral("u-dl-me")}, {"dName", QStringLiteral("Me")}}}},
+        });
+        QVERIFY(client.draftFor(QStringLiteral("g-dl-late")).isEmpty());
+        client.reloadReadOnlyForTesting();
+        QVERIFY(client.draftFor(QStringLiteral("g-dl-late")).isEmpty());
+
+        client.setDraft(QStringLiteral("g-dl-own"), QString());
     }
 
     void testSystemTraySync() {

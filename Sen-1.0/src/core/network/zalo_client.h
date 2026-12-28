@@ -266,6 +266,7 @@ public:
     bool currentConversationCanShareContact() const;
     bool isOfficialOrSystemAccount(const QString& id, const QString& name) const;
     QString composerLockReason() const;
+    QString composerLockReasonFor(const QString& convId) const;
     bool composerLockDeletable() const { return m_readOnlyThreads.contains(m_currentConvId); }
     bool isStrangerLocked(const QString& id) const;
     bool noteSendFailure(const QString& convId, int code, const QJsonValue& data);
@@ -1041,6 +1042,7 @@ private:
     void openConversationById(const QString& id);
     void markThreadRead(const QString& convId);
     void loadDrafts();
+    void dropLockedDraft(const QString& convId);
     void sendSeenFor(const QString& convId, bool isGroup);
     void sendTextTo(const QString& convId, bool isGroup, const QString& cleanText,
                     const QVector<Models::MessageMention>& localMentions, const QJsonArray& mentions,

@@ -1427,6 +1427,7 @@ void ZaloClient::applyGroupInfo(const QJsonObject& map) {
             m_groupMembersCache.remove(it.key());
             emit groupMembersChanged(it.key());
         }
+        dropLockedDraft(it.key());
         updateGroupComposite(it.key());
     }
     m_conversationModel->endBatch();

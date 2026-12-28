@@ -1,5 +1,6 @@
 #include "zalo_client_internal.h"
 #include "platform/private_temp.h"
+#include "models/text_fold.h"
 
 #include <QScopeGuard>
 
@@ -842,9 +843,9 @@ int ZaloClient::messageOwnership(const QString& convId, const QString& msgId) co
 
 QString ZaloClient::messageSnippet(const QString& convId, const QString& msgId) const {
     for (const auto& item : m_messageModel->threadOf(convId)) {
-        if (item.id == msgId) return item.text.simplified().left(80);
+        if (item.id == msgId) return Models::leftWhole(item.text.simplified(), 80);
     }
-    return m_offlineStore ? m_offlineStore->messageText(msgId).simplified().left(80) : QString();
+    return m_offlineStore ? Models::leftWhole(m_offlineStore->messageText(msgId).simplified(), 80) : QString();
 }
 
 void ZaloClient::showReactionNotification(const QString& convId, const QString& msgId, const QString& uid,
