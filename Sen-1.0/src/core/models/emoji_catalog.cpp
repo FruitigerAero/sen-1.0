@@ -1166,10 +1166,13 @@ QVariantList EmojiCatalog::flatRows(int columns, int revision) const {
             {QStringLiteral("isHeader"), true},
             {QStringLiteral("nameVi"), sec.value(QStringLiteral("nameVi"))},
             {QStringLiteral("nameEn"), sec.value(QStringLiteral("nameEn"))},
+            {QStringLiteral("items"), QVariantList{}},
         });
         for (int i = 0; i < items.size(); i += cols) {
             out.append(QVariantMap{
                 {QStringLiteral("isHeader"), false},
+                {QStringLiteral("nameVi"), QString()},
+                {QStringLiteral("nameEn"), QString()},
                 {QStringLiteral("items"), items.mid(i, cols)},
             });
         }

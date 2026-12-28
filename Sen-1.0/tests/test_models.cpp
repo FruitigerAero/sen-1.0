@@ -648,6 +648,13 @@ private slots:
         QVERIFY(rows.first().toMap().value(QStringLiteral("isHeader")).toBool());
         QVERIFY(!rows.at(1).toMap().value(QStringLiteral("isHeader")).toBool());
         QVERIFY(rows.at(1).toMap().value(QStringLiteral("items")).toList().size() <= 8);
+        for (const QVariant& row : rows) {
+            const QVariantMap map = row.toMap();
+            QVERIFY2(map.contains(QStringLiteral("isHeader")), "header flag missing");
+            QVERIFY2(map.contains(QStringLiteral("nameVi")), "Vietnamese header missing");
+            QVERIFY2(map.contains(QStringLiteral("nameEn")), "English header missing");
+            QVERIFY2(map.contains(QStringLiteral("items")), "emoji items missing");
+        }
     }
 
     void testConversationTypeFilter() {
