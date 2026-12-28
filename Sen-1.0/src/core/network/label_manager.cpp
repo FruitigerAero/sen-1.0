@@ -121,7 +121,7 @@ void LabelManager::publish() {
         if (text.isEmpty()) text = l.value("textKey").toString();
         const QVariantMap info{{"id", idOf(l)}, {"text", text}, {"color", colorOf(l)}};
         for (const QJsonValue& c : l.value("conversations").toArray()) {
-            const QString id = decodeConvId(c.toVariant().toString());
+            const QString id = decodeConvId(jsonIdText(c));
             if (!id.isEmpty() && !map.contains(id)) map.insert(id, info);
         }
     }
@@ -141,7 +141,7 @@ void LabelManager::reload() {
 int LabelManager::labelOf(const QString& convId) const {
     for (const QJsonValue& v : m_data) {
         for (const QJsonValue& c : v.toObject().value("conversations").toArray()) {
-            if (decodeConvId(c.toVariant().toString()) == convId) return idOf(v.toObject());
+            if (decodeConvId(jsonIdText(c)) == convId) return idOf(v.toObject());
         }
     }
     return 0;
@@ -156,7 +156,7 @@ QJsonArray LabelManager::withAssignment(const QString& convId, int labelId) cons
         QJsonObject l = v.toObject();
         QJsonArray convs;
         for (const QJsonValue& c : l.value("conversations").toArray()) {
-            if (decodeConvId(c.toVariant().toString()) != convId) convs.append(c);
+            if (decodeConvId(jsonIdText(c)) != convId) convs.append(c);
         }
         if (idOf(l) == labelId && labelId > 0 && !hadIt) convs.append(encoded);
         l.insert("conversations", convs);

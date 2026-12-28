@@ -442,7 +442,7 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
                             {{"nretry", "0"}});
                     return;
                 }
-                const QString fileId = res.value("fileId").toVariant().toString();
+                const QString fileId = jsonIdText(res.value("fileId"));
                 if (fileId.isEmpty() || fileId == "-1") {
                     cb(false, {}, QStringLiteral("upload_rejected"), -1);
                     return;

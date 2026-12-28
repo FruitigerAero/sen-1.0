@@ -13,9 +13,7 @@ namespace {
 constexpr int kStaleBoardVersion = 183;
 
 QString idString(const QJsonValue& v) {
-    if (v.isString()) return v.toString();
-    if (v.isDouble()) return QString::number(qint64(v.toDouble()));
-    return {};
+    return jsonIdText(v);
 }
 
 QJsonObject asObject(const QJsonValue& v) {

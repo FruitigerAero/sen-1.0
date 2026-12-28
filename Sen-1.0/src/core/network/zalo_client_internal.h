@@ -124,7 +124,7 @@ inline QString reactionEmoji(const QString& icon) {
 }
 
 inline QString idOf(const QJsonValue& v) {
-    return v.toVariant().toString();
+    return v.isDouble() ? jsonIdText(v) : v.toVariant().toString();
 }
 
 inline QString pickString(const QJsonObject& obj, std::initializer_list<const char*> keys) {

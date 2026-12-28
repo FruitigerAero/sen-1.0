@@ -21,9 +21,7 @@ namespace {
 constexpr int kMaxStickerInfo = 2000;
 
 QString idText(const QJsonValue& v) {
-    if (v.isString()) return v.toString();
-    if (v.isDouble()) return QString::number(qint64(v.toDouble()));
-    return {};
+    return jsonIdText(v);
 }
 
 }

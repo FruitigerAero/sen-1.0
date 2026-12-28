@@ -564,7 +564,7 @@ void ZaloSession::requestLoginInfo(quint64 gen) {
         }
         m_loginInfo = info;
         m_secretKey = info.value("zpw_enk").toString();
-        m_uid = info.value("uid").toVariant().toString();
+        m_uid = jsonIdText(info.value("uid"));
         requestServerInfo();
     });
 }
@@ -1009,13 +1009,13 @@ void ZaloSession::sendQuote(const QString& threadId, bool isGroup, const QString
                             Callback cb, const QString& cliMsgId, const QJsonArray& styles,
                             const QJsonArray& mentions, qint64 ttl) {
     const QJsonValue content = quoted.value("content");
-    QString qmsgOwner = quoted.value("uidFrom").toVariant().toString();
+    QString qmsgOwner = jsonIdText(quoted.value("uidFrom"));
     if (qmsgOwner.isEmpty() || qmsgOwner == QLatin1String("0")) {
         qmsgOwner = !m_uid.isEmpty() ? m_uid : (!isGroup ? threadId : QStringLiteral("0"));
     }
     const QJsonValue qmsgId = quoted.value("msgId");
     QJsonValue qmsgCliId = quoted.value("cliMsgId");
-    const QString qmsgCliIdStr = qmsgCliId.toVariant().toString();
+    const QString qmsgCliIdStr = jsonIdText(qmsgCliId);
     if (qmsgCliIdStr.isEmpty() || qmsgCliIdStr == QLatin1String("0")) {
         qmsgCliId = qmsgId;
     }
@@ -1229,13 +1229,13 @@ void ZaloSession::undoMessage(const QString& threadId, bool isGroup, const QJson
 
 void ZaloSession::deleteMessage(const QString& threadId, bool isGroup, const QJsonObject& msg, bool onlyMe,
                                 Callback cb) {
-    QString owner = msg.value("uidFrom").toVariant().toString();
+    QString owner = jsonIdText(msg.value("uidFrom"));
     if (owner == "0") owner = m_uid;
     QJsonObject params{
         {isGroup ? "grid" : "toid", threadId},
         {"cliMsgId", QDateTime::currentMSecsSinceEpoch()},
-        {"msgs", QJsonArray{QJsonObject{{"cliMsgId", msg.value("cliMsgId").toVariant().toString()},
-                                        {"globalMsgId", msg.value("msgId").toVariant().toString()},
+        {"msgs", QJsonArray{QJsonObject{{"cliMsgId", jsonIdText(msg.value("cliMsgId"))},
+                                        {"globalMsgId", jsonIdText(msg.value("msgId"))},
                                         {"ownerId", owner},
                                         {"destId", threadId}}}},
         {"onlyMe", onlyMe ? 1 : 0},
@@ -1252,8 +1252,8 @@ void ZaloSession::sendSeen(const QString& threadId, bool isGroup, const QJsonArr
     QJsonArray msgIds;
     for (const QJsonValue& v : msgs) {
         const QJsonObject m = v.toObject();
-        const QString idTo = m.value("idTo").toVariant().toString();
-        const QString msgId = m.value("msgId").toVariant().toString();
+        const QString idTo = jsonIdText(m.value("idTo"));
+        const QString msgId = jsonIdText(m.value("msgId"));
         bool ok = false;
         qint64 numId = msgId.toLongLong(&ok);
         if (ok && numId > 0) {
@@ -1263,9 +1263,9 @@ void ZaloSession::sendSeen(const QString& threadId, bool isGroup, const QJsonArr
         if (ts <= 0) ts = m.value("sendDttm").toVariant().toLongLong();
         if (ts <= 0) ts = -1;
         data.append(QJsonObject{
-            {"cmi", m.value("cliMsgId").toVariant().toString()},
+            {"cmi", jsonIdText(m.value("cliMsgId"))},
             {"gmi", msgId},
-            {"si", m.value("uidFrom").toVariant().toString()},
+            {"si", jsonIdText(m.value("uidFrom"))},
             {"di", isGroup || idTo != m_uid ? idTo : QStringLiteral("0")},
             {"mt", m.value("msgType").toString()},
             {"st", flag(m.value("st"))},
@@ -1427,7 +1427,7 @@ QHash<QString, QString> ZaloSession::globalIdMapOf(const QJsonValue& data) {
     const QJsonObject obj = data.toObject();
     const QJsonObject map = obj.value("data").isObject() ? obj.value("data").toObject() : obj;
     for (auto it = map.constBegin(); it != map.constEnd(); ++it) {
-        const QString id = it.value().toVariant().toString();
+        const QString id = jsonIdText(it.value());
         if (!id.isEmpty() && id != QLatin1String("0")) out.insert(it.key(), id);
     }
     return out;
@@ -1528,7 +1528,7 @@ QNetworkReply* ZaloSession::getWithCookies(const QUrl& url, bool manualRedirects
             }
             parts << QString::fromUtf8(name) + "=" + QString::fromUtf8(val);
         }
-        const QString uin = m_uid.isEmpty() ? m_loginInfo.value(QStringLiteral("uid")).toVariant().toString() : m_uid;
+        const QString uin = m_uid.isEmpty() ? jsonIdText(m_loginInfo.value(QStringLiteral("uid"))) : m_uid;
         if (!hasUin && !uin.isEmpty()) {
             parts << QStringLiteral("zpw_uin=") + uin;
         }
@@ -1606,7 +1606,7 @@ void ZaloSession::sendMention(const QString& groupId, const QString& text, const
     QJsonArray valid;
     for (const QJsonValue& v : mentions) {
         const QJsonObject m = v.toObject();
-        const QString uid = m.value("uid").toVariant().toString();
+        const QString uid = jsonIdText(m.value("uid"));
         const int pos = m.value("pos").toInt(-1);
         const int len = m.value("len").toInt();
         if (uid.isEmpty() || pos < 0 || len <= 0 || pos + len > text.size()) continue;
@@ -1630,11 +1630,11 @@ void ZaloSession::sendDelivered(const QString& threadId, bool isGroup, const QJs
     QJsonArray data;
     for (const QJsonValue& v : msgs) {
         const QJsonObject m = v.toObject();
-        const QString idTo = m.value("idTo").toVariant().toString();
+        const QString idTo = jsonIdText(m.value("idTo"));
         data.append(QJsonObject{
-            {"cmi", m.value("cliMsgId").toVariant().toString()},
-            {"gmi", m.value("msgId").toVariant().toString()},
-            {"si", m.value("uidFrom").toVariant().toString()},
+            {"cmi", jsonIdText(m.value("cliMsgId"))},
+            {"gmi", jsonIdText(m.value("msgId"))},
+            {"si", jsonIdText(m.value("uidFrom"))},
             {"di", idTo == m_uid ? QStringLiteral("0") : idTo},
             {"mt", m.value("msgType").toString()},
             {"st", flag(m.value("st"))},
@@ -2667,7 +2667,7 @@ void ZaloSession::handleRealtimeTyping(const QJsonObject& data) {
                     qPrintable(action.value("act").toString()), qPrintable(rawData),
                     qPrintable(QJsonDocument(t).toJson(QJsonDocument::Compact)));
         const bool isGroup = action.value("act").toString() == "gtyping";
-        const QString uid = t.value("uid").toVariant().toString();
+        const QString uid = jsonIdText(t.value("uid"));
         // Zalo's typing frame carries the sender's platform: isPC=1 for a
         // desktop client, isPC=0 for phone.  Web clients send isWeb.
         QString platform = t.value(QStringLiteral("platform")).toString();
@@ -2678,7 +2678,7 @@ void ZaloSession::handleRealtimeTyping(const QJsonObject& data) {
                 platform = QStringLiteral("web");
             else platform = QStringLiteral("mobile");
         }
-        emit typingReceived(isGroup ? t.value("gid").toVariant().toString() : uid, uid, isGroup, platform);
+        emit typingReceived(isGroup ? jsonIdText(t.value("gid")) : uid, uid, isGroup, platform);
     }
     return;
 }
@@ -2686,8 +2686,8 @@ void ZaloSession::handleRealtimeTyping(const QJsonObject& data) {
 void ZaloSession::handleRealtimeDeliveredSeen(const QJsonObject& data, int cmd) {
     for (const QJsonValue& v : data.value("delivereds").toArray()) {
         const QJsonObject del = v.toObject();
-        const QString thread = del.value(cmd == 522 ? "groupId" : "idTo").toVariant().toString();
-        const QString msgId = del.value("msgId").toVariant().toString();
+        const QString thread = jsonIdText(del.value(cmd == 522 ? "groupId" : "idTo"));
+        const QString msgId = jsonIdText(del.value("msgId"));
         if (!thread.isEmpty() && !msgId.isEmpty()) {
             emit deliveredReceived(thread, msgId, cmd == 522);
         } else if (!thread.isEmpty() && msgId.isEmpty() && cmd == 502) {
@@ -2700,15 +2700,15 @@ void ZaloSession::handleRealtimeDeliveredSeen(const QJsonObject& data, int cmd) 
     if (cmd == 502) {
         for (const QJsonValue& v : data.value("seens").toArray()) {
             const QJsonObject seen = v.toObject();
-            const QString thread = seen.value("idTo").toVariant().toString();
-            emit seenReceived(thread, seen.value("msgId").toVariant().toString(), thread, false);
+            const QString thread = jsonIdText(seen.value("idTo"));
+            emit seenReceived(thread, jsonIdText(seen.value("msgId")), thread, false);
         }
     } else {
         for (const QJsonValue& v : data.value("groupSeens").toArray()) {
             const QJsonObject seen = v.toObject();
             for (const QJsonValue& u : seen.value("seenUids").toArray()) {
-                emit seenReceived(seen.value("groupId").toVariant().toString(),
-                                  seen.value("msgId").toVariant().toString(), u.toVariant().toString(), true);
+                emit seenReceived(jsonIdText(seen.value("groupId")),
+                                  jsonIdText(seen.value("msgId")), jsonIdText(u), true);
             }
         }
     }
@@ -2782,7 +2782,7 @@ void ZaloSession::handleControls(const QJsonArray& controls, bool replayed) {
             logRealtime(QStringLiteral("control type=%1 act=%2").arg(type, content.value("act").toString()));
         }
         if (type == "file_done" || type == "voice_aac_success") {
-            const QString fileId = content.value("fileId").toVariant().toString();
+            const QString fileId = jsonIdText(content.value("fileId"));
             const QJsonValue raw = content.value("data");
             QJsonObject fileData = raw.isString()
                 ? QJsonDocument::fromJson(raw.toString().toUtf8()).object() : raw.toObject();

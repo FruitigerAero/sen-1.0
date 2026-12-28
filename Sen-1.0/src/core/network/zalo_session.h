@@ -22,6 +22,16 @@ class QWebSocket;
 
 namespace Sen::Core::Network {
 
+// Keeps every digit of JSON integer ids; double formatting would round or
+// switch to exponent form for very large ids.
+inline QString jsonIdText(const QJsonValue& v) {
+    if (v.isString()) return v.toString();
+    if (!v.isDouble()) return {};
+    const double number = v.toDouble();
+    if (number >= -9.2e18 && number <= 9.2e18) return QString::number(v.toInteger(qint64(number)));
+    return QString::number(number, 'f', 0);
+}
+
 class SessionCookieJar : public QNetworkCookieJar {
     Q_OBJECT
 public:
@@ -304,7 +314,7 @@ public:
     void setLoginInfoForTesting(const QJsonObject& info) {
         m_loginInfo = info;
         if (info.contains(QStringLiteral("zpw_enk"))) m_secretKey = info.value(QStringLiteral("zpw_enk")).toString();
-        if (info.contains(QStringLiteral("uid"))) m_uid = info.value(QStringLiteral("uid")).toVariant().toString();
+        if (info.contains(QStringLiteral("uid"))) m_uid = jsonIdText(info.value(QStringLiteral("uid")));
     }
     QJsonArray splitReactionMessages(const QJsonArray& msgs, bool isGroup, bool live);
     static QHash<QString, QString> globalIdMapOf(const QJsonValue& data);

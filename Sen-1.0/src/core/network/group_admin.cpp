@@ -20,7 +20,7 @@ const QRegularExpression& groupLinkPattern() {
 }
 
 QString idString(const QJsonValue& v) {
-    return v.isString() ? v.toString() : (v.isDouble() ? QString::number(qint64(v.toDouble())) : QString());
+    return jsonIdText(v);
 }
 
 qint64 toMs(const QJsonValue& v) {

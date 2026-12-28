@@ -1029,6 +1029,26 @@ private slots:
         QCOMPARE(admin.settingGenForTesting("g-toggle"), quint64(0));
     }
 
+    void testNumericJsonIdsKeepAllDigits() {
+        using Sen::Core::Network::Detail::idOf;
+        const QJsonObject parsed = QJsonDocument::fromJson(
+            R"({"big":1234567890123456789,"round":2000000000000000000,"mid":100000000,"neg":-42,"small":7,"text":"8000000000000000001"})")
+                                       .object();
+        QCOMPARE(idOf(parsed.value("big")), QString("1234567890123456789"));
+        QCOMPARE(idOf(parsed.value("round")), QString("2000000000000000000"));
+        QCOMPARE(idOf(parsed.value("mid")), QString("100000000"));
+        QCOMPARE(idOf(parsed.value("neg")), QString("-42"));
+        QCOMPARE(idOf(parsed.value("small")), QString("7"));
+        QCOMPARE(idOf(parsed.value("text")), QString("8000000000000000001"));
+        QCOMPARE(idOf(QJsonValue(1e8)), QString("100000000"));
+        QCOMPARE(idOf(QJsonValue(2e18)), QString("2000000000000000000"));
+        QCOMPARE(idOf(QJsonValue(qint64(1234567890123456789))), QString("1234567890123456789"));
+        QCOMPARE(idOf(QJsonValue()), QString());
+        for (const char* key : {"big", "round", "mid", "neg", "small", "text"}) {
+            QCOMPARE(jsonIdText(parsed.value(QLatin1String(key))), idOf(parsed.value(QLatin1String(key))));
+        }
+    }
+
     void testSystemTraySync() {
         SystemTrayController tray;
         tray.setUnreadCount(5);

@@ -2277,9 +2277,9 @@ void ZaloClient::loadReminders() {
             }
             for (const QJsonValue& v : arr) {
                 const QJsonObject r = v.toObject();
-                QString id = r.value("id").toVariant().toString();
-                if (id.isEmpty()) id = r.value("topicId").toVariant().toString();
-                if (id.isEmpty()) id = r.value("reminderId").toVariant().toString();
+                QString id = jsonIdText(r.value("id"));
+                if (id.isEmpty()) id = jsonIdText(r.value("topicId"));
+                if (id.isEmpty()) id = jsonIdText(r.value("reminderId"));
                 const QJsonValue pv = r.value("params");
                 QString title = pv.isObject() ? pv.toObject().value("title").toString()
                               : (pv.isString() ? QJsonDocument::fromJson(pv.toString().toUtf8()).object().value("title").toString()
@@ -2288,7 +2288,7 @@ void ZaloClient::loadReminders() {
                 m_reminders.append(QVariantMap{{"id", id}, {"title", title}, {"emoji", r.value("emoji").toString()},
                                                {"startTime", r.value("startTime").toVariant().toLongLong()},
                                                {"repeat", r.value("repeat").toInt()},
-                                               {"creatorUid", r.value("creatorUid").toVariant().toString()}});
+                                               {"creatorUid", jsonIdText(r.value("creatorUid"))}});
             }
             emit remindersChanged();
         });
