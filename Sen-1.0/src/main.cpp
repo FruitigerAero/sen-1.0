@@ -1,4 +1,5 @@
 #include <QGuiApplication>
+#include <QNetworkProxyFactory>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQmlError>
@@ -1141,6 +1142,7 @@ int main(int argc, char* argv[]) {
     const auto renderProfile = configureRuntimeEnvironment();
 
     QGuiApplication app(argc, argv);
+    QNetworkProxyFactory::setUseSystemConfiguration(true);
     configureGuiApplication(app);
     Sen::Core::Platform::WheelBoost wheelBoost;
     Sen::Core::Platform::MiddleAutoScroll middleAutoScroll;
