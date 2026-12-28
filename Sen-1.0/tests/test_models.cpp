@@ -7,6 +7,7 @@
 #include "models/contact_model.h"
 #include "models/text_fold.h"
 #include "models/emoji_catalog.h"
+#include "models/encrypted_payload.h"
 
 using namespace Sen::Core::Models;
 
@@ -78,6 +79,33 @@ private slots:
         msgs.mergeMessages("c1", {m1, m2});
         QCOMPARE(msgs.searchMessages("HEN GAP").size(), 1);
         QCOMPARE(msgs.searchMessages("khong co").size(), 0);
+    }
+
+    void testEncryptedPayloadDetection() {
+        QByteArray ratchet(48, '\x11');
+        ratchet[0] = '\x00';
+        ratchet[1] = '\x33';
+        ratchet[2] = '\x0a';
+        ratchet[3] = '\x21';
+        QVERIFY(isEncryptedPayload(QString::fromLatin1(ratchet.toBase64())));
+        QByteArray preKey(64, '\x22');
+        preKey[0] = '\x01';
+        preKey[1] = '\x33';
+        preKey[2] = '\x08';
+        QVERIFY(isEncryptedPayload(QString::fromLatin1(preKey.toBase64())));
+        QByteArray shortPreKey(48, '\x22');
+        shortPreKey[0] = '\x01';
+        shortPreKey[1] = '\x33';
+        shortPreKey[2] = '\x08';
+        QVERIFY(!isEncryptedPayload(QString::fromLatin1(shortPreKey.toBase64())));
+        QByteArray wrongVersion = ratchet;
+        wrongVersion[0] = '\x04';
+        QVERIFY(!isEncryptedPayload(QString::fromLatin1(wrongVersion.toBase64())));
+        QVERIFY(!isEncryptedPayload(QStringLiteral("thấy khách than quá kk")));
+        QVERIFY(!isEncryptedPayload(QStringLiteral("https://fixture.example/some/very/long/path/without/spaces")));
+        QVERIFY(!isEncryptedPayload(QString(64, QLatin1Char('A'))));
+        QVERIFY(!isEncryptedPayload(QString::fromLatin1(ratchet.toBase64()).replace(10, 1, QLatin1Char('='))));
+        QVERIFY(!isEncryptedPayload(QString()));
     }
 
     void testHasLocalEchoMediaUrl() {

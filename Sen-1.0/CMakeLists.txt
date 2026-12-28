@@ -129,6 +129,7 @@ set(SEN_SOURCES
     src/core/models/mention_tracker.cpp
     src/core/models/rich_composer.h
     src/core/models/rich_composer.cpp
+    src/core/models/encrypted_payload.h
     src/core/sync/mobile_history_sync.cpp
     src/core/sync/v2/sync_v2_crypto.cpp
     src/core/sync/v2/sync_v2_frames.cpp

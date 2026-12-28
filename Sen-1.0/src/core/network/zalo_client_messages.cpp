@@ -1,4 +1,5 @@
 #include "api_config.h"
+#include "models/encrypted_payload.h"
 #include "models/text_fold.h"
 #include "zalo_client_internal.h"
 
@@ -839,6 +840,12 @@ void ZaloClient::finishMessageItem(const QJsonObject& msg, const QString& type, 
     item.isE2EE = msg.value(QLatin1String("e2eeStatus")).toInt() > 0 || msg.value(QLatin1String("e2ee")).toBool()
         || msg.contains(QLatin1String("e2eeExt")) || msg.value(QLatin1String("msgType")).toString() == QLatin1String("chat.e2ee.replace")
         || (msg.contains(QLatin1String("params")) && msg.value(QLatin1String("params")).toString().contains(QLatin1String("e2ee")));
+    if (item.isE2EE && (item.messageType.isEmpty() || item.messageType == QLatin1String("text"))
+        && (item.text.trimmed().isEmpty() || Models::isEncryptedPayload(item.text))) {
+        item.text = L("Tin nhắn này được mã hóa đầu cuối nên chưa hiển thị được trên Sen.",
+                      "This message is end-to-end encrypted, so Sen can't show it yet.");
+        label = item.text;
+    }
 
     const QString snapshotReaction = parseReactionSnapshot(msg);
     if (!snapshotReaction.isEmpty()) item.reaction = snapshotReaction;

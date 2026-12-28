@@ -675,6 +675,7 @@ Item {
 
         readonly property string msgId: root.menuMessage.id || ""
         readonly property bool isServerMessage: msgId.length > 0 && !msgId.startsWith("local-")
+        readonly property bool inMyDocs: ZaloClient.currentConversationId === ZaloClient.myCloudId
 
         contentItem: ColumnLayout {
             spacing: 2
@@ -830,7 +831,7 @@ Item {
                 visible: messageMenu.isServerMessage
             }
             ZMenuRow {
-                visible: messageMenu.isServerMessage && root.menuMessage.isMine === true
+                visible: messageMenu.isServerMessage && root.menuMessage.isMine === true && !messageMenu.inMyDocs
                          && ZaloClient.canRecall(messageMenu.msgId)
                 icon: "undo"
                 danger: true
@@ -851,7 +852,7 @@ Item {
                 visible: messageMenu.isServerMessage
                 icon: "trash"
                 danger: true
-                label: I18n.t("Xoá chỉ ở phía tôi", "Delete for me")
+                label: messageMenu.inMyDocs ? I18n.t("Xóa tệp", "Delete file") : I18n.t("Xoá chỉ ở phía tôi", "Delete for me")
                 onTriggered: { ZaloClient.deleteMessageForMe(messageMenu.msgId); messageMenu.close(); }
             }
         }
