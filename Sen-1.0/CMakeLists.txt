@@ -223,6 +223,7 @@ qt_add_qml_module(sen
         src/qml/chat/ChatHeader.qml
         src/qml/chat/ChatMessageList.qml
         src/qml/chat/ChatComposer.qml
+        src/qml/chat/ChatOverlays.qml
         src/qml/chat/ChatMessageRow.qml
         src/qml/chat/PinMoreButton.qml
         src/qml/chat/PinTopicRow.qml
