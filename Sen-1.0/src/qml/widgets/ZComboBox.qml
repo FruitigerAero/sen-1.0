@@ -10,6 +10,12 @@ ComboBox {
     font.family: Theme.fontFamily
     font.pixelSize: 13
 
+    function labelOf(item: var): string {
+        return control.textRole.length > 0 && typeof item === "object" && item !== null
+               ? String(item[control.textRole])
+               : String(item);
+    }
+
     background: Rectangle {
         radius: Theme.shapeSmall
         color: Theme.surfaceHigh
@@ -59,15 +65,16 @@ ComboBox {
         height: 32
         highlighted: control.highlightedIndex === row.index
         contentItem: Text {
-            text: control.textRole.length > 0 ? row.modelData[control.textRole] : row.modelData
-            color: control.currentIndex === row.index ? Theme.zaloBlue : Theme.surfaceText
+            text: control.labelOf(row.modelData)
+            color: control.currentIndex === row.index ? Theme.zaloBlueTonalText : Theme.surfaceText
             font: control.font
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }
         background: Rectangle {
             radius: 4
-            color: row.highlighted ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
+            color: row.highlighted ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover)
+                 : (control.currentIndex === row.index ? ThemeManager.selectedColor : ThemeManager.hoverClearColor)
         }
     }
 }

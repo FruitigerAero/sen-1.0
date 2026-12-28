@@ -11,6 +11,7 @@ Button {
     property string variant: "primary"
     property string iconName: ""
     property bool small: false
+    property bool active: false
     readonly property bool filled: variant === "primary" || variant === "danger" || variant === "tonal"
 
     implicitHeight: small ? 32 : 40
@@ -18,6 +19,7 @@ Button {
                             label.implicitWidth + (iconName.length > 0 ? 24 : 0)
                             + (small ? 28 : 40))
     hoverEnabled: true
+    HoverHandler { cursorShape: control.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor }
     font.family: Theme.fontFamily
     font.pixelSize: small ? Theme.typeLabelMedium : Theme.typeLabelLarge
     font.weight: Font.Medium
@@ -57,8 +59,8 @@ Button {
             }
             return control._container
         }
-        border.width: control.variant === "secondary" ? 1 : 0
-        border.color: Theme.outline
+        border.width: (control.active && control.variant === "tonal") || control.variant === "secondary" ? 1 : 0
+        border.color: control.active && control.variant === "tonal" ? Theme.zaloBlue : Theme.outline
         Behavior on color { ColorAnimation { duration: Theme.motionShort3 } }
 
         // Tonal overlay for hover on filled buttons.

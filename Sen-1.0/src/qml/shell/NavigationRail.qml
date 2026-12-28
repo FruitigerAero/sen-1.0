@@ -13,6 +13,9 @@ Rectangle {
     readonly property int buttonSize: compact ? 40 : 48
     readonly property int iconSize: compact ? 22 : 24
     readonly property bool foldersShown: ZaloClient.showLabelFolders && ZaloClient.labels.labels.length > 0
+    readonly property string folderStyle: ZaloClient.labelFolderStyle
+    readonly property string folderBadge: ZaloClient.labelFolderBadge
+    readonly property bool folderShowCount: ZaloClient.labelFolderShowCount
 
     // M3 navigation rail: a pill-shaped active indicator behind the icon.
     component RailButton: Item {
@@ -96,11 +99,22 @@ Rectangle {
 
     component LabelFolder: Item {
         id: folder
+        objectName: "labelFolderItem"
         property int labelId: 0
         property string labelName: ""
         property color dot: "transparent"
+        property int labelCount: 0
         property bool active: false
         signal clicked()
+
+        readonly property color safeDot: (dot.a > 0 && (dot.r + dot.g + dot.b) > 0) ? dot : Theme.zaloBlue
+        readonly property bool lightDot: (0.299 * safeDot.r + 0.587 * safeDot.g + 0.114 * safeDot.b) > 0.62
+        readonly property color dotFillStrong: safeDot
+        readonly property color dotFillSoft: Qt.rgba(safeDot.r, safeDot.g, safeDot.b, 0.72)
+        readonly property color dotFillClear: Qt.rgba(safeDot.r, safeDot.g, safeDot.b, 0.42)
+        readonly property color dotLighter: Qt.lighter(safeDot, 1.12)
+        readonly property color dotOnDark: Qt.lighter(safeDot, 1.45)
+        readonly property color dotOnRail: ThemeManager.isDarkMode ? Qt.lighter(safeDot, 1.45) : safeDot
 
         function initials(text: string): string {
             var t = (text || "").trim();
@@ -120,40 +134,122 @@ Rectangle {
         Layout.preferredHeight: root.compact ? 40 : 44
 
         Rectangle {
+            visible: root.folderStyle === "squircle" && (folder.active || folderMouse.containsMouse)
+            anchors.left: parent.left
+            anchors.leftMargin: root.compact ? -4 : -8
+            anchors.verticalCenter: parent.verticalCenter
+            width: 3
+            height: folder.active ? 20 : 10
+            radius: width / 2
+            color: ThemeManager.railForegroundColor
+            Behavior on height { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+        }
+
+        Rectangle {
             id: folderDisc
             anchors.centerIn: parent
             width: root.compact ? 40 : 44
             height: width
-            radius: width / 2
-            color: folderMouse.containsMouse ? Theme.surfaceHighest : Theme.raised
-            border.color: folder.active ? Theme.bloom : Theme.outlineVariant
-            border.width: folder.active ? 2 : 1
+            radius: root.folderStyle === "squircle" ? 12 : width / 2
+            color: {
+                if (root.folderStyle === "outline" || root.folderStyle === "glass")
+                    return folder.active ? ThemeManager.railSurfaceActiveTint
+                                        : (folderMouse.containsMouse ? ThemeManager.railSurfaceTint : ThemeManager.railHoverClearColor);
+                if (root.folderStyle === "squircle") {
+                    if (folder.active) return ThemeManager.isDarkMode ? folder.dotOnDark : folder.safeDot;
+                    return folderMouse.containsMouse ? ThemeManager.railSurfaceActiveTint : ThemeManager.railSurfaceTint;
+                }
+                return ThemeManager.isDarkMode
+                       ? (folder.active ? folder.dotFillStrong
+                          : (folderMouse.containsMouse ? folder.dotFillSoft : folder.dotFillClear))
+                       : (folderMouse.containsMouse ? folder.dotLighter : folder.safeDot);
+            }
+            border.color: {
+                if (root.folderStyle === "outline")
+                    return ThemeManager.railIsLight ? folder.safeDot
+                                                    : (ThemeManager.isDarkMode ? folder.dotOnDark : folder.dotOnRail);
+                if (root.folderStyle === "glass")
+                    return folder.active ? ThemeManager.railForegroundColor : ThemeManager.railSurfaceTint;
+                return folder.active ? ThemeManager.railForegroundColor
+                                     : (!ThemeManager.railIsLight ? "#59FFFFFF" : "#33000000");
+            }
+            border.width: {
+                if (root.folderStyle === "outline") return folder.active ? 3 : 2;
+                if (root.folderStyle === "glass") return folder.active ? 2 : 1;
+                return folder.active ? 2 : (root.folderStyle === "classic" && !ThemeManager.isDarkMode ? 1 : 0);
+            }
             Behavior on color { ColorAnimation { duration: 140 } }
 
+            readonly property color fgColor: {
+                if (root.folderStyle === "classic")
+                    return ThemeManager.isDarkMode ? folder.dotOnDark : (folder.lightDot ? "#1F2937" : "#FFFFFF");
+                if (root.folderStyle === "squircle")
+                    return folder.active ? (folder.lightDot ? "#1F2937" : "#FFFFFF") : ThemeManager.railForegroundColor;
+                if (root.folderStyle === "outline")
+                    return ThemeManager.railIsLight ? folder.safeDot
+                                                    : (ThemeManager.isDarkMode ? folder.dotOnDark : ThemeManager.railForegroundColor);
+                return ThemeManager.railForegroundColor;
+            }
+
             Text {
+                visible: root.folderBadge === "initials"
                 anchors.centerIn: parent
                 width: folderDisc.width - 6
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
                 text: folder.initials(folder.labelName)
                 textFormat: Text.PlainText
-                color: Theme.surfaceText
+                color: folderDisc.fgColor
                 font.family: Theme.fontFamily
                 font.pixelSize: Math.max(11, Math.floor(folderDisc.width * 0.34))
                 font.weight: Font.Medium
             }
 
+            ZIcon {
+                visible: root.folderBadge !== "initials"
+                anchors.centerIn: parent
+                name: root.folderBadge === "folder" ? "folder" : "label"
+                size: root.compact ? 18 : 20
+                color: folderDisc.fgColor
+            }
+
             Rectangle {
+                visible: root.folderStyle === "glass"
+                anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: -2
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.horizontalCenterOffset: 10
-                width: 10
-                height: 10
-                radius: 5
-                color: Qt.rgba(folder.dot.r, folder.dot.g, folder.dot.b, 0.8)
-                border.color: Theme.surface
-                border.width: 2
+                anchors.rightMargin: 1
+                anchors.bottomMargin: 1
+                width: 11
+                height: 11
+                radius: width / 2
+                color: ThemeManager.isDarkMode ? folder.dotOnDark : folder.safeDot
+                border.width: 1.5
+                border.color: ThemeManager.railBackgroundColor
+            }
+        }
+
+        Rectangle {
+            visible: root.folderShowCount && folder.labelCount > 0
+            anchors.top: folderDisc.top
+            anchors.right: folderDisc.right
+            anchors.topMargin: -2
+            anchors.rightMargin: -2
+            height: 16
+            width: Math.max(16, folderCountText.implicitWidth + 8)
+            radius: height / 2
+            color: ThemeManager.surfaceColor
+            border.color: ThemeManager.railBackgroundColor
+            border.width: 1
+
+            Text {
+                id: folderCountText
+                anchors.centerIn: parent
+                textFormat: Text.PlainText
+                text: folder.labelCount > 99 ? "99+" : String(folder.labelCount)
+                color: ThemeManager.textColor
+                font.family: Theme.fontFamily
+                font.pixelSize: 10
+                font.weight: Font.DemiBold
             }
         }
 
@@ -167,7 +263,7 @@ Rectangle {
 
         ToolTip.visible: folderMouse.containsMouse
         ToolTip.delay: 400
-        ToolTip.text: folder.labelName
+        ToolTip.text: folder.labelCount > 0 ? folder.labelName + " (" + folder.labelCount + ")" : folder.labelName
     }
 
     component MenuRow: Rectangle {
@@ -302,12 +398,16 @@ Rectangle {
         }
 
         RailButton {
+            objectName: "contactsRailButton"
             icon: "contacts"
             tip: I18n.t("Danh bạ", "Contacts")
             active: root.currentTab === "contacts"
+            badge: ZaloClient.unreadFriendRequestCount
             onClicked: {
                 ZaloClient.setCurrentNavigationTab("contacts");
-                ZaloClient.contactModel.setCategoryFilter("friends");
+                if (ZaloClient.contactModel.activeCategory.length === 0) {
+                    ZaloClient.contactModel.setCategoryFilter("friends");
+                }
             }
         }
 
@@ -360,9 +460,11 @@ Rectangle {
                         required property int id
                         required property string text
                         required property string color
+                        required property int count
                         labelId: id
                         labelName: text
                         dot: color
+                        labelCount: count
                         active: ZaloClient.currentNavigationTab === "messages" && ZaloClient.conversationModel.labelFilter === labelId
                         onClicked: {
                             ZaloClient.setCurrentNavigationTab("messages");

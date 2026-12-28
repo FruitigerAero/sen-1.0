@@ -23,11 +23,31 @@ Rectangle {
     }
 
     function subTabCount(k: string): int {
-        if (k === "received") return ZaloClient.contactModel.count;
+        if (k === "received") return ZaloClient.contactModel.inviteCount;
         if (k === "sent") return ZaloClient.sentFriendRequests.length;
         if (k === "group_invites") return ZaloClient.groupInvites.length;
         if (k === "recommended") return ZaloClient.friendRecommendations.length;
         return 0;
+    }
+
+    Connections {
+        target: ZaloClient
+        function onFriendRequestsOpened(): void {
+            root.invitesTab = "received";
+            ZaloClient.markFriendRequestsSeen();
+        }
+    }
+
+    Component.onCompleted: {
+        if (root.visible && root.activeCategory === "invites" && root.invitesTab === "received") {
+            ZaloClient.markFriendRequestsSeen();
+        }
+    }
+
+    onVisibleChanged: {
+        if (root.visible && root.activeCategory === "invites" && root.invitesTab === "received") {
+            ZaloClient.markFriendRequestsSeen();
+        }
     }
 
     component CategoryItem: Rectangle {
@@ -36,6 +56,7 @@ Rectangle {
         property string icon: ""
         property string label: ""
         property int count: 0
+        property bool highlightBadge: false
         readonly property bool selected: root.activeCategory === key
 
         Layout.fillWidth: true
@@ -76,10 +97,28 @@ Rectangle {
             }
             Text {
                 text: cat.count
-                visible: cat.count > 0
+                visible: cat.count > 0 && !cat.highlightBadge
                 font.family: Theme.fontFamily
                 font.pixelSize: 12
                 color: Theme.surfaceVariantText
+            }
+            Rectangle {
+                visible: cat.count > 0 && cat.highlightBadge
+                height: 20
+                Layout.preferredWidth: Math.max(20, inviteCatBadgeText.implicitWidth + 10)
+                Layout.preferredHeight: 20
+                radius: height / 2
+                color: Theme.badgeRed
+                Text {
+                    id: inviteCatBadgeText
+                    textFormat: Text.PlainText
+                    anchors.centerIn: parent
+                    text: cat.count > 99 ? "99+" : String(cat.count)
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 11
+                    font.weight: Font.DemiBold
+                    color: Theme.textOnColor
+                }
             }
         }
 
@@ -88,7 +127,13 @@ Rectangle {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: ZaloClient.contactModel.setCategoryFilter(cat.key)
+            onClicked: {
+                ZaloClient.contactModel.setCategoryFilter(cat.key);
+                if (cat.key === "invites") {
+                    ZaloClient.markFriendRequestsSeen();
+                    ZaloClient.refreshFriendRequests();
+                }
+            }
         }
     }
 
@@ -209,6 +254,7 @@ Rectangle {
                         icon: "user_check"
                         label: I18n.t("Lời mời kết bạn", "Friend requests")
                         count: ZaloClient.contactModel.inviteCount
+                        highlightBadge: ZaloClient.unreadFriendRequestCount > 0
                     }
                 }
 
@@ -277,23 +323,55 @@ Rectangle {
                                     required property string vi
                                     required property string en
                                     readonly property bool selected: root.activeCategory === chipItem.key
-                                    width: chipText.implicitWidth + 20
+                                    readonly property bool showBadge: chipItem.key === "invites" && ZaloClient.unreadFriendRequestCount > 0
+                                    width: chipRow.implicitWidth + 20
                                     height: 28
                                     radius: Theme.shapeSmall
                                     color: chipItem.selected ? Theme.surfaceHigh : root.hoverColor()
-                                    Text {
-                                        id: chipText
+                                    Row {
+                                        id: chipRow
                                         anchors.centerIn: parent
-                                        text: I18n.t(chipItem.vi, chipItem.en)
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: 12
-                                        font.weight: chipItem.selected ? Font.Medium : Font.Normal
-                                        color: Theme.surfaceText
+                                        spacing: 5
+                                        Text {
+                                            id: chipText
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: chipItem.key === "invites" && !chipItem.showBadge && ZaloClient.contactModel.inviteCount > 0
+                                                  ? I18n.t(chipItem.vi, chipItem.en) + " (" + ZaloClient.contactModel.inviteCount + ")"
+                                                  : I18n.t(chipItem.vi, chipItem.en)
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: 12
+                                            font.weight: chipItem.selected ? Font.Medium : Font.Normal
+                                            color: Theme.surfaceText
+                                        }
+                                        Rectangle {
+                                            visible: chipItem.showBadge
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            height: 16
+                                            width: Math.max(16, chipBadgeText.implicitWidth + 8)
+                                            radius: 8
+                                            color: Theme.badgeRed
+                                            Text {
+                                                id: chipBadgeText
+                                                textFormat: Text.PlainText
+                                                anchors.centerIn: parent
+                                                text: ZaloClient.contactModel.inviteCount > 99 ? "99+" : String(ZaloClient.contactModel.inviteCount)
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: 10
+                                                font.weight: Font.DemiBold
+                                                color: Theme.textOnColor
+                                            }
+                                        }
                                     }
                                     MouseArea {
                                         anchors.fill: parent
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: ZaloClient.contactModel.setCategoryFilter(chipItem.key)
+                                        onClicked: {
+                                            ZaloClient.contactModel.setCategoryFilter(chipItem.key);
+                                            if (chipItem.key === "invites") {
+                                                ZaloClient.markFriendRequestsSeen();
+                                                ZaloClient.refreshFriendRequests();
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -367,7 +445,10 @@ Rectangle {
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
                                             root.invitesTab = subTabChip.k;
-                                            if (subTabChip.k === "sent") ZaloClient.refreshSentFriendRequests();
+                                            if (subTabChip.k === "received") {
+                                                ZaloClient.markFriendRequestsSeen();
+                                                ZaloClient.refreshFriendRequests();
+                                            } else if (subTabChip.k === "sent") ZaloClient.refreshSentFriendRequests();
                                             else if (subTabChip.k === "group_invites") ZaloClient.refreshGroupInvites();
                                             else if (subTabChip.k === "recommended") ZaloClient.refreshFriendRecommendations();
                                         }
@@ -403,6 +484,56 @@ Rectangle {
                                 ZaloClient.contactModel.setSearchFilter("");
                             } else {
                                 contactSearchDebounce.restart();
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    id: pendingInvitesBanner
+                    objectName: "pendingInvitesBanner"
+                    visible: root.activeCategory === "friends" && ZaloClient.unreadFriendRequestCount > 0
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 20
+                    Layout.rightMargin: 20
+                    Layout.bottomMargin: 8
+                    implicitHeight: Math.max(44, pendingBannerRow.implicitHeight + 14)
+                    radius: Theme.shapeMedium
+                    color: Theme.zaloBlueLight
+
+                    RowLayout {
+                        id: pendingBannerRow
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.leftMargin: 14
+                        anchors.rightMargin: 10
+                        spacing: 10
+
+                        ZIcon {
+                            name: "user_check"
+                            size: 18
+                            color: Theme.zaloBlueTonalText
+                        }
+                        Text {
+                            textFormat: Text.PlainText
+                            Layout.fillWidth: true
+                            text: I18n.t("Bạn có %1 lời mời kết bạn đang chờ", "You have %1 pending friend request(s)").arg(ZaloClient.contactModel.inviteCount)
+                            wrapMode: Text.WordWrap
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.typeBodyMedium
+                            font.weight: Font.Medium
+                            color: Theme.zaloBlueTonalText
+                        }
+                        ZButton {
+                            variant: "tonal"
+                            small: true
+                            text: I18n.t("Xem lời mời", "View requests")
+                            onClicked: {
+                                root.invitesTab = "received";
+                                ZaloClient.markFriendRequestsSeen();
+                                ZaloClient.contactModel.setCategoryFilter("invites");
+                                ZaloClient.refreshFriendRequests();
                             }
                         }
                     }
@@ -545,17 +676,26 @@ Rectangle {
 
                         section.property: "name"
                         section.criteria: ViewSection.FirstCharacter
-                        section.delegate: Text {
+                        section.delegate: Item {
+                            id: sectionHost
                             required property string section
                             width: contactsList.width
-                            height: root.activeCategory === "invites" ? 0 : 32
-                            leftPadding: 8
-                            verticalAlignment: Text.AlignVCenter
-                            text: section.toUpperCase()
-                            font.family: Theme.fontFamily
-                            font.pixelSize: 13
-                            font.weight: Font.Medium
-                            color: Theme.surfaceText
+                            height: root.activeCategory !== "invites" ? 32 : 0
+                            clip: true
+
+                            Text {
+                                textFormat: Text.PlainText
+                                visible: root.activeCategory !== "invites"
+                                width: sectionHost.width
+                                height: visible ? 32 : 0
+                                leftPadding: 8
+                                verticalAlignment: Text.AlignVCenter
+                                text: visible ? sectionHost.section.toUpperCase() : ""
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 13
+                                font.weight: Font.Medium
+                                color: Theme.surfaceText
+                            }
                         }
 
                         delegate: Rectangle {
@@ -568,11 +708,14 @@ Rectangle {
                             required property bool isOnline
                             required property string category
                             required property string subtitle
+                            property bool reusing: false
+                            ListView.onPooled: contactRow.reusing = true
+                            ListView.onReused: contactRow.reusing = false
 
                             width: contactsList.width
                             radius: Theme.shapeMedium
                             color: rowMouse.containsMouse ? root.hoverColor() : ThemeManager.hoverClearColor
-                            Behavior on color { ColorAnimation { duration: 140 } }
+                            Behavior on color { enabled: !contactRow.reusing; ColorAnimation { duration: 140 } }
 
                             MouseArea {
                                 id: rowMouse
@@ -582,10 +725,13 @@ Rectangle {
                                 onClicked: ZaloClient.openConversationWithContact(contactRow.id, contactRow.name, contactRow.avatarUrl)
                             }
                             readonly property bool isInvite: contactRow.category === "invites"
-                            height: isInvite ? 76 : 64
+                            height: isInvite ? Math.max(76, contactRowLayout.implicitHeight + 16) : 64
 
                             RowLayout {
-                                anchors.fill: parent
+                                id: contactRowLayout
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
                                 anchors.leftMargin: 8
                                 anchors.rightMargin: 8
                                 spacing: 12
@@ -695,7 +841,7 @@ Rectangle {
                                 }
 
                                 Row {
-                                    visible: (rowMouse.containsMouse || actVoiceMouse.containsMouse || actVideoMouse.containsMouse || actChatMouse.containsMouse) && !contactRow.isInvite
+                                    visible: !contactRow.reusing && (rowMouse.containsMouse || actVoiceMouse.containsMouse || actVideoMouse.containsMouse || actChatMouse.containsMouse) && !contactRow.isInvite
                                     spacing: 4
 
                                     Rectangle {

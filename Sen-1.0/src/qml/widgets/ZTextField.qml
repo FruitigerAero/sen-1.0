@@ -12,7 +12,7 @@ TextField {
     color: Theme.surfaceText
     placeholderTextColor: "transparent"
     selectionColor: Theme.zaloBlue
-    selectedTextColor: "#FFFFFF"
+    selectedTextColor: ThemeManager.selectionTextColor
     font.family: Theme.fontFamily
     font.pixelSize: 13
     background: Rectangle {

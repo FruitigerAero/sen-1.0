@@ -268,7 +268,7 @@ Item {
             font.family: Theme.fontFamily
             font.pixelSize: 12
             font.underline: systemLinkMouse.enabled && systemLinkMouse.containsMouse
-            color: systemLinkMouse.enabled ? Theme.zaloBlue : Theme.surfaceVariantText
+            color: systemLinkMouse.enabled ? Theme.linkColor : Theme.surfaceVariantText
 
             MouseArea {
                 id: systemLinkMouse

@@ -71,7 +71,7 @@ Rectangle {
         ZaloClient.clearLoginError();
     }
 
-    function paintQrMatrix(ctx, w: real, h: real): void {
+    function paintQrMatrix(ctx: var, w: real, h: real): void {
         ctx.reset();
         var size = ZaloClient.qrSize;
         var matrix = ZaloClient.qrMatrix;
@@ -86,13 +86,13 @@ Rectangle {
         ctx.fillStyle = "#FFFFFF";
         ctx.fillRect(0, 0, w, h);
 
-        function isFinderEye(x, y) {
+        function isFinderEye(x: int, y: int): bool {
             if (x < 7 && y < 7) return true;
             if (x >= size - 7 && y < 7) return true;
             if (x < 7 && y >= size - 7) return true;
             return false;
         }
-        function fillRoundedRect(x, y, rw, rh, r, color) {
+        function fillRoundedRect(x: real, y: real, rw: real, rh: real, r: real, color: string): void {
             ctx.fillStyle = color;
             ctx.beginPath();
             ctx.moveTo(x + r, y);
@@ -120,7 +120,7 @@ Rectangle {
                 }
             }
         }
-        function drawZaloEye(mx, my) {
+        function drawZaloEye(mx: int, my: int): void {
             var ex = (mx + quiet) * cellSize;
             var ey = (my + quiet) * cellSize;
             var outerSize = 7 * cellSize;

@@ -26,6 +26,20 @@ ApplicationWindow {
                                       || ZaloClient.groupAdmin.manageOpen
                                       || ZaloClient.groupAdmin.joinOpen
                                       || ZaloClient.labels.manageOpen
+    readonly property bool wheelZoomSuppressed: ImageViewerState.open || ZaloClient.appLock.locked
+    function showScaleNotice(pct: int): void {
+        noticeText.text = I18n.t("Tỉ lệ giao diện: %1% (khởi động lại để áp dụng)",
+                                 "Interface scale: %1% (restart to apply)").arg(pct);
+        noticeBox.visible = true;
+        noticeTimer.interval = 1600;
+        noticeTimer.restart();
+    }
+    function applyZoomStep(delta: int): void {
+        if (mainWindow.wheelZoomSuppressed) return;
+        const target = delta === 0 ? 100 : ThemeManager.uiScale + delta * 5;
+        ThemeManager.setUiScale(target);
+        mainWindow.showScaleNotice(ThemeManager.uiScale);
+    }
     function closeTopModal(): void {
         if (ZaloClient.showUserProfileModal) ZaloClient.closeUserProfile();
         else if (ZaloClient.pollDialogId > 0) ZaloClient.closePollDialog();
@@ -424,6 +438,21 @@ ApplicationWindow {
         }
     }
     Shortcut {
+        sequences: ZaloClient.shortcuts.keySequences("app.zoomIn")
+        enabled: !mainWindow.wheelZoomSuppressed
+        onActivated: mainWindow.applyZoomStep(1)
+    }
+    Shortcut {
+        sequences: ZaloClient.shortcuts.keySequences("app.zoomOut")
+        enabled: !mainWindow.wheelZoomSuppressed
+        onActivated: mainWindow.applyZoomStep(-1)
+    }
+    Shortcut {
+        sequences: ZaloClient.shortcuts.keySequences("app.zoomReset")
+        enabled: !mainWindow.wheelZoomSuppressed
+        onActivated: mainWindow.applyZoomStep(0)
+    }
+    Shortcut {
         sequences: ZaloClient.shortcuts.keySequences("app.lock")
         enabled: ZaloClient.appLock.hasPasscode && !ZaloClient.appLock.locked
         onActivated: ZaloClient.appLock.lock()
@@ -454,6 +483,122 @@ ApplicationWindow {
             noticeText.text = message;
             noticeBox.visible = true;
             noticeTimer.restart();
+        }
+        function onFriendRequestArrived(uid: string, name: string, avatar: string, message: string): void {
+            friendToast.senderName = name;
+            friendToast.requestMessage = message;
+            friendToast.visible = true;
+            friendToastTimer.restart();
+        }
+    }
+
+    Item {
+        anchors.fill: parent
+        WheelHandler {
+            acceptedModifiers: Qt.ControlModifier
+            enabled: !mainWindow.wheelZoomSuppressed
+            onWheel: function(event) {
+                if (event.angleDelta.y === 0) return;
+                mainWindow.applyZoomStep(event.angleDelta.y > 0 ? 1 : -1);
+                event.accepted = true;
+            }
+        }
+    }
+
+    Rectangle {
+        id: friendToast
+        objectName: "friendRequestToast"
+        property string senderName: ""
+        property string requestMessage: ""
+        visible: false
+        z: 2502
+        anchors.right: parent.right
+        anchors.rightMargin: 16
+        anchors.top: parent.top
+        anchors.topMargin: 16
+        width: Math.min(parent.width - 32, 360)
+        height: friendToastRow.implicitHeight + 18
+        radius: Theme.shapeMedium
+        color: ThemeManager.surfaceColor
+        border.color: Theme.zaloBlue
+        border.width: 1
+
+        RowLayout {
+            id: friendToastRow
+            anchors.fill: parent
+            anchors.leftMargin: 12
+            anchors.rightMargin: 10
+            spacing: 10
+
+            ZIcon {
+                name: "user_add"
+                size: 20
+                color: Theme.zaloBlueTonalText
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                Text {
+                    textFormat: Text.PlainText
+                    Layout.fillWidth: true
+                    text: friendToast.senderName.length > 0
+                          ? I18n.t("%1 đã gửi lời mời kết bạn", "%1 sent you a friend request").arg(friendToast.senderName)
+                          : I18n.t("Có lời mời kết bạn mới", "New friend request")
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.typeLabelMedium
+                    font.weight: Font.DemiBold
+                    color: ThemeManager.textColor
+                    elide: Text.ElideRight
+                }
+                Text {
+                    textFormat: Text.PlainText
+                    visible: friendToast.requestMessage.length > 0
+                    Layout.fillWidth: true
+                    text: friendToast.requestMessage
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.typeLabelSmall
+                    color: ThemeManager.secondaryTextColor
+                    elide: Text.ElideRight
+                }
+            }
+            ZButton {
+                objectName: "friendToastViewButton"
+                variant: "tonal"
+                small: true
+                text: I18n.t("Xem", "View")
+                onClicked: {
+                    friendToast.visible = false;
+                    friendToastTimer.stop();
+                    ZaloClient.openFriendRequests();
+                }
+            }
+            Rectangle {
+                Layout.preferredWidth: 24
+                Layout.preferredHeight: 24
+                radius: 12
+                color: friendToastClose.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                ZIcon {
+                    anchors.centerIn: parent
+                    name: "close"
+                    size: 14
+                    color: ThemeManager.secondaryTextColor
+                }
+                MouseArea {
+                    id: friendToastClose
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        friendToast.visible = false;
+                        friendToastTimer.stop();
+                    }
+                }
+            }
+        }
+        Timer {
+            id: friendToastTimer
+            interval: 6000
+            onTriggered: friendToast.visible = false
         }
     }
 

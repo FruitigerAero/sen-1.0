@@ -16,7 +16,7 @@ namespace {
 const QStringList kOrder = {
     "chat.next", "chat.previous", "chat.pinned1", "chat.pinned2", "chat.pinned3", "chat.pinned4", "chat.pinned5",
     "chat.search", "chat.find", "edit.undo", "edit.redo", "edit.copy", "composer.voice", "privacy.antiPeeking",
-    "app.lock", "app.screenshot", "app.hide", "app.quit",
+    "app.zoomIn", "app.zoomOut", "app.zoomReset", "app.lock", "app.screenshot", "app.hide", "app.quit",
 };
 
 }
@@ -37,6 +37,9 @@ QHash<QString, QStringList> ShortcutMap::defaults() {
         {"edit.copy", {"Ctrl+C"}},
         {"composer.voice", {"Ctrl+Shift+V"}},
         {"privacy.antiPeeking", {"Ctrl+Shift+H"}},
+        {"app.zoomIn", {"Ctrl++", "Ctrl+="}},
+        {"app.zoomOut", {"Ctrl+-"}},
+        {"app.zoomReset", {"Ctrl+0"}},
         {"app.lock", {"Ctrl+L"}},
         {"app.screenshot", {"Ctrl+Alt+S"}},
         {"app.hide", {"Ctrl+W"}},

@@ -20,6 +20,14 @@ Item {
         return tabKeys.indexOf(key) >= 0 ? key : "general";
     }
 
+    function stepUiScale(delta: int): void {
+        ThemeManager.setUiScale(ThemeManager.uiScale + delta * 5);
+    }
+
+    function applyUiScale(pct: int): void {
+        ThemeManager.setUiScale(pct);
+    }
+
     Component.onCompleted: visibleChanged()
     onVisibleChanged: {
         if (visible) {
@@ -191,6 +199,177 @@ Item {
                 font.pixelSize: 12
                 color: Theme.surfaceText
                 elide: Text.ElideRight
+            }
+        }
+    }
+
+    component LabelDotPreview: Item {
+        id: pItem
+        property string styleMode: "classic"
+        property color dotColor: "#E5484D"
+        property string initials: "CV"
+        property int badgeCount: 0
+        property bool active: false
+
+        width: 24
+        height: 24
+
+        Rectangle {
+            visible: pItem.styleMode === "squircle" && pItem.active
+            anchors.left: parent.left
+            anchors.leftMargin: -5
+            anchors.verticalCenter: parent.verticalCenter
+            width: 3
+            height: 12
+            radius: width / 2
+            color: ThemeManager.railForegroundColor
+        }
+
+        Rectangle {
+            id: pDisc
+            anchors.centerIn: parent
+            width: 22
+            height: 22
+            radius: pItem.styleMode === "squircle" ? 6 : width / 2
+            color: {
+                if (pItem.styleMode === "outline")
+                    return pItem.active ? ThemeManager.railSurfaceActiveTint : ThemeManager.railHoverClearColor;
+                if (pItem.styleMode === "glass")
+                    return pItem.active ? ThemeManager.railSurfaceActiveTint : ThemeManager.railSurfaceTint;
+                if (pItem.styleMode === "squircle")
+                    return pItem.active ? pItem.dotColor : ThemeManager.railSurfaceTint;
+                return pItem.dotColor;
+            }
+            border.width: pItem.styleMode === "outline" ? 2 : (pItem.active ? 1.5 : 1)
+            border.color: {
+                if (pItem.styleMode === "outline")
+                    return ThemeManager.railIsLight ? pItem.dotColor : Qt.lighter(pItem.dotColor, 1.25);
+                if (pItem.styleMode === "glass")
+                    return pItem.active ? ThemeManager.railForegroundColor : ThemeManager.railSurfaceActiveTint;
+                return pItem.active ? ThemeManager.railForegroundColor : "#40FFFFFF";
+            }
+
+            Text {
+                visible: ZaloClient.labelFolderBadge === "initials"
+                anchors.centerIn: parent
+                text: pItem.initials
+                font.family: Theme.fontFamily
+                font.pixelSize: 10
+                font.weight: Font.DemiBold
+                color: (pItem.styleMode === "classic" || (pItem.styleMode === "squircle" && pItem.active))
+                       ? "#FFFFFF" : ThemeManager.railForegroundColor
+            }
+
+            ZIcon {
+                visible: ZaloClient.labelFolderBadge !== "initials"
+                anchors.centerIn: parent
+                name: ZaloClient.labelFolderBadge === "folder" ? "folder" : "label"
+                size: 11
+                color: (pItem.styleMode === "classic" || (pItem.styleMode === "squircle" && pItem.active))
+                       ? "#FFFFFF"
+                       : (pItem.styleMode === "outline"
+                          ? (ThemeManager.railIsLight ? pItem.dotColor : Qt.lighter(pItem.dotColor, 1.25))
+                          : ThemeManager.railForegroundColor)
+            }
+        }
+
+        Rectangle {
+            visible: pItem.styleMode === "glass"
+            anchors.right: pDisc.right
+            anchors.bottom: pDisc.bottom
+            anchors.rightMargin: -1
+            anchors.bottomMargin: -1
+            width: 7
+            height: 7
+            radius: width / 2
+            color: pItem.dotColor
+            border.width: 1
+            border.color: ThemeManager.railBackgroundColor
+        }
+
+        Rectangle {
+            visible: ZaloClient.labelFolderShowCount && pItem.badgeCount > 0
+            anchors.top: pDisc.top
+            anchors.right: pDisc.right
+            anchors.topMargin: -2
+            anchors.rightMargin: -3
+            width: 10
+            height: 10
+            radius: width / 2
+            color: ThemeManager.surfaceColor
+            border.width: 1
+            border.color: ThemeManager.railBackgroundColor
+
+            Text {
+                anchors.centerIn: parent
+                textFormat: Text.PlainText
+                text: String(pItem.badgeCount)
+                font.family: Theme.fontFamily
+                font.pixelSize: 8
+                font.weight: Font.Bold
+                color: ThemeManager.textColor
+            }
+        }
+    }
+
+    component LabelStyleTile: ColumnLayout {
+        id: tile
+        property string styleMode: "classic"
+        property string label: ""
+        readonly property bool selected: ZaloClient.labelFolderStyle === tile.styleMode
+
+        Layout.fillWidth: true
+        spacing: 6
+
+        Rectangle {
+            id: tileBox
+            Layout.fillWidth: true
+            Layout.preferredHeight: 50
+            radius: Theme.radiusMedium
+            color: ThemeManager.railBackgroundColor
+            clip: true
+
+            Row {
+                anchors.centerIn: parent
+                spacing: 10
+                LabelDotPreview { styleMode: tile.styleMode; dotColor: "#E5484D"; initials: "CV"; badgeCount: 3; active: true }
+                LabelDotPreview { styleMode: tile.styleMode; dotColor: "#2B974F"; initials: "KH"; badgeCount: 2; active: false }
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                radius: tileBox.radius
+                color: "transparent"
+                border.color: tile.selected ? Theme.zaloBlue : Theme.borderColor
+                border.width: tile.selected ? 2 : 1
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: ZaloClient.labelFolderStyle = tile.styleMode
+            }
+        }
+
+        RowLayout {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.maximumWidth: tile.width
+            spacing: 4
+
+            ZRadio {
+                checked: tile.selected
+                onClicked: ZaloClient.labelFolderStyle = tile.styleMode
+            }
+
+            Text {
+                textFormat: Text.PlainText
+                Layout.fillWidth: true
+                text: tile.label
+                font.family: Theme.fontFamily
+                font.pixelSize: 12
+                font.weight: tile.selected ? Font.DemiBold : Font.Normal
+                color: Theme.surfaceText
+                wrapMode: Text.WordWrap
             }
         }
     }
@@ -1085,49 +1264,191 @@ Item {
                                 }
 
                                 ColumnLayout {
+                                    id: scaleCard
+                                    objectName: "interfaceScaleRow"
                                     Layout.fillWidth: true
-                                    spacing: 4
+                                    spacing: 6
+                                    activeFocusOnTab: true
+                                    readonly property bool cardFocused: scaleCard.activeFocus || uiScaleSlider.activeFocus
+                                    property real wheelDeltaAccum: 0
 
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        Text {
-                                            text: I18n.t("Tỷ lệ giao diện", "UI scale")
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: 13
-                                            color: Theme.surfaceText
-                                        }
-                                        Item { Layout.fillWidth: true }
-                                        Text {
-                                            text: ThemeManager.uiScale + "%"
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: 13
-                                            color: Theme.surfaceVariantText
+                                    HoverHandler { id: scaleHover }
+
+                                    WheelHandler {
+                                        enabled: scaleCard.cardFocused || scaleHover.hovered
+                                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                                        onWheel: function(event) {
+                                            scaleCard.wheelDeltaAccum += event.angleDelta.y;
+                                            if (Math.abs(scaleCard.wheelDeltaAccum) >= 120) {
+                                                const steps = scaleCard.wheelDeltaAccum > 0 ? 1 : -1;
+                                                scaleCard.wheelDeltaAccum = 0;
+                                                root.stepUiScale(steps);
+                                            }
+                                            event.accepted = true;
                                         }
                                     }
 
-                                    Slider {
-                                        id: uiScaleSlider
+                                    Keys.onUpPressed: function(event) { root.stepUiScale(1); event.accepted = true; }
+                                    Keys.onRightPressed: function(event) { root.stepUiScale(1); event.accepted = true; }
+                                    Keys.onDownPressed: function(event) { root.stepUiScale(-1); event.accepted = true; }
+                                    Keys.onLeftPressed: function(event) { root.stepUiScale(-1); event.accepted = true; }
+
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        from: 80
-                                        to: 200
-                                        stepSize: 5
-                                        snapMode: Slider.SnapAlways
-                                        value: ThemeManager.uiScale
-                                        onMoved: ThemeManager.setUiScale(Math.round(value))
-                                        background: Rectangle {
-                                            x: uiScaleSlider.leftPadding
-                                            y: uiScaleSlider.topPadding + uiScaleSlider.availableHeight / 2 - height / 2
-                                            implicitWidth: 200
-                                            implicitHeight: 4
-                                            width: uiScaleSlider.availableWidth
-                                            height: implicitHeight
-                                            radius: 2
-                                            color: Theme.outlineVariant
-                                            Rectangle {
-                                                width: uiScaleSlider.visualPosition * parent.width
-                                                height: parent.height
-                                                color: Theme.zaloBlue
-                                                radius: 2
+                                        spacing: 8
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: I18n.t("Tỷ lệ giao diện", "Interface scale")
+                                            font.family: Theme.fontFamily
+                                            font.weight: Font.DemiBold
+                                            font.pixelSize: 13
+                                            color: Theme.surfaceText
+                                        }
+                                        Rectangle {
+                                            Layout.preferredWidth: scalePillText.implicitWidth + 16
+                                            Layout.preferredHeight: 24
+                                            radius: 12
+                                            color: Theme.zaloBlueLight
+                                            Text {
+                                                id: scalePillText
+                                                anchors.centerIn: parent
+                                                text: ThemeManager.uiScale + "%"
+                                                font.family: Theme.fontFamily
+                                                font.weight: Font.DemiBold
+                                                font.pixelSize: 11
+                                                color: Theme.zaloBlueTonalText
+                                            }
+                                        }
+                                        ZButton {
+                                            objectName: "interfaceScaleResetButton"
+                                            variant: "tonal"
+                                            small: true
+                                            visible: ThemeManager.uiScale !== 100
+                                            enabled: ThemeManager.uiScale !== 100
+                                            text: I18n.t("Đặt lại", "Reset")
+                                            onClicked: root.applyUiScale(100)
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+
+                                        ZButton {
+                                            objectName: "interfaceScaleZoomOut"
+                                            variant: "secondary"
+                                            small: true
+                                            iconName: "zoom_out"
+                                            enabled: ThemeManager.uiScale > 80
+                                            opacity: enabled ? 1.0 : 0.4
+                                            text: ""
+                                            implicitWidth: 36
+                                            onClicked: {
+                                                uiScaleSlider.forceActiveFocus();
+                                                root.stepUiScale(-1);
+                                            }
+                                        }
+
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+
+                                            Slider {
+                                                id: uiScaleSlider
+                                                objectName: "interfaceScaleSlider"
+                                                Layout.fillWidth: true
+                                                from: 80
+                                                to: 150
+                                                stepSize: 5
+                                                snapMode: Slider.SnapAlways
+                                                value: ThemeManager.uiScale
+                                                onMoved: root.applyUiScale(Math.round(value))
+                                                Keys.onUpPressed: function(event) { root.stepUiScale(1); event.accepted = true; }
+                                                Keys.onRightPressed: function(event) { root.stepUiScale(1); event.accepted = true; }
+                                                Keys.onDownPressed: function(event) { root.stepUiScale(-1); event.accepted = true; }
+                                                Keys.onLeftPressed: function(event) { root.stepUiScale(-1); event.accepted = true; }
+                                                background: Item {
+                                                    x: uiScaleSlider.leftPadding
+                                                    y: uiScaleSlider.topPadding + uiScaleSlider.availableHeight / 2 - height / 2
+                                                    width: uiScaleSlider.availableWidth
+                                                    height: 12
+                                                    Rectangle {
+                                                        anchors.verticalCenter: parent.verticalCenter
+                                                        width: parent.width
+                                                        height: 4
+                                                        radius: 2
+                                                        color: Theme.outlineVariant
+                                                        Rectangle {
+                                                            width: uiScaleSlider.visualPosition * parent.width
+                                                            height: parent.height
+                                                            radius: 2
+                                                            color: Theme.zaloBlue
+                                                        }
+                                                    }
+                                                    Repeater {
+                                                        model: 15
+                                                        Rectangle {
+                                                            required property int index
+                                                            readonly property real ratio: index / 14.0
+                                                            x: Math.round(ratio * (parent.width - width))
+                                                            anchors.verticalCenter: parent.verticalCenter
+                                                            width: index % 5 === 0 ? 3 : 2
+                                                            height: index % 5 === 0 ? 10 : 6
+                                                            radius: width / 2
+                                                            color: ratio <= uiScaleSlider.visualPosition ? Theme.zaloBlue : Theme.surfaceVariantText
+                                                            opacity: ratio <= uiScaleSlider.visualPosition ? 0.9 : 0.45
+                                                        }
+                                                    }
+                                                }
+                                            }
+
+                                            Item {
+                                                Layout.fillWidth: true
+                                                implicitHeight: 18
+                                                Repeater {
+                                                    model: [80, 100, 125, 150]
+                                                    Item {
+                                                        id: milestoneItem
+                                                        required property int modelData
+                                                        readonly property real posRatio: (modelData - 80) / 70.0
+                                                        readonly property bool isCurrent: ThemeManager.uiScale === modelData
+                                                        x: Math.max(0, Math.min(parent.width - width, posRatio * parent.width - width / 2))
+                                                        width: milestoneLabel.implicitWidth + 8
+                                                        height: parent.height
+                                                        Text {
+                                                            id: milestoneLabel
+                                                            anchors.centerIn: parent
+                                                            text: milestoneItem.modelData + "%"
+                                                            font.family: Theme.fontFamily
+                                                            font.pixelSize: 11
+                                                            font.weight: milestoneItem.isCurrent ? Font.DemiBold : Font.Normal
+                                                            color: milestoneItem.isCurrent ? Theme.linkColor : Theme.surfaceVariantText
+                                                        }
+                                                        MouseArea {
+                                                            anchors.fill: parent
+                                                            cursorShape: Qt.PointingHandCursor
+                                                            onClicked: {
+                                                                uiScaleSlider.forceActiveFocus();
+                                                                root.applyUiScale(milestoneItem.modelData);
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        ZButton {
+                                            objectName: "interfaceScaleZoomIn"
+                                            variant: "secondary"
+                                            small: true
+                                            iconName: "zoom_in"
+                                            enabled: ThemeManager.uiScale < 150
+                                            opacity: enabled ? 1.0 : 0.4
+                                            text: ""
+                                            implicitWidth: 36
+                                            onClicked: {
+                                                uiScaleSlider.forceActiveFocus();
+                                                root.stepUiScale(1);
                                             }
                                         }
                                     }
@@ -1412,6 +1733,89 @@ Item {
                                     onToggled: (value) => ZaloClient.showLabelFolders = value
                                 }
 
+                                ColumnLayout {
+                                    visible: ZaloClient.showLabelFolders
+                                    Layout.fillWidth: true
+                                    spacing: 10
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: I18n.t("Giao diện thẻ phân loại", "Label style")
+                                        font.family: Theme.fontFamily
+                                        font.weight: Font.DemiBold
+                                        font.pixelSize: 13
+                                        color: Theme.surfaceText
+                                    }
+
+                                    GridLayout {
+                                        Layout.fillWidth: true
+                                        columns: root.compact ? 2 : 4
+                                        columnSpacing: 8
+                                        rowSpacing: 8
+
+                                        LabelStyleTile {
+                                            objectName: "folderStyleClassicOption"
+                                            styleMode: "classic"
+                                            label: I18n.t("Cổ điển", "Classic")
+                                        }
+                                        LabelStyleTile {
+                                            objectName: "folderStyleSquircleOption"
+                                            styleMode: "squircle"
+                                            label: I18n.t("Bo góc", "Squircle")
+                                        }
+                                        LabelStyleTile {
+                                            objectName: "folderStyleOutlineOption"
+                                            styleMode: "outline"
+                                            label: I18n.t("Viền màu", "Ring")
+                                        }
+                                        LabelStyleTile {
+                                            objectName: "folderStyleGlassOption"
+                                            styleMode: "glass"
+                                            label: I18n.t("Kính mờ", "Frosted")
+                                        }
+                                    }
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: I18n.t("Hiển thị bên trong thẻ", "Inside each label")
+                                        font.family: Theme.fontFamily
+                                        font.weight: Font.DemiBold
+                                        font.pixelSize: 12
+                                        color: Theme.surfaceText
+                                    }
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 6
+
+                                        SegmentedOption {
+                                            objectName: "folderBadgeInitialsOption"
+                                            label: I18n.t("Chữ viết tắt", "Initials")
+                                            selected: ZaloClient.labelFolderBadge === "initials"
+                                            onChosen: ZaloClient.labelFolderBadge = "initials"
+                                        }
+                                        SegmentedOption {
+                                            objectName: "folderBadgeTagOption"
+                                            label: I18n.t("Biểu tượng thẻ", "Tag icon")
+                                            selected: ZaloClient.labelFolderBadge === "tag"
+                                            onChosen: ZaloClient.labelFolderBadge = "tag"
+                                        }
+                                        SegmentedOption {
+                                            objectName: "folderBadgeFolderOption"
+                                            label: I18n.t("Biểu tượng ngăn", "Category icon")
+                                            selected: ZaloClient.labelFolderBadge === "folder"
+                                            onChosen: ZaloClient.labelFolderBadge = "folder"
+                                        }
+                                    }
+
+                                    ToggleRow {
+                                        objectName: "labelFolderCountRow"
+                                        title: I18n.t("Hiện số hội thoại trên mỗi thẻ", "Show chat count on each label")
+                                        checked: ZaloClient.labelFolderShowCount
+                                        onToggled: (value) => ZaloClient.labelFolderShowCount = value
+                                    }
+                                }
+
                                 Text {
                                     Layout.fillWidth: true
                                     Layout.topMargin: 8
@@ -1426,6 +1830,16 @@ Item {
                                     title: I18n.t("Chuyển :) và :)) thành emoji", "Convert :) and :)) to emoji")
                                     checked: ZaloClient.convertEmoticons
                                     onToggled: (value) => ZaloClient.convertEmoticons = value
+                                }
+
+                                ToggleRow {
+                                    objectName: "splitPriorityInboxToggle"
+                                    visible: ZaloClient.isLoggedIn
+                                    title: I18n.t("Phân loại hộp thư Ưu tiên / Khác", "Split Priority & Other inbox")
+                                    subtitle: I18n.t("Đồng bộ với điện thoại để tách các hội thoại ít quan trọng sang mục Khác",
+                                                     "Syncs with your phone to separate lower-priority chats into Other")
+                                    checked: ZaloClient.splitPriorityInbox
+                                    onToggled: (v) => ZaloClient.splitPriorityInbox = v
                                 }
                             }
                         }
@@ -1550,6 +1964,15 @@ Item {
                                                   "Notify me when someone reacts to my messages")
                                     checked: ZaloClient.notifyReactions
                                     onToggled: function(value) { ZaloClient.setNotifyReactions(value); }
+                                }
+
+                                ToggleRow {
+                                    title: I18n.t("Thông báo khi có lời mời kết bạn mới",
+                                                  "Notify me about new friend requests")
+                                    subtitle: I18n.t("Hiện thông báo và huy hiệu khi có người gửi lời mời kết bạn",
+                                                     "Show a toast and badge when someone sends you a friend request")
+                                    checked: ZaloClient.notifyFriendRequests
+                                    onToggled: function(value) { ZaloClient.notifyFriendRequests = value; }
                                 }
 
                                 Rectangle {

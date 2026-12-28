@@ -495,7 +495,7 @@ Rectangle {
                 font.pixelSize: 14
             }
             ZButton {
-                visible: !root.isVideo
+                visible: (!root.isVideo || ZaloClient.multimediaAvailable) && root.currentUrl.length > 0
                 Layout.alignment: Qt.AlignHCenter
                 text: I18n.t("Thử lại", "Try again")
                 onClicked: root.retryCurrentImage()

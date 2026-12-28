@@ -280,6 +280,8 @@ import Sen
                         objectName: "msgInput"
                         wrapMode: TextEdit.Wrap
                         color: Theme.surfaceText
+                        selectionColor: ThemeManager.accentColor
+                        selectedTextColor: ThemeManager.selectionTextColor
                         font.family: Theme.fontFamily
                         font.pixelSize: 14
                         persistentSelection: true
