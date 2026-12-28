@@ -1,5 +1,4 @@
 #include "media_utils.h"
-#include "core/network/rust_config.h"
 
 #include <QImage>
 #include <QImageReader>
@@ -8,9 +7,6 @@
 #include <QFileInfo>
 #include <QFile>
 #include <QProcess>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QDebug>
 #include <QFutureWatcher>
 #include <QObject>
@@ -166,23 +162,6 @@ void MediaUtils::videoInfoAsync(const QString& videoPath,
 QStringList MediaUtils::transformArguments(const QString& inputPath, const QString& outputPath,
                                            int targetHeight, double tempo, double pitchRatio,
                                            bool copyVideo) {
-    // Rust core owns the settings -> ffmpeg mapping when available.
-    const QJsonObject request{
-        {"input", inputPath}, {"output", outputPath}, {"height", targetHeight},
-        {"tempo", tempo}, {"pitch", pitchRatio}, {"copyVideo", copyVideo}};
-    const QByteArray result = Sen::Core::Network::RustConfig::instance().callJson(
-        QStringLiteral("cp_media_transform_args"), QJsonDocument(request).toJson(QJsonDocument::Compact));
-    if (!result.isEmpty()) {
-        const QJsonArray array = QJsonDocument::fromJson(result).array();
-        if (!array.isEmpty()) {
-            if (!qEnvironmentVariableIsEmpty("SEN_RUST_DEBUG"))
-                fprintf(stderr, "[rust-core] media args from Rust (%d items)\n", array.size());
-            QStringList args;
-            for (const QJsonValue& v : array) args.append(v.toString());
-            return args;
-        }
-    }
-
     QStringList args{"-y", "-loglevel", "error", "-i", inputPath};
     QStringList vf;
     if (!qFuzzyCompare(tempo, 1.0)) vf << QStringLiteral("setpts=PTS/%1").arg(tempo, 0, 'f', 4);

@@ -35,7 +35,7 @@ qint64 ZaloClient::clearOfflineMessages() {
 bool ZaloClient::loadOfflineCache() {
     if (!m_offlineStore || m_cachedUid.isEmpty() || m_offlineStore->ownerUid() != m_cachedUid) return false;
     if (m_myUid.isEmpty()) m_myUid = m_cachedUid;
-    loadDrafts();
+    m_draftAndReplyLaterStore->loadDrafts();
     for (const auto& p : m_offlineStore->loadProfiles()) {
         if (p.isGroup) {
             m_groups[p.id] = {p.name, p.avatar, p.memberCount};

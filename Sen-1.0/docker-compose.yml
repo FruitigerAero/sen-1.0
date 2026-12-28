@@ -6,7 +6,6 @@ services:
       dockerfile: Dockerfile
     volumes:
       - .:/workspace:z
-      - ../chatplus-rust:/chatplus-rust:z
     working_dir: /workspace
     command: >
       bash -c "
@@ -22,7 +21,6 @@ services:
       dockerfile: Dockerfile
     volumes:
       - .:/workspace:z
-      - ../chatplus-rust:/chatplus-rust:z
     working_dir: /workspace/build
     environment:
       - QT_QPA_PLATFORM=offscreen
@@ -32,7 +30,6 @@ services:
           cmake -B /workspace/build -S /workspace -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON &&
           cmake --build /workspace/build --parallel $$(nproc)
         fi &&
-        cargo test --manifest-path /chatplus-rust/Cargo.toml &&
         ctest --output-on-failure
       "
 
@@ -43,7 +40,6 @@ services:
       dockerfile: Dockerfile.ubuntu
     volumes:
       - .:/workspace:z
-      - ../chatplus-rust:/chatplus-rust:z
     working_dir: /workspace
     environment:
       - HOME=/tmp
@@ -56,7 +52,6 @@ services:
       dockerfile: Dockerfile
     volumes:
       - .:/workspace:z
-      - ../chatplus-rust:/chatplus-rust:z
     working_dir: /workspace
     environment:
       - DISPLAY=:99
@@ -98,7 +93,6 @@ services:
       dockerfile: Dockerfile
     volumes:
       - .:/workspace:z
-      - ../chatplus-rust:/chatplus-rust:z
       - /tmp/.X11-unix:/tmp/.X11-unix:ro
       - ${XDG_RUNTIME_DIR:-/run/user/1000}/bus:/run/host-session-bus:ro
     environment:
@@ -134,7 +128,6 @@ services:
       dockerfile: Dockerfile
     volumes:
       - .:/workspace:z
-      - ../chatplus-rust:/chatplus-rust:z
       - /tmp/.X11-unix:/tmp/.X11-unix:ro
       - ${XDG_RUNTIME_DIR:-/run/user/1000}/bus:/run/host-session-bus:ro
     environment:
@@ -179,7 +172,6 @@ services:
       dockerfile: Dockerfile.ubuntu
     volumes:
       - .:/workspace:z
-      - ../chatplus-rust:/chatplus-rust:z
     working_dir: /workspace
     environment:
       - HOME=/tmp
@@ -272,7 +264,6 @@ services:
         - linux/arm64
     volumes:
       - .:/workspace:z
-      - ../chatplus-rust:/chatplus-rust:z
     working_dir: /workspace
     environment:
       - HOME=/tmp

@@ -114,6 +114,8 @@ set(SEN_SOURCES
     src/core/network/sticker_store.cpp
     src/core/network/gif_store.cpp
     src/core/network/pin_board.h
+    src/core/network/draft_and_reply_later_store.h
+    src/core/network/draft_and_reply_later_store.cpp
     src/core/models/message_search_model.h
     src/core/network/pin_board.cpp
     src/core/models/message_search_model.cpp
@@ -130,8 +132,6 @@ set(SEN_SOURCES
     src/core/offline/offline_store.cpp
     src/core/network/api_config.h
     src/core/network/api_config.cpp
-    src/core/network/rust_config.h
-    src/core/network/rust_config.cpp
     src/core/network/zalo_api_client.h
     src/core/network/zalo_api_client.cpp
     src/core/network/zalo_crypto.h
@@ -184,23 +184,7 @@ set(SEN_SOURCES
     src/core/platform/sound_engine.cpp
 )
 
-# Staged Rust core (optional): builds libchatplus_core and places it beside the
-# executable. Qt keeps working without it via the built-in C++ fallback.
-find_program(CARGO_EXECUTABLE cargo)
-set(SEN_RUST_DIR "${CMAKE_SOURCE_DIR}/../chatplus-rust")
-if(CARGO_EXECUTABLE AND EXISTS "${SEN_RUST_DIR}/Cargo.toml")
-    add_custom_target(chatplus_rust_core ALL
-        COMMAND ${CARGO_EXECUTABLE} build --release --manifest-path "${SEN_RUST_DIR}/Cargo.toml"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${SEN_RUST_DIR}/target/release/libchatplus_core.so" "${CMAKE_CURRENT_BINARY_DIR}/libchatplus_core.so"
-        BYPRODUCTS "${SEN_RUST_DIR}/target/release/libchatplus_core.so" "${CMAKE_CURRENT_BINARY_DIR}/libchatplus_core.so"
-        COMMENT "Building Rust core")
-endif()
-
 qt_add_executable(sen ${SEN_SOURCES})
-if(TARGET chatplus_rust_core)
-    add_dependencies(sen chatplus_rust_core)
-endif()
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(sen PRIVATE $<$<CONFIG:Release>:-Os>)
 endif()
@@ -339,12 +323,6 @@ install(TARGETS sen
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
 
-if(TARGET chatplus_rust_core)
-    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/libchatplus_core.so"
-        DESTINATION ${CMAKE_INSTALL_BINDIR}
-    )
-endif()
-
 set(ZCALL_BUILD_TESTS ${BUILD_TESTING} CACHE BOOL "" FORCE)
 add_subdirectory(engines/zcall-cpp)
 add_custom_target(sen_call_audio_beside_engine ALL
@@ -420,7 +398,6 @@ if(BUILD_TESTING)
         src/core/models/message_model.cpp
         src/core/models/contact_model.cpp
         src/core/models/emoji_catalog.cpp
-        src/core/network/rust_config.cpp
     )
     target_include_directories(test_models PRIVATE src src/core)
     target_link_libraries(test_models PRIVATE
@@ -434,7 +411,6 @@ if(BUILD_TESTING)
     add_executable(test_protocol
         tests/test_protocol.cpp
         src/core/network/zalo_crypto.cpp
-        src/core/network/rust_config.cpp
         src/core/network/api_config.cpp
     )
     target_include_directories(test_protocol PRIVATE src src/core)
@@ -452,7 +428,6 @@ if(BUILD_TESTING)
     add_executable(test_errors
         tests/test_errors.cpp
         src/core/network/error_catalog.cpp
-        src/core/network/rust_config.cpp
     )
     target_include_directories(test_errors PRIVATE src src/core)
     target_link_libraries(test_errors PRIVATE

@@ -1,9 +1,6 @@
 #pragma once
 
 #include <QString>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include "core/network/rust_config.h"
 #include <QStringList>
 #include <QStringView>
 #include <QVector>
@@ -11,14 +8,6 @@
 namespace Sen::Core::Models {
 
 inline QString foldForSearch(const QString& text) {
-    const QJsonObject request{{QStringLiteral("text"), text}};
-    const QByteArray response = Sen::Core::Network::RustConfig::instance().callJson(
-        QStringLiteral("cp_text_fold"), QJsonDocument(request).toJson(QJsonDocument::Compact));
-    if (!response.isEmpty()) {
-        const QString folded = QJsonDocument::fromJson(response).object()
-                                   .value(QStringLiteral("value")).toString();
-        if (!folded.isEmpty() || text.isEmpty()) return folded;
-    }
     const QString decomposed = text.normalized(QString::NormalizationForm_D);
     QString out;
     out.reserve(decomposed.size());

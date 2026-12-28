@@ -1,5 +1,4 @@
 #include "api_config.h"
-#include "rust_config.h"
 #include "zalo_session_helpers.h"
 #include "zalo_session.h"
 #include "error_catalog.h"
@@ -969,13 +968,6 @@ void ZaloSession::setMute(const QString& threadId, bool isGroup, qint64 seconds,
 }
 
 QString ZaloSession::textPropertiesJson(const QJsonArray& styles) {
-    const QJsonObject request{{QStringLiteral("op"), QStringLiteral("text_props")},
-                              {QStringLiteral("styles"), styles}};
-    const QByteArray rust = RustConfig::instance().callJson(
-        "cp_protocol_helper", QJsonDocument(request).toJson(QJsonDocument::Compact));
-    const QString fromRust = QJsonDocument::fromJson(rust).object()
-                                 .value(QStringLiteral("value")).toString();
-    if (!fromRust.isEmpty()) return fromRust;
     QJsonArray valid;
     for (const QJsonValue& v : styles) {
         const QJsonObject o = v.toObject();
@@ -1808,12 +1800,6 @@ void ZaloSession::updateLabels(const QJsonArray& labelData, qint64 version, Call
 }
 
 int ZaloSession::clientMessageType(const QString& msgType) {
-    const QJsonObject request{{QStringLiteral("op"), QStringLiteral("client_type")},
-                              {QStringLiteral("value"), msgType}};
-    const QByteArray rust = RustConfig::instance().callJson(
-        "cp_protocol_helper", QJsonDocument(request).toJson(QJsonDocument::Compact));
-    const QJsonValue value = QJsonDocument::fromJson(rust).object().value(QStringLiteral("value"));
-    if (value.isDouble()) return value.toInt();
     static const QHash<QString, int> kClientTypes{
         {"webchat", 1}, {"chat.voice", 31}, {"chat.photo", 32}, {"chat.sticker", 36}, {"chat.doodle", 37},
         {"chat.recommended", 38}, {"chat.link", 38}, {"chat.video.msg", 44}, {"share.file", 46},

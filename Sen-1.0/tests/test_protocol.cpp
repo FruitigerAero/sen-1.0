@@ -24,7 +24,7 @@ private slots:
         QVERIFY(!ApiConfig::instance().value(QStringLiteral("crypto.zcidKey")).isEmpty());
     }
 
-    void apiConfigSettingsOverridesWinOverRust() {
+    void apiConfigSettingsOverridesWin() {
         QSettings settings;
         // Heal any state a previously aborted run left behind, and always
         // restore the bundled values even when an assertion fires.

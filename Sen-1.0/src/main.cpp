@@ -493,8 +493,8 @@ int main(int argc, char* argv[]) {
     parser.addOption(syncStartOption);
     QCommandLineOption syncCryptoOption("sync-crypto-check", "Diagnostic: sync V2 X25519 agreement.");
     parser.addOption(syncCryptoOption);
-    QCommandLineOption rustCheckOption("rust-check", "Diagnostic: exercise all Rust-delegated helpers.");
-    parser.addOption(rustCheckOption);
+    QCommandLineOption helpersCheckOption("helpers-check", "Diagnostic: exercise app helpers.");
+    parser.addOption(helpersCheckOption);
     QCommandLineOption foldOption("fold", "Diagnostic: fold text for search.", "text");
     parser.addOption(foldOption);
     QCommandLineOption paramsOption("params", "Diagnostic: ParamsEncryptor (type:imei:launch:ext).", "spec");
@@ -503,7 +503,7 @@ int main(int argc, char* argv[]) {
     parser.addOption(fetchMsgOption);
     QCommandLineOption m3Option("m3", "Diagnostic: M3 scheme (seedHex:dark).", "spec");
     parser.addOption(m3Option);
-    QCommandLineOption cryptoCheckOption("crypto-check", "Diagnostic: AES/zlib round-trip via Rust core.");
+    QCommandLineOption cryptoCheckOption("crypto-check", "Diagnostic: AES/zlib round-trip.");
     parser.addOption(cryptoCheckOption);
     QCommandLineOption cryptoOption("crypto", "Diagnostic: md5/signKey check.", "text");
     parser.addOption(cryptoOption);
@@ -541,7 +541,7 @@ int main(int argc, char* argv[]) {
         namespace ZC = Sen::Core::Network::ZaloCrypto;
         const QByteArray key = QByteArray::fromHex(ZC::md5Hex(QByteArray("test")).toLatin1());
         const QString keyB64 = QString::fromLatin1(key.toBase64());
-        const QByteArray plain = "hello rust crypto";
+        const QByteArray plain = "hello crypto";
         const QString encrypted = ZC::encodeAES(keyB64, plain);
         bool ok = false;
         const QByteArray decrypted = ZC::decodeAES(keyB64, encrypted, &ok);
@@ -648,7 +648,7 @@ int main(int argc, char* argv[]) {
         return 0;
     }
 
-    if (parser.isSet(rustCheckOption)) {
+    if (parser.isSet(helpersCheckOption)) {
         using namespace Sen::Core;
         std::cout << "style_b=" << Models::RichComposer::isKnownStyle(QStringLiteral("b"))
                   << " style_junk=" << Models::RichComposer::isKnownStyle(QStringLiteral("junk"))

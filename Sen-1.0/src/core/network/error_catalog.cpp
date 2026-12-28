@@ -1,10 +1,5 @@
 #include "error_catalog.h"
 
-#include "rust_config.h"
-
-#include <QJsonDocument>
-#include <QJsonObject>
-
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -195,19 +190,7 @@ Message transportError(const QString& raw) {
     return {};
 }
 
-namespace {
-QJsonObject rustPhoneError(int code) {
-    const QJsonObject request{{QStringLiteral("code"), code}, {QStringLiteral("english"), false}};
-    return QJsonDocument::fromJson(RustConfig::instance().callJson(
-        "cp_error_phone", QJsonDocument(request).toJson(QJsonDocument::Compact))).object();
-}
-}
-
 Message phoneSyncError(int code) {
-    const QJsonObject rust = rustPhoneError(code);
-    const QString vi = rust.value(QStringLiteral("vi")).toString();
-    const QString en = rust.value(QStringLiteral("en")).toString();
-    if (!vi.isEmpty() && !en.isEmpty()) return Message{vi, en, false, false};
     const auto& table = phoneTable();
     const auto it = table.constFind(code);
     if (it == table.cend() || it->message.isEmpty()) return phoneDefault();
@@ -215,8 +198,6 @@ Message phoneSyncError(int code) {
 }
 
 QString phoneSyncName(int code) {
-    const QString fromRust = rustPhoneError(code).value(QStringLiteral("name")).toString();
-    if (!fromRust.isEmpty()) return fromRust;
     const auto& table = phoneTable();
     const auto it = table.constFind(code);
     return it == table.cend() ? QStringLiteral("UNMAPPED") : QString::fromLatin1(it->name);
@@ -236,14 +217,6 @@ QString pick(const Message& message, bool english) {
 }
 
 QString render(int code, const QString& raw, bool english) {
-    const QJsonObject request{{QStringLiteral("code"), code},
-                              {QStringLiteral("raw"), raw},
-                              {QStringLiteral("english"), english}};
-    const QByteArray rust = RustConfig::instance().callJson(
-        "cp_error_render", QJsonDocument(request).toJson(QJsonDocument::Compact));
-    const QString fromRust = QJsonDocument::fromJson(rust).object()
-                                 .value(QStringLiteral("value")).toString();
-    if (!fromRust.isEmpty()) return fromRust;
     const Message m = describe(code, raw);
     QString text = pick(m, english);
     if (m.showCode && code != 0) {

@@ -1,10 +1,5 @@
 #include "shape_utils.h"
 
-#include "core/network/rust_config.h"
-
-#include <QJsonDocument>
-#include <QJsonObject>
-
 #include <QPainter>
 #include <QTransform>
 
@@ -36,13 +31,6 @@ QPainterPath polarPath(const QRectF& rect, int lobes, double depth, int steps = 
 } // namespace
 
 QString normalize(const QString& variant) {
-    const QJsonObject request{{QStringLiteral("op"), QStringLiteral("shape_normalize")},
-                              {QStringLiteral("value"), variant}};
-    const QByteArray rust = Sen::Core::Network::RustConfig::instance().callJson(
-        "cp_ui_helper", QJsonDocument(request).toJson(QJsonDocument::Compact));
-    const QString fromRust = QJsonDocument::fromJson(rust).object()
-                                 .value(QStringLiteral("value")).toString();
-    if (!fromRust.isEmpty()) return fromRust;
     const QString v = variant.trimmed().toLower();
     if (v == QLatin1String("squircle") || v == QLatin1String("cookie") || v == QLatin1String("clover")
         || v == QLatin1String("flower") || v == QLatin1String("diamond") || v == QLatin1String("pill")) {
