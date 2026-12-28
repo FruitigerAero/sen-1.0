@@ -679,6 +679,9 @@ void ZaloClient::setupTimersAndRealtime() {
             session->requestOldMessages(true, QString());
             session->requestOldReactions(false);
             session->requestOldReactions(true);
+            if (!m_currentConvId.isEmpty() && !m_historyLoaded.contains(m_currentConvId)) {
+                fetchInitialConversationHistory(m_currentConvId);
+            }
             QTimer::singleShot(8000, this, [this]() { setSyncing(false); });
         }
     });

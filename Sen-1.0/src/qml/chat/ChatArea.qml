@@ -308,6 +308,9 @@ Rectangle {
         if (trimmed === "" && attCount === 0) return;
 
         if (attCount > 0) {
+            const urls = [];
+            for (let i = 0; i < attCount; ++i) urls.push(draftAttachmentsModel.get(i).url);
+            if (!ZaloClient.canSendFiles(urls)) return;
             const hasText = trimmed.length > 0;
             if (attCount === 1 && hasText && draftAttachmentsModel.get(0).isImage) {
                 ZaloClient.sendFile(draftAttachmentsModel.get(0).url, trimmed);

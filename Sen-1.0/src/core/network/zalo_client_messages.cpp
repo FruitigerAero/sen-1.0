@@ -948,7 +948,14 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
     }
 }
 
+void ZaloClient::resetHistoryLoading() {
+    if (!m_loadingHistory) return;
+    m_loadingHistory = false;
+    emit historyLoadingChanged();
+}
+
 void ZaloClient::openWelcomeScreen() {
+    resetHistoryLoading();
     m_currentConvId.clear();
     m_currentConvName.clear();
     m_currentConvAvatar.clear();
@@ -961,6 +968,7 @@ void ZaloClient::selectConversation(const QString& id, const QString& name, cons
         requestHiddenFlow(QStringLiteral("open"), id, false);
         return;
     }
+    if (id != m_currentConvId) resetHistoryLoading();
     m_currentConvId = id;
     if (!id.isEmpty() && id != myCloudId()) m_lastChatId = id;
     const Models::ConversationItem existing = m_conversationModel->conversation(id);
@@ -1144,14 +1152,17 @@ void ZaloClient::fetchCloudHistoryPage(const QString& convId, bool isGroup, bool
                     emit historyLoadingChanged();
                     return;
                 }
+                if (initialOpen) m_historyLoaded.remove(convId);
                 if (initialOpen && isGroup) {
                     session->fetchGroupHistory(convId, 50,
-                        [guard, this, isGroup, gen](bool gOk, const QJsonValue& gData, const QString&, int) {
+                        [guard, this, convId, isGroup, gen](bool gOk, const QJsonValue& gData, const QString&, int) {
                             if (!guard || gen != guard->m_accountLoadGen) return;
                             if (gOk) {
                                 QJsonArray gMsgs;
                                 unwrapCloudHistoryPayload(gData, &gMsgs);
                                 handleIncomingMessages(gMsgs, isGroup, true);
+                            } else {
+                                m_historyLoaded.remove(convId);
                             }
                             m_loadingHistory = false;
                             emit historyLoadingChanged();

@@ -97,6 +97,23 @@ void ZaloClient::cancelUpload(const QString& localId) {
     if (!localId.isEmpty()) m_cancelledUploads.insert(localId);
 }
 
+bool ZaloClient::canSendFiles(const QStringList& fileUrls) {
+    if (!m_isLoggedIn) {
+        emit notice(L("Chưa kết nối nên chưa gửi được. Tin và tệp vẫn còn trong ô soạn.",
+                      "Not connected, so nothing was sent. Your message and files are still in the message box."));
+        return false;
+    }
+    for (const QString& fileUrl : fileUrls) {
+        const QUrl url(fileUrl);
+        const QFileInfo info(url.isLocalFile() ? url.toLocalFile() : fileUrl);
+        if (info.isFile() && info.isReadable()) continue;
+        emit notice(L("Không đọc được tệp \"%1\" nên chưa gửi. Hãy bỏ tệp này rồi gửi lại.",
+                      "Couldn't read \"%1\", so nothing was sent. Remove that file and send again.").arg(info.fileName()));
+        return false;
+    }
+    return true;
+}
+
 void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) {
     const QUrl url(fileUrlOrPath);
     const QString path = url.isLocalFile() ? url.toLocalFile() : fileUrlOrPath;

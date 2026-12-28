@@ -7,6 +7,7 @@
 #include <QBuffer>
 #include <QImage>
 #include <QTemporaryDir>
+#include <QFile>
 
 #include "core/network/zalo_client.h"
 #include "core/platform/theme_manager.h"
@@ -561,6 +562,36 @@ private slots:
         QVERIFY(client.draftFor(QStringLiteral("g-dl-late")).isEmpty());
 
         client.setDraft(QStringLiteral("g-dl-own"), QString());
+    }
+
+    void testCanSendFilesKeepsUnsendable() {
+        ZaloClient client;
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath(QStringLiteral("fixture.txt"));
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("fixture");
+        file.close();
+        const QString url = QUrl::fromLocalFile(path).toString();
+        const QString missing = QUrl::fromLocalFile(dir.filePath(QStringLiteral("missing.txt"))).toString();
+
+        client.setLoggedInForTesting(false);
+        QVERIFY(!client.canSendFiles({url}));
+        client.setLoggedInForTesting(true);
+        QVERIFY(client.canSendFiles({url}));
+        QVERIFY(!client.canSendFiles({url, missing}));
+        client.setLoggedInForTesting(false);
+    }
+
+    void testHistoryLoadingResetsOnSwitch() {
+        ZaloClient client;
+        client.setLoadingHistoryForTesting(true);
+        client.selectConversation(QStringLiteral("conv-history-reset"), QString(), QString());
+        QVERIFY(!client.isLoadingHistory());
+        client.setLoadingHistoryForTesting(true);
+        client.openWelcomeScreen();
+        QVERIFY(!client.isLoadingHistory());
     }
 
     void testSystemTraySync() {

@@ -702,6 +702,7 @@ public:
     Q_INVOKABLE void refreshContacts();
 
     Q_INVOKABLE void sendFile(const QString& fileUrlOrPath, const QString& caption = QString());
+    Q_INVOKABLE bool canSendFiles(const QStringList& fileUrls);
     Q_INVOKABLE void searchStickers(const QString& keyword);
     Q_INVOKABLE void sendStickerItem(qint64 stickerId, qint64 cateId, int type);
     Q_INVOKABLE void sendCustomEmoji(const QString& id);
@@ -1307,6 +1308,7 @@ private:
     QSet<QString> m_downloadsInFlight;
     QString m_reconnectProbeReason;
     bool m_loadingHistory{false};
+    void resetHistoryLoading();
     bool m_syncing{false};
     quint64 m_accountLoadGen{0};
     QTimer* m_userLookupTimer{nullptr};
