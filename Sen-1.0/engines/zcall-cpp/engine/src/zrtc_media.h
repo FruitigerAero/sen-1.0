@@ -128,7 +128,7 @@ private:
     void noteAudioTx();
     void noteVideoTx(bool key);
     bool onAudio(const QByteArray& rtp, const Server& from, bool isP2p = false);
-    bool onVideo(const QByteArray& rtp);
+    bool onVideo(const QByteArray& rtp, const Server& from);
     void onVideoRtcp(const QByteArray& buf);
     void onP2p(const QByteArray& msg, const QHostAddress& addr, quint16 port);
     void p2pUp(const Server& from);

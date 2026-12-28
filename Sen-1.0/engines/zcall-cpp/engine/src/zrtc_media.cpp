@@ -637,7 +637,7 @@ void ZrtcMedia::onP2p(const QByteArray& msg, const QHostAddress& addr, quint16 p
     } else if (kind == P2p::Signal && msg.size() >= 10) {
         if (u8at(msg, 9) == 2) stopP2p(false, QStringLiteral("peer-p2p-signal-stop"));
     } else if (kind == P2p::Video && msg.size() > P2p::HeaderLen + 12) {
-        if (onVideo(msg.mid(P2p::HeaderLen))) p2pUp(from);
+        if (onVideo(msg.mid(P2p::HeaderLen), from)) p2pUp(from);
     } else if (kind == P2p::VideoRtcp && msg.size() > P2p::HeaderLen) {
         onVideoRtcp(msg.mid(P2p::HeaderLen));
         peerRtcp(true, msg.mid(P2p::HeaderLen));
@@ -1301,8 +1301,9 @@ void ZrtcMedia::noteSpeaking(uint32_t ssrc, const QByteArray& rtp) {
     }
 }
 
-bool ZrtcMedia::onVideo(const QByteArray& rtp) {
+bool ZrtcMedia::onVideo(const QByteArray& rtp, const Server& from) {
     if ((!m_srtp && !m_plainMedia) || rtp.size() < 12) return false;
+    if (m_plainMedia && !fromTrusted(from)) return false;
     const uint16_t seq = rd16be(rtp, 2);
     RocTracker* tracker = &m_videoRoc;
     if (m_group) {
@@ -1554,7 +1555,7 @@ void ZrtcMedia::onUdp(const QByteArray& msg, const QHostAddress& addr, quint16 p
         return;
     }
     if (p->isMedia && p->msgType == MsgType::AudioRtpDown) onAudio(p->payload, from, false);
-    else if (p->isMedia && p->msgType == MsgType::VideoDown) onVideo(p->payload);
+    else if (p->isMedia && p->msgType == MsgType::VideoDown) onVideo(p->payload, from);
     else if (p->msgType == MsgType::ServerReply && p->cmd == Cmd::ChangeAddress) {
         zlog(QStringLiteral("media: server acknowledged ChangeAddress (cmd 14)"));
     } else if (!m_group && !p->isMedia && p->cmd == Cmd::ReqForward) {

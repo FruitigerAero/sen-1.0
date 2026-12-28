@@ -288,6 +288,7 @@ QByteArray buildNack(uint32_t senderSsrc, uint32_t mediaSsrc, const QVector<uint
 QVector<NackRequest> NackTracker::note(uint32_t ssrc, uint16_t seq, double now) {
     auto it = m_streams.find(ssrc);
     if (it == m_streams.end()) {
+        if (m_streams.size() >= kMaxRtcpStreams) return {};
         Stream st;
         st.highest = seq;
         m_streams.emplace(ssrc, std::move(st));

@@ -78,6 +78,8 @@ struct NackRequest {
     QVector<uint16_t> seqs;
 };
 
+inline constexpr std::size_t kMaxRtcpStreams = 64;
+
 class NackTracker {
 public:
     QVector<NackRequest> note(uint32_t ssrc, uint16_t seq, double now);

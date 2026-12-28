@@ -604,6 +604,18 @@ private Q_SLOTS:
         QCOMPARE(static_cast<uint8_t>(ps->data.at(0)), uint8_t(2));
     }
 
+    void nackTrackerCapsStreams() {
+        NackTracker nt;
+        for (uint32_t ssrc = 1; ssrc <= kMaxRtcpStreams; ++ssrc) {
+            QVERIFY(nt.note(ssrc, 10, 1.0).isEmpty());
+        }
+        // A new SSRC past the cap is ignored instead of growing the map forever.
+        QVERIFY(nt.note(kMaxRtcpStreams + 1, 10, 1.0).isEmpty());
+        const QVector<NackRequest> known = nt.note(1, 15, 1.1);
+        QCOMPARE(known.size(), 1);
+        QCOMPARE(known.first().ssrc, 1u);
+    }
+
     void rocTrackerResetsOnBackwardJump() {
         RocTracker rt;
         QCOMPARE(rt.guess(1), 0u);
