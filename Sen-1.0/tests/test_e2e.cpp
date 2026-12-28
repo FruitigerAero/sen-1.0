@@ -15,6 +15,7 @@
 #include "core/models/message_model.h"
 #include "core/offline/offline_store.h"
 #include "core/network/sticker_store.h"
+#include "sync/mobile_history_sync.h"
 
 using namespace Sen::Core::Network;
 using namespace Sen::Core::Platform;
@@ -403,6 +404,74 @@ private slots:
         for (const auto& m : store.loadMessages(conv)) left.insert(m.id);
         QCOMPARE(left, (QSet<QString>{QStringLiteral("8_new"), QStringLiteral("20")}));
         QVERIFY(store.messageTs(QStringLiteral("9_other")) > 0);
+    }
+
+    void testMobileSyncPartialStatusAndGroupSenderFallback() {
+        using Sen::Core::Sync::MobileHistorySync;
+        QVERIFY(MobileHistorySync::v2UnfinishedStatus(false, 0).contains(QStringLiteral("hội thoại")));
+        QVERIFY(MobileHistorySync::v2UnfinishedStatus(false, 3).contains(QStringLiteral("3")));
+        QVERIFY(MobileHistorySync::v2UnfinishedStatus(true, 0).contains(QStringLiteral("conversations")));
+        QVERIFY(MobileHistorySync::v2UnfinishedStatus(true, 4).contains(QStringLiteral("4")));
+
+        MobileHistorySync::BackupConversation conv;
+        conv.plainId = "g-plain";
+        conv.isGroup = true;
+        MobileHistorySync::BackupRow row;
+        row.globalMsgId = "100";
+        row.cliMsgId = "c100";
+        row.msgType = 1;
+        row.ts = 1234;
+        row.senderId = "u-plain";
+        row.text = "hello";
+        conv.rows.append(row);
+        QHash<QString, QString> ids{{"g-plain", "g-noised"}};
+        QJsonArray msgs = MobileHistorySync::toMessages(conv, ids, "me", "me-noised", nullptr, 0, -1, nullptr, false);
+        QCOMPARE(msgs.size(), 1);
+        QCOMPARE(msgs.at(0).toObject().value("uidFrom").toString(), QStringLiteral("u-plain"));
+        ids.insert("u-plain", "");
+        msgs = MobileHistorySync::toMessages(conv, ids, "me", "me-noised", nullptr, 0, -1, nullptr, false);
+        QCOMPARE(msgs.size(), 0);
+        ids.insert("u-plain", "u-noised");
+        msgs = MobileHistorySync::toMessages(conv, ids, "me", "me-noised", nullptr, 0, -1, nullptr, false);
+        QCOMPARE(msgs.size(), 1);
+        QCOMPARE(msgs.at(0).toObject().value("uidFrom").toString(), QStringLiteral("u-noised"));
+
+        MobileHistorySync sync(nullptr);
+        QHash<QString, QString> meta{{"phone_incremental_failed", "1"}};
+        sync.setStoreHooks([](const QStringList&) { return QSet<QString>{}; },
+                           [&meta](const QString& k) { return meta.value(k); },
+                           [&meta](const QString& k, const QString& v) {
+                               if (v.isEmpty()) meta.remove(k);
+                               else meta.insert(k, v);
+                           });
+        QSignalSpy spy(&sync, &MobileHistorySync::stateChanged);
+        sync.recordStoreDelta(1, 0, 0, 1);
+        sync.finishImportForTesting(false);
+        QVERIFY(!meta.contains("phone_history_synced"));
+        QCOMPARE(meta.value("phone_incremental_failed"), QStringLiteral("1"));
+        QVERIFY(spy.takeLast().at(1).toString().contains(QStringLiteral("1")));
+
+        auto metaGet = [&meta](const QString& k) { return meta.value(k); };
+        auto metaSet = [&meta](const QString& k, const QString& v) {
+            if (v.isEmpty()) meta.remove(k);
+            else meta.insert(k, v);
+        };
+        auto noStored = [](const QStringList&) { return QSet<QString>{}; };
+        MobileHistorySync sync2(nullptr);
+        sync2.setStoreHooks(noStored, metaGet, metaSet);
+        sync2.recordStoreDelta(1, 0, 0, 0);
+        sync2.finishImportForTesting(false);
+        QCOMPARE(meta.value("phone_history_synced"), QStringLiteral("1"));
+        QVERIFY(!meta.contains("phone_incremental_failed"));
+
+        meta.clear();
+        MobileHistorySync sync3(nullptr);
+        sync3.setStoreHooks(noStored, metaGet, metaSet);
+        sync3.recordStoreDelta(1, 0, 0, 0);
+        QSignalSpy spy3(&sync3, &MobileHistorySync::stateChanged);
+        sync3.finishImportForTesting(true);
+        QVERIFY(meta.isEmpty());
+        QCOMPARE(spy3.takeLast().at(0).toInt(), int(MobileHistorySync::PartialDone));
     }
 
     void testStickerCategoryDetailParsing() {

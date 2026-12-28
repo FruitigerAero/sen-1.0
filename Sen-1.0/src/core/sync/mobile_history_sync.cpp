@@ -49,6 +49,8 @@ namespace {
 constexpr int kConfirmTimeoutMs = 3 * 60 * 1000;
 constexpr int kBackupTimeoutMs = 30 * 60 * 1000;
 constexpr int kNoiseBatch = 100;
+constexpr int kNoiseRetries = 2;
+constexpr int kNoiseRetryMs = 500;
 constexpr int kDownloadStallMs = 2 * 60 * 1000;
 constexpr qint64 kMaxBackupBytes = 2LL * 1024 * 1024 * 1024;
 constexpr int kReleaseAckMs = 2000;
@@ -140,7 +142,6 @@ MobileHistorySync::MobileHistorySync(Network::ZaloSession* session, QObject* par
             && m_v2DownloadQueue.isEmpty()) {
             log(QStringLiteral("v2 session idle: seen=%1 expected=%2 last=%3")
                     .arg(m_v2SeenBatchIdxs.size()).arg(m_v2ExpectedBatches).arg(m_v2SawLastBatch));
-            ++m_v2PartialSessions;
             m_v2SessionPartial = true;
             m_v2SawLastBatch = true;
             m_v2ExpectedBatches = -1;
@@ -265,30 +266,43 @@ void MobileHistorySync::fail(const QString& reason) {
     ++m_generation;
     if (m_download) m_download->abort();
     if (m_v2Active) releaseV2Sessions(2);
-    m_v2OpenSyncIds.clear();
-    m_v2ConversationSyncId.clear();
-    m_v2Importing = false;
-    m_v2Parsing = false;
-    m_v2Spooled.clear();
-    m_v2Active = false;
-    m_v2SyncId.clear();
-    m_v2HasSession = false;
-    m_v2SawLastBatch = false;
-    m_v2InFlightDownload = false;
-    m_v2Phase = V2Phase::Conversation;
-    m_v2WakeUpSent = false;
-    m_v2ExpectedBatches = -1;
-    m_v2ConvCursor = 0;
-    m_v2UssIdx = 0;
-    m_v2SeenBatchIdxs.clear();
-    m_v2PendingConvs.clear();
-    m_v2PendingConvKeys.clear();
-    m_v2SeenUrls.clear();
-    m_v2DownloadQueue.clear();
-    m_v2Conversations.clear();
+    resetV2State();
     cleanup();
     log("failed: " + reason);
     setState(Failed, reason, 0);
+}
+
+void MobileHistorySync::resetV2State() {
+    m_v2Active = false;
+    m_v2Phase = V2Phase::Conversation;
+    m_v2SyncId.clear();
+    m_v2OpenSyncIds.clear();
+    m_v2ConversationSyncId.clear();
+    m_v2HasSession = false;
+    m_v2SawLastBatch = false;
+    m_v2InFlightDownload = false;
+    m_v2WakeUpSent = false;
+    m_v2ExpectedBatches = -1;
+    m_v2SeenBatchIdxs.clear();
+    m_v2SeenUrls.clear();
+    m_v2DownloadQueue.clear();
+    m_v2ConvCursor = 0;
+    m_v2UssIdx = 0;
+    m_v2SessionStart = 0;
+    m_v2SessionPartial = false;
+    m_v2ListPartial = false;
+    m_v2UnfinishedConvs = 0;
+    m_stopNote.clear();
+    m_v2PendingConvs = {};
+    m_v2PendingConvKeys.clear();
+    m_v2Checkpoints.clear();
+    m_v2UnresolvedIds.clear();
+    m_v2Importing = false;
+    m_v2Parsing = false;
+    m_v2Spooled.clear();
+    m_v2Conversations = {};
+    m_conversations = {};
+    m_ids.clear();
 }
 
 MobileHistorySync::KeyPair MobileHistorySync::generateKeyPair() {
@@ -511,7 +525,7 @@ QJsonArray MobileHistorySync::toMessages(const BackupConversation& conv, const Q
                 uidFrom = QStringLiteral("0");
             } else {
                 uidFrom = noised(row.senderId);
-                if (uidFrom.isEmpty() && !v2Rows) uidFrom = row.senderId;
+                if (uidFrom.isEmpty() && !v2Rows && !ids.contains(row.senderId)) uidFrom = row.senderId;
             }
             idTo = thread;
         } else {
@@ -715,7 +729,9 @@ void MobileHistorySync::start(const QString& myNoisedUid, const QString& pcName)
         startV2Fallback(QStringLiteral("debug force_sync_v2"));
         return;
     }
-    if (m_metaGet && v2PreferIncremental(m_metaGet(kMetaPhoneSynced), m_metaGet(kMetaIncrementalFailed))) {
+    const bool hasCheckpoints = m_loadCheckpoints && !m_loadCheckpoints().isEmpty();
+    if (m_metaGet && v2PreferIncremental(hasCheckpoints ? QStringLiteral("1") : m_metaGet(kMetaPhoneSynced),
+                                         m_metaGet(kMetaIncrementalFailed))) {
         m_v2Incremental = true;
         startV2Fallback(QStringLiteral("incremental"));
         return;
@@ -859,46 +875,18 @@ void MobileHistorySync::beginV2Fallback() {
         return;
     }
 
+    resetV2State();
     m_v2Active = true;
-    m_v2Phase = V2Phase::Conversation;
-    m_v2ConvCursor = 0;
-    m_v2UssIdx = 0;
-    m_v2PendingConvs.clear();
-    m_v2PendingConvKeys.clear();
-    m_v2Checkpoints.clear();
-    m_v2SessionPartial = false;
-    m_v2StopNote.clear();
-    m_v2SessionStart = 0;
-    m_v2Conversations.clear();
-    m_ids.clear();
-    m_v2OpenSyncIds.clear();
-    m_v2ConversationSyncId.clear();
-    m_v2UnresolvedIds.clear();
     m_v2OwnGlobalId.clear();
     m_v2PartialSessions = 0;
     m_v2SessionRetries = 0;
-    m_v2Parsing = false;
-    m_v2Spooled.clear();
     m_v2SpoolSeq = 0;
     m_sessionTicks0 = 0;
     m_sessionConvert0 = m_sessionSave0 = 0;
     m_sessionFailed0 = 0;
-    m_v2Importing = false;
-    m_importV2Rows = true;
-    m_rowsPerTick = 50;
-    m_importTicks = 0;
-    m_importConvertMs = m_importSaveMs = 0;
     m_lastProgress = 0;
-    m_conversations.clear();
     m_receivedMessages = 0;
-    m_importedMessages = 0;
-    m_importedConversations = 0;
-    m_importedConvKeys.clear();
-    m_skipped = 0;
-    m_skipReasons.clear();
-    m_skipsByConversation.clear();
-    m_storeInserted = m_storeUpdated = m_storeDeduped = m_storeFailed = 0;
-    m_ingestReasons.clear();
+    resetImportCounters(true);
 
     setState(WaitingConfirm,
              L("Đã gửi yêu cầu. Mở Zalo trên điện thoại và bấm Đồng ý để chuyển tin nhắn.",
@@ -1078,38 +1066,12 @@ void MobileHistorySync::cancel() {
     ++m_generation;
     if (m_download) m_download->abort();
     if (m_v2Active) releaseV2Sessions(0);
-    m_v2OpenSyncIds.clear();
-    m_v2ConversationSyncId.clear();
-    m_v2Importing = false;
-    m_v2Parsing = false;
-    m_v2Spooled.clear();
+    resetV2State();
     m_v2Preparing = false;
-    m_v2Active = false;
-    m_v2Phase = V2Phase::Conversation;
-    m_v2SyncId.clear();
-    m_v2HasSession = false;
-    m_v2SawLastBatch = false;
-    m_v2InFlightDownload = false;
-    m_v2WakeUpSent = false;
-    m_v2ExpectedBatches = -1;
-    m_v2ConvCursor = 0;
-    m_v2UssIdx = 0;
-    m_v2SeenBatchIdxs.clear();
-    m_v2SeenUrls.clear();
-    m_v2DownloadQueue.clear();
-    m_v2PendingConvs.clear();
-    m_v2PendingConvKeys.clear();
-    m_v2Checkpoints.clear();
-    m_v2SessionPartial = false;
-    m_v2StopNote.clear();
-    m_v2SessionStart = 0;
-    m_v2Conversations.clear();
     if (active && m_session && !m_keys.publicKeyBase64.isEmpty()) {
         m_session->cancelPullMobileMessages(m_pcName, m_keys.publicKeyBase64, [](bool, const QJsonValue&, const QString&, int) {});
     }
     cleanup();
-    m_conversations.clear();
-    m_ids.clear();
     m_importIndex = 0;
     m_importRowOffset = 0;
     m_currentConvImported = false;
@@ -1213,8 +1175,9 @@ void MobileHistorySync::onBackupReady(const QJsonObject& data) {
     const QJsonObject info = QJsonDocument::fromJson(data.value("db_info").toString().toUtf8()).object();
     const QJsonObject counts = info.contains("origin_db") ? info.value("origin_db").toObject()
                                                           : info.value("backup_db").toObject();
-    m_expectedMessages = counts.value("msg_total").toInt();
-    m_format = info.value("db_format").toInt(0);
+    bool totalKnown = false;
+    m_expectedMessages = counts.value("msg_total").toVariant().toInt(&totalKnown);
+    m_format = info.value("db_format").toVariant().toInt();
     m_myPlainUid = data.value("uid").toVariant().toString();
     m_url = data.value("url").toString();
     m_fileName = data.value("file_name").toString();
@@ -1228,7 +1191,7 @@ void MobileHistorySync::onBackupReady(const QJsonObject& data) {
         fail(L("Thông tin bản sao lưu không hợp lệ.", "The backup description is invalid."));
         return;
     }
-    if (m_expectedMessages == 0) {
+    if (totalKnown && m_expectedMessages == 0) {
         logSyncSummary();
         setState(Done, L("Điện thoại không có tin nhắn nào để chuyển.", "The phone had no messages to transfer."), 100);
         return;
@@ -1508,93 +1471,98 @@ void MobileHistorySync::decryptAndRead() {
     worker->start();
 }
 
+struct MobileHistorySync::NoiseRun {
+    QList<QPair<QStringList, QStringList>> batches;
+    quint64 generation{0};
+    int next{0};
+    int unmatched{0};
+    bool matchedAny{false};
+};
+
 void MobileHistorySync::resolveIdsAndImport(QSet<QString> users, QSet<QString> groups) {
     users.remove(m_myPlainUid);
     setState(Importing, L("Đang đối chiếu danh bạ...", "Matching contacts..."), 65);
-
-    struct Pending {
-        int outstanding{0};
-        bool failed{false};
-    };
-    auto pending = std::make_shared<Pending>();
     const QStringList userList(users.cbegin(), users.cend());
     const QStringList groupList(groups.cbegin(), groups.cend());
-    const quint64 gen = m_generation;
     m_ids.clear();
+    auto run = std::make_shared<NoiseRun>();
+    run->generation = m_generation;
+    for (int i = 0; i < qMax(userList.size(), groupList.size()); i += kNoiseBatch) {
+        run->batches.append({userList.mid(i, kNoiseBatch), groupList.mid(i, kNoiseBatch)});
+    }
+    if (run->batches.isEmpty()) {
+        fail(L("Bản sao lưu không có hội thoại hợp lệ.", "The backup has no valid conversations."));
+        return;
+    }
+    resolveNoiseBatch(run, 0);
+}
 
-    auto onReply = [this, pending, gen](const QStringList& askedUsers, const QStringList& askedGroups, bool ok,
-                                        const QJsonValue& data) {
-        if (gen != m_generation) return;
-        const QJsonObject obj = data.toObject();
-        log(QStringLiteral("znoise ok=%1 asked users=%2 groups=%3 reply=%4")
-                .arg(ok).arg(askedUsers.size()).arg(askedGroups.size()).arg(shapeOf(data)));
-        auto apply = [this](const QStringList& asked, const QJsonValue& answer) {
-            if (answer.isArray()) {
-                const QJsonArray arr = answer.toArray();
-                if (arr.size() != asked.size()) return asked.isEmpty();
-                for (int i = 0; i < arr.size(); ++i) {
-                    const QString noised = arr.at(i).toVariant().toString();
-                    if (!noised.isEmpty() && noised != "0") m_ids.insert(asked.at(i), noised);
-                }
-            } else if (answer.isObject()) {
-                const QJsonObject map = answer.toObject();
-                for (const QString& plain : asked) {
-                    const QString noised = map.value(plain).toVariant().toString();
-                    if (!noised.isEmpty()) m_ids.insert(plain, noised);
-                }
-            } else {
-                return asked.isEmpty();
-            }
-            return true;
-        };
-        if (ok) {
-            const bool usersKept = apply(askedUsers, obj.value("fids"));
-            const bool groupsKept = apply(askedGroups, obj.value("gids"));
-            if (!usersKept || !groupsKept) pending->failed = true;
-        } else {
-            pending->failed = true;
+bool MobileHistorySync::keepNoisedIds(const QStringList& asked, const QJsonValue& answer) {
+    if (answer.isArray()) {
+        const QJsonArray arr = answer.toArray();
+        if (arr.size() != asked.size()) return asked.isEmpty();
+        for (int i = 0; i < arr.size(); ++i) {
+            const QString noised = arr.at(i).toVariant().toString();
+            if (!noised.isEmpty() && noised != QLatin1String("0")) m_ids.insert(asked.at(i), noised);
         }
-        if (--pending->outstanding > 0) return;
-        if (pending->failed || m_ids.isEmpty()) {
+    } else if (answer.isObject()) {
+        const QJsonObject map = answer.toObject();
+        for (const QString& plain : asked) {
+            const QString noised = map.value(plain).toVariant().toString();
+            if (!noised.isEmpty()) m_ids.insert(plain, noised);
+        }
+    } else {
+        return asked.isEmpty();
+    }
+    return true;
+}
+
+void MobileHistorySync::resolveNoiseBatch(const std::shared_ptr<NoiseRun>& run, int attempt) {
+    if (run->next >= run->batches.size()) {
+        if (!run->matchedAny) {
             fail(L("Không đối chiếu được danh bạ với máy chủ Zalo.", "Couldn't match contacts with Zalo's servers."));
             return;
+        }
+        if (run->unmatched > 0) {
+            m_stopNote = L("Chưa đối chiếu được %1 liên hệ nên còn thiếu tin nhắn. Bấm Đồng bộ lại để lấy tiếp.",
+                             "%1 contacts couldn't be matched, so some messages are missing. Sync again to get the rest.")
+                               .arg(run->unmatched);
         }
         m_importIndex = 0;
         m_importRowOffset = 0;
         m_currentConvImported = false;
         m_receivedMessages = 0;
-        m_importedMessages = 0;
-        m_importedConversations = 0;
-        m_importedConvKeys.clear();
-        m_importV2Rows = false;
-        m_rowsPerTick = 50;
-        m_importTicks = 0;
-        m_importConvertMs = m_importSaveMs = 0;
-        m_skipped = 0;
-        m_skipReasons.clear();
-        m_skipsByConversation.clear();
-        m_storeInserted = m_storeUpdated = m_storeDeduped = m_storeFailed = 0;
-        m_ingestReasons.clear();
+        resetImportCounters(false);
         importNextChunk();
-    };
-
-    QList<QPair<QStringList, QStringList>> batches;
-    for (int i = 0; i < qMax(userList.size(), groupList.size()); i += kNoiseBatch) {
-        const QStringList u = userList.mid(i, kNoiseBatch);
-        const QStringList g = groupList.mid(i, kNoiseBatch);
-        if (!u.isEmpty() || !g.isEmpty()) batches.append({u, g});
+        return;
     }
-    pending->outstanding = int(batches.size());
-    runInSequence(int(batches.size()), [this, batches, onReply, gen](int k, std::function<void()> next) {
-        if (gen != m_generation) return;
-        const QStringList u = batches.at(k).first;
-        const QStringList g = batches.at(k).second;
-        m_session->fetchNoisedIds(u, g, [this, onReply, u, g, gen, next](bool ok, const QJsonValue& data, const QString&, int) {
-            onReply(u, g, ok, data);
-            if (gen == m_generation) next();
-        });
+    const QStringList users = run->batches.at(run->next).first;
+    const QStringList groups = run->batches.at(run->next).second;
+    m_session->fetchNoisedIds(users, groups, [this, run, users, groups, attempt](bool ok, const QJsonValue& data, const QString&, int) {
+        if (run->generation != m_generation) return;
+        log(QStringLiteral("znoise ok=%1 attempt=%2 asked users=%3 groups=%4 reply=%5")
+                .arg(ok).arg(attempt).arg(users.size()).arg(groups.size()).arg(shapeOf(data)));
+        const QJsonObject obj = data.toObject();
+        const bool usersKept = ok && keepNoisedIds(users, obj.value("fids"));
+        const bool groupsKept = ok && keepNoisedIds(groups, obj.value("gids"));
+        if ((!usersKept || !groupsKept) && attempt < kNoiseRetries) {
+            QTimer::singleShot(kNoiseRetryMs << attempt, this, [this, run, attempt]() {
+                if (run->generation == m_generation) resolveNoiseBatch(run, attempt + 1);
+            });
+            return;
+        }
+        for (const QString& id : users + groups) {
+            if (!m_ids.value(id).isEmpty()) run->matchedAny = true;
+        }
+        const QStringList lost = (usersKept ? QStringList() : users) + (groupsKept ? QStringList() : groups);
+        for (const QString& id : lost) {
+            if (m_ids.contains(id)) continue;
+            m_ids.insert(id, QString());
+            ++run->unmatched;
+        }
+        ++run->next;
+        resolveNoiseBatch(run, 0);
     });
-    if (pending->outstanding == 0) fail(L("Bản sao lưu không có hội thoại hợp lệ.", "The backup has no valid conversations."));
 }
 
 void MobileHistorySync::runInSequence(int count, SequenceStep step) {
@@ -1619,6 +1587,21 @@ void MobileHistorySync::recordStoreDelta(int inserted, int updated, int deduped,
     m_storeFailed += failed;
 }
 
+void MobileHistorySync::resetImportCounters(bool v2Rows) {
+    m_importV2Rows = v2Rows;
+    m_importedMessages = 0;
+    m_importedConversations = 0;
+    m_importedConvKeys.clear();
+    m_rowsPerTick = 50;
+    m_importTicks = 0;
+    m_importConvertMs = m_importSaveMs = 0;
+    m_skipped = 0;
+    m_skipReasons.clear();
+    m_skipsByConversation.clear();
+    m_storeInserted = m_storeUpdated = m_storeDeduped = m_storeFailed = 0;
+    m_ingestReasons.clear();
+}
+
 void MobileHistorySync::importNextChunk() {
     if (m_importIndex >= m_conversations.size()) {
         m_conversations.clear();
@@ -1634,17 +1617,25 @@ void MobileHistorySync::importNextChunk() {
 }
 
 void MobileHistorySync::finishImport(bool partial) {
-    const QString stopNote = std::exchange(m_v2StopNote, QString());
+    const QString stopNote = std::exchange(m_stopNote, QString());
+    const bool complete = stopNote.isEmpty() && m_storeFailed == 0;
+    const bool v2Rows = m_importV2Rows;
+    resetV2State();
+    m_importedConvKeys.clear();
     cleanup();
     QString status = L("Đã chuyển %1 tin nhắn của %2 hội thoại từ điện thoại.",
                        "Transferred %1 messages from %2 conversations.")
                          .arg(m_importedMessages).arg(m_importedConversations);
     if (!stopNote.isEmpty()) status += QLatin1Char(' ') + stopNote;
+    if (m_storeFailed > 0) {
+        status += L(" Không lưu được %1 tin nhắn. Hãy kiểm tra dung lượng trống rồi đồng bộ lại.",
+                    " Couldn't save %1 messages. Check free disk space, then sync again.").arg(m_storeFailed);
+    }
     // A partial sync is not a completed one: leave the done flags unset so
     // the next sync still runs in full and the gap stays unresolved.
     if (!partial && m_metaSet) {
-        m_metaSet(kMetaPhoneSynced, QStringLiteral("1"));
-        m_metaSet(kMetaIncrementalFailed, QString());
+        if (complete) m_metaSet(kMetaPhoneSynced, QStringLiteral("1"));
+        if (complete || v2Rows) m_metaSet(kMetaIncrementalFailed, QString());
     }
     m_v2Incremental = false;
     if (m_skipped > 0) status += L(" Bỏ qua %1 tin không hiển thị được.", " Skipped %1 messages that can't be shown.").arg(m_skipped);
@@ -2094,6 +2085,16 @@ QString MobileHistorySync::v2PartialStatus(bool english, int conversationsDone, 
         .arg(conversationsTotal);
 }
 
+QString MobileHistorySync::v2UnfinishedStatus(bool english, int conversations) {
+    if (conversations <= 0) {
+        return english ? QStringLiteral("Some conversations may be missing. Sync again to get the rest.")
+                       : QStringLiteral("Có thể còn thiếu một số hội thoại. Bấm Đồng bộ lại để lấy tiếp.");
+    }
+    return (english ? QStringLiteral("Up to %1 conversations may be missing messages. Sync again to get the rest.")
+                    : QStringLiteral("Có thể còn thiếu tin nhắn ở tối đa %1 hội thoại. Bấm Đồng bộ lại để lấy tiếp."))
+        .arg(conversations);
+}
+
 void MobileHistorySync::endV2OnStall(const QString& failure) {
     if (m_v2Phase != V2Phase::Message || !v2StallEndsPartially(m_v2SessionStart)) {
         fail(failure);
@@ -2102,7 +2103,7 @@ void MobileHistorySync::endV2OnStall(const QString& failure) {
     log(QStringLiteral("v2 stopped early: no answer, conversations done=%1 of %2")
             .arg(m_v2SessionStart).arg(m_v2PendingConvs.size()));
     m_timeout.stop();
-    m_v2StopNote = v2PartialStatus(m_lang == "en", m_v2SessionStart, int(m_v2PendingConvs.size()));
+    m_stopNote = v2PartialStatus(m_lang == "en", m_v2SessionStart, int(m_v2PendingConvs.size()));
     releaseV2Sessions(1);
     m_v2Active = false;
     m_conversations.clear();
@@ -2469,6 +2470,16 @@ void MobileHistorySync::maybeFinishV2() {
     m_v2SessionRetries = 0;
     const int sessionStoreFailures = m_storeFailed - m_sessionFailed0;
     m_sessionFailed0 = m_storeFailed;
+    if (m_v2SessionPartial) {
+        ++m_v2PartialSessions;
+        if (m_v2Phase == V2Phase::Message) m_v2UnfinishedConvs += m_v2ConvCursor - m_v2SessionStart;
+        else m_v2ListPartial = true;
+    }
+    if (m_v2ListPartial && m_v2PendingConvs.isEmpty() && m_v2Phase == V2Phase::Conversation) {
+        fail(L("Điện thoại chưa gửi được danh sách hội thoại. Hãy mở Zalo trên điện thoại rồi thử lại.",
+               "The phone couldn't send its list of conversations. Open Zalo on your phone and try again."));
+        return;
+    }
     if (m_v2Phase == V2Phase::Message && m_saveCheckpoints) {
         const auto marks = v2SessionCheckpoints(m_v2PendingConvs, m_v2SessionStart, m_v2ConvCursor, m_v2SessionPartial,
                                                   m_v2UnresolvedIds, sessionStoreFailures);
@@ -2502,6 +2513,9 @@ void MobileHistorySync::maybeFinishV2() {
     m_conversations.clear();
     log(QStringLiteral("v2 ids: resolved=%1 unresolved=%2 partial_sessions=%3")
             .arg(m_ids.size()).arg(m_v2UnresolvedIds.size()).arg(m_v2PartialSessions));
+    if (m_v2ListPartial || m_v2UnfinishedConvs > 0) {
+        m_stopNote = v2UnfinishedStatus(m_lang == QLatin1String("en"), m_v2ListPartial ? 0 : m_v2UnfinishedConvs);
+    }
     finishImport();
 }
 
