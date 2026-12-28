@@ -1222,19 +1222,23 @@ void ZaloClient::sendSeenForCurrent() {
 }
 
 void ZaloClient::sendSeenFor(const QString& convId, bool isGroup) {
+    sendSeenFor(convId, isGroup, m_messageModel->threadOf(convId), m_rawMessages);
+}
+
+void ZaloClient::sendSeenFor(const QString& convId, bool isGroup, const QVector<Models::MessageItem>& rows,
+                             const QHash<QString, QJsonObject>& raws) {
     if (!m_isLoggedIn || m_blockSeen || convId.isEmpty()) return;
     if (m_seenSent.size() > 5000) m_seenSent.clear();
     QJsonArray unseen;
-    const auto& thread = m_messageModel->threadOf(convId);
-    for (auto it = thread.crbegin(); it != thread.crend(); ++it) {
+    for (auto it = rows.crbegin(); it != rows.crend(); ++it) {
         if (unseen.size() >= 50) break;
         if (it->isMine || it->isRecalled || m_seenSent.contains(it->id)) continue;
         if (it->senderId == QLatin1String("0") || it->senderId == m_myUid) continue;
         bool ok = false;
         const qulonglong idNum = it->id.toULongLong(&ok);
         if (!ok || idNum == 0) continue;
-        if (!m_rawMessages.isEmpty()) {
-            const QJsonObject raw = m_rawMessages.value(it->id);
+        if (!raws.isEmpty()) {
+            const QJsonObject raw = raws.value(it->id);
             if (!raw.isEmpty()) {
                 unseen.append(raw);
                 m_seenSent.insert(it->id);

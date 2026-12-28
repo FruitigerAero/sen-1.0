@@ -147,7 +147,7 @@ void ZaloClient::purgeExpiredMessages() {
         touched.insert(convId);
     }
     revalidateReplyTarget();
-    if (touched.contains(m_currentConvId)) refreshUnreadReactions();
+    if (!touched.isEmpty()) refreshUnreadReactions();
     for (const QString& convId : std::as_const(touched)) {
         const auto latest = m_offlineStore->loadMessages(convId, nullptr, 1, 0);
         const QString prefix = latest.isEmpty() ? QString() : previewPrefixFor(latest.first(), isGroupThread(convId));

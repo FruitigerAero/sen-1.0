@@ -1355,6 +1355,28 @@ private slots:
         QCOMPARE(convIdAt(1), QStringLiteral("c-a"));
     }
 
+    void testSharedLinksSkipPlainTextBeforeResolvingSender() {
+        MessageModel model;
+        model.loadConversation("t");
+        int resolved = 0;
+        model.setSenderResolver([&resolved](const QString& id) {
+            ++resolved;
+            return qMakePair(QStringLiteral("Name ") + id, QString());
+        });
+        MessageItem plain; plain.id = "1"; plain.senderId = "u-peer"; plain.text = "plain words"; plain.ts = 10;
+        MessageItem link; link.id = "2"; link.senderId = "u-peer"; link.text = "see https://example.com/a."; link.ts = 20;
+        MessageItem card; card.id = "3"; card.senderId = "u-peer"; card.messageType = "link";
+        card.text = "Example"; card.href = "https://example.com/b"; card.ts = 30;
+        MessageItem recalled = link; recalled.id = "4"; recalled.isRecalled = true; recalled.ts = 40;
+        model.mergeMessages("t", {plain, link, card, recalled});
+        const QVariantList links = model.sharedItems("link", 10);
+        QCOMPARE(links.size(), 2);
+        QCOMPARE(links.at(0).toMap().value("url").toString(), QStringLiteral("https://example.com/b"));
+        QCOMPARE(links.at(0).toMap().value("senderName").toString(), QStringLiteral("Name u-peer"));
+        QCOMPARE(links.at(1).toMap().value("url").toString(), QStringLiteral("https://example.com/a"));
+        QCOMPARE(resolved, 2);
+    }
+
     void testTsMoveUsesRowMovesNotReset() {
         MessageModel model;
         model.loadConversation("t");

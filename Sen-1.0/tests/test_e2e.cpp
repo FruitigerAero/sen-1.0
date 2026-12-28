@@ -655,6 +655,35 @@ private slots:
         client.setLoggedInForTesting(false);
     }
 
+    void testMarkColdThreadReadUsesStoredTail() {
+        ZaloClient client;
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QVERIFY(client.offlineStore()->initializeDatabase(tmp.filePath(QStringLiteral("offline.db"))));
+        const QString uid = QStringLiteral("u-rp-cold");
+        client.setMyUidForTesting(uid);
+        client.offlineStore()->bindOwner(uid);
+        const QString conv = QStringLiteral("conv-cold");
+        ConversationItem item;
+        item.id = conv; item.name = QStringLiteral("Cold"); item.unreadCount = 1;
+        client.conversationModel()->addConversation(item);
+        for (const QString& id : {QStringLiteral("800"), QStringLiteral("801"), QStringLiteral("802")}) {
+            MessageItem m;
+            m.id = id;
+            m.cliMsgId = QStringLiteral("cli-") + id;
+            m.senderId = QStringLiteral("u-peer");
+            m.messageType = QStringLiteral("text");
+            m.text = QStringLiteral("stored");
+            m.ts = 1000 + id.toLongLong();
+            QVERIFY(client.offlineStore()->saveMessage(conv, m));
+        }
+        client.setLoggedInForTesting(false);
+        QCOMPARE(client.messageModel()->threadSize(conv), 0);
+        client.markThreadReadForTesting(conv);
+        QCOMPARE(client.readPointForTesting(conv), 802ULL);
+        QCOMPARE(client.conversationModel()->conversation(conv).unreadCount, 0);
+    }
+
     void testHistoryLoadingResetsOnSwitch() {
         ZaloClient client;
         client.setLoadingHistoryForTesting(true);
@@ -689,6 +718,8 @@ private slots:
         QCOMPARE(sanitizeMediaCaption(QStringLiteral("Đi chơi 20/11/2026")),
                  QStringLiteral("Đi chơi 20/11/2026"));
         QCOMPARE(sanitizeMediaCaption(QStringLiteral("/help")), QStringLiteral("/help"));
+        QVERIFY(isBareMediaUrl(QStringLiteral("dlfl.vn/abc.jpg")));
+        QVERIFY(isBareMediaUrl(QStringLiteral("dlfl.me/abc.jpg")));
 
         ZaloClient client;
         client.setMyUidForTesting(QStringLiteral("u-me"));

@@ -1604,12 +1604,7 @@ QVariantList MessageModel::sharedItems(const QString& kind, int limit) const {
     for (int i = m_items.size() - 1; i >= 0 && out.size() < limit; --i) {
         const MessageItem& m = m_items.at(i);
         if (m.isRecalled) continue;
-        QString sender = m.senderName;
-        if (sender.isEmpty() && !m.isMine && m_senderResolver && !m.senderId.isEmpty()
-            && m.senderId != QLatin1String("system")) {
-            sender = m_senderResolver(m.senderId).first;
-        }
-        QVariantMap e{{"msgId", m.id}, {"senderName", sender}, {"ts", m.ts}};
+        QVariantMap e;
         if (kind == QLatin1String("media")) {
             if (m.messageType != QLatin1String("image") && m.messageType != QLatin1String("video")) continue;
             if (m.mediaUrl.isEmpty()) continue;
@@ -1627,6 +1622,7 @@ QVariantList MessageModel::sharedItems(const QString& kind, int limit) const {
                 e["title"] = m.text.isEmpty() ? m.href : m.text;
                 e["thumb"] = m.mediaUrl;
             } else {
+                if (!m.text.contains(QLatin1String("http"))) continue;
                 const auto match = url.match(m.text);
                 if (!match.hasMatch()) continue;
                 QString link = match.captured(0);
@@ -1637,6 +1633,14 @@ QVariantList MessageModel::sharedItems(const QString& kind, int limit) const {
         } else {
             return out;
         }
+        QString sender = m.senderName;
+        if (sender.isEmpty() && !m.isMine && m_senderResolver && !m.senderId.isEmpty()
+            && m.senderId != QLatin1String("system")) {
+            sender = m_senderResolver(m.senderId).first;
+        }
+        e["msgId"] = m.id;
+        e["senderName"] = sender;
+        e["ts"] = m.ts;
         out.append(e);
     }
     return out;

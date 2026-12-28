@@ -523,6 +523,11 @@ Rectangle {
                         clip: true
                         model: ZaloClient.contactModel
                         boundsBehavior: Flickable.StopAtBounds
+
+                        Connections {
+                            target: ZaloClient.contactModel
+                            function onFilterChanged(): void { contactsList.positionViewAtBeginning(); }
+                        }
                         ScrollBar.vertical: ScrollBar {}
                         reuseItems: true
                         cacheBuffer: 160

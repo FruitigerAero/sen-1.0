@@ -619,6 +619,7 @@ public:
         return loadOfflineCache();
     }
     qulonglong readPointForTesting(const QString& convId) { return readPointOf(convId); }
+    void markThreadReadForTesting(const QString& convId) { markThreadRead(convId); }
     void setLoggedInForTesting(bool loggedIn) {
         m_isLoggedIn = loggedIn;
         m_restoringSession = false;
@@ -1047,6 +1048,8 @@ private:
     void loadDrafts();
     void dropLockedDraft(const QString& convId);
     void sendSeenFor(const QString& convId, bool isGroup);
+    void sendSeenFor(const QString& convId, bool isGroup, const QVector<Models::MessageItem>& rows,
+                     const QHash<QString, QJsonObject>& raws);
     void sendTextTo(const QString& convId, bool isGroup, const QString& cleanText,
                     const QVector<Models::MessageMention>& localMentions, const QJsonArray& mentions,
                     const QJsonObject& quoted, const QJsonArray& styles = QJsonArray());

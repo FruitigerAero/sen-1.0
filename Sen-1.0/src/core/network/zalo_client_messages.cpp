@@ -2891,8 +2891,17 @@ void ZaloClient::openConversationById(const QString& id) {
 
 void ZaloClient::markThreadRead(const QString& convId) {
     if (convId.isEmpty()) return;
+    QVector<Models::MessageItem> coldRows;
+    QHash<QString, QJsonObject> coldRaws;
+    const QVector<Models::MessageItem>* rows = &m_messageModel->threadOf(convId);
+    const QHash<QString, QJsonObject>* raws = &m_rawMessages;
+    if (rows->isEmpty() && cacheUsable()) {
+        coldRows = m_offlineStore->loadMessages(convId, &coldRaws, 50);
+        rows = &coldRows;
+        raws = &coldRaws;
+    }
     qulonglong newest = 0;
-    for (const auto& m : m_messageModel->threadOf(convId)) {
+    for (const auto& m : *rows) {
         bool ok = false;
         const qulonglong id = m.id.toULongLong(&ok);
         if (ok && id > newest) newest = id;
@@ -2901,7 +2910,7 @@ void ZaloClient::markThreadRead(const QString& convId) {
     m_conversationModel->clearUnread(convId);
     if (m_offlineStore) m_offlineStore->saveConversation(m_conversationModel->conversation(convId));
     if (m_markedUnread.contains(convId)) toggleUnreadMark(convId);
-    sendSeenFor(convId, isGroupThread(convId));
+    sendSeenFor(convId, isGroupThread(convId), *rows, *raws);
 }
 
 QVariantList ZaloClient::scheduledMessages() const {

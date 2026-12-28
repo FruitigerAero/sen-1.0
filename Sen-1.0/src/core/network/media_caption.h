@@ -23,6 +23,8 @@ inline bool isBareMediaUrl(const QString& raw) {
              QLatin1String("zaloapp.com"),
              QLatin1String("zalo.me"),
              QLatin1String("dlmd.me"),
+             QLatin1String("dlfl.vn"),
+             QLatin1String("dlfl.me"),
          }) {
         if (s.contains(host, Qt::CaseInsensitive)) return true;
     }
