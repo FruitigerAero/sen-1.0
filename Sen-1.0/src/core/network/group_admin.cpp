@@ -89,8 +89,10 @@ void GroupAdmin::openManage(const QString& groupId) {
     m_link = {};
     m_pending = {};
     m_pendingLoaded = false;
+    m_pendingFailed = false;
     m_blocked = {};
     m_blockedLoaded = false;
+    m_blockedFailed = false;
     emit manageChanged();
     emit linkChanged();
     emit settingsChanged();
@@ -112,6 +114,8 @@ void GroupAdmin::reload() {
     if (m_hooks.groupChanged) m_hooks.groupChanged(m_groupId);
     loadLink();
     if (canAdminister()) {
+        m_pendingFailed = false;
+        m_blockedFailed = false;
         loadPending();
         loadBlocked();
     }
@@ -229,10 +233,20 @@ void GroupAdmin::loadPending() {
     if (!s) return;
     const quint64 gen = m_generation;
     QPointer<GroupAdmin> self(this);
-    s->fetchPendingMembers(m_groupId, [self, gen](bool ok, const QJsonValue& data, const QString&, int) {
+    s->fetchPendingMembers(m_groupId, [self, gen](bool ok, const QJsonValue& data, const QString& e, int code) {
         if (!self || gen != self->m_generation) return;
-        self->applyPending(ok ? data.toObject() : QJsonObject{});
+        if (ok) {
+            self->applyPending(data.toObject());
+            return;
+        }
+        self->m_pendingFailed = true;
+        emit self->pendingChanged();
+        if (!self->m_blockedFailed) self->noticeListFailed(e, code);
     });
+}
+
+void GroupAdmin::noticeListFailed(const QString& error, int code) {
+    notice(t("Không tải được danh sách của nhóm: ", "Couldn't load the group's lists: ") + err(error, code));
 }
 
 void GroupAdmin::applyPending(const QJsonObject& data) {
@@ -245,6 +259,7 @@ void GroupAdmin::applyPending(const QJsonObject& data) {
     }
     m_pending = list;
     m_pendingLoaded = true;
+    m_pendingFailed = false;
     emit pendingChanged();
 }
 
@@ -298,9 +313,15 @@ void GroupAdmin::loadBlocked() {
     if (!s) return;
     const quint64 gen = m_generation;
     QPointer<GroupAdmin> self(this);
-    s->fetchBlockedMembers(m_groupId, 1, 200, [self, gen](bool ok, const QJsonValue& data, const QString&, int) {
+    s->fetchBlockedMembers(m_groupId, 1, 200, [self, gen](bool ok, const QJsonValue& data, const QString& e, int code) {
         if (!self || gen != self->m_generation) return;
-        self->applyBlocked(ok ? data.toObject() : QJsonObject{});
+        if (ok) {
+            self->applyBlocked(data.toObject());
+            return;
+        }
+        self->m_blockedFailed = true;
+        emit self->blockedChanged();
+        if (!self->m_pendingFailed) self->noticeListFailed(e, code);
     });
 }
 
@@ -316,6 +337,7 @@ void GroupAdmin::applyBlocked(const QJsonObject& data) {
     }
     m_blocked = list;
     m_blockedLoaded = true;
+    m_blockedFailed = false;
     emit blockedChanged();
 }
 

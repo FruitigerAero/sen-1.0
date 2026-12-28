@@ -26,8 +26,10 @@ class GroupAdmin : public QObject {
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QVariantList pending READ pending NOTIFY pendingChanged FINAL)
     Q_PROPERTY(bool pendingLoaded READ pendingLoaded NOTIFY pendingChanged FINAL)
+    Q_PROPERTY(bool pendingFailed READ pendingFailed NOTIFY pendingChanged FINAL)
     Q_PROPERTY(QVariantList blocked READ blocked NOTIFY blockedChanged FINAL)
     Q_PROPERTY(bool blockedLoaded READ blockedLoaded NOTIFY blockedChanged FINAL)
+    Q_PROPERTY(bool blockedFailed READ blockedFailed NOTIFY blockedChanged FINAL)
     Q_PROPERTY(bool joinOpen READ joinOpen NOTIFY joinChanged FINAL)
     Q_PROPERTY(QVariantMap preview READ preview NOTIFY joinChanged FINAL)
 
@@ -57,8 +59,10 @@ public:
     QVariantMap settings() const;
     QVariantList pending() const { return m_pending; }
     bool pendingLoaded() const { return m_pendingLoaded; }
+    bool pendingFailed() const { return m_pendingFailed; }
     QVariantList blocked() const { return m_blocked; }
     bool blockedLoaded() const { return m_blockedLoaded; }
+    bool blockedFailed() const { return m_blockedFailed; }
     bool joinOpen() const { return m_joinOpen; }
     QVariantMap preview() const { return m_preview; }
 
@@ -110,6 +114,7 @@ private:
     void retryLink();
     void loadPending();
     void loadBlocked();
+    void noticeListFailed(const QString& error, int code);
     void applyLink(const QJsonObject& data);
     void applyLinkError();
     void applyPending(const QJsonObject& data);
@@ -125,8 +130,10 @@ private:
     QVariantMap m_link;
     QVariantList m_pending;
     bool m_pendingLoaded{false};
+    bool m_pendingFailed{false};
     QVariantList m_blocked;
     bool m_blockedLoaded{false};
+    bool m_blockedFailed{false};
     quint64 m_generation{0};
 
     bool m_joinOpen{false};

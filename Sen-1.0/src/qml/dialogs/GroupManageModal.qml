@@ -283,7 +283,10 @@ Item {
                     }
                     Hint {
                         visible: root.canEdit && ZaloClient.groupAdmin.pending.length === 0
-                        text: !ZaloClient.groupAdmin.pendingLoaded ? I18n.t("Đang tải…", "Loading…")
+                        text: !ZaloClient.groupAdmin.pendingLoaded
+                              ? (ZaloClient.groupAdmin.pendingFailed
+                                 ? I18n.t("Chưa tải được danh sách. Hãy mở lại để thử lại.", "Couldn't load the list. Reopen to try again.")
+                                 : I18n.t("Đang tải…", "Loading…"))
                               : ZaloClient.groupAdmin.settings.joinAppr === true ? I18n.t("Không có yêu cầu nào đang chờ.", "No pending requests.")
                               : I18n.t("Bật “Phê duyệt thành viên mới” để duyệt từng người trước khi vào nhóm.",
                                        "Turn on “Approve new members” to review people before they join.")
@@ -312,7 +315,10 @@ Item {
                     }
                     Hint {
                         visible: root.canEdit && ZaloClient.groupAdmin.blocked.length === 0
-                        text: !ZaloClient.groupAdmin.blockedLoaded ? I18n.t("Đang tải…", "Loading…")
+                        text: !ZaloClient.groupAdmin.blockedLoaded
+                              ? (ZaloClient.groupAdmin.blockedFailed
+                                 ? I18n.t("Chưa tải được danh sách. Hãy mở lại để thử lại.", "Couldn't load the list. Reopen to try again.")
+                                 : I18n.t("Đang tải…", "Loading…"))
                               : I18n.t("Chưa chặn ai. Người bị chặn không thể tự tham gia lại nhóm.",
                                        "Nobody is blocked. Blocked people cannot join the group again.")
                     }
