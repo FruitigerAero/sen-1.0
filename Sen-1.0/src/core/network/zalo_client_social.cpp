@@ -506,7 +506,7 @@ void ZaloClient::findUserByUsername(const QString& username) {
         if (!ok || uid.isEmpty()) {
             emit userSearchFinished(false, {}, code == 216 || ok
                 ? L("Không tìm thấy người dùng với tên này.", "No user found with this username.")
-                : L("Không tìm được: ", "Search failed: ") + friendlyError(error));
+                : L("Không tìm được: ", "Search failed: ") + friendlyError(error, code));
             return;
         }
         QVariantMap profile;
@@ -542,9 +542,9 @@ void ZaloClient::refreshSentFriendRequests() {
 
 void ZaloClient::cancelSentFriendRequest(const QString& uid) {
     if (uid.isEmpty() || !m_apiClient->session()) return;
-    m_apiClient->session()->undoFriendRequest(uid, [this](bool ok, const QJsonValue&, const QString& error, int) {
+    m_apiClient->session()->undoFriendRequest(uid, [this](bool ok, const QJsonValue&, const QString& error, int code) {
         if (!ok) {
-            emit notice(L("Không thể thu hồi lời mời: ", "Couldn't cancel the request: ") + friendlyError(error));
+            emit notice(L("Không thể thu hồi lời mời: ", "Couldn't cancel the request: ") + friendlyError(error, code));
             return;
         }
         emit notice(L("Đã thu hồi lời mời kết bạn", "Friend request cancelled"));
@@ -573,9 +573,9 @@ void ZaloClient::loadMyAvatarHistory() {
 
 void ZaloClient::reuseMyAvatar(const QString& photoId) {
     if (photoId.isEmpty() || !m_apiClient->session()) return;
-    m_apiClient->session()->reuseAvatar(photoId, [this](bool ok, const QJsonValue&, const QString& error, int) {
+    m_apiClient->session()->reuseAvatar(photoId, [this](bool ok, const QJsonValue&, const QString& error, int code) {
         if (!ok) {
-            emit notice(L("Không thể đặt lại ảnh đại diện: ", "Couldn't set avatar: ") + friendlyError(error));
+            emit notice(L("Không thể đặt lại ảnh đại diện: ", "Couldn't set avatar: ") + friendlyError(error, code));
             return;
         }
         m_apiClient->session()->fetchAccountInfo([this](bool ok2, const QJsonValue& data, const QString&, int) {
@@ -598,9 +598,9 @@ void ZaloClient::reuseMyAvatar(const QString& photoId) {
 
 void ZaloClient::deleteMyAvatar(const QString& photoId) {
     if (photoId.isEmpty() || !m_apiClient->session()) return;
-    m_apiClient->session()->deleteAvatarPhotos({photoId}, [this](bool ok, const QJsonValue&, const QString& error, int) {
+    m_apiClient->session()->deleteAvatarPhotos({photoId}, [this](bool ok, const QJsonValue&, const QString& error, int code) {
         if (!ok) {
-            emit notice(L("Không thể xóa ảnh: ", "Couldn't delete photo: ") + friendlyError(error));
+            emit notice(L("Không thể xóa ảnh: ", "Couldn't delete photo: ") + friendlyError(error, code));
             return;
         }
         loadMyAvatarHistory();
@@ -1012,9 +1012,9 @@ void ZaloClient::recallMessage(const QString& msgId) {
     if (raw.isEmpty() || !m_isLoggedIn) return;
     const QString convId = threadOfMessage(msgId);
     m_apiClient->session()->undoMessage(convId, isGroupThread(convId), raw,
-        [this, convId, msgId](bool ok, const QJsonValue&, const QString& error, int) {
+        [this, convId, msgId](bool ok, const QJsonValue&, const QString& error, int code) {
             if (!ok) {
-                emit notice(L("Không thu hồi được tin nhắn: ", "Couldn't recall the message: ") + friendlyError(error));
+                emit notice(L("Không thu hồi được tin nhắn: ", "Couldn't recall the message: ") + friendlyError(error, code));
                 return;
             }
             m_messageModel->markRecalled(convId, msgId, L("Tin nhắn đã được thu hồi", "Message recalled"));
@@ -1041,9 +1041,9 @@ void ZaloClient::deleteMessageForMe(const QString& msgId) {
         return;
     }
     m_apiClient->session()->deleteMessage(convId, isGroupThread(convId), raw, true,
-        [this, removeLocal](bool ok, const QJsonValue&, const QString& error, int) {
+        [this, removeLocal](bool ok, const QJsonValue&, const QString& error, int code) {
             if (!ok) {
-                emit notice(L("Không xóa được tin nhắn: ", "Couldn't delete the message: ") + friendlyError(error));
+                emit notice(L("Không xóa được tin nhắn: ", "Couldn't delete the message: ") + friendlyError(error, code));
                 return;
             }
             removeLocal();
@@ -1466,9 +1466,9 @@ void ZaloClient::resetHiddenPin() {
         emit hiddenOpFinished(QStringLiteral("reset"), false);
         return;
     }
-    m_apiClient->session()->resetHiddenConversPin([this](bool ok, const QJsonValue&, const QString& error, int) {
+    m_apiClient->session()->resetHiddenConversPin([this](bool ok, const QJsonValue&, const QString& error, int code) {
         if (!ok) {
-            emit notice(L("Không thể xóa mã PIN: ", "Couldn't remove the PIN: ") + friendlyError(error));
+            emit notice(L("Không thể xóa mã PIN: ", "Couldn't remove the PIN: ") + friendlyError(error, code));
             emit hiddenOpFinished(QStringLiteral("reset"), false);
             return;
         }
@@ -1573,10 +1573,10 @@ void ZaloClient::archiveConversation(const QString& id, bool archive) {
     if (id.isEmpty()) return;
     const quint64 gen = m_accountLoadGen;
     m_apiClient->session()->setArchivedChat(id, isGroupThread(id), archive,
-                                            [this, id, archive, gen](bool ok, const QJsonValue&, const QString& error, int) {
+                                            [this, id, archive, gen](bool ok, const QJsonValue&, const QString& error, int code) {
         if (gen != m_accountLoadGen) return;
         if (!ok) {
-            emit notice(L("Không thể lưu trữ hội thoại: ", "Couldn't archive the conversation: ") + friendlyError(error));
+            emit notice(L("Không thể lưu trữ hội thoại: ", "Couldn't archive the conversation: ") + friendlyError(error, code));
             return;
         }
         if (archive) m_archivedThreads.insert(id);
@@ -1590,10 +1590,10 @@ void ZaloClient::setConversationAutoDelete(const QString& id, qint64 ttl) {
     if (id.isEmpty()) return;
     const quint64 gen = m_accountLoadGen;
     m_apiClient->session()->setAutoDeleteChat(id, isGroupThread(id), ttl,
-                                             [this, id, ttl, gen](bool ok, const QJsonValue&, const QString& error, int) {
+                                             [this, id, ttl, gen](bool ok, const QJsonValue&, const QString& error, int code) {
         if (gen != m_accountLoadGen) return;
         if (!ok) {
-            emit notice(L("Không thể đặt tin tự xóa: ", "Couldn't set disappearing messages: ") + friendlyError(error));
+            emit notice(L("Không thể đặt tin tự xóa: ", "Couldn't set disappearing messages: ") + friendlyError(error, code));
             return;
         }
         if (ttl > 0) m_autoDeleteTtl.insert(id, ttl);
@@ -1624,9 +1624,9 @@ void ZaloClient::refreshFriendRequests() {
 }
 
 void ZaloClient::acceptFriendRequest(const QString& uid) {
-    m_apiClient->session()->acceptFriendRequest(uid, [this, uid](bool ok, const QJsonValue&, const QString& error, int) {
+    m_apiClient->session()->acceptFriendRequest(uid, [this, uid](bool ok, const QJsonValue&, const QString& error, int code) {
         if (!ok) {
-            emit notice(L("Không đồng ý kết bạn được: ", "Couldn't accept the request: ") + friendlyError(error));
+            emit notice(L("Không đồng ý kết bạn được: ", "Couldn't accept the request: ") + friendlyError(error, code));
             return;
         }
         emit notice(L("Đã trở thành bạn bè.", "You are now friends."));
@@ -1639,9 +1639,9 @@ void ZaloClient::acceptFriendRequest(const QString& uid) {
 }
 
 void ZaloClient::rejectFriendRequest(const QString& uid) {
-    m_apiClient->session()->rejectFriendRequest(uid, [this, uid](bool ok, const QJsonValue&, const QString& error, int) {
+    m_apiClient->session()->rejectFriendRequest(uid, [this, uid](bool ok, const QJsonValue&, const QString& error, int code) {
         if (!ok) {
-            emit notice(L("Không từ chối được lời mời: ", "Couldn't decline the request: ") + friendlyError(error));
+            emit notice(L("Không từ chối được lời mời: ", "Couldn't decline the request: ") + friendlyError(error, code));
             return;
         }
         m_friendRequests.erase(std::remove_if(m_friendRequests.begin(), m_friendRequests.end(),

@@ -1600,6 +1600,40 @@ private slots:
         QVERIFY(!AvatarImageProvider::isTransient(url));
     }
 
+    void testReactionEmojiAndErrorCodes() {
+        QCOMPARE(Sen::Core::Network::Detail::reactionEmoji(QStringLiteral("unknown")), QStringLiteral("•"));
+        QCOMPARE(Sen::Core::Network::Detail::reactionEmoji(QStringLiteral("/-heart")), QString::fromUtf8("❤️"));
+        const QString customEmoji = QString::fromUtf8("🥰");
+        QCOMPARE(Sen::Core::Network::Detail::reactionEmoji(customEmoji), customEmoji);
+
+        ZaloClient client;
+        client.setAppLanguage(QStringLiteral("en"));
+        QVERIFY(client.friendlyErrorForTesting(QString(), 821).contains(QStringLiteral("quick message")));
+        QVERIFY(client.friendlyErrorForTesting(QString(), 183).contains(QStringLiteral("pinned")));
+        QVERIFY(client.friendlyErrorForTesting(QStringLiteral("file_type_blocked"), 0).contains(QStringLiteral("file type")));
+        QVERIFY(client.friendlyErrorForTesting(QStringLiteral("file_too_large"), 0).contains(QStringLiteral("too large")));
+    }
+
+    void testBirthdayValidationAndDisplay() {
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setAppLanguage(QStringLiteral("en"));
+        QSignalSpy noticeSpy(&client, &ZaloClient::notice);
+        client.updateMyProfile(QStringLiteral("Me"), 0, QStringLiteral("31/12/1990"), QString());
+        QCOMPARE(noticeSpy.count(), 1);
+        client.viewProfile(QStringLiteral("u-me"));
+        QCOMPARE(client.profileDob(), QStringLiteral("31/12/1990"));
+
+        client.updateMyProfile(QStringLiteral("Me"), 0, QStringLiteral("31/02/2020"), QString());
+        QCOMPARE(noticeSpy.count(), 2);
+        QVERIFY(noticeSpy.last().first().toString().contains(QStringLiteral("Invalid birthday")));
+        QCOMPARE(client.profileDob(), QStringLiteral("31/12/1990"));
+
+        client.updateMyProfile(QStringLiteral("Me"), 0, QStringLiteral("1899-12-31"), QString());
+        QCOMPARE(noticeSpy.count(), 3);
+        QCOMPARE(client.profileDob(), QStringLiteral("31/12/1990"));
+    }
+
     void testSystemTraySync() {
         SystemTrayController tray;
         tray.setUnreadCount(5);

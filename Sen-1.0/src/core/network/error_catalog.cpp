@@ -92,11 +92,16 @@ Message apiError(int code) {
     case 164: return make("Bạn không còn là thành viên trong nhóm này", "You are no longer a member of this group");
     case 166: return make("Chỉ có trưởng/phó nhóm thực hiện được tính năng này.",
                           "Only the group owner or deputies can do this.");
+    case 183: return make("Danh sách ghim vừa thay đổi. Hãy thử lại.", "The pinned list just changed. Try again.");
+    case 185: return make("Bạn đã đạt giới hạn số cộng đồng có thể tạo hoặc quản lý.",
+                          "You have reached the limit of communities you can own.");
     case 204: return make("Hiện tại Zalo chưa hỗ trợ chia sẻ tập tin định dạng này.",
                           "Zalo doesn't support sharing this file type yet.");
     case 211: return make("Phiên bản Zalo bên người nhận chưa hỗ trợ thu hồi tin nhắn",
                           "The recipient's Zalo version doesn't support recalling messages");
     case 216: return make("Danh tính người dùng này không hợp lệ.", "This user's identity is invalid.");
+    case 821: return make("Tài khoản đã đạt số tin nhắn nhanh tối đa. Hãy xóa bớt tin nhắn nhanh cũ rồi thử lại.",
+                          "This account has reached its quick message limit. Delete an old quick message and try again.");
     case 301: return make("Bạn đã thu hồi quá số lần cho phép. Vui lòng thử lại sau 24 giờ.",
                           "You've recalled too many times. Please try again in 24 hours.");
     case 120: return make("Zalo: Hiện tại bạn không thể nhắn tin cho người lạ.",
@@ -145,6 +150,15 @@ Message transportError(const QString& raw) {
     }
     if (raw == QLatin1String("local_file_error")) {
         return make("không đọc hoặc ghi được tệp trên máy này", "couldn't read or write the file on this computer");
+    }
+    if (raw == QLatin1String("file_unreadable")) {
+        return make("không đọc được tệp trên máy này", "the file on this computer couldn't be read");
+    }
+    if (raw == QLatin1String("file_too_large")) {
+        return make("Tệp quá lớn để gửi.", "The file is too large to send.");
+    }
+    if (raw == QLatin1String("file_type_blocked")) {
+        return make("Zalo không cho phép gửi loại tệp này.", "Zalo doesn't allow sending this file type.");
     }
     if (raw == QLatin1String("unsupported_url")) {
         return make("liên kết của tệp không hợp lệ", "the file link isn't valid");

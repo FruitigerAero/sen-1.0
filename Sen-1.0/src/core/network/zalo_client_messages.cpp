@@ -1831,7 +1831,7 @@ void ZaloClient::findUserByPhone(const QString& phone) {
             emit userSearchFinished(false, {}, code == 216 || ok
                 ? L("Số điện thoại chưa đăng ký Zalo hoặc không cho phép tìm kiếm.",
                     "This number isn't on Zalo or doesn't allow search.")
-                : L("Không tìm được: ", "Search failed: ") + friendlyError(error));
+                : L("Không tìm được: ", "Search failed: ") + friendlyError(error, code));
             return;
         }
         QVariantMap profile;
@@ -1845,9 +1845,9 @@ void ZaloClient::findUserByPhone(const QString& phone) {
 }
 
 void ZaloClient::sendFriendRequest(const QString& uid, const QString& message) {
-    m_apiClient->session()->sendFriendRequest(uid, message, [this](bool ok, const QJsonValue&, const QString& error, int) {
+    m_apiClient->session()->sendFriendRequest(uid, message, [this](bool ok, const QJsonValue&, const QString& error, int code) {
         emit friendRequestFinished(ok, ok ? L("Đã gửi lời mời kết bạn.", "Friend request sent.")
-                                          : L("Không gửi được lời mời: ", "Couldn't send the request: ") + friendlyError(error));
+                                          : L("Không gửi được lời mời: ", "Couldn't send the request: ") + friendlyError(error, code));
     });
 }
 
@@ -1858,9 +1858,9 @@ void ZaloClient::createGroup(const QString& name, const QStringList& members) {
         return;
     }
     m_apiClient->session()->createGroup(name, members,
-        [this, name](bool ok, const QJsonValue& data, const QString& error, int) {
+        [this, name](bool ok, const QJsonValue& data, const QString& error, int code) {
             if (!ok) {
-                emit groupCreateFinished(false, L("Không tạo được nhóm: ", "Couldn't create the group: ") + friendlyError(error));
+                emit groupCreateFinished(false, L("Không tạo được nhóm: ", "Couldn't create the group: ") + friendlyError(error, code));
                 return;
             }
             const QString groupId = idOf(data.toObject().value("groupId"));

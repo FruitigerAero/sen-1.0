@@ -33,16 +33,23 @@ Rectangle {
             color: Theme.outlineVariant
         }
         Item {
+            id: glyphBox
             anchors.verticalCenter: parent.verticalCenter
             width: 16
             height: 16
+            readonly property bool isMentionGlyph: root.emoji === "@"
             Text {
                 anchors.centerIn: parent
                 text: root.emoji.length > 0 ? root.emoji : "❤️"
                 textFormat: Text.PlainText
-                font.family: Theme.fontFamily
-                font.pixelSize: 36
-                scale: parent.width / 36
+                font.family: glyphBox.isMentionGlyph
+                             ? Theme.fontFamily
+                             : (ThemeManager.emojiFontFamily !== "" ? ThemeManager.emojiFontFamily : Theme.fontFamily)
+                font.pixelSize: glyphBox.isMentionGlyph ? 14 : 36
+                font.weight: glyphBox.isMentionGlyph ? Font.Bold : Font.Normal
+                color: glyphBox.isMentionGlyph ? Theme.zaloBlue : Theme.surfaceText
+                renderType: glyphBox.isMentionGlyph ? Text.NativeRendering : Text.QtRendering
+                scale: glyphBox.isMentionGlyph ? 1.0 : (glyphBox.width / 36)
                 smooth: true
                 antialiasing: true
             }

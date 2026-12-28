@@ -300,7 +300,7 @@ import Sen
                                     return;
                                 }
                             } else if (event.key === Qt.Key_Escape && chat.draftAttachmentsModel.count > 0) {
-                                chat.draftAttachmentsModel.clear();
+                                chat.removeDraftAttachment(chat.draftAttachmentsModel.count - 1);
                                 event.accepted = true;
                                 return;
                             } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_B) {

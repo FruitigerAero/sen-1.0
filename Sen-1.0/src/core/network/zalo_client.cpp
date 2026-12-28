@@ -2218,8 +2218,8 @@ void ZaloClient::loadQuickMessages() {
 void ZaloClient::createQuickMessage(const QString& keyword, const QString& title) {
     if (!m_isLoggedIn || keyword.trimmed().isEmpty() || title.trimmed().isEmpty()) return;
     m_apiClient->session()->createQuickMessage(keyword.trimmed(), title.trimmed(),
-        [this](bool ok, const QJsonValue&, const QString& error, int) {
-            if (!ok) { emit notice(L("Không thể tạo tin nhắn nhanh: ", "Couldn't create quick message: ") + friendlyError(error)); return; }
+        [this](bool ok, const QJsonValue&, const QString& error, int code) {
+            if (!ok) { emit notice(L("Không thể tạo tin nhắn nhanh: ", "Couldn't create quick message: ") + friendlyError(error, code)); return; }
             loadQuickMessages();
         });
 }
@@ -2227,16 +2227,16 @@ void ZaloClient::createQuickMessage(const QString& keyword, const QString& title
 void ZaloClient::updateQuickMessage(qint64 id, const QString& keyword, const QString& title) {
     if (!m_isLoggedIn || id <= 0 || keyword.trimmed().isEmpty() || title.trimmed().isEmpty()) return;
     m_apiClient->session()->updateQuickMessage(id, keyword.trimmed(), title.trimmed(),
-        [this](bool ok, const QJsonValue&, const QString& error, int) {
-            if (!ok) { emit notice(L("Không thể cập nhật tin nhắn nhanh: ", "Couldn't update quick message: ") + friendlyError(error)); return; }
+        [this](bool ok, const QJsonValue&, const QString& error, int code) {
+            if (!ok) { emit notice(L("Không thể cập nhật tin nhắn nhanh: ", "Couldn't update quick message: ") + friendlyError(error, code)); return; }
             loadQuickMessages();
         });
 }
 
 void ZaloClient::deleteQuickMessage(qint64 id) {
     if (!m_isLoggedIn || id <= 0) return;
-    m_apiClient->session()->deleteQuickMessage(id, [this](bool ok, const QJsonValue&, const QString& error, int) {
-        if (!ok) { emit notice(L("Không thể xóa tin nhắn nhanh: ", "Couldn't delete quick message: ") + friendlyError(error)); return; }
+    m_apiClient->session()->deleteQuickMessage(id, [this](bool ok, const QJsonValue&, const QString& error, int code) {
+        if (!ok) { emit notice(L("Không thể xóa tin nhắn nhanh: ", "Couldn't delete quick message: ") + friendlyError(error, code)); return; }
         loadQuickMessages();
     });
 }
@@ -2263,11 +2263,11 @@ void ZaloClient::setServerSetting(const QString& type, int value) {
     m_serverSettings[type] = value;
     emit serverSettingsChanged();
     const quint64 gen = m_accountLoadGen;
-    m_apiClient->session()->updateSetting(type, value, [this, type, previous, gen](bool ok, const QJsonValue&, const QString& error, int) {
+    m_apiClient->session()->updateSetting(type, value, [this, type, previous, gen](bool ok, const QJsonValue&, const QString& error, int code) {
         if (ok || gen != m_accountLoadGen) return;
         m_serverSettings[type] = previous;
         emit serverSettingsChanged();
-        emit notice(L("Không thể cập nhật cài đặt: ", "Couldn't update setting: ") + friendlyError(error));
+        emit notice(L("Không thể cập nhật cài đặt: ", "Couldn't update setting: ") + friendlyError(error, code));
     });
 }
 
@@ -2322,8 +2322,8 @@ void ZaloClient::createReminder(const QString& title, qint64 startTimeMs, const 
     if (!m_isLoggedIn || m_currentConvId.isEmpty() || title.trimmed().isEmpty()) return;
     const QString conv = m_currentConvId;
     m_apiClient->session()->createReminder(conv, isGroupThread(conv), title.trimmed(), emoji, startTimeMs, repeat,
-        [this, conv](bool ok, const QJsonValue&, const QString& error, int) {
-            if (!ok) { emit notice(L("Không thể tạo nhắc hẹn: ", "Couldn't create reminder: ") + friendlyError(error)); return; }
+        [this, conv](bool ok, const QJsonValue&, const QString& error, int code) {
+            if (!ok) { emit notice(L("Không thể tạo nhắc hẹn: ", "Couldn't create reminder: ") + friendlyError(error, code)); return; }
             emit notice(L("Đã tạo nhắc hẹn", "Reminder created"));
             if (conv == m_currentConvId) loadReminders();
         });
@@ -2333,8 +2333,8 @@ void ZaloClient::removeReminder(const QString& reminderId) {
     if (!m_isLoggedIn || m_currentConvId.isEmpty() || reminderId.isEmpty()) return;
     const QString conv = m_currentConvId;
     m_apiClient->session()->removeReminder(conv, isGroupThread(conv), reminderId,
-        [this, conv](bool ok, const QJsonValue&, const QString& error, int) {
-            if (!ok) { emit notice(L("Không thể xóa nhắc hẹn: ", "Couldn't delete reminder: ") + friendlyError(error)); return; }
+        [this, conv](bool ok, const QJsonValue&, const QString& error, int code) {
+            if (!ok) { emit notice(L("Không thể xóa nhắc hẹn: ", "Couldn't delete reminder: ") + friendlyError(error, code)); return; }
             if (conv == m_currentConvId) loadReminders();
         });
 }
@@ -2347,8 +2347,8 @@ void ZaloClient::createNote(const QString& title) {
     }
     const QString conv = m_currentConvId;
     m_apiClient->session()->createNote(conv, title.trimmed(), true,
-        [this, conv](bool ok, const QJsonValue&, const QString& error, int) {
-            if (!ok) { emit notice(L("Không thể tạo ghi chú: ", "Couldn't create note: ") + friendlyError(error)); return; }
+        [this, conv](bool ok, const QJsonValue&, const QString& error, int code) {
+            if (!ok) { emit notice(L("Không thể tạo ghi chú: ", "Couldn't create note: ") + friendlyError(error, code)); return; }
             emit notice(L("Đã tạo ghi chú", "Note created"));
             if (conv == m_currentConvId && m_pinBoard) m_pinBoard->reload();
         });

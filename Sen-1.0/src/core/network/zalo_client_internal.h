@@ -120,6 +120,9 @@ inline QString reactionEmoji(const QString& icon) {
     for (const auto& r : kReactions) {
         if (icon == QLatin1String(r.icon)) return QString::fromUtf8(r.emoji);
     }
+    for (const QChar ch : icon) {
+        if (ch.unicode() > 127) return icon;
+    }
     return QStringLiteral("•");
 }
 

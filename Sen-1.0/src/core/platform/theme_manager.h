@@ -31,6 +31,7 @@ class ThemeManager : public QObject {
     Q_PROPERTY(bool reduceMotion READ reduceMotion WRITE setReduceMotion NOTIFY reduceMotionChanged FINAL)
     Q_PROPERTY(QString systemFontFamily READ systemFontFamily WRITE setSystemFontFamily NOTIFY systemFontFamilyChanged FINAL)
     Q_PROPERTY(QString uiFontFamily READ uiFontFamily NOTIFY uiFontFamilyChanged FINAL)
+    Q_PROPERTY(QString emojiFontFamily READ emojiFontFamily CONSTANT FINAL)
     Q_PROPERTY(QColor systemAccentColor READ systemAccentColor NOTIFY systemAccentColorChanged FINAL)
     Q_PROPERTY(bool isWayland READ isWayland CONSTANT FINAL)
     Q_PROPERTY(bool isGtkEnvironment READ isGtkEnvironment CONSTANT FINAL)
@@ -145,6 +146,7 @@ public:
     bool reduceMotion() const { return m_reduceMotion; }
     Q_INVOKABLE void setReduceMotion(bool on);
 
+    QString emojiFontFamily() const { return registerEmojiFallbackFont(); }
     QString systemFontFamily() const { return m_systemFontFamily; }
     Q_INVOKABLE void setSystemFontFamily(const QString& family);
     Q_INVOKABLE void setUserFontFamily(const QString& family);
