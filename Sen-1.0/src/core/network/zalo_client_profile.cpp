@@ -1517,31 +1517,6 @@ void ZaloClient::stopSoundPreview() {
     emit previewPlayingChanged();
 }
 
-#ifdef SEN_TESTING
-void ZaloClient::triggerSimulatedIncomingCall(const QString& callerName) {
-    m_incomingCallerName = callerName.isEmpty() ? L("Người gọi Zalo", "Zalo caller") : callerName;
-    m_incomingCallActive = true;
-    m_callEngine->startCall("peer-incoming", m_incomingCallerName, false);
-    emit incomingCallStateChanged(true);
-
-    notifyIncomingCallDbus(m_incomingCallerName);
-}
-#endif
-
-void ZaloClient::answerCall(bool withCamera) {
-    m_incomingCallActive = false;
-    m_callEngine->answerCall(withCamera);
-    if (m_calls) m_calls->accept(!withCamera);
-    emit incomingCallStateChanged(false);
-}
-
-void ZaloClient::declineCall() {
-    m_incomingCallActive = false;
-    m_callEngine->declineCall();
-    if (m_calls) m_calls->reject();
-    emit incomingCallStateChanged(false);
-}
-
 void ZaloClient::syncOfflineData() {
     m_offlineStore->startSyncRecovery();
     if (m_isLoggedIn) m_apiClient->session()->probeRealtime();

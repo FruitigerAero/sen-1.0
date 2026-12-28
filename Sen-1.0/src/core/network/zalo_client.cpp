@@ -32,7 +32,6 @@ ZaloClient::ZaloClient(QObject* parent)
     m_conversationModel->setCategoryFilter(QString());
     m_messageModel = new Models::MessageModel(this);
     m_contactModel = new Models::ContactModel(this);
-    m_callEngine = new Call::ZCallEngine(this);
     m_offlineStore = new Offline::ZaloOfflineStore(this);
     m_apiClient = new ZaloApiClient(this);
 
@@ -47,19 +46,6 @@ ZaloClient::ZaloClient(QObject* parent)
             [this](const QModelIndex&, int first, int last) { queueUnknownSenders(first, last); });
     connect(m_messageModel, &QAbstractItemModel::modelReset, this,
             [this]() { queueUnknownSenders(0, m_messageModel->rowCount() - 1); });
-
-    connect(m_callEngine, &Call::ZCallEngine::callStateChanged, this, [this](int state) {
-        if (state == static_cast<int>(Call::CallState::RingingIncoming)) {
-            m_incomingCallActive = true;
-            m_incomingCallerName = m_callEngine->currentCaller();
-            emit incomingCallStateChanged(true);
-        } else if (state == static_cast<int>(Call::CallState::Idle) ||
-                   state == static_cast<int>(Call::CallState::Ended) ||
-                   state == static_cast<int>(Call::CallState::Declined)) {
-            m_incomingCallActive = false;
-            emit incomingCallStateChanged(false);
-        }
-    });
 
     connect(m_apiClient, &ZaloApiClient::qrTokenGenerated, this, [this](const QString& qrUrl, const QString& token) {
         m_qrImageUrl = qrUrl;

@@ -76,8 +76,6 @@ set(SEN_SOURCES
     src/core/fs/file_utils.cpp
     src/core/media/media_utils.h
     src/core/media/media_utils.cpp
-    src/core/call/zcall_engine.h
-    src/core/call/zcall_engine.cpp
     src/core/call/call_bridge.h
     src/core/call/camera_sender.h
     src/core/call/call_bridge.cpp

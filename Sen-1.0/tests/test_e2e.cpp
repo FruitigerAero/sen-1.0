@@ -253,7 +253,7 @@ private slots:
         QCOMPARE(client.isPreviewPlaying(), false);
     }
 
-    void testModalsAndIncomingCalls() {
+    void testModals() {
         ZaloClient client;
 
         client.openSettings("appearance");
@@ -266,12 +266,6 @@ private slots:
         QCOMPARE(client.showUserProfileModal(), true);
         client.closeUserProfile();
         QCOMPARE(client.showUserProfileModal(), false);
-
-        client.triggerSimulatedIncomingCall("Người gọi Zalo");
-        QCOMPARE(client.isIncomingCallActive(), true);
-        QCOMPARE(client.incomingCallerName(), QString("Người gọi Zalo"));
-        client.declineCall();
-        QCOMPARE(client.isIncomingCallActive(), false);
     }
 
     void testSystemTraySync() {

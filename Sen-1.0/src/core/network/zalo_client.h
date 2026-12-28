@@ -24,7 +24,6 @@ class QNetworkAccessManager;
 #include "models/message_model.h"
 #include "models/contact_model.h"
 
-#include "call/zcall_engine.h"
 #include "call/call_bridge.h"
 #include "offline/offline_store.h"
 #include "network/zalo_api_client.h"
@@ -55,7 +54,6 @@ class GifStore;
 class ZaloClient : public QObject {
     Q_OBJECT
 
-    Q_PROPERTY(Sen::Core::Call::ZCallEngine* callEngine READ callEngine CONSTANT FINAL)
     Q_PROPERTY(Sen::Core::Offline::ZaloOfflineStore* offlineStore READ offlineStore CONSTANT FINAL)
     Q_PROPERTY(Sen::Core::Network::ZaloApiClient* apiClient READ apiClient CONSTANT FINAL)
     Q_PROPERTY(Sen::Core::Call::CallBridge* calls READ calls CONSTANT FINAL)
@@ -123,8 +121,6 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool isConnected READ isConnected NOTIFY connectionStateChanged FINAL)
     Q_PROPERTY(int brokenMediaRevision READ brokenMediaRevision NOTIFY brokenMediaChanged FINAL)
     Q_PROPERTY(int stickerRevision READ stickerRevision NOTIFY stickerRevisionChanged FINAL)
-    Q_PROPERTY(bool isIncomingCallActive READ isIncomingCallActive NOTIFY incomingCallStateChanged FINAL)
-    Q_PROPERTY(QString incomingCallerName READ incomingCallerName NOTIFY incomingCallStateChanged FINAL)
     Q_PROPERTY(Sen::Core::Models::ConversationModel* conversationModel READ conversationModel CONSTANT FINAL)
     Q_PROPERTY(Sen::Core::Models::MessageModel* messageModel READ messageModel CONSTANT FINAL)
     Q_PROPERTY(Sen::Core::Models::ContactModel* contactModel READ contactModel CONSTANT FINAL)
@@ -340,9 +336,6 @@ public:
     Q_INVOKABLE void startGroupCall(bool isVideo = false);
     bool isConnected() const { return m_isConnected; }
 
-    bool isIncomingCallActive() const { return m_incomingCallActive; }
-    QString incomingCallerName() const { return m_incomingCallerName; }
-
     Models::ConversationModel* conversationModel() const { return m_conversationModel; }
     Models::MessageModel* messageModel() const { return m_messageModel; }
     Models::ContactModel* contactModel() const { return m_contactModel; }
@@ -351,7 +344,6 @@ public:
     Q_INVOKABLE void setAppLanguage(const QString& lang);
 
     Q_INVOKABLE void openConversationWithContact(const QString& id, const QString& name, const QString& avatarUrl);
-    Call::ZCallEngine* callEngine() const { return m_callEngine; }
     Offline::ZaloOfflineStore* offlineStore() const { return m_offlineStore; }
     // Clears stored message data only (keeps owner id, sync flags and cursor)
     // and refreshes the open chat from the now-empty cache.
@@ -799,11 +791,8 @@ public:
     Q_INVOKABLE void cancelScheduledMessage(const QString& id);
 
 #ifdef SEN_TESTING
-    void triggerSimulatedIncomingCall(const QString& callerName = "Người gọi Zalo");
     void setTrayAvailableForTesting(int mode) { m_trayAvailableOverride = mode; emit settingsChanged(); }
 #endif
-    Q_INVOKABLE void answerCall(bool withCamera = true);
-    Q_INVOKABLE void declineCall();
     Q_INVOKABLE void requestScreenshot(bool hideWindow = false);
     Q_INVOKABLE void printMedia(const QString& url);
     Q_INVOKABLE QVariantMap windowGeometry() const;
@@ -871,7 +860,6 @@ signals:
     void debugApiResult(const QString& json);
     void revealRequested(const QString& msgId);
     void messageSent(const QString& text);
-    void incomingCallStateChanged(bool active);
     void screenshotCaptured(const QString& uri);
     void clipboardAttachmentsReady(const QVariantList& items);
     void systemSoundsChanged();
@@ -1288,9 +1276,6 @@ private:
     QString m_currentConvAvatar;
     bool m_isConnected{false};
 
-    bool m_incomingCallActive{false};
-    QString m_incomingCallerName;
-
     bool m_showSettingsModal{false};
     QString m_settingsInitialTab{"appearance"};
     bool m_showUserProfileModal{false};
@@ -1385,7 +1370,6 @@ private:
     Models::ConversationModel* m_conversationModel{nullptr};
     Models::MessageModel* m_messageModel{nullptr};
     Models::ContactModel* m_contactModel{nullptr};
-    Call::ZCallEngine* m_callEngine{nullptr};
     Offline::ZaloOfflineStore* m_offlineStore{nullptr};
     ZaloApiClient* m_apiClient{nullptr};
 };

@@ -63,7 +63,6 @@
 #include "core/fs/file_utils.h"
 #include "core/platform/file_picker.h"
 #include "core/media/media_utils.h"
-#include "core/call/zcall_engine.h"
 #include "core/offline/offline_store.h"
 #include "core/network/zalo_api_client.h"
 #include "core/network/zalo_session.h"
@@ -1811,20 +1810,6 @@ private slots:
         QCOMPARE(client.qrLoginStep(), 0);
     }
 
-    void testIncomingCallWorkflow() {
-        ZaloClient client;
-        QSignalSpy callSpy(&client, &ZaloClient::incomingCallStateChanged);
-
-        client.triggerSimulatedIncomingCall("Trần Thị B");
-        QCOMPARE(client.isIncomingCallActive(), true);
-        QCOMPARE(client.incomingCallerName(), QString("Trần Thị B"));
-        QCOMPARE(callSpy.count(), 1);
-
-        client.answerCall();
-        QCOMPARE(client.isIncomingCallActive(), false);
-        QCOMPARE(callSpy.count(), 2);
-    }
-
     void testCryptoEngineSafety() {
         std::string privKey = "A1B2C3D4E5F60718293A4B5C6D7E8F90";
         auto derivedKey = DbCross::deriveAes256Key(privKey);
@@ -1933,37 +1918,6 @@ private slots:
         QVERIFY(MediaUtils::isIrCamera("Integrated IR Camera"));
         QVERIFY(MediaUtils::isIrCamera("Windows Hello Infrared Sensor"));
         QVERIFY(!MediaUtils::isIrCamera("HD Web Camera 1080p"));
-    }
-
-    void testCallEngineLifecycleAndCrypto() {
-        ZCallEngine engine;
-        QCOMPARE(engine.callState(), CallState::Idle);
-
-        QByteArray zrtpSecret = "MY-ZRTP-SECRET";
-        QByteArray salt = "SALT-16BYTES1234";
-        QByteArray srtpKey = ZCallEngine::deriveSrtpMasterKey(zrtpSecret, salt);
-        QCOMPARE(srtpKey.size(), 16);
-
-        engine.startCall("peer-uid-1", "Võ Thị Sáu", false);
-        QCOMPARE(engine.callState(), CallState::CallingOutgoing);
-        QCOMPARE(engine.currentCaller(), QString("Võ Thị Sáu"));
-
-        engine.setMutedMic(true);
-        QCOMPARE(engine.isMutedMic(), true);
-        engine.setMutedSpeaker(true);
-        QCOMPARE(engine.isMutedSpeaker(), true);
-        engine.startScreenShare();
-        QCOMPARE(engine.isScreenSharing(), true);
-        engine.stopScreenShare();
-        QCOMPARE(engine.isScreenSharing(), false);
-
-        engine.endCall();
-        QCOMPARE(engine.callState(), CallState::Ended);
-
-        QVector<AudioDevice> inputs = engine.getAudioDevices(true);
-        QVERIFY(!inputs.isEmpty());
-        QVector<AudioDevice> outputs = engine.getAudioDevices(false);
-        QVERIFY(!outputs.isEmpty());
     }
 
     void testOfflineStoreSqlite() {
@@ -4942,7 +4896,6 @@ private slots:
 
     void testZaloClientWrappersIntegration() {
         ZaloClient client;
-        QVERIFY(client.callEngine() != nullptr);
         QVERIFY(client.offlineStore() != nullptr);
         QVERIFY(client.apiClient() != nullptr);
 

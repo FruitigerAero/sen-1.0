@@ -8,7 +8,6 @@
 #include "fs/file_utils.h"
 #include "platform/file_picker.h"
 #include "media/media_utils.h"
-#include "call/zcall_engine.h"
 #include "offline/offline_store.h"
 #include "models/text_fold.h"
 #include "network/zalo_api_client.h"
