@@ -221,6 +221,9 @@ qt_add_qml_module(sen
         src/qml/shell/WelcomeArea.qml
         src/qml/chat/ChatArea.qml
         src/qml/chat/ChatMessageRow.qml
+        src/qml/chat/PinMoreButton.qml
+        src/qml/chat/PinTopicRow.qml
+        src/qml/chat/FormatPopup.qml
         src/qml/widgets/Theme.qml
         src/qml/views/LoginView.qml
         src/qml/dialogs/SettingsModal.qml
