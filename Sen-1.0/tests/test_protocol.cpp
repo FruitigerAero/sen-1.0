@@ -112,6 +112,26 @@ private slots:
         }
     }
 
+    void gcmEncryptDecryptRoundTrip() {
+        const QByteArray key(16, char(0x2a));
+        const QByteArray iv(12, char(0x3b));
+        const QByteArray aad("header");
+        const QByteArray plain("xin chào zalo");
+        bool ok = false;
+        const QByteArray sealed = ZaloCrypto::aesGcmEncrypt(key, iv, aad, plain, &ok);
+        QVERIFY(ok);
+        QCOMPARE(sealed.size(), plain.size() + 16);
+        const QByteArray opened = ZaloCrypto::aesGcmDecrypt(QByteArrayView(key), QByteArrayView(iv),
+                                                           QByteArrayView(aad), QByteArrayView(sealed), &ok);
+        QVERIFY(ok);
+        QCOMPARE(opened, plain);
+
+        QByteArray tampered = sealed;
+        tampered[tampered.size() - 1] = char(tampered.at(tampered.size() - 1) ^ 0x01);
+        QVERIFY(ZaloCrypto::aesGcmDecrypt(key, iv, aad, tampered, &ok).isEmpty());
+        QVERIFY(!ok);
+    }
+
     void sessionAesRejectsBadInput() {
         const QString secret = "MDEyMzQ1Njc4OWFiY2RlZg==";
         const QByteArray plain = QByteArray(40, 'x');
@@ -127,7 +147,7 @@ private slots:
         QVERIFY(!ok);
 
         ok = true;
-        const QByteArray wrongKey = ZaloCrypto::decodeAES("ZXhhbXBsZS1vdGhlci1rZXktMTY=", cipher, &ok);
+        const QByteArray wrongKey = ZaloCrypto::decodeAES(QStringLiteral("ZXhhbXBsZS1vdGhlci1rZXktMTY="), cipher, &ok);
         QVERIFY(!ok || wrongKey != plain);
     }
 

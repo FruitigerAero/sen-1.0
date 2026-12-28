@@ -7,10 +7,12 @@
 #include <QUrl>
 #include <QUuid>
 
+#include <openssl/crypto.h>
 #include <openssl/evp.h>
 #include <zlib.h>
 
 #include <algorithm>
+#include <cstring>
 #include <memory>
 
 namespace Sen::Core::Network::ZaloCrypto {
@@ -48,14 +50,14 @@ QByteArray fromBase64Lenient(const QString& data) {
 
 }
 
-QByteArray aesCbcEncrypt(const QByteArray& key, const QByteArray& plain) {
+QByteArray aesCbcEncrypt(QByteArrayView key, const QByteArray& plain) {
     const EVP_CIPHER* cipher = cbcCipherForKey(key.size());
     if (!cipher) return {};
 
     CipherCtx ctx(EVP_CIPHER_CTX_new(), EVP_CIPHER_CTX_free);
     const unsigned char iv[16] = {0};
     if (!ctx || EVP_EncryptInit_ex(ctx.get(), cipher, nullptr,
-                                   reinterpret_cast<const unsigned char*>(key.constData()), iv) != 1) {
+                                   reinterpret_cast<const unsigned char*>(key.data()), iv) != 1) {
         return {};
     }
 
@@ -71,7 +73,11 @@ QByteArray aesCbcEncrypt(const QByteArray& key, const QByteArray& plain) {
     return out;
 }
 
-QByteArray aesCbcDecrypt(const QByteArray& key, const QByteArray& cipherText, bool* ok) {
+QByteArray aesCbcEncrypt(const QByteArray& key, const QByteArray& plain) {
+    return aesCbcEncrypt(QByteArrayView(key), plain);
+}
+
+QByteArray aesCbcDecrypt(QByteArrayView key, const QByteArray& cipherText, bool* ok) {
     setOk(ok, false);
     const EVP_CIPHER* cipher = cbcCipherForKey(key.size());
     if (!cipher || cipherText.isEmpty()) return {};
@@ -79,7 +85,7 @@ QByteArray aesCbcDecrypt(const QByteArray& key, const QByteArray& cipherText, bo
     CipherCtx ctx(EVP_CIPHER_CTX_new(), EVP_CIPHER_CTX_free);
     const unsigned char iv[16] = {0};
     if (!ctx || EVP_DecryptInit_ex(ctx.get(), cipher, nullptr,
-                                   reinterpret_cast<const unsigned char*>(key.constData()), iv) != 1) {
+                                   reinterpret_cast<const unsigned char*>(key.data()), iv) != 1) {
         return {};
     }
 
@@ -89,6 +95,7 @@ QByteArray aesCbcDecrypt(const QByteArray& key, const QByteArray& cipherText, bo
     if (EVP_DecryptUpdate(ctx.get(), reinterpret_cast<unsigned char*>(out.data()), &len1,
                           reinterpret_cast<const unsigned char*>(cipherText.constData()), cipherText.size()) != 1 ||
         EVP_DecryptFinal_ex(ctx.get(), reinterpret_cast<unsigned char*>(out.data()) + len1, &len2) != 1) {
+        OPENSSL_cleanse(out.data(), size_t(out.size()));
         return {};
     }
     out.resize(len1 + len2);
@@ -96,18 +103,64 @@ QByteArray aesCbcDecrypt(const QByteArray& key, const QByteArray& cipherText, bo
     return out;
 }
 
-QByteArray aesGcmDecrypt(const QByteArray& key, const QByteArray& iv, const QByteArray& aad,
-                         const QByteArray& cipherWithTag, bool* ok) {
+QByteArray aesCbcDecrypt(const QByteArray& key, const QByteArray& cipherText, bool* ok) {
+    return aesCbcDecrypt(QByteArrayView(key), cipherText, ok);
+}
+
+QByteArray aesGcmEncrypt(const QByteArray& key, const QByteArray& iv, const QByteArray& aad,
+                         const QByteArray& plain, bool* ok) {
+    setOk(ok, false);
+    const EVP_CIPHER* cipher = gcmCipherForKey(key.size());
+    if (!cipher || iv.isEmpty()) return {};
+
+    CipherCtx ctx(EVP_CIPHER_CTX_new(), EVP_CIPHER_CTX_free);
+    if (!ctx || EVP_EncryptInit_ex(ctx.get(), cipher, nullptr, nullptr, nullptr) != 1 ||
+        EVP_CIPHER_CTX_ctrl(ctx.get(), EVP_CTRL_GCM_SET_IVLEN, iv.size(), nullptr) != 1 ||
+        EVP_EncryptInit_ex(ctx.get(), nullptr, nullptr,
+                           reinterpret_cast<const unsigned char*>(key.constData()),
+                           reinterpret_cast<const unsigned char*>(iv.constData())) != 1) {
+        return {};
+    }
+
+    int len = 0;
+    if (!aad.isEmpty() &&
+        EVP_EncryptUpdate(ctx.get(), nullptr, &len, reinterpret_cast<const unsigned char*>(aad.constData()), aad.size()) != 1) {
+        return {};
+    }
+
+    QByteArray out(plain.size() + 16, Qt::Uninitialized);
+    int len1 = 0;
+    if (EVP_EncryptUpdate(ctx.get(), reinterpret_cast<unsigned char*>(out.data()), &len1,
+                          reinterpret_cast<const unsigned char*>(plain.constData()), plain.size()) != 1) {
+        return {};
+    }
+    int len2 = 0;
+    if (EVP_EncryptFinal_ex(ctx.get(), reinterpret_cast<unsigned char*>(out.data()) + len1, &len2) != 1) {
+        return {};
+    }
+    QByteArray tag(16, Qt::Uninitialized);
+    if (EVP_CIPHER_CTX_ctrl(ctx.get(), EVP_CTRL_GCM_GET_TAG, 16, tag.data()) != 1) {
+        return {};
+    }
+    out.resize(len1 + len2);
+    out.append(tag);
+    setOk(ok, true);
+    return out;
+}
+
+QByteArray aesGcmDecrypt(QByteArrayView key, QByteArrayView iv, QByteArrayView aad,
+                         QByteArrayView cipherWithTag, bool* ok) {
     setOk(ok, false);
     const EVP_CIPHER* cipher = gcmCipherForKey(key.size());
     if (!cipher || cipherWithTag.size() < 16 || iv.isEmpty()) return {};
 
-    const QByteArray body = cipherWithTag.left(cipherWithTag.size() - 16);
-    QByteArray tag = cipherWithTag.right(16);
+    const qsizetype bodyLen = cipherWithTag.size() - 16;
+    unsigned char tag[16];
+    std::memcpy(tag, cipherWithTag.constData() + bodyLen, 16);
 
     CipherCtx ctx(EVP_CIPHER_CTX_new(), EVP_CIPHER_CTX_free);
     if (!ctx || EVP_DecryptInit_ex(ctx.get(), cipher, nullptr, nullptr, nullptr) != 1 ||
-        EVP_CIPHER_CTX_ctrl(ctx.get(), EVP_CTRL_GCM_SET_IVLEN, iv.size(), nullptr) != 1 ||
+        EVP_CIPHER_CTX_ctrl(ctx.get(), EVP_CTRL_GCM_SET_IVLEN, int(iv.size()), nullptr) != 1 ||
         EVP_DecryptInit_ex(ctx.get(), nullptr, nullptr,
                            reinterpret_cast<const unsigned char*>(key.constData()),
                            reinterpret_cast<const unsigned char*>(iv.constData())) != 1) {
@@ -116,17 +169,17 @@ QByteArray aesGcmDecrypt(const QByteArray& key, const QByteArray& iv, const QByt
 
     int len = 0;
     if (!aad.isEmpty() &&
-        EVP_DecryptUpdate(ctx.get(), nullptr, &len, reinterpret_cast<const unsigned char*>(aad.constData()), aad.size()) != 1) {
+        EVP_DecryptUpdate(ctx.get(), nullptr, &len, reinterpret_cast<const unsigned char*>(aad.constData()), int(aad.size())) != 1) {
         return {};
     }
 
-    QByteArray out(body.size() + 16, Qt::Uninitialized);
+    QByteArray out(bodyLen + 16, Qt::Uninitialized);
     int len1 = 0;
     if (EVP_DecryptUpdate(ctx.get(), reinterpret_cast<unsigned char*>(out.data()), &len1,
-                          reinterpret_cast<const unsigned char*>(body.constData()), body.size()) != 1) {
+                          reinterpret_cast<const unsigned char*>(cipherWithTag.constData()), int(bodyLen)) != 1) {
         return {};
     }
-    if (EVP_CIPHER_CTX_ctrl(ctx.get(), EVP_CTRL_GCM_SET_TAG, 16, tag.data()) != 1) {
+    if (EVP_CIPHER_CTX_ctrl(ctx.get(), EVP_CTRL_GCM_SET_TAG, 16, tag) != 1) {
         return {};
     }
     int len2 = 0;
@@ -136,6 +189,12 @@ QByteArray aesGcmDecrypt(const QByteArray& key, const QByteArray& iv, const QByt
     out.resize(len1 + len2);
     setOk(ok, true);
     return out;
+}
+
+QByteArray aesGcmDecrypt(const QByteArray& key, const QByteArray& iv, const QByteArray& aad,
+                         const QByteArray& cipherWithTag, bool* ok) {
+    return aesGcmDecrypt(QByteArrayView(key), QByteArrayView(iv), QByteArrayView(aad),
+                         QByteArrayView(cipherWithTag), ok);
 }
 
 QByteArray zlibInflate(const QByteArray& compressed, bool* ok) {
@@ -192,12 +251,20 @@ QString md5Hex(const QByteArray& data) {
 
 QString encodeAES(const QString& secretKeyB64, const QByteArray& plain) {
     const QByteArray key = QByteArray::fromBase64(secretKeyB64.toLatin1());
-    return QString::fromLatin1(aesCbcEncrypt(key, plain).toBase64());
+    return encodeAES(QByteArrayView(key), plain);
+}
+
+QString encodeAES(QByteArrayView secretKeyBytes, const QByteArray& plain) {
+    return QString::fromLatin1(aesCbcEncrypt(secretKeyBytes, plain).toBase64());
 }
 
 QByteArray decodeAES(const QString& secretKeyB64, const QString& dataB64, bool* ok) {
     const QByteArray key = QByteArray::fromBase64(secretKeyB64.toLatin1());
-    return aesCbcDecrypt(key, fromBase64Lenient(dataB64), ok);
+    return decodeAES(QByteArrayView(key), dataB64, ok);
+}
+
+QByteArray decodeAES(QByteArrayView secretKeyBytes, const QString& dataB64, bool* ok) {
+    return aesCbcDecrypt(secretKeyBytes, fromBase64Lenient(dataB64), ok);
 }
 
 QByteArray decodeRespAES(const QByteArray& utf8Key, const QString& dataB64, bool* ok) {
@@ -212,7 +279,7 @@ QString signKey(const QString& type, const QMap<QString, QString>& params) {
     return md5Hex(material.toUtf8());
 }
 
-QByteArray decodeEventData(const QString& data, int encryptType, const QString& cipherKeyB64, bool* ok) {
+QByteArray decodeEventData(const QString& data, int encryptType, QByteArrayView cipherKeyBytes, bool* ok) {
     setOk(ok, false);
     if (encryptType == 0) {
         setOk(ok, true);
@@ -224,10 +291,10 @@ QByteArray decodeEventData(const QString& data, int encryptType, const QString& 
     QByteArray plain = decoded;
 
     if (encryptType != 1) {
-        if (cipherKeyB64.isEmpty() || decoded.size() < 48) return {};
+        if (cipherKeyBytes.isEmpty() || decoded.size() < 48) return {};
         bool decrypted = false;
-        plain = aesGcmDecrypt(QByteArray::fromBase64(cipherKeyB64.toLatin1()),
-                              decoded.mid(0, 16), decoded.mid(16, 16), decoded.mid(32), &decrypted);
+        const QByteArrayView view(decoded);
+        plain = aesGcmDecrypt(cipherKeyBytes, view.first(16), view.sliced(16, 16), view.sliced(32), &decrypted);
         if (!decrypted) return {};
     }
 
@@ -236,6 +303,10 @@ QByteArray decodeEventData(const QString& data, int encryptType, const QString& 
         return plain;
     }
     return zlibInflate(plain, ok);
+}
+
+QByteArray decodeEventData(const QString& data, int encryptType, const QString& cipherKeyB64, bool* ok) {
+    return decodeEventData(data, encryptType, QByteArrayView(QByteArray::fromBase64(cipherKeyB64.toLatin1())), ok);
 }
 
 QString generateImei(const QString& userAgent) {
