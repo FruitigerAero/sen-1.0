@@ -9,10 +9,6 @@
 // to material-color-utilities.
 
 #include <QColor>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QDebug>
-#include "core/network/rust_config.h"
 #include <algorithm>
 #include <cmath>
 
@@ -140,57 +136,6 @@ struct Scheme {
 };
 
 inline Scheme buildScheme(const QColor& seed, bool dark) {
-    // Rust core owns the M3 color math when available.
-    const QJsonObject request{{QStringLiteral("seed"), seed.name()}, {QStringLiteral("dark"), dark}};
-    const QByteArray response = Sen::Core::Network::RustConfig::instance().callJson(
-        QStringLiteral("cp_material_scheme"), QJsonDocument(request).toJson(QJsonDocument::Compact));
-    const QJsonObject schemeJson = QJsonDocument::fromJson(response).object();
-    if (!schemeJson.isEmpty()) {
-        if (!qEnvironmentVariableIsEmpty("SEN_RUST_DEBUG"))
-            fprintf(stderr, "[rust-core] M3 scheme from Rust\n");
-        Scheme s;
-        const auto set = [&schemeJson](QColor& field, const char* key) {
-            field = QColor(schemeJson.value(QString::fromLatin1(key)).toString());
-        };
-        set(s.primary, "primary");
-        set(s.onPrimary, "onPrimary");
-        set(s.primaryContainer, "primaryContainer");
-        set(s.onPrimaryContainer, "onPrimaryContainer");
-        set(s.secondary, "secondary");
-        set(s.onSecondary, "onSecondary");
-        set(s.secondaryContainer, "secondaryContainer");
-        set(s.onSecondaryContainer, "onSecondaryContainer");
-        set(s.tertiary, "tertiary");
-        set(s.onTertiary, "onTertiary");
-        set(s.tertiaryContainer, "tertiaryContainer");
-        set(s.onTertiaryContainer, "onTertiaryContainer");
-        set(s.error, "error");
-        set(s.onError, "onError");
-        set(s.errorContainer, "errorContainer");
-        set(s.onErrorContainer, "onErrorContainer");
-        set(s.background, "background");
-        set(s.onBackground, "onBackground");
-        set(s.surface, "surface");
-        set(s.onSurface, "onSurface");
-        set(s.surfaceVariant, "surfaceVariant");
-        set(s.onSurfaceVariant, "onSurfaceVariant");
-        set(s.outline, "outline");
-        set(s.outlineVariant, "outlineVariant");
-        set(s.surfaceDim, "surfaceDim");
-        set(s.surfaceBright, "surfaceBright");
-        set(s.surfaceContainerLowest, "surfaceContainerLowest");
-        set(s.surfaceContainerLow, "surfaceContainerLow");
-        set(s.surfaceContainer, "surfaceContainer");
-        set(s.surfaceContainerHigh, "surfaceContainerHigh");
-        set(s.surfaceContainerHighest, "surfaceContainerHighest");
-        set(s.inverseSurface, "inverseSurface");
-        set(s.inverseOnSurface, "inverseOnSurface");
-        set(s.inversePrimary, "inversePrimary");
-        set(s.scrim, "scrim");
-        set(s.shadow, "shadow");
-        return s;
-    }
-
     const TonalPalette primary = paletteFromSeed(seed, 1.0);
     TonalPalette secondary = primary;
     secondary.chroma = std::min(primary.chroma, 0.055);

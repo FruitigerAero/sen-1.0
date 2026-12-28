@@ -9011,23 +9011,7 @@ private slots:
         QVERIFY(compose.contains(QStringLiteral("/workspace/build/sen --test-gui")));
         QVERIFY(!compose.contains(QStringLiteral("dist/Zalos-")));
         QVERIFY(compose.contains(QStringLiteral("dist/Sen-*.AppImage")));
-        const QRegularExpression serviceRe(QStringLiteral("(?m)^  ([a-z0-9-]+):\\s*$"));
-        QRegularExpressionMatchIterator it = serviceRe.globalMatch(compose);
-        QVector<QPair<QString, int>> services;
-        while (it.hasNext()) {
-            const auto m = it.next();
-            services.append({m.captured(1), int(m.capturedStart())});
-        }
-        QVERIFY(!services.isEmpty());
-        for (int i = 0; i < services.size(); ++i) {
-            const int start = services[i].second;
-            const int end = i + 1 < services.size() ? services[i + 1].second : compose.size();
-            const QString block = compose.mid(start, end - start);
-            if (!block.contains(QStringLiteral("cmake")) && !block.contains(QStringLiteral("build-appimage.sh")))
-                continue;
-            QVERIFY2(block.contains(QStringLiteral("../chatplus-rust:/chatplus-rust:z")),
-                     qPrintable(QStringLiteral("compose service missing Rust mount: ") + services[i].first));
-        }
+        QVERIFY(!compose.contains(QStringLiteral("chatplus-rust")));
     }
 
     void testLocalFileRiskGate() {
