@@ -39,12 +39,14 @@ Rectangle {
     function refreshPinned(): void {
         root.pinnedPeople = ZaloClient.conversationModel.pinnedPeople();
     }
-    // Given-name token: last word in Vietnamese names, first otherwise.
+    // Vietnamese names list the family name first; greet with given + middle names.
     function firstName(full: string): string {
         var t = (full || "").trim();
         if (t.length === 0) return "";
         var parts = t.split(/\s+/);
-        return ZaloClient.appLanguage === "vi" ? parts[parts.length - 1] : parts[0];
+        var vietnamese = ZaloClient.appLanguage === "vi" || /[ĐđĂăÂâÊêÔôƠơƯư]|[\u1EA0-\u1EF9]/.test(t);
+        if (vietnamese && parts.length > 1) return parts.slice(1).join(" ");
+        return parts[0];
     }
     function greetingWord(): string {
         var h = new Date().getHours();

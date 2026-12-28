@@ -28,8 +28,9 @@ Item {
         const day = new Date(d);
         day.setHours(0, 0, 0, 0);
         const diff = Math.round((today - day) / 86400000);
-        if (diff === 0) return I18n.t("Hôm nay", "Today");
-        if (diff === 1) return I18n.t("Hôm qua", "Yesterday");
+        const hm = Qt.formatTime(d, "HH:mm");
+        if (diff === 0) return hm + " " + I18n.t("Hôm nay", "Today");
+        if (diff === 1) return hm + " " + I18n.t("Hôm qua", "Yesterday");
         return hm + " " + Qt.formatDate(d, "dd/MM/yyyy");
     }
 

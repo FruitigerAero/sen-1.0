@@ -658,11 +658,6 @@ Rectangle {
         spacing: 0
 
         ColumnLayout {
-
-            ChatComposer {
-                id: chatComposer
-                chat: root
-            }
             id: chatColumn
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -978,6 +973,10 @@ Rectangle {
             }
         }
 
+        ChatComposer {
+            id: chatComposer
+            chat: root
+        }
     }
 
     Item {
