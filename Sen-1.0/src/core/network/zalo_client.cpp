@@ -1092,6 +1092,7 @@ void ZaloClient::logout() {
     m_labelManager->reset();
     m_compositeLookups.clear();
     m_compositeAsked.clear();
+    m_compositeLookupInFlight = false;
     m_gapUnresolved.clear();
     m_gapSyncPromptShown = false;
     setMobileSyncState(0, QString(), 0);
@@ -2380,10 +2381,13 @@ void ZaloClient::resolveUnknownUsers() {
             }
         }
         if (missing.isEmpty() || !m_isLoggedIn || !m_apiClient->session()) return;
-        m_apiClient->session()->fetchGroupMembersInfo(missing, [this, missing](bool ok2, const QJsonValue& d2,
+        const quint64 missingGen = m_accountLoadGen;
+        QPointer<ZaloClient> missingGuard(this);
+        m_apiClient->session()->fetchGroupMembersInfo(missing, [missingGuard, missing, missingGen](bool ok2, const QJsonValue& d2,
                                                                                const QString&, int) {
-            if (!ok2) return;
-            m_conversationModel->beginBatch();
+            if (!missingGuard || missingGen != missingGuard->m_accountLoadGen || !ok2) return;
+            ZaloClient* self = missingGuard;
+            self->m_conversationModel->beginBatch();
             QSet<QString> resolved2;
             const QJsonObject profiles = d2.toObject().value("profiles").toObject();
             for (auto it = profiles.begin(); it != profiles.end(); ++it) {
@@ -2393,21 +2397,21 @@ void ZaloClient::resolveUnknownUsers() {
                 const QString name = pickName(p);
                 if (name.isEmpty()) continue;
                 resolved2.insert(uid);
-                m_users[uid] = {name, p.value("avatar").toString(), 0};
-                noteAccountFlags(uid, p);
-                if (m_conversationModel->contains(uid)) applyProfileToConversation(uid);
-                persistProfile(uid, false);
+                self->m_users[uid] = {name, p.value("avatar").toString(), 0};
+                self->noteAccountFlags(uid, p);
+                if (self->m_conversationModel->contains(uid)) self->applyProfileToConversation(uid);
+                self->persistProfile(uid, false);
             }
-            refreshGroupSenderPrefixes(resolved2);
+            self->refreshGroupSenderPrefixes(resolved2);
             for (const QString& id : missing) {
-                if (displayNameOf(id).isEmpty()) {
-                    if (!m_unresolvedMembers.contains(id)) dropOldestIfFull(m_unresolvedMembers);
-                    m_unresolvedMembers.insert(id);
+                if (self->displayNameOf(id).isEmpty()) {
+                    if (!self->m_unresolvedMembers.contains(id)) dropOldestIfFull(self->m_unresolvedMembers);
+                    self->m_unresolvedMembers.insert(id);
                 }
             }
-            m_conversationModel->endBatch();
-            m_groupMembersCache.clear();
-            m_messageModel->refreshSenders();
+            self->m_conversationModel->endBatch();
+            self->m_groupMembersCache.clear();
+            self->m_messageModel->refreshSenders();
         });
     });
 }

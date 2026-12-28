@@ -1182,11 +1182,7 @@ void ZaloClient::fetchCloudHistoryPage(const QString& convId, bool isGroup, bool
     session->fetchCloudHistory(convId, isMyCloud, cursor, 50,
         [guard, this, convId, isGroup, isMyCloud, session, cursor, useOld, initialOpen, allowOldFollowup, gen](
             bool ok, const QJsonValue& data, const QString&, int errorCode) {
-            if (!guard || gen != guard->m_accountLoadGen) {
-                m_loadingHistory = false;
-                emit historyLoadingChanged();
-                return;
-            }
+            if (!guard || gen != guard->m_accountLoadGen) return;
             if (!qEnvironmentVariableIsEmpty("SEN_PRESENCE_DEBUG")) {
                 const QJsonObject d = data.toObject();
                 fprintf(stderr, "[sync] cloud conv=%s group=%d ok=%d code=%d msgs=%d groupMsgs=%d keys=%s\n",
@@ -1846,19 +1842,22 @@ bool ZaloClient::isThreadMuted(const QString& threadId) {
 void ZaloClient::toggleUnreadMark(const QString& id) {
     if (id.isEmpty() || !m_isLoggedIn) return;
     const bool unread = !m_markedUnread.contains(id);
+    const quint64 gen = m_accountLoadGen;
+    QPointer<ZaloClient> guard(this);
     m_apiClient->session()->setUnreadMark(id, isGroupThread(id), unread,
-        [this, id, unread](bool ok, const QJsonValue&, const QString& error, int code) {
+        [guard, gen, id, unread](bool ok, const QJsonValue&, const QString& error, int code) {
+            if (!guard || gen != guard->m_accountLoadGen) return;
             if (!ok) {
-                emit notice(L("Không thể đánh dấu hội thoại: ", "Couldn't mark the conversation: ")
-                            + friendlyError(error, code));
+                emit guard->notice(guard->L("Không thể đánh dấu hội thoại: ", "Couldn't mark the conversation: ")
+                                   + guard->friendlyError(error, code));
                 return;
             }
             if (unread) {
-                m_markedUnread.insert(id);
-                if (m_conversationModel->conversation(id).unreadCount == 0) m_conversationModel->setUnreadCount(id, 1);
+                guard->m_markedUnread.insert(id);
+                if (guard->m_conversationModel->conversation(id).unreadCount == 0) guard->m_conversationModel->setUnreadCount(id, 1);
             } else {
-                m_markedUnread.remove(id);
-                m_conversationModel->clearUnread(id);
+                guard->m_markedUnread.remove(id);
+                guard->m_conversationModel->clearUnread(id);
             }
         });
 }
@@ -2801,8 +2800,9 @@ void ZaloClient::showMessageNotification(const QString& threadId, const QString&
 }
 
 void ZaloClient::onNotificationAction(const QString& key, const QString& action, const QString& activationToken) {
+    const bool locked = m_appLock && m_appLock->locked();
     if (key == QLatin1String("call")) {
-        if (action == QLatin1String("answer")) m_calls->accept();
+        if (action == QLatin1String("answer") && !locked) m_calls->accept();
         else if (action == QLatin1String("decline")) m_calls->reject();
         if (action != QLatin1String("decline")) emit windowActivationRequested(activationToken);
         return;
@@ -2825,7 +2825,7 @@ void ZaloClient::onNotificationAction(const QString& key, const QString& action,
     if (!key.startsWith(QLatin1String("thread:"))) return;
     const QString convId = key.mid(7);
     if (action == QLatin1String("mark-read")) {
-        if (needsHiddenPin(convId)) return;
+        if (locked || needsHiddenPin(convId)) return;
         markThreadRead(convId);
         m_notifications->close(key);
         return;

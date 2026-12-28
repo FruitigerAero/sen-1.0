@@ -57,7 +57,17 @@ void ZaloClient::fetchBytes(const QString& url, std::function<void(const QByteAr
     constexpr qint64 kMaxFetchBytes = 64LL * 1024 * 1024;
     const QUrl u(url);
     if (u.isLocalFile()) {
-        QFile f(u.toLocalFile());
+        const QString localPath = u.toLocalFile();
+        const QStringList roots{
+            Platform::privateTempDir(),
+            QStandardPaths::writableLocation(QStandardPaths::CacheLocation),
+        };
+        if (!pathWithinRoots(localPath, roots)
+            && !(m_messageModel && m_messageModel->hasLocalEchoMediaUrl(url))) {
+            done({}, QStringLiteral("unsupported_url"));
+            return;
+        }
+        QFile f(localPath);
         if (!f.open(QIODevice::ReadOnly)) {
             ErrorCatalog::trace("file", QStringLiteral("open failed error=%1").arg(f.errorString()));
             done({}, QStringLiteral("local_file_error"));
@@ -70,28 +80,34 @@ void ZaloClient::fetchBytes(const QString& url, std::function<void(const QByteAr
         done(f.readAll(), QString());
         return;
     }
-    QNetworkReply* reply = m_apiClient->session()->getWithCookies(u);
+    if (!isAllowedCdnUrl(u)) {
+        done({}, QStringLiteral("unsupported_url"));
+        return;
+    }
     auto tooLarge = std::make_shared<bool>(false);
-    connect(reply, &QNetworkReply::downloadProgress, reply, [reply, tooLarge, kMaxFetchBytes](qint64 received, qint64 total) {
-        if (*tooLarge) return;
-        if (received > kMaxFetchBytes || (total > 0 && total > kMaxFetchBytes)) {
-            *tooLarge = true;
-            reply->abort();
-        }
-    });
-    connect(reply, &QNetworkReply::finished, this, [reply, tooLarge, kMaxFetchBytes, done]() {
-        reply->deleteLater();
-        if (*tooLarge || reply->bytesAvailable() > kMaxFetchBytes) {
-            done({}, QStringLiteral("response_too_large"));
-            return;
-        }
-        if (reply->error() != QNetworkReply::NoError) {
-            const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-            done({}, http > 0 ? QStringLiteral("HTTP %1").arg(http) : reply->errorString());
-            return;
-        }
-        done(reply->readAll(), QString());
-    });
+    auto onReply = [this, tooLarge, kMaxFetchBytes, done](QNetworkReply* reply) {
+        connect(reply, &QNetworkReply::downloadProgress, reply, [reply, tooLarge, kMaxFetchBytes](qint64 received, qint64 total) {
+            if (*tooLarge) return;
+            if (received > kMaxFetchBytes || (total > 0 && total > kMaxFetchBytes)) {
+                *tooLarge = true;
+                reply->abort();
+            }
+        });
+        connect(reply, &QNetworkReply::finished, this, [reply, tooLarge, kMaxFetchBytes, done]() {
+            reply->deleteLater();
+            if (*tooLarge || reply->bytesAvailable() > kMaxFetchBytes) {
+                done({}, QStringLiteral("response_too_large"));
+                return;
+            }
+            if (reply->error() != QNetworkReply::NoError) {
+                const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                done({}, http > 0 ? QStringLiteral("HTTP %1").arg(http) : reply->errorString());
+                return;
+            }
+            done(reply->readAll(), QString());
+        });
+    };
+    startGuardedDownloadGet(m_apiClient->session(), u, 0, onReply, [done](const QString& error) { done({}, error); });
 }
 
 QString ZaloClient::suggestedMediaFileName(const QString& url) const {
@@ -181,6 +197,15 @@ void ZaloClient::prepareVideoPlayback(const QString& url) {
     const QUrl parsed(url);
     if (parsed.isLocalFile() || (!parsed.scheme().startsWith(QLatin1String("http"), Qt::CaseInsensitive) && QFileInfo::exists(url))) {
         const QString localPath = parsed.isLocalFile() ? parsed.toLocalFile() : url;
+        const QStringList roots{
+            Platform::privateTempDir(),
+            QStandardPaths::writableLocation(QStandardPaths::CacheLocation),
+        };
+        if (!pathWithinRoots(localPath, roots)
+            && !(m_messageModel && m_messageModel->hasLocalEchoMediaUrl(url))) {
+            emit videoPlaybackReady(url, QString(), QStringLiteral("unsupported_url"));
+            return;
+        }
         if (QFileInfo::exists(localPath)) {
             emit videoPlaybackReady(url, QUrl::fromLocalFile(localPath).toString(), QString());
         } else {

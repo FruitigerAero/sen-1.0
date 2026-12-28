@@ -76,6 +76,7 @@ void GroupAdmin::rememberSettings(const QString& groupId, const QJsonObject& set
 }
 
 void GroupAdmin::reset() {
+    ++m_generation;
     m_settings.clear();
     closeManage();
     closeJoin();

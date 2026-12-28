@@ -1757,19 +1757,7 @@ void ZaloClient::onScreenshotResponse(uint response, const QVariantMap& results)
                                              SLOT(onScreenshotResponse(uint,QVariantMap)));
     m_screenshotRequest.clear();
     emit requestRestoreAfterScreenshot();
-    if (response != 0) {
-        const QString tempPath = Platform::privateTempFilePath(QStringLiteral("sen_shot"), QStringLiteral(".png"));
-        QScreen* screen = QGuiApplication::primaryScreen();
-        if (screen) {
-            QPixmap pix = screen->grabWindow(0);
-            if (!pix.isNull() && pix.save(tempPath, "PNG")) {
-                sendFile(tempPath);
-                emit notice(L("Đã chụp và gửi ảnh màn hình toàn cảnh", "Captured and sent full screen screenshot"));
-                return;
-            }
-        }
-        return;
-    }
+    if (response != 0) return;
     const QString uri = results.value(QStringLiteral("uri")).toString();
     if (uri.isEmpty() || m_screenshotTarget.isEmpty()) return;
     if (m_screenshotTarget != m_currentConvId) {
@@ -1782,7 +1770,7 @@ void ZaloClient::onScreenshotResponse(uint response, const QVariantMap& results)
 void ZaloClient::printMedia(const QString& url) {
     if (url.isEmpty()) return;
     fetchBytes(url, [this](const QByteArray& data, const QString& error) {
-        if (!error.isEmpty() || data.isEmpty()) {
+        if (!error.isEmpty() || data.isEmpty() || QImage::fromData(data).isNull()) {
             emit notice(L("Không tải được hình ảnh để in.", "Couldn't load picture for printing."));
             return;
         }
@@ -1793,21 +1781,31 @@ void ZaloClient::printMedia(const QString& url) {
             f.write(data);
             f.close();
             auto* proc = new QProcess(this);
-            connect(proc, &QProcess::errorOccurred, this, [proc, tempPath](QProcess::ProcessError error) {
+            connect(proc, &QProcess::errorOccurred, this, [this, proc, tempPath](QProcess::ProcessError error) {
                 proc->deleteLater();
                 if (error == QProcess::FailedToStart) {
                     Fs::FileUtils::openLocalPath(tempPath);
+                    emit notice(L("Không tìm thấy lệnh in (lpr).", "Printing command (lpr) is not available."));
                 } else {
                     QFile::remove(tempPath);
+                    emit notice(L("Không gửi được lệnh in. Hãy kiểm tra máy in rồi thử lại.",
+                                  "Couldn't send the picture to the printer. Check the printer and try again."));
                 }
             });
             connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
-                    [proc, tempPath](int, QProcess::ExitStatus) {
+                    [this, proc, tempPath](int exitCode, QProcess::ExitStatus status) {
                 proc->deleteLater();
                 QFile::remove(tempPath);
+                if (status == QProcess::NormalExit && exitCode == 0) {
+                    emit notice(L("Đã gửi ảnh tới máy in.", "Picture sent to the printer."));
+                } else {
+                    emit notice(L("Không gửi được lệnh in. Hãy kiểm tra máy in rồi thử lại.",
+                                  "Couldn't send the picture to the printer. Check the printer and try again."));
+                }
             });
             proc->start(QStringLiteral("lpr"), {tempPath});
-            emit notice(L("Đã gửi lệnh in.", "Sent to printer."));
+        } else {
+            emit notice(L("Không tạo được tệp để in.", "Couldn't prepare the picture for printing."));
         }
     });
 }
