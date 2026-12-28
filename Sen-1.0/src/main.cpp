@@ -820,6 +820,14 @@ void setupTray(QGuiApplication& app, Sen::Core::Platform::ThemeManager* themeMan
                                    zaloClient->conversationModel()->hasAnyUnreadMention());
 }
 
+void wireComposerColors(Sen::Core::Network::ZaloClient* zaloClient, Sen::Core::Platform::ThemeManager* themeManager) {
+    const auto apply = [zaloClient, themeManager]() {
+        zaloClient->composer()->setMentionColor(themeManager->uiLinkColor());
+    };
+    QObject::connect(themeManager, &Sen::Core::Platform::ThemeManager::themeColorsChanged, zaloClient, apply);
+    apply();
+}
+
 void applyNavigationOptions(const QCommandLineParser& parser, const CliOptions& options,
                            QGuiApplication& app, Sen::Core::Network::ZaloClient* zaloClient) {
     const auto& tabOption = options.tabOption;
@@ -1189,6 +1197,7 @@ int main(int argc, char* argv[]) {
 
     auto trayController = new Sen::Core::Platform::SystemTrayController(&app);
     setupTray(app, themeManager, trayController, zaloClient, parser, options);
+    wireComposerColors(zaloClient, themeManager);
     applyNavigationOptions(parser, options, app, zaloClient);
 
     QQmlApplicationEngine engine;

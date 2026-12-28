@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QJsonArray>
 #include <QObject>
 #include <QString>
 #include <QVariantList>
@@ -15,6 +16,7 @@ class MessageScheduler : public QObject {
     Q_OBJECT
 public:
     using Sender = std::function<void(const QString& convId, bool isGroup, const QString& text,
+                                      const QJsonArray& mentions,
                                       std::function<void(bool ok, const QString& error)> done)>;
 
     explicit MessageScheduler(QObject* parent = nullptr);
@@ -24,7 +26,8 @@ public:
     void setReadyCheck(std::function<bool()> ready) { m_ready = std::move(ready); }
     void clear();
 
-    bool schedule(const QString& convId, bool isGroup, const QString& text, qint64 sendAtMs, QString* error = nullptr);
+    bool schedule(const QString& convId, bool isGroup, const QString& text, qint64 sendAtMs, QString* error = nullptr,
+                  const QJsonArray& mentions = QJsonArray());
     void cancel(const QString& id);
     void retry(const QString& id);
     QVariantList entriesFor(const QString& convId) const;
@@ -40,6 +43,7 @@ private:
         QString convId;
         bool isGroup{false};
         QString text;
+        QJsonArray mentions;
         qint64 sendAt{0};
         qint64 sendingSince{0};
         QString state;

@@ -171,6 +171,7 @@ void MessageScheduler::loadStored() {
         e.convId = o.value("convId").toString();
         e.isGroup = o.value("isGroup").toBool();
         e.text = o.value("text").toString();
+        e.mentions = o.value("mentions").toArray();
         e.sendAt = o.value("sendAt").toVariant().toLongLong();
         e.state = o.value("state").toString("pending");
         if (e.state == QLatin1String("sending")) e.sendingSince = QDateTime::currentMSecsSinceEpoch();
@@ -263,7 +264,7 @@ void MessageScheduler::clear() {
 }
 
 bool MessageScheduler::schedule(const QString& convId, bool isGroup, const QString& text, qint64 sendAtMs,
-                                QString* error) {
+                                QString* error, const QJsonArray& mentions) {
     const QString clean = text.trimmed();
     if (clean.isEmpty() || convId.isEmpty()) {
         if (error) error->clear();
@@ -278,6 +279,7 @@ bool MessageScheduler::schedule(const QString& convId, bool isGroup, const QStri
     e.convId = convId;
     e.isGroup = isGroup;
     e.text = clean;
+    if (isGroup) e.mentions = mentions;
     e.sendAt = sendAtMs;
     e.state = QStringLiteral("pending");
     m_entries.append(e);
@@ -393,10 +395,11 @@ void MessageScheduler::runDue(qint64 nowMs) {
         const QString convId = entry.convId;
         const bool isGroup = entry.isGroup;
         const QString text = entry.text;
+        const QJsonArray mentions = entry.mentions;
         save();
         emit changed();
         QPointer<MessageScheduler> self(this);
-        m_sender(convId, isGroup, text, [self, id](bool ok, const QString& error) {
+        m_sender(convId, isGroup, text, mentions, [self, id](bool ok, const QString& error) {
             if (!self) return;
             for (auto& entry : self->m_entries) {
                 if (entry.id != id) continue;
@@ -427,8 +430,10 @@ void MessageScheduler::save() {
     QJsonArray arr;
     for (const auto& e : m_entries) {
         if (e.state == "sent" || e.state == "cancelled") continue;
-        arr.append(QJsonObject{{"id", e.id}, {"convId", e.convId}, {"isGroup", e.isGroup}, {"text", e.text},
-                               {"sendAt", e.sendAt}, {"state", e.state}});
+        QJsonObject row{{"id", e.id}, {"convId", e.convId}, {"isGroup", e.isGroup}, {"text", e.text},
+                        {"sendAt", e.sendAt}, {"state", e.state}};
+        if (!e.mentions.isEmpty()) row.insert("mentions", e.mentions);
+        arr.append(row);
     }
     QSettings settings;
     const QString payload = encryptPayload(QJsonDocument(arr).toJson(QJsonDocument::Compact), m_key);

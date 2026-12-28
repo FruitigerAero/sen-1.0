@@ -245,6 +245,7 @@ void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) 
             updateUploadProgress(localId, sentBytes);
             return true;
         });
+    if ((isImage || isVideo) && !caption.trimmed().isEmpty()) setDraft(convId, QString());
     handedOff = true;
 }
 

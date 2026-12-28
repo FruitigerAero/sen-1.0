@@ -421,7 +421,7 @@ import Sen
                                 ColumnLayout {
                                     spacing: 0
                                     Text {
-                                        text: chat.suggestMode === "mention" ? "@" + sugRow.modelData.name
+                                        text: chat.suggestMode === "mention" ? "@" + (sugRow.modelData.insertName || sugRow.modelData.name || "")
                                               : chat.suggestMode === "emoji"
                                                 ? ((sugRow.modelData.glyph || "") + "  " + (sugRow.modelData.code || ""))
                                                 : "/" + sugRow.modelData.keyword
@@ -1260,6 +1260,7 @@ import Sen
         onAboutToShow: {
             openedAt = Date.now();
             scheduleContentInput.text = textInput.text;
+            ZaloClient.composer.beginMentionCopy(scheduleContentInput.text);
         }
         margins: 8
         width: Math.min(320, chat.width - 24)
@@ -1328,6 +1329,7 @@ import Sen
             TextField {
                 id: scheduleContentInput
                 Layout.fillWidth: true
+                onTextChanged: ZaloClient.composer.followMentionCopy(scheduleContentInput.text, scheduleContentInput.cursorPosition)
                 placeholderText: I18n.t("Nội dung tin nhắn...", "Message...")
                 font.family: Theme.fontFamily
                 font.pixelSize: 12

@@ -125,6 +125,8 @@ set(SEN_SOURCES
     src/core/models/emoji_catalog.cpp
     src/core/models/custom_emoji_store.h
     src/core/models/custom_emoji_store.cpp
+    src/core/models/mention_tracker.h
+    src/core/models/mention_tracker.cpp
     src/core/models/rich_composer.h
     src/core/models/rich_composer.cpp
     src/core/sync/mobile_history_sync.cpp

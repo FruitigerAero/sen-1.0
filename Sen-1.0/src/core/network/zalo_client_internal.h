@@ -444,5 +444,7 @@ inline BankCardFields extractBankCardFields(const QJsonValue& root, const QStrin
     return out;
 }
 
+int leadingSpaces(const QString& text);
+QJsonArray composerMentions(const QVariantList& mentionList, int lead, qsizetype length);
 
 }

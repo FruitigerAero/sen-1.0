@@ -145,7 +145,7 @@ Rectangle {
     Timer {
         id: draftSaveTimer
         interval: 400
-        onTriggered: if (root.draftConvId.length > 0) ZaloClient.setDraft(root.draftConvId, msgInput.text)
+        onTriggered: if (root.draftConvId.length > 0) ZaloClient.saveComposerDraft(root.draftConvId, msgInput.text)
     }
 
     function parkAttachments(convId: string): void {
@@ -178,7 +178,7 @@ Rectangle {
 
     function swapDraft(): void {
         draftSaveTimer.stop();
-        if (root.draftConvId.length > 0) ZaloClient.setDraft(root.draftConvId, msgInput.text);
+        if (root.draftConvId.length > 0) ZaloClient.saveComposerDraft(root.draftConvId, msgInput.text);
         root.parkAttachments(root.draftConvId);
         root.draftConvId = ZaloClient.currentConversationId;
         root.restoreAttachments(root.draftConvId);
@@ -187,6 +187,7 @@ Rectangle {
         msgInput.text = root.draftConvId.length > 0 ? ZaloClient.draftFor(root.draftConvId) : "";
         msgInput.cursorPosition = msgInput.text.length;
         ZaloClient.composer.clearFormatting(0, 0);
+        ZaloClient.restoreDraftMentions(root.draftConvId);
         root.loadingDraft = false;
     }
 
@@ -269,7 +270,7 @@ Rectangle {
     }
 
     Component.onDestruction: {
-        if (draftSaveTimer.running && root.draftConvId.length > 0) ZaloClient.setDraft(root.draftConvId, msgInput.text);
+        if (draftSaveTimer.running && root.draftConvId.length > 0) ZaloClient.saveComposerDraft(root.draftConvId, msgInput.text);
         root.parkAttachments(root.draftConvId);
     }
 
@@ -338,6 +339,8 @@ Rectangle {
         const attCount = draftAttachmentsModel.count;
         if (trimmed === "" && attCount === 0) return;
 
+        const mentions = ZaloClient.currentConversationIsGroup
+            ? ZaloClient.currentMembersOnly(ZaloClient.currentConversationId, ZaloClient.composer.mentionsFor(text)) : [];
         if (attCount > 0) {
             const urls = [];
             for (let i = 0; i < attCount; ++i) urls.push(draftAttachmentsModel.get(i).url);
@@ -347,7 +350,6 @@ Rectangle {
                 ZaloClient.sendFile(draftAttachmentsModel.get(0).url, trimmed);
             } else {
                 if (hasText) {
-                    const mentions = ZaloClient.currentConversationIsGroup ? root.collectMentions(text) : [];
                     ZaloClient.sendComposedMessage(text, mentions, ZaloClient.composer.styles());
                 }
                 for (let i = 0; i < attCount; ++i) {
@@ -356,17 +358,14 @@ Rectangle {
             }
             draftAttachmentsModel.clear();
         } else {
-            const mentions = ZaloClient.currentConversationIsGroup ? root.collectMentions(text) : [];
             ZaloClient.sendComposedMessage(text, mentions, ZaloClient.composer.styles());
         }
         ZaloClient.composer.resetPreedit();
         msgInput.text = "";
+        ZaloClient.composer.clearMentions();
         ZaloClient.composer.clearFormatting(0, 0);
-        root.mentionPicks = [];
         root.closeSuggestions();
     }
-
-    property var mentionPicks: []
     // First members for the header face stack (mock-up: faces + "+N").
     property var headerMembers: []
     function refreshHeaderMembers(): void {
@@ -409,16 +408,20 @@ Rectangle {
             const q = root.foldText(mention[2]);
             const items = [];
             if (q.length === 0 || root.foldText("all").startsWith(q) || root.foldText("tất cả").startsWith(q)) {
-                items.push({ uid: "-1", name: "All", avatar: "", hint: I18n.t("Báo cho cả nhóm", "Notify everyone") });
+                items.push({ uid: "-1", name: "All", insertName: "All", avatar: "",
+                             hint: I18n.t("Báo cho cả nhóm", "Notify everyone") });
             }
             const members = ZaloClient.groupMembers(ZaloClient.currentConversationId);
             for (let i = 0; i < members.length && items.length < 8; ++i) {
                 const m = members[i];
-                if (m.isMe || m.name.length === 0) continue;
+                const realName = (m.realName !== undefined && m.realName !== null && m.realName.length > 0)
+                    ? m.realName : m.name;
+                if (m.isMe || !m.name || m.name.length === 0 || !realName || realName.length === 0) continue;
                 const memberFolded = (m.foldedName !== undefined && m.foldedName !== null) ? m.foldedName : root.foldText(m.name);
-                if (q.length === 0 || memberFolded.indexOf(q) >= 0) {
-                    items.push({ uid: m.id, name: m.name, avatar: m.avatar, hint: "" });
-                }
+                if (q.length > 0 && memberFolded.indexOf(q) < 0
+                        && (realName === m.name || root.foldText(realName).indexOf(q) < 0)) continue;
+                items.push({ uid: m.id, name: m.name, insertName: realName, avatar: m.avatar,
+                             hint: realName === m.name ? "" : realName });
             }
             root.suggestMode = "mention";
             root.suggestStart = before.length - mention[2].length - 1;
@@ -460,47 +463,31 @@ Rectangle {
         const item = root.suggestItems[index];
         const t = root.composerComposedText();
         const cursor = msgInput.cursorPosition + (msgInput.preeditText ? msgInput.preeditText.length : 0);
+        const mode = root.suggestMode;
+        const start = root.suggestStart;
         ZaloClient.composer.resetPreedit();
-        if (root.suggestMode === "mention") {
-            const label = "@" + item.name;
-            const newPos = root.suggestStart + label.length + 1;
-            msgInput.text = t.substring(0, root.suggestStart) + label + " " + t.substring(cursor);
+        const end = cursor - Math.max(0, t.length - ZaloClient.composer.plainLength());
+        if (mode === "mention") {
+            const insertName = item.insertName || item.name || "";
+            const name = insertName.trim().replace(/\s+/g, " ");
+            if (!ZaloClient.composer.insertMention(item.uid, name, start, end)) {
+                root.closeSuggestions();
+                return;
+            }
+            const newPos = start + 1 + name.length + 1;
             Qt.callLater(() => {
                 msgInput.cursorPosition = newPos;
             });
-            const picks = root.mentionPicks.slice();
-            picks.push({ uid: item.uid, label: label });
-            root.mentionPicks = picks;
-        } else if (root.suggestMode === "quick") {
-            msgInput.text = item.text;
+        } else if (mode === "quick") {
+            ZaloClient.composer.replaceRange(0, ZaloClient.composer.plainLength(), item.text);
             msgInput.cursorPosition = msgInput.text.length;
-        } else if (root.suggestMode === "emoji") {
+        } else if (mode === "emoji") {
             const glyph = item.glyph || "";
-            const newPos = root.suggestStart + glyph.length + 1;
-            msgInput.text = t.substring(0, root.suggestStart) + glyph + " " + t.substring(cursor);
+            ZaloClient.composer.replaceRange(start, end, glyph + " ");
+            const newPos = start + glyph.length + 1;
             Qt.callLater(() => { msgInput.cursorPosition = newPos; });
         }
         root.closeSuggestions();
-    }
-
-    function collectMentions(text: string): var {
-        const out = [];
-        const used = {};
-        for (let i = 0; i < root.mentionPicks.length; ++i) {
-            const pick = root.mentionPicks[i];
-            let from = 0;
-            while (true) {
-                const pos = text.indexOf(pick.label, from);
-                if (pos < 0) break;
-                if (!used[pos]) {
-                    used[pos] = true;
-                    out.push({ uid: pick.uid, pos: pos, len: pick.label.length });
-                    break;
-                }
-                from = pos + 1;
-            }
-        }
-        return out;
     }
 
     function openViewer(msgId: string): void {
@@ -597,7 +584,6 @@ Rectangle {
             root.refreshHeaderMembers();
             if (ZaloClient.currentConversationId.length > 0 && ZaloClient.currentConversationId === root.draftConvId) return;
             root.closeSearch();
-            root.mentionPicks = [];
             root.closeSuggestions();
             root.swapDraft();
             root.newBelow = 0;
@@ -613,6 +599,8 @@ Rectangle {
                 root.loadingDraft = true;
                 msgInput.text = d;
                 msgInput.cursorPosition = msgInput.text.length;
+                ZaloClient.composer.clearFormatting(0, 0);
+                ZaloClient.restoreDraftMentions(root.draftConvId);
                 root.loadingDraft = false;
             }
         }

@@ -356,6 +356,10 @@ private:
     void handleRealtimeDeliveredSeen(const QJsonObject& data, int cmd);
 #ifdef SEN_TESTING
 public:
+    void setApiPostObserverForTesting(std::function<void(const QString&, const QJsonObject&)> observer) {
+        m_apiPostObserver = std::move(observer);
+    }
+    std::function<void(const QString&, const QJsonObject&)> m_apiPostObserver;
     void injectWsBinaryForTesting(const QByteArray& frame) { onWsBinary(frame); }
     void handleControlsForTesting(const QJsonArray& controls, bool replayed = false) { handleControls(controls, replayed); }
     void applyHeadersForTesting(QNetworkRequest& req, bool isPost = false) const { applyHeaders(req, isPost); }

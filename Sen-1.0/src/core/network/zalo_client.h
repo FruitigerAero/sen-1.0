@@ -679,6 +679,10 @@ public:
     Q_INVOKABLE void openWelcomeScreen();
     Q_INVOKABLE void selectConversation(const QString& id, const QString& name, const QString& avatar);
     Q_INVOKABLE void setDraft(const QString& convId, const QString& text);
+    void setDraftWithMentions(const QString& convId, const QString& text, const QVariantList& mentions);
+    Q_INVOKABLE void saveComposerDraft(const QString& convId, const QString& text);
+    Q_INVOKABLE void restoreDraftMentions(const QString& convId);
+    QVariantList currentMembersOnly(const QString& convId, const QVariantList& mentions) const;
     Q_INVOKABLE QString draftFor(const QString& convId) const;
     Q_INVOKABLE void sendMessage(const QString& text);
     Q_INVOKABLE void sendAttachment(const QString& type, const QString& name, const QString& url);
@@ -1238,6 +1242,7 @@ private:
         QString creator;
     };
     QHash<QString, GroupRoster> m_groupRosters;
+    QHash<QString, QVariantList> m_draftMentions;
     QHash<QString, QString> m_groupVersions;
     mutable QHash<QString, QVariantList> m_groupMembersCache;
     QSet<QString> m_groupLookupInFlight;

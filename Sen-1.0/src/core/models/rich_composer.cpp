@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <utility>
 
 namespace Sen::Core::Models {
 
@@ -28,6 +29,7 @@ constexpr int kSizeProp = QTextFormat::UserProperty + 2;
 constexpr int kSmallPx = 12;
 constexpr int kBigPx = 18;
 constexpr int kMaxIndentLevel = 5;
+constexpr int kMentionHistory = 500;
 
 int parseIndentLevel(const QString& st) {
     if (!st.startsWith(QLatin1String("ind_"))) return 0;
@@ -107,6 +109,28 @@ QString listKey(const QTextBlock& b) {
     return list->format().style() == QTextListFormat::ListDecimal ? QStringLiteral("lst_2") : QStringLiteral("lst_1");
 }
 
+class MentionHighlighter : public QSyntaxHighlighter {
+public:
+    MentionHighlighter(QTextDocument* document, const QList<MentionTracker::Tag>& mentions, const QColor& color)
+        : QSyntaxHighlighter(document), m_mentions(mentions), m_color(color) {}
+
+protected:
+    void highlightBlock(const QString& text) override {
+        if (m_mentions.isEmpty() || !m_color.isValid() || text.isEmpty()) return;
+        const int base = currentBlock().position();
+        const int limit = base + int(text.size());
+        auto it = std::lower_bound(m_mentions.cbegin(), m_mentions.cend(), base,
+                                   [](const MentionTracker::Tag& tag, int pos) { return tag.pos < pos; });
+        QTextCharFormat format;
+        format.setForeground(m_color);
+        for (; it != m_mentions.cend() && it->end <= limit; ++it) setFormat(it->pos - base, it->end - it->pos, format);
+    }
+
+private:
+    const QList<MentionTracker::Tag>& m_mentions;
+    const QColor& m_color;
+};
+
 }
 
 const QStringList& RichComposer::colorStyles() {
@@ -121,6 +145,10 @@ bool RichComposer::isKnownStyle(const QString& st) {
 
 RichComposer::RichComposer(QObject* parent) : QObject(parent) {}
 
+RichComposer::~RichComposer() {
+    delete m_highlighter.data();
+}
+
 void RichComposer::attach(QQuickTextDocument* document, QObject* textEditItem) {
     if (m_item && m_item != textEditItem) {
         m_item->removeEventFilter(this);
@@ -134,8 +162,139 @@ void RichComposer::attach(QQuickTextDocument* document, QObject* textEditItem) {
 }
 
 void RichComposer::attachDocument(QTextDocument* document) {
+    if (m_document) disconnect(m_document, nullptr, this, nullptr);
+    delete m_highlighter.data();
     m_document = document;
+    m_mentions.clear();
+    m_liveMentions.clear();
+    m_mentionHistory.clear();
+    if (m_document) {
+        m_undoSteps = m_document->availableUndoSteps();
+        m_newCommand = false;
+        connect(m_document, &QTextDocument::undoCommandAdded, this, [this]() { m_newCommand = true; });
+        connect(m_document, &QTextDocument::contentsChange, this, &RichComposer::onContentsChange);
+        if (!m_pendingMentions.isEmpty()) setMentions(std::exchange(m_pendingMentions, {}));
+    }
     refresh(0, 0);
+}
+
+int RichComposer::plainLength() const {
+    return m_document ? m_document->characterCount() - 1 : 0;
+}
+
+void RichComposer::repaintMentions() {
+    if (!m_document) return;
+    if (!m_highlighter) {
+        if (m_mentions.isEmpty()) return;
+        m_highlighter = new MentionHighlighter(m_document, m_liveMentions, m_mentionColor);
+    }
+    m_highlighter->rehighlight();
+}
+
+void RichComposer::setMentionColor(const QColor& color) {
+    if (m_mentionColor == color) return;
+    m_mentionColor = color;
+    if (m_highlighter) m_highlighter->rehighlight();
+}
+
+bool RichComposer::insertMention(const QString& uid, const QString& name, int start, int end) {
+    QTextDocument* doc = document();
+    const QString label = MentionTracker::labelFor(name);
+    if (!doc || uid.isEmpty() || label.isEmpty()) return false;
+    const int from = qBound(0, start, plainLength());
+    replaceRange(from, end, label + QLatin1Char(' '));
+    const QString text = doc->toPlainText();
+    m_mentions.add(uid, from, label, text);
+    noteMentionState(text);
+    if (m_highlighter) m_highlighter->rehighlightBlock(doc->findBlock(from));
+    else repaintMentions();
+    return true;
+}
+
+void RichComposer::replaceRange(int start, int end, const QString& text) {
+    QTextDocument* doc = document();
+    if (!doc) return;
+    const int from = qBound(0, start, plainLength());
+    const int to = qBound(from, end, plainLength());
+    QTextCursor c(doc);
+    c.setPosition(from);
+    if (to > from) c.setPosition(from + 1);
+    const QTextCharFormat format = c.charFormat();
+    c.setPosition(from);
+    c.setPosition(to, QTextCursor::KeepAnchor);
+    c.beginEditBlock();
+    c.removeSelectedText();
+    if (!text.isEmpty()) c.insertText(text, format);
+    c.endEditBlock();
+}
+
+void RichComposer::setMentions(const QVariantList& mentions) {
+    if (!m_document) {
+        m_pendingMentions = mentions;
+        return;
+    }
+    if (mentions.isEmpty() && m_mentions.isEmpty() && m_mentionHistory.isEmpty()) return;
+    const QString text = m_document->toPlainText();
+    m_mentionHistory.clear();
+    m_mentions.reset(text, mentions);
+    noteMentionState(text);
+    repaintMentions();
+}
+
+void RichComposer::clearMentions() {
+    setMentions({});
+}
+
+QVariantList RichComposer::mentionsFor(const QString& text) const {
+    return m_mentions.mentionsFor(text);
+}
+
+void RichComposer::beginMentionCopy(const QString& text) {
+    m_mentionCopy = m_mentions;
+    m_mentionCopy.follow(text, int(text.size()));
+}
+
+void RichComposer::followMentionCopy(const QString& text, int cursor) {
+    m_mentionCopy.follow(text, cursor);
+}
+
+void RichComposer::noteMentionState(const QString& text) {
+    m_liveMentions = m_mentions.liveTags();
+    if (m_mentions.isEmpty() && m_mentionHistory.isEmpty()) return;
+    const int steps = m_document->availableUndoSteps();
+    const size_t hash = qHash(text);
+    m_mentionHistory.removeIf([steps, hash](const MentionState& s) { return s.undoSteps == steps && s.textHash == hash; });
+    if (m_mentionHistory.size() >= kMentionHistory) m_mentionHistory.removeFirst();
+    m_mentionHistory.append(MentionState{steps, hash, m_mentions.tags()});
+}
+
+void RichComposer::trackMentions(int position, int removed, int added) {
+    const int steps = m_document->availableUndoSteps();
+    const bool replayed = steps < m_undoSteps || (steps > m_undoSteps && !m_newCommand);
+    m_undoSteps = steps;
+    m_newCommand = false;
+    if (steps == 0 && !m_document->isRedoAvailable()) m_mentionHistory.clear();
+    if (m_mentions.isEmpty() && m_mentionHistory.isEmpty()) return;
+    const QString text = m_document->toPlainText();
+    if (replayed) {
+        const size_t hash = qHash(text);
+        for (const MentionState& state : std::as_const(m_mentionHistory)) {
+            if (state.undoSteps != steps || state.textHash != hash) continue;
+            m_mentions.setTags(state.tags, text);
+            m_liveMentions = m_mentions.liveTags();
+            return;
+        }
+    }
+    m_mentions.edit(position, removed, added, text);
+    noteMentionState(text);
+}
+
+QVariantList RichComposer::mentionCopyFor(const QString& text) const {
+    return m_mentionCopy.mentionsFor(text);
+}
+
+void RichComposer::onContentsChange(int position, int removed, int added) {
+    if (QTextDocument* doc = document()) trackMentions(position, removed, added);
 }
 
 void RichComposer::flushPreedit() {
