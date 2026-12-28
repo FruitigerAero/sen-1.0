@@ -19,6 +19,7 @@ namespace Sen::Core::Network {
 namespace {
 
 constexpr int kMaxStickerInfo = 2000;
+constexpr int kMaxStickerInFlight = 4;
 
 QString idText(const QJsonValue& v) {
     return jsonIdText(v);
@@ -448,6 +449,72 @@ void StickerStore::lookup(const QString& keyword, int limit, std::function<void(
     });
 }
 
+void StickerStore::prefetch(const QVariantList& stickers, const std::function<void()>& revised) {
+    ZaloSession* s = session();
+    if (!s) return;
+    for (const QVariant& v : stickers) {
+        const QString id = v.toMap().value("id").toString();
+        if (id.isEmpty() || !info(id).value("url").toString().isEmpty() || m_prefetching.contains(id)) continue;
+        m_prefetching.insert(id);
+        QPointer<StickerStore> self(this);
+        const quint64 gen = m_resetGen;
+        s->fetchStickerDetail(id.toLongLong(), [self, gen, id, revised](bool ok, const QJsonValue& d, const QString&, int) {
+            if (!self || gen != self->m_resetGen) return;
+            self->m_prefetching.remove(id);
+            const QVariantMap resolved = ok ? describe(d.toObject()) : QVariantMap();
+            if (resolved.value("url").toString().isEmpty()) return;
+            self->remember(resolved);
+            ++self->m_revision;
+            revised();
+        });
+    }
+}
+
+void StickerStore::resolve(qint64 stickerId, std::function<void(const QVariantMap&)> deliver) {
+    if (stickerId <= 0) return;
+    const QString key = QString::number(stickerId);
+    const bool alreadyRequested = m_waiters.contains(key);
+    m_waiters[key].append(std::move(deliver));
+    if (alreadyRequested) return;
+    m_queue.append(key);
+    pumpQueue();
+}
+
+void StickerStore::pumpQueue() {
+    ZaloSession* s = session();
+    if (!s) return;
+    while (m_inFlight < kMaxStickerInFlight && !m_queue.isEmpty()) {
+        const QString key = m_queue.takeFirst();
+        ++m_inFlight;
+        const quint64 gen = m_resetGen;
+        QPointer<StickerStore> self(this);
+        s->fetchStickerDetail(key.toLongLong(), [self, key, gen](bool ok, const QJsonValue& d, const QString&, int) {
+            if (!self || gen != self->m_resetGen || !self->m_waiters.contains(key)) return;
+            --self->m_inFlight;
+            QTimer::singleShot(0, self.data(), &StickerStore::pumpQueue);
+            const QVariantMap resolved = ok ? describe(d.toObject()) : QVariantMap();
+            if (resolved.value("url").toString().isEmpty()) {
+                const int attempt = ++self->m_attempts[key];
+                if (attempt < 3) {
+                    QTimer::singleShot(30000, self.data(), [self, key, gen]() {
+                        if (self && gen == self->m_resetGen && self->m_waiters.contains(key) && !self->m_queue.contains(key)) {
+                            self->m_queue.append(key);
+                            self->pumpQueue();
+                        }
+                    });
+                } else {
+                    self->m_waiters.remove(key);
+                }
+                return;
+            }
+            self->m_attempts.remove(key);
+            const auto waiters = self->m_waiters.take(key);
+            self->remember(resolved);
+            for (const auto& deliver : waiters) deliver(resolved);
+        });
+    }
+}
+
 void StickerStore::search(const QString& keyword) {
     const QString q = keyword.trimmed();
     if (q.isEmpty()) {
@@ -526,6 +593,11 @@ void StickerStore::reset() {
     m_birthdayLoading = false;
     m_birthdayAttempted = false;
     m_pendingPersonal = false;
+    m_waiters.clear();
+    m_queue.clear();
+    m_attempts.clear();
+    m_inFlight = 0;
+    m_prefetching.clear();
     setStickers(kRecentId, {});
     if (wasLoading) emit loadingChanged();
     emit categoriesChanged();

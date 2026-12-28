@@ -730,7 +730,7 @@ public:
     Q_INVOKABLE void sendGifFromUrl(const QString& url, const QString& title = QString());
     Q_INVOKABLE QString stickerThumb(const QString& stickerId) const;
     Q_INVOKABLE void prefetchStickers(const QVariantList& stickers);
-    int stickerRevision() const { return m_stickerRevision; }
+    int stickerRevision() const { return m_stickerStore->revision(); }
     Q_INVOKABLE void reactToMessage(const QString& msgId, const QString& reactionKey);
     Q_INVOKABLE void changeMyAvatar(const QString& fileUrlOrPath);
     Q_INVOKABLE void changeGroupAvatar(const QString& groupId, const QString& fileUrlOrPath);
@@ -1187,14 +1187,7 @@ private:
     QSet<QString> m_seenSent;
     QHash<QString, qint64> m_typingUntil;
     QHash<QString, QString> m_typingUser;
-    QHash<QString, QList<QPair<QString, QString>>> m_stickerWaiters;
-    QStringList m_stickerQueue;
-    QHash<QString, int> m_stickerAttempts;
-    int m_stickerInFlight{0};
-    int m_stickerRevision{0};
-    QSet<QString> m_stickerPrefetching;
     bool m_userLookupInFlight{false};
-    void pumpStickerQueue();
     qint64 m_currentLastOnline{0};
     qint64 m_lastTypingSent{0};
     int m_pendingAttachments{0};

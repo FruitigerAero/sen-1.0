@@ -138,7 +138,7 @@ MobileHistorySync::MobileHistorySync(Network::ZaloSession* session, QObject* par
         .removeRecursively();
     m_timeout.setSingleShot(true);
     connect(&m_timeout, &QTimer::timeout, this, [this]() {
-        if (m_v2Active && (m_v2Importing || m_v2Parsing) && !m_v2InFlightDownload) return;
+        if (m_v2Active && (m_v2Importing || m_v2Parsing || m_v2MetaDecoding) && !m_v2InFlightDownload) return;
         if (m_v2Active && m_timeout.interval() == kBatchIdleMs && !m_v2InFlightDownload
             && m_v2DownloadQueue.isEmpty()) {
             log(QStringLiteral("v2 session idle: seen=%1 expected=%2 last=%3")
@@ -300,6 +300,7 @@ void MobileHistorySync::resetV2State() {
     m_v2UnresolvedIds.clear();
     m_v2Importing = false;
     m_v2Parsing = false;
+    m_v2MetaDecoding = false;
     m_v2Spooled.clear();
     m_v2Conversations = {};
     m_conversations = {};
@@ -1966,6 +1967,35 @@ void MobileHistorySync::handleV2Control(const QString& act, const QJsonObject& d
         return out;
     }
 
+    V2MessageParseResult parseV2MetadataBatch(const QByteArray& bytes, const V2::KeyPair& ik, const V2::KeyPair& ek,
+                                              bool conversationPhase, const QString& ownGlobalId,
+                                              V2::SessionRecord* session, bool* hasSession) {
+        V2MessageParseResult out;
+        QVector<QByteArrayView> frames;
+        if (!V2::splitFrames(bytes, &frames) || frames.isEmpty()) {
+            out.errorKind = V2MessageParseResult::InvalidFraming;
+            return out;
+        }
+        for (const QByteArrayView frame : frames) {
+            V2::MetadataPlain metaOut;
+            const V2::CryptoStatus st = V2::openMetadata(frame, ik.pub, ik.priv, ek.priv, &metaOut);
+            if (st != V2::CryptoStatus::Ok) {
+                out.errorKind = V2MessageParseResult::DecryptFailed;
+                out.cryptoStatus = st;
+                return out;
+            }
+            *session = metaOut.session;
+            *hasSession = true;
+            if (metaOut.plaintext.isEmpty()) continue;
+            V2MessageParseResult metaRes;
+            decodeV2PlaintextChunk(metaOut.plaintext, conversationPhase, ownGlobalId, &metaRes);
+            if (metaRes.errorKind != V2MessageParseResult::None) continue;
+            for (const auto& mc : std::as_const(metaRes.metaConversations)) out.metaConversations.append(mc);
+            for (auto& conv : metaRes.conversations) out.conversations.append(std::move(conv));
+        }
+        return out;
+    }
+
 QStringList MobileHistorySync::v2IdsToResolve(const QVector<BackupConversation>& convs,
                                               const QHash<QString, QString>& known, const QSet<QString>& unresolved,
                                               const QString& ownGlobalId) {
@@ -2178,7 +2208,7 @@ bool MobileHistorySync::v2SessionFulfilled(bool sawLastBatch, int expectedBatche
 }
 
 void MobileHistorySync::processNextV2Download() {
-    if (!m_v2Active || !m_session || m_v2InFlightDownload) return;
+    if (!m_v2Active || !m_session || m_v2InFlightDownload || m_v2MetaDecoding) return;
     if (m_v2DownloadQueue.isEmpty()) {
         if (!v2SessionDrained(true, false, int(m_v2Spooled.size()), m_v2Parsing, m_v2Importing)) return;
         const quint64 generationBefore = m_generation;
@@ -2325,11 +2355,8 @@ void MobileHistorySync::processNextV2Download() {
             return;
         }
         m_v2InFlightDownload = false;
-        QString err;
-        if (!handleV2BatchBytes(task.batchType, bytes, &err)) {
-            releaseV2Sessions(2);
-            m_v2Active = false;
-            fail(err);
+        if (task.batchType == 2) {
+            startV2MetadataDecode(bytes);
             return;
         }
         pumpV2();
@@ -2348,7 +2375,7 @@ QString MobileHistorySync::v2WorkDir() {
 
 void MobileHistorySync::pumpV2() {
     if (!m_v2Active) return;
-    if (!m_v2Importing && !m_v2Parsing) {
+    if (!m_v2Importing && !m_v2Parsing && !m_v2MetaDecoding) {
         if (!m_v2Conversations.isEmpty()) importV2Batch();
         else if (!m_v2Spooled.isEmpty()) startV2Parse();
     }
@@ -2421,53 +2448,59 @@ void MobileHistorySync::startV2Parse() {
     });
 }
 
-bool MobileHistorySync::handleV2BatchBytes(int batchType, const QByteArray& bytes, QString* error) {
-    if (batchType == 2) {
-        QVector<QByteArrayView> frames;
-        if (!V2::splitFrames(bytes, &frames) || frames.isEmpty()) {
-            if (error) *error = L("Dữ liệu điện thoại gửi không hợp lệ. Vui lòng thử lại.", "The data sent by the phone is invalid. Please try again.");
-            return false;
-        }
-        for (const QByteArrayView frame : frames) {
-            V2::MetadataPlain metaOut;
-            const V2::CryptoStatus st = V2::openMetadata(frame, m_v2Ik.pub, m_v2Ik.priv, m_v2Ek.priv, &metaOut);
-            if (st != V2::CryptoStatus::Ok) {
-                if (error) {
+void MobileHistorySync::startV2MetadataDecode(const QByteArray& bytes) {
+    m_v2MetaDecoding = true;
+    const quint64 gen = m_generation;
+    const V2::KeyPair ik = m_v2Ik;
+    const V2::KeyPair ek = m_v2Ek;
+    const bool conversationPhase = m_v2Phase == V2Phase::Conversation;
+    const QString ownGlobalId = m_v2OwnGlobalId;
+    const QPointer<MobileHistorySync> self(this);
+    QThreadPool::globalInstance()->start([self, gen, bytes, ik, ek, conversationPhase, ownGlobalId]() {
+        V2::SessionRecord session;
+        bool hasSession = false;
+        V2MessageParseResult res = parseV2MetadataBatch(bytes, ik, ek, conversationPhase, ownGlobalId, &session, &hasSession);
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [self, gen, res = std::move(res), session, hasSession]() mutable {
+            if (!self || gen != self->m_generation) return;
+            self->m_v2MetaDecoding = false;
+            if (!self->m_v2Active) return;
+            if (res.errorKind == V2MessageParseResult::InvalidFraming || res.errorKind == V2MessageParseResult::DecryptFailed) {
+                QString err;
+                if (res.errorKind == V2MessageParseResult::InvalidFraming) {
+                    err = self->L("Dữ liệu điện thoại gửi không hợp lệ. Vui lòng thử lại.", "The data sent by the phone is invalid. Please try again.");
+                } else {
                     Network::ErrorCatalog::trace("phone-sync", QStringLiteral("v2 metadata decrypt failed status=%1")
-                                                                   .arg(V2::cryptoStatusName(st)));
-                    *error = L("Không đọc được thông tin đồng bộ từ điện thoại. Vui lòng thử lại.",
-                               "Couldn't read the sync details from the phone. Please try again.");
+                                                                   .arg(V2::cryptoStatusName(res.cryptoStatus)));
+                    err = self->L("Không đọc được thông tin đồng bộ từ điện thoại. Vui lòng thử lại.",
+                                  "Couldn't read the sync details from the phone. Please try again.");
                 }
-                return false;
+                self->releaseV2Sessions(2);
+                self->m_v2Active = false;
+                self->fail(err);
+                return;
             }
-            m_v2Session = metaOut.session;
-            m_v2HasSession = true;
-            if (!metaOut.plaintext.isEmpty()) {
-                V2MessageParseResult metaRes;
-                decodeV2PlaintextChunk(metaOut.plaintext, m_v2Phase == V2Phase::Conversation, m_v2OwnGlobalId, &metaRes);
-                if (metaRes.errorKind == V2MessageParseResult::None) {
-                    for (const auto& mc : std::as_const(metaRes.metaConversations)) {
-                        const QString key = QStringLiteral("%1:%2").arg(mc.convType).arg(mc.convId);
-                        if (!m_v2PendingConvKeys.contains(key)) {
-                            m_v2PendingConvKeys.insert(key);
-                            m_v2PendingConvs.append(mc);
-                        }
-                    }
-                    for (auto& conv : metaRes.conversations) {
-                        m_v2Conversations.append(std::move(conv));
-                    }
+            if (hasSession) {
+                self->m_v2Session = session;
+                self->m_v2HasSession = true;
+            }
+            for (const auto& mc : std::as_const(res.metaConversations)) {
+                const QString key = QStringLiteral("%1:%2").arg(mc.convType).arg(mc.convId);
+                if (!self->m_v2PendingConvKeys.contains(key)) {
+                    self->m_v2PendingConvKeys.insert(key);
+                    self->m_v2PendingConvs.append(mc);
                 }
             }
-        }
-        return true;
-    }
-
-    return true;
+            for (auto& conv : res.conversations) {
+                self->m_v2Conversations.append(std::move(conv));
+            }
+            self->pumpV2();
+        }, Qt::QueuedConnection);
+    });
 }
 
 void MobileHistorySync::maybeFinishV2() {
     if (!m_v2Active || !v2SessionDrained(m_v2DownloadQueue.isEmpty(), m_v2InFlightDownload, int(m_v2Spooled.size()),
-                                         m_v2Parsing, m_v2Importing)
+                                         m_v2Parsing || m_v2MetaDecoding, m_v2Importing)
         || !m_v2SawLastBatch) {
         return;
     }

@@ -955,7 +955,7 @@ void ZaloClient::onSessionLoggedIn() {
     emit restoringSessionChanged();
     m_myUid = session->uid();
     loadDrafts();
-    pumpStickerQueue();
+    m_stickerStore->pumpQueue();
     if (m_offlineStore && m_offlineStore->bindOwner(m_myUid)) {
         m_conversationModel->clearAll();
         m_messageModel->clearAll();
@@ -1176,11 +1176,6 @@ void ZaloClient::logout() {
     m_groupLookupInFlight.clear();
     m_memberLookupInFlight.clear();
     m_unresolvedMembers.clear();
-    m_stickerWaiters.clear();
-    m_stickerQueue.clear();
-    m_stickerAttempts.clear();
-    m_stickerInFlight = 0;
-    m_stickerPrefetching.clear();
     m_downloadsInFlight.clear();
     m_officialIds.clear();
     m_inactiveIds.clear();

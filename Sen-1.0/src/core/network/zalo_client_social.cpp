@@ -392,65 +392,14 @@ QString ZaloClient::stickerThumb(const QString& stickerId) const {
 }
 
 void ZaloClient::prefetchStickers(const QVariantList& stickers) {
-    if (!m_isLoggedIn) return;
-    for (const QVariant& v : stickers) {
-        const QString id = v.toMap().value("id").toString();
-        if (id.isEmpty() || !stickerThumb(id).isEmpty() || m_stickerPrefetching.contains(id)) continue;
-        m_stickerPrefetching.insert(id);
-        m_apiClient->session()->fetchStickerDetail(id.toLongLong(), [this, id](bool ok, const QJsonValue& d, const QString&, int) {
-            m_stickerPrefetching.remove(id);
-            const QVariantMap info = ok ? StickerStore::describe(d.toObject()) : QVariantMap();
-            if (info.value("url").toString().isEmpty()) return;
-            m_stickerStore->remember(info);
-            ++m_stickerRevision;
-            emit stickerRevisionChanged();
-        });
-    }
+    m_stickerStore->prefetch(stickers, [this]() { emit stickerRevisionChanged(); });
 }
 
 void ZaloClient::resolveSticker(const QString& convId, const QString& msgId, qint64 stickerId) {
-    if (stickerId <= 0) return;
-    const QString key = QString::number(stickerId);
-    const bool alreadyRequested = m_stickerWaiters.contains(key);
-    m_stickerWaiters[key].append({convId, msgId});
-    if (alreadyRequested) return;
-    m_stickerQueue.append(key);
-    pumpStickerQueue();
-}
-
-void ZaloClient::pumpStickerQueue() {
-    if (!m_isLoggedIn) return;
-    while (m_stickerInFlight < 4 && !m_stickerQueue.isEmpty()) {
-        const QString key = m_stickerQueue.takeFirst();
-        ++m_stickerInFlight;
-        m_apiClient->session()->fetchStickerDetail(key.toLongLong(), [this, key](bool ok, const QJsonValue& d, const QString&, int) {
-        --m_stickerInFlight;
-        QTimer::singleShot(0, this, &ZaloClient::pumpStickerQueue);
-        const QVariantMap info = ok ? StickerStore::describe(d.toObject()) : QVariantMap();
-        const QString url = info.value("url").toString();
-        if (url.isEmpty()) {
-            const int attempt = ++m_stickerAttempts[key];
-            if (attempt < 3) {
-                QTimer::singleShot(30000, this, [this, key]() {
-                    if (m_stickerWaiters.contains(key) && !m_stickerQueue.contains(key)) {
-                        m_stickerQueue.append(key);
-                        pumpStickerQueue();
-                    }
-                });
-            } else {
-                m_stickerWaiters.remove(key);
-            }
-            return;
-        }
-        m_stickerAttempts.remove(key);
-        const auto waiters = m_stickerWaiters.take(key);
-        m_stickerStore->remember(info);
-        for (const auto& w : waiters) {
-            m_messageModel->setSticker(w.first, w.second, info);
-            persistMessage(w.first, w.second);
-        }
-        });
-    }
+    m_stickerStore->resolve(stickerId, [this, convId, msgId](const QVariantMap& info) {
+        m_messageModel->setSticker(convId, msgId, info);
+        persistMessage(convId, msgId);
+    });
 }
 
 namespace {
@@ -1126,7 +1075,7 @@ void ZaloClient::openMessageFromSearch(const QString& convId, const QString& msg
 
 void ZaloClient::markMediaBroken(const QString& url) {
     if (url.isEmpty() || m_brokenMedia.contains(url)) return;
-    if (m_brokenMedia.size() >= 2000) m_brokenMedia.clear();
+    if (m_brokenMedia.size() >= kMaxTrackedIds) m_brokenMedia.erase(m_brokenMedia.begin());
     m_brokenMedia.insert(url);
     ++m_brokenMediaRevision;
     emit brokenMediaChanged();

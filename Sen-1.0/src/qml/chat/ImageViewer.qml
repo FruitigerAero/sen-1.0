@@ -27,6 +27,8 @@ Rectangle {
     property var strokes: []
     property var currentStroke: null
     property int imageReload: 0
+    readonly property string copyShortcut: ZaloClient.shortcuts.primaryText("edit.copy")
+    readonly property string undoShortcut: ZaloClient.shortcuts.primaryText("edit.undo")
 
     function retryCurrentImage(): void {
         if (root.isVideo) {
@@ -821,7 +823,7 @@ Rectangle {
                     ToolButtonIcon {
                         visible: !root.isVideo
                         icon: "copy"
-                        tip: root.strokes.length > 0 ? I18n.t("Sao chép ảnh kèm ghi chú (Ctrl+C)", "Copy picture with notes (Ctrl+C)") : I18n.t("Sao chép ảnh (Ctrl+C)", "Copy picture (Ctrl+C)")
+                        tip: root.strokes.length > 0 ? I18n.t("Sao chép ảnh kèm ghi chú (" + root.copyShortcut + ")", "Copy picture with notes (" + root.copyShortcut + ")") : I18n.t("Sao chép ảnh (" + root.copyShortcut + ")", "Copy picture (" + root.copyShortcut + ")")
                         onClicked: root.copyCurrentImage()
                     }
                     ToolButtonIcon {
@@ -1030,7 +1032,7 @@ Rectangle {
                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                         ToolTip.visible: containsMouse
                         ToolTip.delay: 300
-                        ToolTip.text: I18n.t("Hoàn tác (Ctrl+Z)", "Undo (Ctrl+Z)")
+                        ToolTip.text: I18n.t("Hoàn tác (" + root.undoShortcut + ")", "Undo (" + root.undoShortcut + ")")
                         onClicked: {
                             root.strokes = root.strokes.slice(0, -1)
                             root.requestCanvasRepaint()

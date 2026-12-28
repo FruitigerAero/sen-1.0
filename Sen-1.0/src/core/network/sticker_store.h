@@ -71,6 +71,10 @@ public:
     Q_INVOKABLE void loadBirthdayStickers();
     Q_INVOKABLE void loadPersonal();
     void lookup(const QString& keyword, int limit, std::function<void(const QVariantList&)> done);
+    void prefetch(const QVariantList& stickers, const std::function<void()>& revised);
+    void resolve(qint64 stickerId, std::function<void(const QVariantMap&)> deliver);
+    void pumpQueue();
+    int revision() const { return m_revision; }
     void reset();
 
     void applyPersonalForTesting(const QJsonObject& data) { applyPersonal(data); }
@@ -118,6 +122,12 @@ private:
     bool m_birthdayLoading{false};
     bool m_birthdayAttempted{false};
     bool m_pendingPersonal{false};
+    QHash<QString, QList<std::function<void(const QVariantMap&)>>> m_waiters;
+    QStringList m_queue;
+    QHash<QString, int> m_attempts;
+    int m_inFlight{0};
+    QSet<QString> m_prefetching;
+    int m_revision{0};
 };
 
 }

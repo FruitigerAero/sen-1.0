@@ -14,6 +14,7 @@ Item {
     property string currentTab: normalizeTab(ZaloClient.settingsInitialTab)
 
     readonly property bool compact: dialogCard.width < 560
+    readonly property string quitShortcut: ZaloClient.shortcuts.primaryText("app.quit") || "Ctrl+Q"
 
     function normalizeTab(key: string): string {
         return tabKeys.indexOf(key) >= 0 ? key : "general";
@@ -691,8 +692,8 @@ Item {
                                 ToggleRow {
                                     visible: ZaloClient.trayAvailable
                                     title: I18n.t("Đóng cửa sổ thì thu nhỏ vào khay", "Closing the window keeps it in the tray")
-                                    subtitle: I18n.t("Nút đóng chỉ ẩn cửa sổ, Sen vẫn nhận tin nhắn; thoát hẳn bằng Ctrl+Q hoặc menu khay hệ thống",
-                                                     "The close button only hides the window and Sen keeps receiving messages; quit with Ctrl+Q or the tray menu")
+                                    subtitle: I18n.t("Nút đóng chỉ ẩn cửa sổ, Sen vẫn nhận tin nhắn; thoát hẳn bằng " + root.quitShortcut + " hoặc menu khay hệ thống",
+                                                     "The close button only hides the window and Sen keeps receiving messages; quit with " + root.quitShortcut + " or the tray menu")
                                     checked: ZaloClient.closeToTray
                                     onToggled: (value) => ZaloClient.closeToTray = value
                                 }

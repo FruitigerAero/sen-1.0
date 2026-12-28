@@ -21,6 +21,8 @@ Item {
     readonly property bool hasLocalVideo: !!(ZaloClient.calls && (ZaloClient.calls.cameraOn || ZaloClient.calls.screenShareOn))
     readonly property bool hasAnyVideo: root.peerVideoShown || root.hasLocalVideo
     readonly property bool isSplitActive: !root.minimized && root.splitView && root.peerVideoShown && root.hasLocalVideo
+    readonly property ZVideoView peerVideoView: peerVideo.item as ZVideoView
+    readonly property ZVideoView localVideoView: selfVideo.item as ZVideoView
     visible: phase.length > 0
     z: 2000
 
@@ -294,6 +296,52 @@ Item {
         ToolTip.text: tip
     }
 
+    component OverlayActionButton: Button {
+        id: oab
+        property string iconName: ""
+        hoverEnabled: true
+        focusPolicy: Qt.StrongFocus
+        implicitHeight: 34
+        implicitWidth: oabRow.implicitWidth + leftPadding + rightPadding
+        topPadding: 0
+        bottomPadding: 0
+        leftPadding: 10
+        rightPadding: 10
+        font.family: Theme.fontFamily
+        font.pixelSize: 12
+        font.weight: Font.Medium
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        Accessible.role: Accessible.Button
+        Accessible.name: oab.text
+        background: Rectangle {
+            radius: height / 2
+            color: oab.hovered ? "#45FFFFFF" : "#29FFFFFF"
+            border.color: oab.activeFocus ? Theme.zaloBlue : "#35FFFFFF"
+            border.width: oab.activeFocus ? 2 : 1
+        }
+        contentItem: Item {
+            id: oabContent
+            implicitWidth: oabRow.implicitWidth
+            implicitHeight: oabRow.implicitHeight
+            Row {
+                id: oabRow
+                anchors.centerIn: oabContent
+                spacing: 8
+                ZIcon {
+                    name: oab.iconName
+                    size: 16
+                    color: "#FFFFFF"
+                }
+                Text {
+                    textFormat: Text.PlainText
+                    text: oab.text
+                    color: "#FFFFFF"
+                    font: oab.font
+                }
+            }
+        }
+    }
+
     Rectangle {
         id: callCard
         objectName: "callCard"
@@ -382,7 +430,7 @@ Item {
                 visible: root.peerVideoShown
                 active: ZaloClient.multimediaAvailable
                 source: active ? "../chat/ZVideoView.qml" : ""
-                onLoaded: if (ZaloClient.calls) ZaloClient.calls.setPeerVideoSink(peerVideo.item.videoSink)
+                onLoaded: if (ZaloClient.calls) ZaloClient.calls.setPeerVideoSink(root.peerVideoView.videoSink)
             }
 
             Text {
@@ -636,7 +684,7 @@ Item {
                     selfVideo.item.fillMode = Qt.binding(function() {
                         return ZaloClient.calls && ZaloClient.calls.screenShareOn ? VideoOutput.PreserveAspectFit : VideoOutput.PreserveAspectCrop;
                     });
-                    if (ZaloClient.calls) ZaloClient.calls.setLocalVideoSink(selfVideo.item.videoSink);
+                    if (ZaloClient.calls) ZaloClient.calls.setLocalVideoSink(root.localVideoView.videoSink);
                 }
             }
         }
@@ -670,99 +718,30 @@ Item {
             spacing: 8
             visible: !root.minimized && root.phase !== "incoming" && root.phase !== "ended"
 
-            Rectangle {
+            OverlayActionButton {
                 id: callLayoutBtn
                 objectName: "callLayoutBtn"
                 visible: root.peerVideoShown && root.hasLocalVideo
-                height: 34
-                width: layoutRow.implicitWidth + 20
-                radius: Theme.shapeExtraLarge
-                color: layoutMouse.containsMouse ? "#45FFFFFF" : "#29FFFFFF"
-                border.color: "#35FFFFFF"
-                border.width: 1
-                RowLayout {
-                    id: layoutRow
-                    anchors.centerIn: parent
-                    spacing: 8
-                    ZIcon { name: "sidebar_panel"; size: 16; color: "#FFFFFF" }
-                    Text {
-                        text: root.splitView ? I18n.t("Khung chuẩn", "Standard") : I18n.t("Chia đôi", "Split")
-                        color: "#FFFFFF"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 12
-                        font.weight: Font.Medium
-                    }
-                }
-                MouseArea {
-                    id: layoutMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.splitView = !root.splitView
-                }
+                iconName: "sidebar_panel"
+                text: root.splitView ? I18n.t("Khung chuẩn", "Standard") : I18n.t("Chia đôi", "Split")
+                onClicked: root.splitView = !root.splitView
             }
 
-            Rectangle {
+            OverlayActionButton {
                 id: callHideTrayBtn
                 objectName: "callHideTrayBtn"
-                height: 34
-                width: hideTrayRow.implicitWidth + 20
-                radius: Theme.shapeExtraLarge
-                color: hideTrayMouse.containsMouse ? "#45FFFFFF" : "#29FFFFFF"
-                border.color: "#35FFFFFF"
-                border.width: 1
-                RowLayout {
-                    id: hideTrayRow
-                    anchors.centerIn: parent
-                    spacing: 8
-                    ZIcon { name: "arrow_down"; size: 16; color: "#FFFFFF" }
-                    Text {
-                        text: ZaloClient.trayAvailable ? I18n.t("Ẩn xuống khay", "To tray")
-                                                       : I18n.t("Ẩn xuống tác vụ", "Minimize")
-                        color: "#FFFFFF"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 12
-                        font.weight: Font.Medium
-                    }
-                }
-                MouseArea {
-                    id: hideTrayMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: ZaloClient.hideWindowToTray()
-                }
+                iconName: "arrow_down"
+                text: ZaloClient.trayAvailable ? I18n.t("Ẩn xuống khay", "To tray")
+                                               : I18n.t("Ẩn xuống tác vụ", "Minimize")
+                onClicked: ZaloClient.hideWindowToTray()
             }
 
-            Rectangle {
+            OverlayActionButton {
                 id: callMinimizeBtn
                 objectName: "callMinimizeBtn"
-                height: 34
-                width: minRow.implicitWidth + 20
-                radius: Theme.shapeExtraLarge
-                color: minMouse.containsMouse ? "#45FFFFFF" : "#29FFFFFF"
-                border.color: "#35FFFFFF"
-                border.width: 1
-                RowLayout {
-                    id: minRow
-                    anchors.centerIn: parent
-                    spacing: 8
-                    ZIcon { name: "pip"; size: 16; color: "#FFFFFF" }
-                    Text {
-                        text: I18n.t("Thu nhỏ", "Minimize")
-                        color: "#FFFFFF"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 12
-                        font.weight: Font.Medium
-                    }
-                }
-                MouseArea {
-                    id: minMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.minimized = true
-                }
+                iconName: "pip"
+                text: I18n.t("Thu nhỏ", "Minimize")
+                onClicked: root.minimized = true
             }
         }
 
