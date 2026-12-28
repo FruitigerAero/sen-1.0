@@ -14,6 +14,9 @@
 #include <QRandomGenerator>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QFileInfo>
+#include <QMutex>
+#include <QScopeGuard>
 
 #include "core/network/zalo_client.h"
 #include "core/network/zalo_client_internal.h"
@@ -1843,6 +1846,47 @@ private slots:
         QCOMPARE(MediaUtils::saveVideoThumbCache(key, QByteArray()), QString());
         QVERIFY(QFile::remove(saved));
         QCOMPARE(MediaUtils::cachedVideoThumbPath(key), QString());
+    }
+
+    void testFailedSessionRestoreKeepsSavedCredentials() {
+        SecretStore::clearCacheForTesting();
+        QMutex deletedMutex;
+        QStringList deletedPurposes;
+        SecretStore::setBackendForTesting(
+            [](const QString&, const QString&, int) {
+                return SecretStore::ReadResult{SecretStore::ReadStatus::Missing, {}};
+            },
+            {},
+            [&deletedMutex, &deletedPurposes](const QString&, const QString& purpose, int) {
+                QMutexLocker locker(&deletedMutex);
+                deletedPurposes.append(purpose);
+                return true;
+            });
+        auto cleanup = qScopeGuard([]() {
+            SecretStore::setBackendForTesting({}, {});
+            SecretStore::clearCacheForTesting();
+        });
+
+        const QString credsPath = ZaloApiClient::credentialsPath();
+        const QString appData = QFileInfo(credsPath).absolutePath();
+        const QString sessionKeyPath = QDir(appData).filePath(QStringLiteral("session.key"));
+        QDir().mkpath(appData);
+        for (const QString& path : {credsPath, sessionKeyPath}) {
+            QFile f(path);
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            f.write(path == credsPath ? QByteArray("enc:v1:fixture") : QByteArray(32, 'k'));
+        }
+
+        ZaloClient client;
+        client.failRestoreForTesting(QStringLiteral("fixture_restore_failure"));
+        QTest::qWait(100);
+        QVERIFY2(QFile::exists(credsPath), "failed restore must keep session.json");
+        QVERIFY2(QFile::exists(sessionKeyPath), "failed restore must keep session.key");
+        QMutexLocker locker(&deletedMutex);
+        QVERIFY2(!deletedPurposes.contains(QStringLiteral("session_credentials")),
+                 "failed restore must not delete the session key from the keyring");
+        QFile::remove(credsPath);
+        QFile::remove(sessionKeyPath);
     }
 
     void testSystemTraySync() {

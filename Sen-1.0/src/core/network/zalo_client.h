@@ -594,6 +594,10 @@ public:
     Q_INVOKABLE void logout();
 
 #ifdef SEN_TESTING
+    void failRestoreForTesting(const QString& reason) {
+        m_restoringSession = true;
+        onSessionLoginFailed(reason);
+    }
     bool openLocalFileForTesting(const QString& path) { return openLocalFile(path); }
     void setScanUrlForTesting(std::function<void(const QString&)> cb) { m_scanUrlForTesting = std::move(cb); }
     void applyAliasesForTesting(const QHash<QString, QString>& aliases) { applyAliases(aliases); }

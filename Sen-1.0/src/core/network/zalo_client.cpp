@@ -1127,7 +1127,8 @@ void ZaloClient::onSessionLoginFailed(const QString& reason) {
     m_isLoggingIn = false;
     emit loginStateChanged();
     if (wasRestoring) {
-        m_apiClient->forgetSession(false);
+        // Keep saved credentials: a failed restore may be transient and must not log the user out on next launch.
+        m_apiClient->forgetSession(false, false);
         setLoginStatus(L("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
                          "Your session has expired. Please sign in again."), true);
     } else {

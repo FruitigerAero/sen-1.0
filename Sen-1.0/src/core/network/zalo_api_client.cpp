@@ -173,11 +173,12 @@ void ZaloApiClient::restoreSavedSession(const QString& language, QObject* contex
         });
 }
 
-void ZaloApiClient::forgetSession(bool explicitLogout) {
+void ZaloApiClient::forgetSession(bool explicitLogout, bool deleteSavedCredentials) {
     ++m_restoreGen;
     cancelQrLogin();
     m_session->reset();
     m_jar->replaceCookies({});
+    if (!deleteSavedCredentials) return;
     QFile::remove(credentialsPath());
     // Removing session.json is not enough: a surviving encryption key
     // would keep a backup copy of it decryptable. Delete the session key

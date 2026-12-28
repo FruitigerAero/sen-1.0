@@ -34,7 +34,7 @@ public:
 
     void restoreSavedSession(const QString& language, QObject* context, std::function<void(bool)> done);
     void startSessionLogin(const QString& imei, const QString& userAgent, const QString& language);
-    void forgetSession(bool explicitLogout = true);
+    void forgetSession(bool explicitLogout = true, bool deleteSavedCredentials = true);
     static QString credentialsPath();
 
     void setLanguage(const QString& lang) { m_language = lang; }
