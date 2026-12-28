@@ -4,6 +4,8 @@
 #include <QStandardPaths>
 #include <QFont>
 #include <QSignalSpy>
+#include <QBuffer>
+#include <QImage>
 #include <QTemporaryDir>
 
 #include "core/network/zalo_client.h"
@@ -11,6 +13,7 @@
 #include "core/platform/system_tray.h"
 #include "core/crypto/db_cross.h"
 #include "core/media/voice_recorder.h"
+#include "core/media/media_utils.h"
 #include "core/models/conversation_model.h"
 #include "core/models/message_model.h"
 #include "core/models/text_fold.h"
@@ -21,6 +24,7 @@
 using namespace Sen::Core::Network;
 using namespace Sen::Core::Platform;
 using namespace Sen::Core::Models;
+using namespace Sen::Core::Media;
 
 class TestE2E : public QObject {
     Q_OBJECT
@@ -487,6 +491,23 @@ private slots:
         QCOMPARE(nested.value("name").toString(), QStringLiteral("Nested"));
         QCOMPARE(nested.value("iconUrl").toString(), QStringLiteral("https://example.com/n.png"));
         QVERIFY(StickerStore::describeCategory(5, QJsonObject{}).isEmpty());
+    }
+
+    void testRemoteImageFormatAllowlist() {
+        QVERIFY(MediaUtils::isAllowedImageFormat(QByteArrayLiteral("jpeg")));
+        QVERIFY(!MediaUtils::isAllowedImageFormat(QByteArrayLiteral("svg")));
+        QImage pixel(2, 2, QImage::Format_RGB32);
+        pixel.fill(Qt::white);
+        QByteArray png;
+        QBuffer pngBuf(&png);
+        QVERIFY(pngBuf.open(QIODevice::WriteOnly));
+        QVERIFY(pixel.save(&pngBuf, "PNG"));
+        QVERIFY(MediaUtils::isAllowedImageBytes(png));
+        const QByteArray svg = QByteArrayLiteral(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"2\" height=\"2\"><rect width=\"2\" height=\"2\"/></svg>");
+        QVERIFY(!MediaUtils::isAllowedImageBytes(svg));
+        QVERIFY(!MediaUtils::isAllowedImageBytes(QByteArrayLiteral("not an image")));
+        QVERIFY(!MediaUtils::isAllowedImageBytes(QByteArray()));
     }
 
     void testLeftWholeKeepsSurrogatePairs() {

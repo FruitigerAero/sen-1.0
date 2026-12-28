@@ -33,6 +33,8 @@ ZaloOfflineStore::~ZaloOfflineStore() {
             m_db.commit();
             m_batchDepth = 0;
         }
+        QSqlQuery q(m_db);
+        q.exec(QStringLiteral("PRAGMA wal_checkpoint(TRUNCATE);"));
         m_db.close();
     }
     m_db = QSqlDatabase();

@@ -2,6 +2,7 @@
 #include "avatar_image_provider.h"
 
 #include "shape_utils.h"
+#include "../media/media_utils.h"
 
 #include <QDateTime>
 #include <QFileInfo>
@@ -334,12 +335,7 @@ public:
                 return;
             }
             decodePool().start([bytes, cachePath, specs, key]() {
-                bool decodable = false;
-                {
-                    QBuffer checkBuf;
-                    checkBuf.setData(bytes);
-                    if (checkBuf.open(QIODevice::ReadOnly)) decodable = QImageReader(&checkBuf).canRead();
-                }
+                const bool decodable = Media::MediaUtils::isAllowedImageBytes(bytes);
                 if (decodable) {
                     QSaveFile out(cachePath);
                     if (out.open(QIODevice::WriteOnly)) {
@@ -521,7 +517,7 @@ QImage AvatarImageProvider::decodeScaled(QIODevice* device, const QSize& targetS
     if (!device) return {};
     QImageReader reader(device);
     reader.setAutoTransform(true);
-    if (!reader.canRead()) {
+    if (!reader.canRead() || !Media::MediaUtils::isAllowedImageFormat(reader.format())) {
         if (errorOut) *errorOut = QStringLiteral("not a decodable image");
         return {};
     }

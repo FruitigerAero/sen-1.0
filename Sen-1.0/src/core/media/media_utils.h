@@ -31,6 +31,8 @@ public:
                                           int targetHeight, double tempo, double pitchRatio,
                                           bool copyVideo);
     static bool isJxlSupported();
+    static bool isAllowedImageFormat(const QByteArray& format);
+    static bool isAllowedImageBytes(const QByteArray& bytes);
 
     static bool isIrCamera(const QString& deviceLabel);
 };

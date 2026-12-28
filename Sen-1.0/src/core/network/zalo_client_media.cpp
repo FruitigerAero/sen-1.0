@@ -138,7 +138,7 @@ void ZaloClient::saveMediaTo(const QString& url, const QString& destinationFileU
 void ZaloClient::copyImage(const QString& url) {
     fetchBytes(url, [this](const QByteArray& data, const QString& error) {
         QImage image;
-        if (error.isEmpty()) image.loadFromData(data);
+        if (error.isEmpty() && Media::MediaUtils::isAllowedImageBytes(data)) image.loadFromData(data);
         if (image.isNull()) {
             emit notice(L("Không sao chép được ảnh.", "Couldn't copy the picture."));
             return;

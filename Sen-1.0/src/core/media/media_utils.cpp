@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <tuple>
 #include <QDir>
+#include <QSet>
 
 namespace Sen::Core::Media {
 
@@ -183,6 +184,19 @@ QStringList MediaUtils::transformArguments(const QString& inputPath, const QStri
 
 bool MediaUtils::isJxlSupported() {
     return QImageReader::supportedImageFormats().contains("jxl");
+}
+
+bool MediaUtils::isAllowedImageFormat(const QByteArray& format) {
+    static const QSet<QByteArray> allowed{"jpeg", "png", "gif", "webp", "jxl"};
+    return allowed.contains(format.toLower());
+}
+
+bool MediaUtils::isAllowedImageBytes(const QByteArray& bytes) {
+    QBuffer buffer;
+    buffer.setData(bytes);
+    if (!buffer.open(QIODevice::ReadOnly)) return false;
+    QImageReader reader(&buffer);
+    return reader.canRead() && isAllowedImageFormat(reader.format());
 }
 
 bool MediaUtils::isIrCamera(const QString& deviceLabel) {
