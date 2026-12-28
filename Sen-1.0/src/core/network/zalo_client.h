@@ -464,6 +464,8 @@ public:
     Q_INVOKABLE void leaveGroup(const QString& groupId, bool silent = false);
 
     Q_INVOKABLE bool pasteClipboardToDraft();
+    Q_INVOKABLE void parkDraftAttachments(const QString& convId, const QVariantList& rows);
+    Q_INVOKABLE QVariantList takeParkedAttachments(const QString& convId);
     Q_INVOKABLE QVariantMap fileInfoForUrl(const QString& fileUrlOrPath);
 
 
@@ -805,6 +807,7 @@ public:
 
     Q_INVOKABLE bool scheduleMessage(const QString& text, qint64 sendAtMs);
     Q_INVOKABLE void cancelScheduledMessage(const QString& id);
+    Q_INVOKABLE void retryScheduledMessage(const QString& id);
 
 #ifdef SEN_TESTING
     void triggerSimulatedIncomingCall(const QString& callerName = "Người gọi Zalo");
@@ -1249,6 +1252,7 @@ private:
     QVariantList m_reminders;
     QString m_remindersConvId;
     bool m_loadingReminders{false};
+    QHash<QString, QVariantList> m_parkedAttachments;
     QMediaPlayer* m_voicePlayer{nullptr};
     QString m_playingVoiceId;
     QHash<QString, QString> m_aliases;

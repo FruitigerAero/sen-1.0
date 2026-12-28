@@ -301,11 +301,36 @@ void MessageScheduler::cancel(const QString& id) {
     }
 }
 
+void MessageScheduler::retry(const QString& id) {
+    const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+    for (Entry& e : m_entries) {
+        if (e.id != id || e.state != QLatin1String("failed")) continue;
+        e.state = QStringLiteral("pending");
+        e.sendAt = qMin(e.sendAt, nowMs);
+        save();
+        updateTimer();
+        emit changed();
+        runDue(nowMs);
+        return;
+    }
+}
+
+void MessageScheduler::markWaiting(qint64 nowMs) {
+    bool marked = false;
+    for (Entry& e : m_entries) {
+        if (e.waiting || e.state != QLatin1String("pending") || e.sendAt > nowMs) continue;
+        e.waiting = true;
+        marked = true;
+    }
+    if (marked) emit changed();
+}
+
 QVariantList MessageScheduler::entriesFor(const QString& convId) const {
     QVariantList out;
     for (const auto& e : m_entries) {
         if (e.convId != convId || e.state == "sent" || e.state == "cancelled") continue;
-        out.append(QVariantMap{{"id", e.id}, {"text", e.text}, {"sendAt", e.sendAt}, {"state", e.state}});
+        out.append(QVariantMap{{"id", e.id}, {"text", e.text}, {"sendAt", e.sendAt},
+                               {"state", e.waiting ? QStringLiteral("waiting") : e.state}});
     }
     return out;
 }
@@ -337,7 +362,16 @@ void MessageScheduler::runDue(qint64 nowMs) {
                 break;
             }
         }
-        if (sendingInFlight || !m_sender || (m_ready && !m_ready())) {
+        if (!m_sender) {
+            updateTimer();
+            break;
+        }
+        if (sendingInFlight) {
+            updateTimer();
+            break;
+        }
+        if (m_ready && !m_ready()) {
+            markWaiting(nowMs);
             updateTimer();
             break;
         }
@@ -354,6 +388,7 @@ void MessageScheduler::runDue(qint64 nowMs) {
         auto& entry = m_entries[dueIndex];
         entry.state = QStringLiteral("sending");
         entry.sendingSince = nowMs;
+        entry.waiting = false;
         const QString id = entry.id;
         const QString convId = entry.convId;
         const bool isGroup = entry.isGroup;

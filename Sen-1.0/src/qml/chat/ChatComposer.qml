@@ -1256,7 +1256,11 @@ import Sen
 
     ZPopup {
         id: reminderPopup
-        onAboutToShow: scheduleContentInput.text = textInput.text
+        property real openedAt: Date.now()
+        onAboutToShow: {
+            openedAt = Date.now();
+            scheduleContentInput.text = textInput.text;
+        }
         margins: 8
         width: Math.min(320, chat.width - 24)
         height: Math.min(reminderCol.implicitHeight + 24, Math.max(180, chat.height - 40))
@@ -1273,10 +1277,25 @@ import Sen
         }
 
         function nextAt(hour: int): real {
-            var d = new Date();
+            var d = new Date(reminderPopup.openedAt);
             d.setHours(hour, 0, 0, 0);
-            if (d.getTime() <= Date.now() + 60000) d.setDate(d.getDate() + 1);
+            if (d.getTime() <= reminderPopup.openedAt) d.setDate(d.getDate() + 1);
             return d.getTime();
+        }
+
+        function hourLabel(hour: int): string {
+            var now = new Date(reminderPopup.openedAt);
+            var when = new Date(reminderPopup.openedAt);
+            when.setHours(hour, 0, 0, 0);
+            if (when.getTime() <= now.getTime()) when.setDate(when.getDate() + 1);
+            var today = when.getFullYear() === now.getFullYear() && when.getMonth() === now.getMonth()
+                        && when.getDate() === now.getDate();
+            if (I18n.currentLanguage === "en") {
+                var h12 = when.getHours() % 12;
+                if (h12 === 0) h12 = 12;
+                return h12 + ":00 " + (when.getHours() < 12 ? "AM" : "PM") + (today ? " today" : " tomorrow");
+            }
+            return ("0" + when.getHours()).slice(-2) + ":00" + (today ? " hôm nay" : " ngày mai");
         }
 
         function schedule(atMs: real): void {
@@ -1339,8 +1358,8 @@ import Sen
                     model: [
                         { vi: "Sau 15 phút", en: "In 15 minutes", offset: 15 * 60000, hour: -1 },
                         { vi: "Sau 1 giờ", en: "In 1 hour", offset: 3600000, hour: -1 },
-                        { vi: "18:00", en: "6:00 PM", offset: 0, hour: 18 },
-                        { vi: "08:00 sáng", en: "8:00 AM", offset: 0, hour: 8 }
+                        { vi: "", en: "", offset: 0, hour: 18 },
+                        { vi: "", en: "", offset: 0, hour: 8 }
                     ]
                     delegate: Rectangle {
                         required property var modelData
@@ -1355,7 +1374,8 @@ import Sen
 
                         Text {
                             anchors.centerIn: parent
-                            text: I18n.t(modelData.vi, modelData.en)
+                            text: modelData.hour >= 0 ? reminderPopup.hourLabel(modelData.hour)
+                                                      : I18n.t(modelData.vi, modelData.en)
                             font.family: Theme.fontFamily
                             font.pixelSize: 11
                             color: Theme.surfaceText

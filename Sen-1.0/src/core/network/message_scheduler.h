@@ -26,6 +26,7 @@ public:
 
     bool schedule(const QString& convId, bool isGroup, const QString& text, qint64 sendAtMs, QString* error = nullptr);
     void cancel(const QString& id);
+    void retry(const QString& id);
     QVariantList entriesFor(const QString& convId) const;
     void runDue(qint64 nowMs);
 
@@ -42,6 +43,7 @@ private:
         qint64 sendAt{0};
         qint64 sendingSince{0};
         QString state;
+        bool waiting{false};
     };
 
     void save();
@@ -50,6 +52,7 @@ private:
     void finishKeyReady();
     void loadStored();
     void updateTimer();
+    void markWaiting(qint64 nowMs);
 
     QVector<Entry> m_entries;
     QString m_uid;

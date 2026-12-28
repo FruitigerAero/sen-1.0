@@ -256,7 +256,7 @@ void ZaloClient::wireSessionSignals() {
 
 void ZaloClient::setupScheduler() {
     m_scheduler = new MessageScheduler(this);
-    m_scheduler->setReadyCheck([this]() { return m_isLoggedIn; });
+    m_scheduler->setReadyCheck([this]() { return m_isLoggedIn && m_isConnected; });
     m_scheduler->setSender([this](const QString& convId, bool isGroup, const QString& text,
                                   std::function<void(bool, const QString&)> done) {
         m_lastClientId = qMax(QDateTime::currentMSecsSinceEpoch(), m_lastClientId + 1);
@@ -473,6 +473,7 @@ void ZaloClient::setupSearch() {
             m_pinBoard->setCurrent(m_currentConvId);
             if (m_currentConvId == m_remindersConvId) return;
             m_remindersConvId = m_currentConvId;
+            m_reminders.clear();
             loadReminders();
         });
         connect(this, &ZaloClient::currentConversationChanged, this, &ZaloClient::composerStateChanged);
@@ -502,7 +503,9 @@ void ZaloClient::setupMediaAndNotifications() {
         if (m_voiceRecorder->recording() && m_currentConvId != m_voiceTarget) m_voiceRecorder->cancel();
     });
     connect(m_appLock, &Platform::AppLock::lockedChanged, this, [this]() {
-        if (m_appLock->locked()) m_voiceRecorder->cancel();
+        if (!m_appLock->locked()) return;
+        m_voiceRecorder->cancel();
+        if (m_voicePlayer && m_voicePlayer->playbackState() == QMediaPlayer::PlayingState) m_voicePlayer->pause();
     });
     connect(this, &ZaloClient::loginStateChanged, this, [this]() {
         if (!m_isLoggedIn) m_voiceRecorder->cancel();
@@ -546,11 +549,19 @@ void ZaloClient::setupCalls() {
         const QString phase = m_calls->phase();
         const QString prevPhase = m_lastCallPhase;
         m_lastCallPhase = phase;
+        const bool startRinging = phase != prevPhase || !m_sound->isPlaying();
         if (phase == "incoming") {
-            m_sound->play("ringtone", m_selectedRingtone, true);
+            if (startRinging) m_sound->play("ringtone", m_selectedRingtone, true);
             if (prevPhase != "incoming" && !m_windowVisible) emit windowActivationRequested(QString());
         } else if (phase == "outgoing") {
-            m_sound->play("ringtone", "classic", true);
+            static const QSet<QString> kFailures{QStringLiteral("groupCallFailed"), QStringLiteral("groupCallFailedReason"),
+                                                 QStringLiteral("groupJoinRejected"), QStringLiteral("callFailed"),
+                                                 QStringLiteral("serverUnreachable")};
+            if (kFailures.contains(m_calls->statusCode())) {
+                if (m_sound->isPlaying() && !m_isPreviewPlaying) m_sound->stop();
+            } else if (startRinging) {
+                m_sound->play("ringtone", "classic", true);
+            }
         } else {
             if (m_sound->isPlaying() && !m_isPreviewPlaying) m_sound->stop();
             if (phase == "ended" && !prevPhase.isEmpty() && prevPhase != "ended" && prevPhase != "incoming"
@@ -2094,6 +2105,7 @@ QString ZaloClient::pollErrorText(const QString& prefix, const QString& err, int
 
 void ZaloClient::toggleVoice(const QString& msgId, const QString& url) {
     if (msgId.isEmpty() || url.isEmpty()) return;
+    if (m_appLock && m_appLock->locked()) return;
     if (m_voicePlayer && m_playingVoiceId == msgId) {
         m_voicePlayer->stop();
         return;
@@ -2211,8 +2223,8 @@ void ZaloClient::setServerSetting(const QString& type, int value) {
 }
 
 void ZaloClient::loadReminders() {
-    m_reminders.clear();
     if (!m_isLoggedIn || m_currentConvId.isEmpty()) {
+        m_reminders.clear();
         m_loadingReminders = false;
         emit remindersChanged();
         return;
@@ -2224,6 +2236,10 @@ void ZaloClient::loadReminders() {
         [this, conv](bool ok, const QJsonValue& data, const QString&, int) {
             if (conv != m_currentConvId) return;
             m_loadingReminders = false;
+            if (!ok) {
+                emit remindersChanged();
+                return;
+            }
             m_reminders.clear();
             QJsonArray arr;
             if (data.isArray()) {

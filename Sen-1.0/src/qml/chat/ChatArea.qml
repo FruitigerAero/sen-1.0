@@ -148,10 +148,40 @@ Rectangle {
         onTriggered: if (root.draftConvId.length > 0) ZaloClient.setDraft(root.draftConvId, msgInput.text)
     }
 
+    function parkAttachments(convId: string): void {
+        if (convId.length === 0) return;
+        const rows = [];
+        for (let i = 0; i < draftAttachmentsModel.count; ++i) {
+            const row = draftAttachmentsModel.get(i);
+            rows.push({ url: row.url, name: row.name, isImage: row.isImage, isVideo: row.isVideo,
+                        size: row.fileSize });
+        }
+        ZaloClient.parkDraftAttachments(convId, rows);
+    }
+
+    function restoreAttachments(convId: string): void {
+        draftAttachmentsModel.clear();
+        if (convId.length === 0) return;
+        const rows = ZaloClient.takeParkedAttachments(convId);
+        for (let i = 0; i < rows.length; ++i) {
+            const row = rows[i];
+            if (!row || !row.url) continue;
+            draftAttachmentsModel.append({
+                url: "" + row.url,
+                name: "" + (row.name || ""),
+                isImage: !!row.isImage,
+                isVideo: !!row.isVideo,
+                fileSize: Number(row.size || 0)
+            });
+        }
+    }
+
     function swapDraft(): void {
         draftSaveTimer.stop();
         if (root.draftConvId.length > 0) ZaloClient.setDraft(root.draftConvId, msgInput.text);
+        root.parkAttachments(root.draftConvId);
         root.draftConvId = ZaloClient.currentConversationId;
+        root.restoreAttachments(root.draftConvId);
         root.loadingDraft = true;
         ZaloClient.composer.resetPreedit();
         msgInput.text = root.draftConvId.length > 0 ? ZaloClient.draftFor(root.draftConvId) : "";
@@ -240,6 +270,7 @@ Rectangle {
 
     Component.onDestruction: {
         if (draftSaveTimer.running && root.draftConvId.length > 0) ZaloClient.setDraft(root.draftConvId, msgInput.text);
+        root.parkAttachments(root.draftConvId);
     }
 
     ListModel {
@@ -568,7 +599,6 @@ Rectangle {
             root.closeSearch();
             root.mentionPicks = [];
             root.closeSuggestions();
-            draftAttachmentsModel.clear();
             root.swapDraft();
             root.newBelow = 0;
             chatMessageList.pinBarItem.expanded = false;
@@ -689,8 +719,21 @@ Rectangle {
                             font.weight: Font.Normal
                             color: Theme.surfaceText
                             text: (modelData.state === "failed" ? I18n.t("Gửi lỗi · ", "Failed · ")
-                                   : modelData.state === "sending" ? I18n.t("Đang gửi · ", "Sending · ") : "")
+                                   : modelData.state === "sending" ? I18n.t("Đang gửi · ", "Sending · ")
+                                   : modelData.state === "waiting" ? I18n.t("Đang chờ mạng · ", "Waiting for network · ") : "")
                                   + Qt.formatDateTime(new Date(modelData.sendAt), "HH:mm dd/MM") + " — " + modelData.text
+                        }
+                        Text {
+                            visible: modelData.state === "failed"
+                            text: I18n.t("Gửi lại", "Resend")
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 12
+                            color: Theme.zaloBlue
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: ZaloClient.retryScheduledMessage(modelData.id)
+                            }
                         }
                         Text {
                             visible: modelData.state !== "sending"

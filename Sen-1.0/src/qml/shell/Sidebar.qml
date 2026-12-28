@@ -830,6 +830,7 @@ Rectangle {
                         avatarUrl: hiddenRow.avatar
                         name: hiddenRow.convName
                         isGroup: hiddenRow.isGroup
+                        memberAvatars: hiddenRow.isGroup ? ZaloClient.groupComposite(hiddenRow.convId) : []
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
@@ -1333,6 +1334,7 @@ Rectangle {
                         avatarUrl: personRow.avatar
                         name: personRow.convName
                         isGroup: personRow.isGroup
+                        memberAvatars: personRow.isGroup ? ZaloClient.groupComposite(personRow.convId) : []
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
@@ -1403,6 +1405,7 @@ Rectangle {
                         avatarUrl: hitRow.avatar
                         name: hitRow.convName
                         isGroup: hitRow.isGroup
+                        memberAvatars: hitRow.isGroup ? ZaloClient.groupComposite(hitRow.convId) : []
                     }
                     ColumnLayout {
                         Layout.fillWidth: true

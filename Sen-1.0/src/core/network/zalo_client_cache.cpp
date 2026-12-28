@@ -334,6 +334,13 @@ void ZaloClient::trimMemoryForBackground() {
         evictColdThreads(m_currentConvId.isEmpty() ? 0 : 1);
     }
     m_groupMembersCache.clear();
+    const bool compositesPending = m_compositeLookupInFlight || !m_compositeLookups.isEmpty();
+    for (auto it = m_groupRosters.begin(); it != m_groupRosters.end(); ++it) {
+        if (it.key() == m_currentConvId || (compositesPending && m_groups.value(it.key()).avatar.isEmpty())) continue;
+        it->members = QStringList();
+    }
+    if (m_messageModel) m_messageModel->clearRichTextCache();
+    if (m_stickerStore) m_stickerStore->releaseInfo();
     m_serverSharedMedia.clear();
     m_bankCardFetching.clear();
     if (m_storage) {

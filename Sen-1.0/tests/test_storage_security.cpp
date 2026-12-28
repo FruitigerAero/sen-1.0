@@ -350,7 +350,24 @@ void TestSystem::testPrivateTempFilesAreOwnerOnlyAndCleaned() {
         file.close();
         QFile aged(path);
         QVERIFY(aged.open(QIODevice::ReadWrite));
-        QVERIFY(aged.setFileTime(QDateTime::currentDateTime().addSecs(-3600), QFileDevice::FileModificationTime));
+        QVERIFY(aged.setFileTime(QDateTime::currentDateTime().addSecs(-2 * 3600), QFileDevice::FileModificationTime));
+        aged.close();
+        StorageManager::cleanTemporaryFiles();
+        QVERIFY(QFile::exists(path));
+        const QString printed = privateTempFilePath(QStringLiteral("sen_print"), QStringLiteral(".png"));
+        QFile printFile(printed);
+        QVERIFY(printFile.open(QIODevice::WriteOnly));
+        printFile.write("private");
+        printFile.close();
+        QFile agedPrint(printed);
+        QVERIFY(agedPrint.open(QIODevice::ReadWrite));
+        QVERIFY(agedPrint.setFileTime(QDateTime::currentDateTime().addSecs(-2 * 3600),
+                                     QFileDevice::FileModificationTime));
+        agedPrint.close();
+        StorageManager::cleanTemporaryFiles();
+        QVERIFY(!QFile::exists(printed));
+        QVERIFY(aged.open(QIODevice::ReadWrite));
+        QVERIFY(aged.setFileTime(QDateTime::currentDateTime().addSecs(-25 * 3600), QFileDevice::FileModificationTime));
         aged.close();
         StorageManager::cleanTemporaryFiles();
         QVERIFY(!QFile::exists(path));

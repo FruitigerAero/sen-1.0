@@ -122,6 +122,13 @@ void StickerStore::saveCache() {
     f.commit();
 }
 
+void StickerStore::releaseInfo() {
+    if (m_info.isEmpty() || m_cacheFile.isEmpty()) return;
+    saveCache();
+    m_info.clear();
+    m_cacheLoaded = false;
+}
+
 void StickerStore::remember(const QVariantMap& info) {
     ensureCacheLoaded();
     const QString id = info.value("id").toString();

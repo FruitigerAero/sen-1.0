@@ -2932,6 +2932,10 @@ void ZaloClient::cancelScheduledMessage(const QString& id) {
     m_scheduler->cancel(id);
 }
 
+void ZaloClient::retryScheduledMessage(const QString& id) {
+    m_scheduler->retry(id);
+}
+
 }
 
 namespace Sen::Core::Network {

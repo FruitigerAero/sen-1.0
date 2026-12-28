@@ -1127,7 +1127,12 @@ void ZaloClient::retryMedia(const QString& url) {
 }
 
 void ZaloClient::copyText(const QString& text) {
-    if (auto* clipboard = QGuiApplication::clipboard()) clipboard->setText(text);
+    QString clean = text;
+    clean.replace(QChar::ParagraphSeparator, u'\n');
+    clean.replace(QChar::LineSeparator, u'\n');
+    clean.replace(QChar::Nbsp, u' ');
+    clean.remove(QChar::ObjectReplacementCharacter);
+    if (auto* clipboard = QGuiApplication::clipboard()) clipboard->setText(clean);
 }
 
 void ZaloClient::notifyTyping() {

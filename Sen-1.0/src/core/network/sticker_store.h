@@ -62,6 +62,7 @@ public:
     QVariantMap info(const QString& stickerId) const { ensureCacheLoaded(); return m_info.value(stickerId); }
     void remember(const QVariantMap& info);
     void setCacheFile(const QString& path);
+    void releaseInfo();
 
     Q_INVOKABLE void load();
     Q_INVOKABLE void selectCategory(int cateId);

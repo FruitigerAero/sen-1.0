@@ -709,13 +709,33 @@ QVariantMap ZaloClient::fileInfoForUrl(const QString& fileUrlOrPath) {
     return item;
 }
 
+static bool pastesAsText(const QMimeData& mime) {
+    if (mime.hasUrls() || !mime.hasFormat(QStringLiteral("text/plain"))) return false;
+    const QString text = mime.text().trimmed();
+    if (text.isEmpty() || text.startsWith(u'/')) return false;
+    if (std::any_of(text.cbegin(), text.cend(), [](QChar c) { return c.isSpace(); })) return true;
+    static const QStringList references{QStringLiteral("http"), QStringLiteral("https"), QStringLiteral("file"),
+                                        QStringLiteral("ftp"), QStringLiteral("data"), QStringLiteral("blob")};
+    return !references.contains(QUrl(text).scheme());
+}
+
+void ZaloClient::parkDraftAttachments(const QString& convId, const QVariantList& rows) {
+    if (convId.isEmpty() || m_myUid.isEmpty()) return;
+    if (rows.isEmpty() || !composerLockReasonFor(convId).isEmpty()) m_parkedAttachments.remove(convId);
+    else m_parkedAttachments.insert(convId, rows);
+}
+
+QVariantList ZaloClient::takeParkedAttachments(const QString& convId) {
+    return m_parkedAttachments.take(convId);
+}
+
 bool ZaloClient::pasteClipboardToDraft() {
     QClipboard* clip = QGuiApplication::clipboard();
     if (!clip) return false;
     const QMimeData* mime = clip->mimeData();
     if (!mime) return false;
 
-    if (mime->hasImage()) {
+    if (mime->hasImage() && !pastesAsText(*mime)) {
         const QImage img = qvariant_cast<QImage>(mime->imageData());
         if (!img.isNull()) {
             const QString tempPath = Platform::privateTempFilePath(QStringLiteral("sen_paste"),

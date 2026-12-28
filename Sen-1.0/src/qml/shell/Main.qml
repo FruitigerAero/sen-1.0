@@ -55,7 +55,10 @@ ApplicationWindow {
             mainWindow.x = geom.x
             mainWindow.y = geom.y
         }
-        if (geom.maximized) mainWindow.visibility = Window.Maximized
+        if (geom.maximized) {
+            if (ZaloClient.launchHidden) mainWindow.preHideVisibility = Window.Maximized
+            else mainWindow.visibility = Window.Maximized
+        }
         ZaloClient.notifyWindowVisibility(mainWindow.visible && mainWindow.visibility !== Window.Hidden)
         mainWindow.ensureLoginWindowHeight()
     }

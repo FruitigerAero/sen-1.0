@@ -485,7 +485,7 @@ QVector<ZaloOfflineStore::SearchHit> ZaloOfflineStore::searchMessages(const QStr
     QSqlQuery q(m_db);
     q.setForwardOnly(true);
     q.prepare(QStringLiteral("SELECT m.id, m.conv_id, m.sender_name, m.text, m.ts FROM messages_fts f "
-                             "JOIN messages m ON m.rowid = f.rowid WHERE messages_fts MATCH :match "
+                             "CROSS JOIN messages m ON m.rowid = f.rowid WHERE messages_fts MATCH :match "
                              "AND (m.expire_on = 0 OR m.expire_on > :now) %1 "
                              "ORDER BY m.ts DESC LIMIT :limit;")
                   .arg(convId.isEmpty() ? QString() : QStringLiteral("AND m.conv_id = :conv")));
