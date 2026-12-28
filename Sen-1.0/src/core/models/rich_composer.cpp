@@ -427,7 +427,17 @@ void RichComposer::applyStyles(QTextDocument* document, const QVariantList& styl
     if (!document) return;
     RichComposer helper;
     helper.attachDocument(document);
+    QVariantList tokens;
     for (const QVariant& v : styles) {
+        const QVariantMap m = v.toMap();
+        const QString joined = m.value("st").toString();
+        for (const QStringView token : QStringView(joined).split(QLatin1Char(','), Qt::SkipEmptyParts)) {
+            QVariantMap one = m;
+            one.insert(QStringLiteral("st"), token.trimmed().toString());
+            tokens.append(one);
+        }
+    }
+    for (const QVariant& v : std::as_const(tokens)) {
         const QVariantMap m = v.toMap();
         const QString st = m.value("st").toString();
         const int start = m.value("start").toInt();

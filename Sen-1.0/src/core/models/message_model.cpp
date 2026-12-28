@@ -1230,7 +1230,11 @@ QString MessageModel::styledHtml(const QString& text, const QVector<MessageMenti
         const int start = m.value("start").toInt();
         const int end = qMin(int(text.size()), start + m.value("len").toInt());
         if (start < 0 || end <= start) continue;
-        ranges.append({start, end, m.value("st").toString()});
+        const QString st = m.value("st").toString();
+        for (const QStringView token : QStringView(st).split(QLatin1Char(','), Qt::SkipEmptyParts)) {
+            const QStringView trimmed = token.trimmed();
+            if (!trimmed.isEmpty()) ranges.append({start, end, trimmed.toString()});
+        }
         cuts << start << end;
     }
     for (const MessageMention& m : mentions) {
