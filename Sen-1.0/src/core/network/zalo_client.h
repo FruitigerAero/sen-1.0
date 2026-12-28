@@ -1185,6 +1185,7 @@ private:
     QSet<QString> m_blockedIds;
     static constexpr qint64 kMinPlausibleEpochMs = 946684800000LL;
     QSet<QString> m_seenSent;
+    QSet<QString> m_seenInFlight;
     QHash<QString, qint64> m_typingUntil;
     QHash<QString, QString> m_typingUser;
     bool m_userLookupInFlight{false};

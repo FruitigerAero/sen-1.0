@@ -135,6 +135,7 @@ public:
     QSet<QString> reparseStored(const StoredReparseFn& fn);
     bool reparseStoredChunk(const StoredReparseFn& fn, qint64& afterRowId, int limit, QSet<QString>& touched);
     bool deleteMessagesUpTo(const QString& convId, const QString& lastMsgId);
+    int countIncomingAfter(const QString& convId, qulonglong readPoint) const;
     bool dropEmptyConversation(const QString& convId);
     bool saveProfile(const CachedProfile& profile);
     QString pragmaForTesting(const QString& name) const;

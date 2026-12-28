@@ -583,6 +583,32 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
                 const QString oldAnim = existing.extra.value(QStringLiteral("animatedUrl")).toString();
                 if (!oldAnim.isEmpty()) merged.extra.insert(QStringLiteral("animatedUrl"), oldAnim);
             }
+            if (merged.messageType == QLatin1String("bankcard") && existing.messageType == QLatin1String("bankcard")) {
+                if (merged.extra.value(QStringLiteral("binBank")).toInt() <= 0
+                    && existing.extra.value(QStringLiteral("binBank")).toInt() > 0) {
+                    merged.extra.insert(QStringLiteral("binBank"), existing.extra.value(QStringLiteral("binBank")));
+                }
+                for (const QString& key : {QStringLiteral("accountNumber"), QStringLiteral("accountHolder"),
+                                           QStringLiteral("bankName")}) {
+                    if (merged.extra.value(key).toString().isEmpty() && !existing.extra.value(key).toString().isEmpty()) {
+                        merged.extra.insert(key, existing.extra.value(key));
+                    }
+                }
+                const QString holder = merged.extra.value(QStringLiteral("accountHolder")).toString();
+                if (!holder.isEmpty()) {
+                    merged.extra.insert(QStringLiteral("desc"), holder);
+                } else if (merged.extra.value(QStringLiteral("desc")).toString().isEmpty()
+                           && !existing.extra.value(QStringLiteral("desc")).toString().isEmpty()) {
+                    merged.extra.insert(QStringLiteral("desc"), existing.extra.value(QStringLiteral("desc")));
+                }
+                if (!merged.extra.value(QStringLiteral("accountNumber")).toString().isEmpty()
+                    && !existing.text.isEmpty()
+                    && (merged.text.isEmpty()
+                        || merged.text == QStringLiteral("Thông tin chuyển khoản")
+                        || merged.text == QLatin1String("Bank transfer details"))) {
+                    merged.text = existing.text;
+                }
+            }
             if (!isActive) {
                 byId.remove(oldId);
                 byId.insert(merged.id, existingIdx);

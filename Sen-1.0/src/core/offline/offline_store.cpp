@@ -1479,6 +1479,19 @@ bool ZaloOfflineStore::deleteMessagesUpTo(const QString& convId, const QString& 
     return true;
 }
 
+int ZaloOfflineStore::countIncomingAfter(const QString& convId, qulonglong readPoint) const {
+    if (!m_db.isOpen() || convId.isEmpty()) return -1;
+    QSqlQuery q(m_db);
+    q.prepare(QStringLiteral("SELECT COUNT(*), SUM(CASE WHEN is_mine = 0 AND is_recalled = 0 AND id GLOB '[0-9]*' "
+                             "AND length(id) > 0 AND CAST(id AS INTEGER) > :point THEN 1 ELSE 0 END) "
+                             "FROM messages WHERE conv_id = :conv;"));
+    q.bindValue(QStringLiteral(":conv"), convId);
+    q.bindValue(QStringLiteral(":point"), static_cast<qint64>(readPoint));
+    if (!q.exec() || !q.next()) return -1;
+    if (q.value(0).toInt() <= 0) return -1;
+    return q.value(1).toInt();
+}
+
 bool ZaloOfflineStore::saveProfile(const CachedProfile& p) {
     if (!m_db.isOpen() || p.id.isEmpty()) return false;
     QSqlQuery q(m_db);

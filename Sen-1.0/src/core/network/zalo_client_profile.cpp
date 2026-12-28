@@ -3,6 +3,7 @@
 #include "zalo_session_helpers.h"
 #include "platform/private_temp.h"
 
+#include <QCoreApplication>
 #include <QCursor>
 #include <QDate>
 #include <QDateTime>
@@ -375,26 +376,27 @@ void ZaloClient::updateMyProfile(const QString& name, int gender, const QString&
         const quint64 gen = m_accountLoadGen;
         auto pending = std::make_shared<int>(bioChanged ? 2 : 1);
         auto failed = std::make_shared<bool>(false);
-        auto settle = [this, gen, pending, failed]() {
-            if (gen != m_accountLoadGen || *failed) return;
-            if (--(*pending) == 0) emit notice(L("Đã cập nhật thông tin cá nhân", "Profile updated successfully"));
+        QPointer<ZaloClient> self(this);
+        auto settle = [self, gen, pending, failed]() {
+            if (!self || gen != self->m_accountLoadGen || *failed) return;
+            if (--(*pending) == 0) emit self->notice(self->L("Đã cập nhật thông tin cá nhân", "Profile updated successfully"));
         };
         m_apiClient->session()->updateProfile(cleanName, gender, apiDob,
-            [this, gen, settle, failed](bool ok, const QJsonValue&, const QString& err, int code) {
-                if (gen != m_accountLoadGen) return;
+            [self, gen, settle, failed](bool ok, const QJsonValue&, const QString& err, int code) {
+                if (!self || gen != self->m_accountLoadGen) return;
                 if (!ok) {
                     *failed = true;
-                    emit notice(L("Không thể cập nhật hồ sơ: ", "Failed to update profile: ") + friendlyError(err, code));
+                    emit self->notice(self->L("Không thể cập nhật hồ sơ: ", "Failed to update profile: ") + self->friendlyError(err, code));
                 }
                 settle();
             });
         if (bioChanged) {
             m_apiClient->session()->updateProfileBio(cleanBio,
-                [this, gen, settle, failed](bool ok, const QJsonValue&, const QString& err, int code) {
-                    if (gen != m_accountLoadGen) return;
+                [self, gen, settle, failed](bool ok, const QJsonValue&, const QString& err, int code) {
+                    if (!self || gen != self->m_accountLoadGen) return;
                     if (!ok) {
                         *failed = true;
-                        emit notice(L("Không thể cập nhật trạng thái: ", "Failed to update status: ") + friendlyError(err, code));
+                        emit self->notice(self->L("Không thể cập nhật trạng thái: ", "Failed to update status: ") + self->friendlyError(err, code));
                     }
                     settle();
                 });
@@ -415,17 +417,18 @@ void ZaloClient::updateMyStatus(const QString& status) {
     saveSession();
     if (!m_isLoggedIn || !m_apiClient->session()) return;
     const quint64 gen = m_accountLoadGen;
-    m_apiClient->session()->updateProfileBio(clean, [this, gen, previous](bool ok, const QJsonValue&, const QString& err, int code) {
-        if (gen != m_accountLoadGen) return;
+    QPointer<ZaloClient> self(this);
+    m_apiClient->session()->updateProfileBio(clean, [self, gen, previous](bool ok, const QJsonValue&, const QString& err, int code) {
+        if (!self || gen != self->m_accountLoadGen) return;
         if (ok) {
-            emit notice(L("Đã cập nhật trạng thái", "Status updated"));
+            emit self->notice(self->L("Đã cập nhật trạng thái", "Status updated"));
             return;
         }
-        m_myProfile.status = previous;
-        if (m_activeProfile.userId == m_myUid || m_activeProfile.userId.isEmpty()) m_activeProfile.status = previous;
-        emit userProfileChanged();
-        emit currentProfileChanged();
-        emit notice(L("Không thể cập nhật trạng thái: ", "Failed to update status: ") + friendlyError(err, code));
+        self->m_myProfile.status = previous;
+        if (self->m_activeProfile.userId == self->m_myUid || self->m_activeProfile.userId.isEmpty()) self->m_activeProfile.status = previous;
+        emit self->userProfileChanged();
+        emit self->currentProfileChanged();
+        emit self->notice(self->L("Không thể cập nhật trạng thái: ", "Failed to update status: ") + self->friendlyError(err, code));
     });
 }
 
@@ -850,14 +853,15 @@ void ZaloClient::leaveGroup(const QString& groupId, bool silent) {
     if (groupId.isEmpty()) return;
     if (m_isLoggedIn && m_apiClient->session()) {
         const quint64 gen = m_accountLoadGen;
-        m_apiClient->session()->leaveGroup(groupId, silent, [this, groupId, gen](bool ok, const QJsonValue&, const QString& err, int code) {
-            if (gen != m_accountLoadGen) return;
+        QPointer<ZaloClient> self(this);
+        m_apiClient->session()->leaveGroup(groupId, silent, [self, groupId, gen](bool ok, const QJsonValue&, const QString& err, int code) {
+            if (!self || gen != self->m_accountLoadGen) return;
             if (!ok) {
-                emit notice(L("Rời nhóm thất bại: ", "Failed to leave group: ") + friendlyError(err, code));
+                emit self->notice(self->L("Rời nhóm thất bại: ", "Failed to leave group: ") + self->friendlyError(err, code));
             } else {
-                emit notice(L("Đã rời nhóm thành công", "Left group successfully"));
-                if (m_currentConvId == groupId) {
-                    openWelcomeScreen();
+                emit self->notice(self->L("Đã rời nhóm thành công", "Left group successfully"));
+                if (self->m_currentConvId == groupId) {
+                    self->openWelcomeScreen();
                 }
             }
         });
@@ -916,12 +920,12 @@ bool ZaloClient::pasteClipboardToDraft() {
             const QString convId = m_currentConvId;
             QThreadPool::globalInstance()->start([self, img, tempPath, convId]() {
                 if (!img.save(tempPath, "PNG")) return;
-                QObject* context = self.data();
-                if (!context) {
+                QObject* app = QCoreApplication::instance();
+                if (!app) {
                     QFile::remove(tempPath);
                     return;
                 }
-                QMetaObject::invokeMethod(context, [self, tempPath, convId]() {
+                QMetaObject::invokeMethod(app, [self, tempPath, convId]() {
                     if (!self || self->m_currentConvId != convId) {
                         QFile::remove(tempPath);
                         if (self) emit self->notice(self->L("Đã huỷ dán ảnh vì bạn đã chuyển cuộc trò chuyện",

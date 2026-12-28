@@ -381,7 +381,7 @@ Item {
                         color: avatarEditMouse.containsMouse ? Theme.surfaceHighest : Theme.surfaceHigh
                         border.color: Theme.surface
                         border.width: 2
-                        ZIcon { anchors.centerIn: parent; name: "camera"; size: 15; color: Theme.surfaceText }
+                        ZIcon { anchors.centerIn: parent; name: "photo_camera"; size: 15; color: Theme.surfaceText }
                         MouseArea {
                             id: avatarEditMouse
                             anchors.fill: parent
@@ -552,7 +552,7 @@ Item {
             height: 28
             radius: Theme.shapeControl
             color: Qt.rgba(0, 0, 0, coverInfoMouse.containsMouse ? 0.55 : 0.4)
-            ZIcon { anchors.centerIn: parent; name: "camera"; size: 15; color: "#FFFFFF" }
+            ZIcon { anchors.centerIn: parent; name: "photo_camera"; size: 15; color: "#FFFFFF" }
             MouseArea {
                 id: coverInfoMouse
                 anchors.fill: parent

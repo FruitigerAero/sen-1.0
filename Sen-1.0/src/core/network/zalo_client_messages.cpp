@@ -2814,10 +2814,15 @@ void ZaloClient::applyReadPoints(const QJsonArray& clearUnreads) {
             continue;
         }
 
-        if (m_messageModel->threadSize(id) == 0) continue;
-        const int unread = m_messageModel->countIncomingAfter(id, QString::number(readPointOf(id)));
+        int unread = -1;
+        if (m_messageModel->threadSize(id) > 0) {
+            unread = m_messageModel->countIncomingAfter(id, QString::number(readPointOf(id)));
+        } else if (m_offlineStore) {
+            unread = m_offlineStore->countIncomingAfter(id, readPointOf(id));
+        }
         if (unread < 0 || unread >= conv.unreadCount) continue;
         m_conversationModel->setUnreadCount(id, unread);
+        if (unread == 0 && m_notifications) m_notifications->close(QStringLiteral("thread:") + id);
         if (m_offlineStore) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
     }
 }

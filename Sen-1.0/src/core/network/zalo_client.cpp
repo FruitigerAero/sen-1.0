@@ -1234,6 +1234,7 @@ void ZaloClient::logout() {
     m_serverSharedMedia.clear();
     m_bankCardFetching.clear();
     m_seenSent.clear();
+    m_seenInFlight.clear();
     m_typingUser.clear();
     m_typingUntil.clear();
     m_friendRequests.clear();

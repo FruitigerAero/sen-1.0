@@ -691,7 +691,7 @@ Rectangle {
                             color: groupPhotoMouse.containsMouse ? Theme.surfaceHighest : Theme.surfaceHigh
                             border.color: Theme.surface
                             border.width: 2
-                            ZIcon { anchors.centerIn: parent; name: "camera"; size: 14; color: Theme.surfaceText }
+                            ZIcon { anchors.centerIn: parent; name: "photo_camera"; size: 14; color: Theme.surfaceText }
                             MouseArea {
                                 id: groupPhotoMouse
                                 anchors.fill: parent

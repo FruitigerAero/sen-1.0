@@ -1239,9 +1239,10 @@ Item {
                         }
 
                         Loader {
+                            id: bankCardLoader
                             active: msgRow.isBankCard && !msgRow.isRecalled
                             visible: active
-                            Layout.preferredWidth: Math.min(300, bubbleRect.innerMax)
+                            Layout.preferredWidth: Math.min(bubbleRect.innerMax, Math.max(300, bankCardLoader.item ? bankCardLoader.item.implicitWidth : 300))
                             sourceComponent: ColumnLayout {
                                 id: bankCardBox
                                 spacing: 8
@@ -1250,6 +1251,10 @@ Item {
                                 readonly property string accNum: (msgRow.isBankCard && msgRow.extra.accountNumber) ? String(msgRow.extra.accountNumber) : ""
                                 readonly property string accHolder: (msgRow.isBankCard && msgRow.extra.accountHolder) ? String(msgRow.extra.accountHolder) : ""
                                 readonly property bool hasDetails: accNum.length > 0
+                                readonly property string headerLabel: {
+                                    const base = bankName.length > 0 ? bankName : I18n.t("Thông tin chuyển khoản", "Bank transfer details");
+                                    return (hasDetails && accHolder.length > 0) ? (base + " (" + accHolder + ")") : base;
+                                }
 
                                 RowLayout {
                                     Layout.fillWidth: true
@@ -1269,8 +1274,7 @@ Item {
                                             spacing: 8
                                             Text {
                                                 Layout.fillWidth: true
-                                                text: bankCardBox.bankName.length > 0 ? bankCardBox.bankName
-                                                                                      : I18n.t("Thông tin chuyển khoản", "Bank transfer details")
+                                                text: bankCardBox.headerLabel
                                                 elide: Text.ElideRight
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: 14
@@ -1294,15 +1298,6 @@ Item {
                                             }
                                         }
                                         Text {
-                                            visible: bankCardBox.accHolder.length > 0
-                                            Layout.fillWidth: true
-                                            text: bankCardBox.accHolder
-                                            elide: Text.ElideRight
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: 12
-                                            color: Theme.surfaceVariantText
-                                        }
-                                        Text {
                                             visible: bankCardBox.hasDetails
                                             Layout.fillWidth: true
                                             text: bankCardBox.accNum
@@ -1324,9 +1319,9 @@ Item {
                                             color: Theme.surfaceText
                                         }
                                         Text {
-                                            visible: !bankCardBox.hasDetails
+                                            visible: !bankCardBox.hasDetails && bankCardBox.accHolder.length > 0
                                             Layout.fillWidth: true
-                                            text: msgRow.isBankCard ? (msgRow.extra.desc || "") : ""
+                                            text: bankCardBox.accHolder
                                             wrapMode: Text.Wrap
                                             font.family: Theme.fontFamily
                                             font.pixelSize: 12

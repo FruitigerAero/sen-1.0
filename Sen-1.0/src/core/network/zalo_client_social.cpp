@@ -2,6 +2,7 @@
 #include "platform/private_temp.h"
 #include "models/text_fold.h"
 
+#include <QCoreApplication>
 #include <QScopeGuard>
 
 namespace Sen::Core::Network {
@@ -582,8 +583,9 @@ void ZaloClient::loadSystemSoundsAsync() {
     QPointer<ZaloClient> self(this);
     QThreadPool::globalInstance()->start([self]() {
         const QVariantList sounds = Platform::SoundEngine::systemSounds();
-        if (!self) return;
-        QMetaObject::invokeMethod(self, [self, sounds]() {
+        QObject* app = QCoreApplication::instance();
+        if (!app) return;
+        QMetaObject::invokeMethod(app, [self, sounds]() {
             if (!self) return;
             self->m_cachedSystemSounds = sounds;
             self->m_systemSoundsLoaded = true;
@@ -1196,9 +1198,10 @@ void ZaloClient::sendSeenFor(const QString& convId, bool isGroup, const QVector<
     if (!m_isLoggedIn || m_blockSeen || convId.isEmpty()) return;
     if (m_seenSent.size() > 5000) m_seenSent.clear();
     QJsonArray unseen;
+    QStringList batchIds;
     for (auto it = rows.crbegin(); it != rows.crend(); ++it) {
         if (unseen.size() >= 50) break;
-        if (it->isMine || it->isRecalled || m_seenSent.contains(it->id)) continue;
+        if (it->isMine || it->isRecalled || m_seenSent.contains(it->id) || m_seenInFlight.contains(it->id)) continue;
         if (it->senderId == QLatin1String("0") || it->senderId == m_myUid) continue;
         bool ok = false;
         const qulonglong idNum = it->id.toULongLong(&ok);
@@ -1207,7 +1210,8 @@ void ZaloClient::sendSeenFor(const QString& convId, bool isGroup, const QVector<
             const QJsonObject raw = raws.value(it->id);
             if (!raw.isEmpty()) {
                 unseen.append(raw);
-                m_seenSent.insert(it->id);
+                batchIds.append(it->id);
+                m_seenInFlight.insert(it->id);
                 continue;
             }
         }
@@ -1223,10 +1227,21 @@ void ZaloClient::sendSeenFor(const QString& convId, bool isGroup, const QVector<
             {"ts", it->ts}
         };
         unseen.append(item);
-        m_seenSent.insert(it->id);
+        batchIds.append(it->id);
+        m_seenInFlight.insert(it->id);
     }
     if (unseen.isEmpty()) return;
-    m_apiClient->session()->sendSeen(convId, isGroup, unseen, [](bool, const QJsonValue&, const QString&, int) {});
+    QPointer<ZaloClient> self(this);
+    const QString owner = m_myUid;
+    const quint64 gen = m_accountLoadGen;
+    m_apiClient->session()->sendSeen(convId, isGroup, unseen,
+        [self, owner, gen, batchIds](bool ok, const QJsonValue&, const QString&, int) {
+            if (!self || owner != self->m_myUid || gen != self->m_accountLoadGen) return;
+            for (const QString& id : batchIds) {
+                self->m_seenInFlight.remove(id);
+                if (ok) self->m_seenSent.insert(id);
+            }
+        });
 }
 
 void ZaloClient::refreshPresence() {
@@ -2045,8 +2060,10 @@ void ZaloClient::resolveZInstantBankCard(const QString& convId, const QString& m
     dropOldestIfFull(m_bankCardFetching);
     m_bankCardFetching.insert(key);
     QPointer<ZaloClient> guard(this);
-    fetchBytes(dataUrl, [guard, convId, msgId](const QByteArray& bytes, const QString& err) {
-        if (!guard || !err.isEmpty() || bytes.isEmpty()) return;
+    fetchBytes(dataUrl, [guard, key, convId, msgId](const QByteArray& bytes, const QString& err) {
+        if (!guard) return;
+        guard->m_bankCardFetching.remove(key);
+        if (!err.isEmpty() || bytes.isEmpty()) return;
         const QJsonDocument doc = QJsonDocument::fromJson(bytes);
         const QString textFallback = QString::fromUtf8(bytes);
         const BankCardFields card = extractBankCardFields(
@@ -2055,13 +2072,14 @@ void ZaloClient::resolveZInstantBankCard(const QString& convId, const QString& m
         if (card.binBank <= 0 && card.accountNumber.isEmpty() && card.accountHolder.isEmpty()) return;
         QString bankName = card.bankName;
         if (bankName.isEmpty() && card.binBank > 0) bankName = bankShortNameForBin(card.binBank);
-        QVariantMap extra{
-            {"binBank", card.binBank},
-            {"bankName", bankName},
-            {"accountNumber", card.accountNumber},
-            {"accountHolder", card.accountHolder},
-        };
-        if (!card.accountHolder.isEmpty()) extra.insert("desc", card.accountHolder);
+        QVariantMap extra;
+        if (card.binBank > 0) extra.insert(QStringLiteral("binBank"), card.binBank);
+        if (!bankName.isEmpty()) extra.insert(QStringLiteral("bankName"), bankName);
+        if (!card.accountNumber.isEmpty()) extra.insert(QStringLiteral("accountNumber"), card.accountNumber);
+        if (!card.accountHolder.isEmpty()) {
+            extra.insert(QStringLiteral("accountHolder"), card.accountHolder);
+            extra.insert(QStringLiteral("desc"), card.accountHolder);
+        }
         QString displayText;
         if (!bankName.isEmpty() && !card.accountNumber.isEmpty()) {
             displayText = QStringLiteral("%1 · %2").arg(bankName, card.accountNumber);

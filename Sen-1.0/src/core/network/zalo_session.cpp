@@ -8,6 +8,7 @@
 #include "core/platform/user_agent.h"
 
 #include <utility>
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QRegularExpression>
 #include <QSettings>
@@ -882,15 +883,12 @@ void ZaloSession::handleApiReply(QNetworkReply* reply, Callback cb) {
         QPointer<ZaloSession> self(this);
         QThreadPool::globalInstance()->start([self, secretKey, gen, encoded, cb, decodePayload, dispatchReply]() {
             const DecodedApiReply res = decodePayload(secretKey, encoded);
-            if (!self) return;
+            QObject* app = QCoreApplication::instance();
+            if (!app) return;
             QMetaObject::invokeMethod(
-                self,
+                app,
                 [self, secretKey, gen, cb, res, dispatchReply]() {
-                    if (!self) return;
-                    if (gen != self->m_sessionGen || self->m_secretKey != secretKey) {
-                        cb(false, {}, QStringLiteral("not_logged_in"), -1);
-                        return;
-                    }
+                    if (!self || gen != self->m_sessionGen || self->m_secretKey != secretKey) return;
                     dispatchReply(cb, res);
                 },
                 Qt::QueuedConnection);

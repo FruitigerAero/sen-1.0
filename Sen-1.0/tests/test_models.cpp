@@ -153,6 +153,34 @@ private slots:
         QCOMPARE(model.latestMessageId("t"), QString("5002"));
     }
 
+    void testBankCardEchoPreservesDetails() {
+        MessageModel model;
+        model.loadConversation("t");
+        MessageItem echo;
+        echo.id = "local-9-1"; echo.cliMsgId = "cli-bank-1"; echo.ts = 10; echo.isMine = true;
+        echo.messageType = "bankcard"; echo.text = "custom note";
+        echo.extra = {{"binBank", 970436}, {"bankName", "Vietcombank"}, {"accountNumber", "0123456789"},
+                      {"accountHolder", "NGUYEN VAN A"}, {"desc", "NGUYEN VAN A"}};
+        model.mergeMessages("t", {echo});
+
+        MessageItem server;
+        server.id = "900"; server.cliMsgId = "cli-bank-1"; server.ts = 10; server.isMine = true;
+        server.messageType = "bankcard"; server.text = "Thông tin chuyển khoản";
+        server.extra = {{"binBank", 0}, {"bankName", ""}};
+        model.mergeMessages("t", {server});
+
+        QCOMPARE(model.rowCount(), 1);
+        QVERIFY(model.contains("t", "900"));
+        QVERIFY(!model.contains("t", "local-9-1"));
+        const QVariantMap extra = model.data(model.index(0), MessageModel::ExtraRole).toMap();
+        QCOMPARE(extra.value("binBank").toInt(), 970436);
+        QCOMPARE(extra.value("accountNumber").toString(), QString("0123456789"));
+        QCOMPARE(extra.value("accountHolder").toString(), QString("NGUYEN VAN A"));
+        QCOMPARE(extra.value("bankName").toString(), QString("Vietcombank"));
+        QCOMPARE(extra.value("desc").toString(), QString("NGUYEN VAN A"));
+        QCOMPARE(model.data(model.index(0), MessageModel::TextRole).toString(), QString("custom note"));
+    }
+
     void testSameBatchCliMsgIdDuplicatesInOpenThread() {
         MessageModel model;
         model.loadConversation("t");

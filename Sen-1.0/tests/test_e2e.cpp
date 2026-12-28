@@ -397,6 +397,36 @@ private slots:
         QCOMPARE(store.latestOwnMessageIdAtOrBefore(QStringLiteral("missing"), 3000), QString());
     }
 
+    void testOfflineCountIncomingAfter() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        Sen::Core::Offline::ZaloOfflineStore store;
+        QVERIFY(store.initializeDatabase(tmp.filePath(QStringLiteral("offline.db"))));
+        const QString conv = QStringLiteral("conv-count");
+        QCOMPARE(store.countIncomingAfter(conv, 200), -1);
+        auto saveMsg = [&store, &conv](const QString& id, bool isMine, bool isRecalled = false) {
+            MessageItem m;
+            m.id = id;
+            m.cliMsgId = QStringLiteral("cli-") + id;
+            m.senderId = isMine ? QStringLiteral("u-me") : QStringLiteral("u-peer");
+            m.isMine = isMine;
+            m.isRecalled = isRecalled;
+            m.messageType = QStringLiteral("text");
+            m.text = QStringLiteral("msg ") + id;
+            m.ts = id.toLongLong();
+            QCOMPARE(store.saveMessage(conv, m), !id.startsWith(QLatin1String("local-")));
+        };
+        saveMsg(QStringLiteral("201"), false);
+        saveMsg(QStringLiteral("202"), false, true);
+        saveMsg(QStringLiteral("203"), true);
+        saveMsg(QStringLiteral("local-204"), false);
+        saveMsg(QStringLiteral("210"), false);
+        QCOMPARE(store.countIncomingAfter(conv, 200), 2);
+        QCOMPARE(store.countIncomingAfter(conv, 205), 1);
+        QCOMPARE(store.countIncomingAfter(conv, 210), 0);
+        QCOMPARE(store.countIncomingAfter(QStringLiteral("missing"), 0), -1);
+    }
+
     void testDeleteMessagesUpToPreservesNewerSyntheticIds() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
