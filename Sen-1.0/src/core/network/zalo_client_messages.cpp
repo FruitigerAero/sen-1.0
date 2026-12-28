@@ -881,9 +881,9 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         }
         m_conversationModel->recordMessage(threadId, preview, prefix, item.ts, unread, hasMention);
         if (fresh && quiet) {
-        } else if (fresh && m_hiddenThreads.contains(threadId)) {
+        } else if (fresh && !alreadyRead && m_hiddenThreads.contains(threadId)) {
             if (threadId != m_currentConvId && !isThreadMuted(threadId)) markHiddenUnread(item.ts);
-        } else if (fresh && !isThreadMuted(threadId)) {
+        } else if (fresh && !alreadyRead && !isThreadMuted(threadId)) {
             const auto* app = qobject_cast<QGuiApplication*>(QCoreApplication::instance());
             const bool focused = app && app->focusWindow();
             const bool callRinging = m_calls
