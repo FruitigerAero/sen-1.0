@@ -7403,36 +7403,44 @@ private slots:
             f.write(encryptedBody);
         }
 
+        const QString sessionKeyPath = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+                                           .filePath(QStringLiteral("session.key"));
+        QFile::remove(sessionKeyPath);
         SecretStore::clearCacheForTesting();
-        auto cleanup = qScopeGuard([] {
+        auto cleanup = qScopeGuard([sessionKeyPath] {
+            QFile::remove(sessionKeyPath);
             SecretStore::setBackendForTesting({}, {});
             SecretStore::clearCacheForTesting();
         });
-        int writes = 0;
         SecretStore::setBackendForTesting(
             [](const QString&, const QString&, int) {
                 return SecretStore::ReadResult{SecretStore::ReadStatus::Unavailable, {}};
             },
-            [&writes](const QString&, const QByteArray&, const QString&, int) {
-                ++writes;
-                return true;
-            });
+            {});
 
-        QVERIFY(!session.saveCredentials(encryptedPath));
+        // Keyring unavailable: fallback key file encrypts credentials, never plaintext
+        QVERIFY(session.saveCredentials(encryptedPath));
         {
             QFile existing(encryptedPath);
             QVERIFY(existing.open(QIODevice::ReadOnly));
-            QCOMPARE(existing.readAll(), encryptedBody);
+            QByteArray body = existing.readAll();
+            QVERIFY(body.startsWith("enc:v1:"));  // Never plaintext, even when overwriting
         }
-        QCOMPARE(writes, 0);
 
         const QString plainPath = dir.filePath("plain.json");
         QVERIFY(session.saveCredentials(plainPath));
         QFile plainFile(plainPath);
         QVERIFY(plainFile.open(QIODevice::ReadOnly));
         const QByteArray plainBody = plainFile.readAll();
-        QVERIFY(!plainBody.startsWith("enc:v1:"));
-        QCOMPARE(QJsonDocument::fromJson(plainBody).object().value("imei").toString(), QString("fixture-imei"));
+        QVERIFY(plainBody.startsWith("enc:v1:"));  // Now encrypted, not plaintext
+
+        // Fallback key file exists with a 32-byte key and owner-only permissions
+        QFile keyFile(sessionKeyPath);
+        QVERIFY(keyFile.open(QIODevice::ReadOnly));
+        QCOMPARE(keyFile.size(), qint64(32));
+        const auto groupOther = QFileDevice::ReadGroup | QFileDevice::WriteGroup
+                                | QFileDevice::ReadOther | QFileDevice::WriteOther;
+        QCOMPARE(keyFile.permissions() & groupOther, QFileDevice::Permissions());
     }
 
     void testPrivateAppDataModes() {

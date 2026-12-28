@@ -179,6 +179,24 @@ SessionKeyResult obtainSessionKey(bool createIfMissing) {
         return out;
     }
     if (result.status == Platform::SecretStore::ReadStatus::Unavailable) {
+        // No keyring backend available - try fallback key file instead of plaintext
+        const QString fallbackPath = sessionKeyFile();
+        const QByteArray fallback = readSessionKeyFile(fallbackPath);
+        if (fallback.size() == 32) {
+            out.key = fallback;
+            return out;
+        }
+        if (!createIfMissing) {
+            out.unavailable = true;
+            return out;
+        }
+        // Create a new key and write to fallback file (0600)
+        QByteArray key(32, Qt::Uninitialized);
+        if (RAND_bytes(reinterpret_cast<unsigned char*>(key.data()), key.size()) != 1) return out;
+        if (writeSessionKeyFile(fallbackPath, key)) {
+            out.key = key;
+            return out;
+        }
         out.unavailable = true;
         return out;
     }
@@ -316,12 +334,9 @@ bool ZaloSession::saveCredentials(const QString& path) const {
         const QByteArray encrypted = encryptSessionPayload(plain, key.key);
         return !encrypted.isEmpty() && writeCredentialsFile(path, encrypted);
     }
-    QFile existing(path);
-    if (existing.exists() && (!existing.open(QIODevice::ReadOnly)
-                              || existing.read(qstrlen(kSessionEncPrefix)).startsWith(kSessionEncPrefix))) {
-        return false;
-    }
-    return writeCredentialsFile(path, plain);
+    // Keyring unavailable and no fallback key file exists - fail closed
+    // to prevent storing unencrypted session cookies.
+    return false;
 }
 
 bool ZaloSession::loadCredentials(const QString& path, SessionCookieJar* jar, QString* imei, QString* userAgent) {
