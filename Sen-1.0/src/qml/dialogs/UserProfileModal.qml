@@ -1514,7 +1514,7 @@ Item {
                             variant: "secondary"
                             iconName: "shield"
                             text: I18n.t("Báo cáo vi phạm", "Report abuse")
-                            onClicked: ZaloClient.reportAbuse(ZaloClient.profileUserId, false, 0, "")
+                            onClicked: reportConfirm.open()
                         }
 
                         RowLayout {
@@ -1541,7 +1541,7 @@ Item {
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: ZaloClient.removeFriend(ZaloClient.profileUserId)
+                                    onClicked: unfriendConfirm.open()
                                 }
                             }
 
@@ -1567,11 +1567,8 @@ Item {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
-                                        if (ZaloClient.profileIsBlocked) {
-                                            ZaloClient.unblockUser(ZaloClient.profileUserId)
-                                        } else {
-                                            ZaloClient.blockUser(ZaloClient.profileUserId)
-                                        }
+                                        if (ZaloClient.profileIsBlocked) ZaloClient.unblockUser(ZaloClient.profileUserId)
+                                        else blockConfirm.open()
                                     }
                                 }
                             }
@@ -1932,5 +1929,35 @@ Item {
                 }
             }
         }
+    }
+
+    ZConfirmDialog {
+        id: unfriendConfirm
+        danger: true
+        title: I18n.t("Xóa bạn này?", "Unfriend this person?")
+        message: I18n.t("Người này sẽ bị xóa khỏi danh sách bạn bè của bạn. Bạn có thể gửi lời mời lại sau.",
+                        "This person will be removed from your friends. You can send a new request later.")
+        okText: I18n.t("Xóa bạn", "Unfriend")
+        onAccepted: ZaloClient.removeFriend(ZaloClient.profileUserId)
+    }
+
+    ZConfirmDialog {
+        id: blockConfirm
+        danger: true
+        title: I18n.t("Chặn người này?", "Block this person?")
+        message: I18n.t("Người này sẽ không gửi được tin nhắn hay gọi cho bạn. Bạn có thể bỏ chặn bất cứ lúc nào.",
+                        "This person will not be able to message or call you. You can unblock them at any time.")
+        okText: I18n.t("Chặn", "Block")
+        onAccepted: ZaloClient.blockUser(ZaloClient.profileUserId)
+    }
+
+    ZConfirmDialog {
+        id: reportConfirm
+        danger: true
+        title: I18n.t("Báo cáo người này?", "Report this person?")
+        message: I18n.t("Báo cáo sẽ được gửi tới Zalo để xem xét. Bạn có thể chặn người này ngay bây giờ.",
+                        "The report will be sent to Zalo for review. You can block this person right away.")
+        okText: I18n.t("Báo cáo", "Report")
+        onAccepted: ZaloClient.reportAbuse(ZaloClient.profileUserId, false, 0, "")
     }
 }

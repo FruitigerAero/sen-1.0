@@ -10,6 +10,7 @@ Item {
     property var chat: null
 
     property var menuMessage: ({})
+    property string pendingReportText: ""
 
     property string reactionMsgId: ""
     property var reactionInfo: ({ total: 0, known: false, groups: [], people: [] })
@@ -844,8 +845,9 @@ Item {
                 danger: true
                 label: I18n.t("Báo cáo vi phạm", "Report abuse")
                 onTriggered: {
-                    ZaloClient.reportAbuse(ZaloClient.currentConversationId, ZaloClient.currentConversationIsGroup, 0, root.menuMessage.text || "");
+                    root.pendingReportText = root.menuMessage.text || "";
                     messageMenu.close();
+                    reportMessageConfirm.open();
                 }
             }
             ZMenuRow {
@@ -856,6 +858,15 @@ Item {
                 onTriggered: { ZaloClient.deleteMessageForMe(messageMenu.msgId); messageMenu.close(); }
             }
         }
+    }
+
+    ZConfirmDialog {
+        id: reportMessageConfirm
+        danger: true
+        title: I18n.t("Báo cáo tin nhắn này?", "Report this message?")
+        message: I18n.t("Tin nhắn sẽ được gửi tới Zalo để xem xét.", "The message will be sent to Zalo for review.")
+        okText: I18n.t("Báo cáo", "Report")
+        onAccepted: ZaloClient.reportAbuse(ZaloClient.currentConversationId, ZaloClient.currentConversationIsGroup, 0, root.pendingReportText)
     }
 
     ZFilePicker {

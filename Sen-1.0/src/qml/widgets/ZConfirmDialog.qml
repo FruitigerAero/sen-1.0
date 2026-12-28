@@ -7,10 +7,12 @@ import Sen
 ZPopup {
     id: root
     property string title: ""
+    property string message: ""
     property string okText: I18n.t("Đồng ý", "OK")
     property string cancelText: I18n.t("Huỷ", "Cancel")
     property bool danger: false
     property bool okEnabled: true
+    property real maxWidth: 360
     default property alias content: body.data
     signal accepted()
     signal rejected()
@@ -28,7 +30,9 @@ ZPopup {
     anchors.centerIn: parent
     modal: true
     focus: true
-    width: 360
+    width: (T.Overlay.overlay && T.Overlay.overlay.width > 24)
+           ? Math.min(T.Overlay.overlay.width - 24, Math.max(240, root.maxWidth))
+           : root.maxWidth
     padding: 20
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
@@ -41,6 +45,17 @@ ZPopup {
 
     contentItem: ColumnLayout {
         spacing: 16
+        focus: true
+        Keys.onReturnPressed: function(event: KeyEvent) {
+            if (!root.okEnabled || (root.danger && (event.modifiers & Qt.ControlModifier) === 0)) return;
+            event.accepted = true;
+            root.accept();
+        }
+        Keys.onEnterPressed: function(event: KeyEvent) {
+            if (!root.okEnabled || (root.danger && (event.modifiers & Qt.ControlModifier) === 0)) return;
+            event.accepted = true;
+            root.accept();
+        }
 
         Text {
             Layout.fillWidth: true
@@ -57,6 +72,16 @@ ZPopup {
             id: body
             Layout.fillWidth: true
             spacing: 8
+
+            Text {
+                Layout.fillWidth: true
+                visible: root.message.length > 0
+                text: root.message
+                wrapMode: Text.Wrap
+                color: Theme.surfaceText
+                font.family: Theme.fontFamily
+                font.pixelSize: 13
+            }
         }
 
         RowLayout {

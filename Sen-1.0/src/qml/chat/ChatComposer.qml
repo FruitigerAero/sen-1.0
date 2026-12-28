@@ -1020,6 +1020,11 @@ import Sen
         id: quickMsgPopup
         property bool formOpen: false
         property real editId: 0
+        property real deleteTargetId: 0
+        function askDelete(id: real): void {
+            quickMsgPopup.deleteTargetId = id;
+            qmDeleteConfirm.open();
+        }
         property string editKeyword: ""
         property string editText: ""
         onClosed: {
@@ -1244,7 +1249,7 @@ import Sen
                                 ToolTip.visible: containsMouse
                                 ToolTip.delay: 350
                                 ToolTip.text: I18n.t("Xóa", "Delete")
-                                onClicked: ZaloClient.deleteQuickMessage(qmRow.modelData.id)
+                                onClicked: quickMsgPopup.askDelete(qmRow.modelData.id)
                             }
                         }
                     }
@@ -1252,6 +1257,17 @@ import Sen
             }
             }
         }
+    }
+
+    ZConfirmDialog {
+        id: qmDeleteConfirm
+        objectName: "qmDeleteConfirmDialog"
+        maxWidth: 340
+        danger: true
+        title: I18n.t("Xóa tin nhắn nhanh này?", "Delete this quick message?")
+        message: I18n.t("Tin nhắn nhanh sẽ bị xóa và không thể khôi phục.", "This quick message will be deleted and cannot be restored.")
+        okText: I18n.t("Xóa", "Delete")
+        onAccepted: ZaloClient.deleteQuickMessage(quickMsgPopup.deleteTargetId)
     }
 
     ZPopup {
