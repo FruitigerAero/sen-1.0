@@ -309,6 +309,14 @@ private:
     void enqueuePendingWsFrame(int cmd, int subCmd, QJsonObject data, const QString& reqIdKey);
     void scheduleWsReconnect();
     void onWsBinary(const QByteArray& frame);
+    void handleRealtimeAuth(const QJsonObject& parsed);
+    void handleRealtimeReplaced();
+    void handleRealtimeSyncV2(const QJsonObject& parsed, int cmd, int subCmd);
+    void handleRealtimeUnknownCommand(const QJsonObject& parsed, int cmd, int subCmd);
+    void handleRealtimeLiveMessages(const QJsonObject& data, int cmd, int subCmd, bool isGroup,
+                                    bool live, bool old);
+    void handleRealtimeTyping(const QJsonObject& data);
+    void handleRealtimeDeliveredSeen(const QJsonObject& data, int cmd);
 #ifdef SEN_TESTING
 public:
     void injectWsBinaryForTesting(const QByteArray& frame) { onWsBinary(frame); }
