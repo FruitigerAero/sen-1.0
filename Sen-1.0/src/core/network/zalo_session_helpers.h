@@ -108,6 +108,17 @@ inline constexpr int kWsReconnectMaxShift = 3;
 inline constexpr int kWsAuthCooldownMaxShift = 4;
 inline constexpr int kWsHealthyResetMs = 10000;
 
+inline QJsonObject expandVoiceUploadConfirmation(const QJsonObject& fileData) {
+    QJsonObject out = fileData;
+    if (!out.contains(QStringLiteral("amr")) && out.contains(QStringLiteral("5"))) {
+        out.insert(QStringLiteral("amr"), out.value(QStringLiteral("5")));
+    }
+    if (!out.contains(QStringLiteral("aac")) && out.contains(QStringLiteral("6"))) {
+        out.insert(QStringLiteral("aac"), out.value(QStringLiteral("6")));
+    }
+    return out;
+}
+
 inline bool isWsAuthRefusalCode(int code) {
     return code == 600 || code == -102;
 }

@@ -2741,11 +2741,12 @@ void ZaloSession::handleControls(const QJsonArray& controls) {
             || type.contains(QStringLiteral("backup"), Qt::CaseInsensitive)) {
             logRealtime(QStringLiteral("control type=%1 act=%2").arg(type, content.value("act").toString()));
         }
-        if (type == "file_done") {
+        if (type == "file_done" || type == "voice_aac_success") {
             const QString fileId = content.value("fileId").toVariant().toString();
             const QJsonValue raw = content.value("data");
-            const QJsonObject fileData = raw.isString()
+            QJsonObject fileData = raw.isString()
                 ? QJsonDocument::fromJson(raw.toString().toUtf8()).object() : raw.toObject();
+            if (type == "voice_aac_success") fileData = Detail::expandVoiceUploadConfirmation(fileData);
             auto waiter = m_uploadWaiters.take(fileId);
             if (waiter) {
                 waiter(fileData);

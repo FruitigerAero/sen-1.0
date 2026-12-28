@@ -244,6 +244,21 @@ private slots:
         QCOMPARE(wsAuthCooldownMs(9), 300000);
     }
 
+    void voiceUploadConfirmationNumericKeys() {
+        using Sen::Core::Network::Detail::expandVoiceUploadConfirmation;
+        const QJsonObject mapped = expandVoiceUploadConfirmation(
+            QJsonObject{{QStringLiteral("5"), QStringLiteral("amr-url")},
+                        {QStringLiteral("6"), QStringLiteral("aac-url")}});
+        QCOMPARE(mapped.value(QStringLiteral("amr")).toString(), QStringLiteral("amr-url"));
+        QCOMPARE(mapped.value(QStringLiteral("aac")).toString(), QStringLiteral("aac-url"));
+        const QJsonObject named = expandVoiceUploadConfirmation(
+            QJsonObject{{QStringLiteral("amr"), QStringLiteral("named-amr")},
+                        {QStringLiteral("5"), QStringLiteral("old-amr")},
+                        {QStringLiteral("6"), QStringLiteral("plain-aac")}});
+        QCOMPARE(named.value(QStringLiteral("amr")).toString(), QStringLiteral("named-amr"));
+        QCOMPARE(named.value(QStringLiteral("aac")).toString(), QStringLiteral("plain-aac"));
+    }
+
     void imeiFormat() {
         const QString ua = "Mozilla/5.0 Test";
         const QString imei = ZaloCrypto::generateImei(ua);

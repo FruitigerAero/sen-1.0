@@ -273,8 +273,8 @@ void ZaloClient::parseVoiceContent(MessageParseContext& ctx) const {
     QString& label = ctx.label;
     const QJsonObject& params = objParams;
     item.messageType = QStringLiteral("voice");
-    item.href = obj.value("href").toString();
-    if (item.href.isEmpty()) item.href = params.value("m4a").toString();
+    item.href = params.value("m4a").toString();
+    if (item.href.isEmpty()) item.href = obj.value("href").toString();
     item.fileSize = params.value("fileSize").toVariant().toLongLong();
     item.extra = {{"durationMs", params.value("duration").toVariant().toLongLong()}};
     item.text = L("Tin nhắn thoại", "Voice message");
