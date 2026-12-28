@@ -100,6 +100,44 @@ inline QStringList chatBundleUrls(const QString& html,
     return configFirst + others;
 }
 
+inline constexpr int kWsReconnectFirstMs = 5000;
+inline constexpr int kWsReconnectMaxMs = 30000;
+inline constexpr int kWsAuthCooldownFirstMs = 30000;
+inline constexpr int kWsAuthCooldownMaxMs = 300000;
+inline constexpr int kWsReconnectMaxShift = 3;
+inline constexpr int kWsAuthCooldownMaxShift = 4;
+inline constexpr int kWsHealthyResetMs = 10000;
+
+inline bool isWsAuthRefusalCode(int code) {
+    return code == 600 || code == -102;
+}
+
+inline int wsFrameErrorCode(const QJsonObject& frame) {
+    const QJsonValue raw = frame.value(QStringLiteral("error_code"));
+    if (raw.isDouble()) return int(raw.toInteger());
+    if (raw.isString()) {
+        bool ok = false;
+        const int code = raw.toString().trimmed().toInt(&ok);
+        return ok ? code : 0;
+    }
+    return 0;
+}
+
+inline int wsReconnectBaseMs(int attempt) {
+    const int shift = qBound(0, attempt, kWsReconnectMaxShift);
+    return qMin(kWsReconnectMaxMs, kWsReconnectFirstMs * (1 << shift));
+}
+
+inline int wsReconnectDelayMs(int attempt, int jitterMs) {
+    const int half = wsReconnectBaseMs(attempt) / 2;
+    return half + qBound(0, jitterMs, half);
+}
+
+inline int wsAuthCooldownMs(int refusals) {
+    const int shift = qBound(0, refusals - 1, kWsAuthCooldownMaxShift);
+    return qMin(kWsAuthCooldownMaxMs, kWsAuthCooldownFirstMs * (1 << shift));
+}
+
 inline QJsonValue parseMaybeJsonString(const QJsonValue& value) {
     if (!value.isString()) return value;
     const QJsonDocument doc = QJsonDocument::fromJson(value.toString().toUtf8());

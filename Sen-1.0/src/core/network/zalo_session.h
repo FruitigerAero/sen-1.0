@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QElapsedTimer>
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -263,6 +264,11 @@ public:
     static QJsonArray readPointsOf(const QJsonObject& data);
     static bool isFailoverError(int networkError, int httpStatus);
     static bool isSafeRealtimeUrl(const QUrl& url);
+    static bool isWsAuthRefusalCode(int code);
+    static int wsFrameErrorCode(const QJsonObject& frame);
+    static int wsReconnectBaseMs(int attempt);
+    static int wsReconnectDelayMs(int attempt, int jitterMs);
+    static int wsAuthCooldownMs(int refusals);
     enum class LoginStep { Unavailable, Failed, Proceed };
     static LoginStep classifyLoginHttp(int httpStatus, bool transportError);
     static LoginStep classifyLoginBody(bool outerEmpty, bool decrypted, int errorCode, bool hasSessionKey);
@@ -274,6 +280,7 @@ signals:
     void loginUnavailable(const QString& reason);
     void realtimeStateChanged(bool connected);
     void realtimeReplaced();
+    void realtimeAuthRefused(int code);
     void messagesReceived(const QJsonArray& messages, bool isGroup, bool isOld);
     void fetchCursorChanged(const QString& actionId, const QString& actionIdOther);
     void reactionsReceived(const QJsonArray& reactions, bool isGroup, bool live);
@@ -324,6 +331,7 @@ private:
     void sendWs(int cmd, int subCmd, QJsonObject data, const QString& reqIdKey = QStringLiteral("req_id"));
     void enqueuePendingWsFrame(int cmd, int subCmd, QJsonObject data, const QString& reqIdKey);
     void scheduleWsReconnect();
+    void onWsAuthRefused(int code);
     void onWsBinary(const QByteArray& frame);
     void handleRealtimeAuth(const QJsonObject& parsed);
     void handleRealtimeReplaced();
@@ -389,6 +397,8 @@ private:
     quint64 m_sessionGen{0};
     int m_wsUrlIndex{0};
     int m_wsReconnectAttempts{0};
+    int m_wsAuthRefusals{0};
+    QElapsedTimer m_wsAuthedAt;
     int m_wsRequestId{0};
     QString m_syncV2ReqId;
     QString m_syncV2ReleaseReqId;

@@ -226,6 +226,24 @@ private slots:
         QVERIFY(chatBundleUrls(QString()).isEmpty());
     }
 
+    void wsReconnectBackoffHelpers() {
+        using namespace Sen::Core::Network::Detail;
+        QVERIFY(isWsAuthRefusalCode(600));
+        QVERIFY(isWsAuthRefusalCode(-102));
+        QVERIFY(!isWsAuthRefusalCode(0));
+        QCOMPARE(wsFrameErrorCode(QJsonObject{{QStringLiteral("error_code"), 600}}), 600);
+        QCOMPARE(wsFrameErrorCode(QJsonObject{{QStringLiteral("error_code"), QStringLiteral("-102")}}), -102);
+        QCOMPARE(wsFrameErrorCode(QJsonObject{{QStringLiteral("error_code"), QStringLiteral("nope")}}), 0);
+        QCOMPARE(wsReconnectBaseMs(0), 5000);
+        QCOMPARE(wsReconnectBaseMs(1), 10000);
+        QCOMPARE(wsReconnectBaseMs(9), 30000);
+        QCOMPARE(wsReconnectDelayMs(0, 0), 2500);
+        QCOMPARE(wsReconnectDelayMs(0, 99999), 5000);
+        QCOMPARE(wsAuthCooldownMs(1), 30000);
+        QCOMPARE(wsAuthCooldownMs(2), 60000);
+        QCOMPARE(wsAuthCooldownMs(9), 300000);
+    }
+
     void imeiFormat() {
         const QString ua = "Mozilla/5.0 Test";
         const QString imei = ZaloCrypto::generateImei(ua);

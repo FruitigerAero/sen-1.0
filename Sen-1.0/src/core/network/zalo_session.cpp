@@ -26,6 +26,7 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QPointer>
+#include <QRandomGenerator>
 #include <QScopeGuard>
 #include <QSaveFile>
 #include <QThreadPool>
@@ -264,13 +265,45 @@ void ZaloSession::reset() {
     m_serverSettings = {};
     m_extraVer = {};
     m_wsReconnectAttempts = 0;
+    m_wsAuthRefusals = 0;
+    m_wsAuthedAt.invalidate();
+}
+
+bool ZaloSession::isWsAuthRefusalCode(int code) {
+    return Detail::isWsAuthRefusalCode(code);
+}
+
+int ZaloSession::wsFrameErrorCode(const QJsonObject& frame) {
+    return Detail::wsFrameErrorCode(frame);
+}
+
+int ZaloSession::wsReconnectBaseMs(int attempt) {
+    return Detail::wsReconnectBaseMs(attempt);
+}
+
+int ZaloSession::wsReconnectDelayMs(int attempt, int jitterMs) {
+    return Detail::wsReconnectDelayMs(attempt, jitterMs);
+}
+
+int ZaloSession::wsAuthCooldownMs(int refusals) {
+    return Detail::wsAuthCooldownMs(refusals);
 }
 
 void ZaloSession::scheduleWsReconnect() {
     if (m_secretKey.isEmpty() || m_wsReconnectTimer.isActive()) return;
-    const int shift = qMin(m_wsReconnectAttempts++, 3);
-    const int delayMs = qMin(30000, 5000 * (1 << shift));
-    m_wsReconnectTimer.start(delayMs);
+    if (m_wsAuthedAt.isValid() && m_wsAuthedAt.elapsed() >= Detail::kWsHealthyResetMs) m_wsReconnectAttempts = 0;
+    m_wsAuthedAt.invalidate();
+    const int attempt = m_wsReconnectAttempts++;
+    const int base = wsReconnectBaseMs(attempt);
+    const int jitterMs = int(QRandomGenerator::global()->bounded(quint32(base / 2) + 1U));
+    m_wsReconnectTimer.start(wsReconnectDelayMs(attempt, jitterMs));
+}
+
+void ZaloSession::onWsAuthRefused(int code) {
+    const int refusals = ++m_wsAuthRefusals;
+    disconnectRealtime();
+    m_wsReconnectTimer.start(wsAuthCooldownMs(refusals));
+    if (refusals == 1) emit realtimeAuthRefused(code);
 }
 
 QString ZaloSession::phonebookVersion() const {
@@ -2047,6 +2080,7 @@ void ZaloSession::removeFriend(const QString& userId, Callback cb) {
 
 void ZaloSession::probeRealtime() {
     if (m_secretKey.isEmpty()) return;
+    if (m_wsAuthRefusals > 0 && m_wsReconnectTimer.isActive()) return;
     m_wsReconnectAttempts = 0;
     m_wsReconnectTimer.stop();
     if (!m_ws) {
@@ -2375,6 +2409,10 @@ void ZaloSession::onWsBinary(const QByteArray& frame) {
         handleRealtimeAuth(parsed);
         return;
     }
+    if (cmd == 1 && subCmd == 1 && isWsAuthRefusalCode(wsFrameErrorCode(parsed))) {
+        onWsAuthRefused(wsFrameErrorCode(parsed));
+        return;
+    }
     if (cmd == 3000) {
         handleRealtimeReplaced();
         return;
@@ -2490,7 +2528,8 @@ void ZaloSession::handleRealtimeAuth(const QJsonObject& parsed) {
     const int interval = m_serverSettings.value("features").toObject().value("socket").toObject()
                              .value("ping_interval").toInt(60000);
     m_pingTimer.start(qMax(10000, interval));
-    m_wsReconnectAttempts = 0;
+    m_wsAuthedAt.start();
+    m_wsAuthRefusals = 0;
     m_realtimeReady = true;
     emit realtimeStateChanged(true);
     pullServerQueues();

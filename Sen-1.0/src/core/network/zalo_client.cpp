@@ -666,6 +666,10 @@ void ZaloClient::setupTimersAndRealtime() {
         emit notice(L("Zalo đang được mở ở một trình duyệt hoặc máy tính khác nên kết nối tại đây đã tạm dừng.",
                       "Zalo was opened in another browser or computer, so this connection was paused."));
     });
+    connect(session, &ZaloSession::realtimeAuthRefused, this, [this](int) {
+        emit notice(L("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+                      "Your session has expired. Please sign in again."));
+    });
 }
 
 void ZaloClient::startSessionRestore() {
