@@ -117,7 +117,7 @@ public:
     static QJsonObject decodeRaw(const QVariant& stored);
     static QJsonObject recalledRaw(const QJsonObject& raw);
     void maintenance();
-    bool markRecalled(const QString& msgId, const QString& placeholder);
+    bool markRecalled(const QString& convId, const QString& msgId, const QString& placeholder);
     bool deleteMessage(const QString& msgId);
     static qint64 expiryOf(const QJsonObject& raw, qint64 ts);
     static bool isAnimatedImageHref(const QString& msgType, const QString& href);

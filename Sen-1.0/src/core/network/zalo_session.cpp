@@ -532,7 +532,9 @@ void ZaloSession::requestLoginInfo(quint64 gen) {
         reply->deleteLater();
         if (gen != m_sessionGen) return;
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        const LoginStep httpStep = classifyLoginHttp(status, reply->error() != QNetworkReply::NoError);
+        const bool rejected = status == 401 || status == 403;
+        const LoginStep httpStep = rejected ? LoginStep::Failed
+                                            : classifyLoginHttp(status, reply->error() != QNetworkReply::NoError);
         if (httpStep == LoginStep::Unavailable) {
             emit loginUnavailable(reply->errorString());
             return;
@@ -884,7 +886,11 @@ void ZaloSession::handleApiReply(QNetworkReply* reply, Callback cb) {
             QMetaObject::invokeMethod(
                 self,
                 [self, secretKey, gen, cb, res, dispatchReply]() {
-                    if (!self || gen != self->m_sessionGen || self->m_secretKey != secretKey) return;
+                    if (!self) return;
+                    if (gen != self->m_sessionGen || self->m_secretKey != secretKey) {
+                        cb(false, {}, QStringLiteral("not_logged_in"), -1);
+                        return;
+                    }
                     dispatchReply(cb, res);
                 },
                 Qt::QueuedConnection);
@@ -1009,7 +1015,8 @@ void ZaloSession::fetchCloudHistory(const QString& threadId, bool isMyCloud, con
         {"src", (!useOldStorage && !hasCursor) ? 1 : 3},
     };
     if (isMyCloud) params["isOA"] = 1;
-    apiGet("group_cloud_message", useOldStorage ? apiRoute("cm.getoldv2") : apiRoute("cm.getrecentv2"), params, cb);
+    sendApi("group_cloud_message", useOldStorage ? apiRoute("cm.getoldv2") : apiRoute("cm.getrecentv2"), false, params, cb,
+            {{"nretry", "0"}}, -1);
 }
 
 namespace {
@@ -2715,14 +2722,20 @@ void ZaloSession::handleRealtimeDeliveredSeen(const QJsonObject& data, int cmd) 
         for (const QJsonValue& v : data.value("seens").toArray()) {
             const QJsonObject seen = v.toObject();
             const QString thread = jsonIdText(seen.value("idTo"));
-            emit seenReceived(thread, jsonIdText(seen.value("msgId")), thread, false);
+            const QString msgId = jsonIdText(seen.value("msgId"));
+            if (thread.isEmpty() || msgId.isEmpty()) continue;
+            emit seenReceived(thread, msgId, thread, false);
         }
     } else {
         for (const QJsonValue& v : data.value("groupSeens").toArray()) {
             const QJsonObject seen = v.toObject();
+            const QString groupId = jsonIdText(seen.value("groupId"));
+            const QString msgId = jsonIdText(seen.value("msgId"));
+            if (groupId.isEmpty() || msgId.isEmpty()) continue;
             for (const QJsonValue& u : seen.value("seenUids").toArray()) {
-                emit seenReceived(jsonIdText(seen.value("groupId")),
-                                  jsonIdText(seen.value("msgId")), jsonIdText(u), true);
+                const QString uid = jsonIdText(u);
+                if (uid.isEmpty()) continue;
+                emit seenReceived(groupId, msgId, uid, true);
             }
         }
     }

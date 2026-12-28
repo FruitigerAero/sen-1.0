@@ -44,11 +44,14 @@ private:
     QMediaPlayer* ensurePlayer();
     static QString externalPlayer();
     void startExternal();
+    void playExternal(const QString& file, bool loop);
+    void haltExternal();
     void playWithMediaPlayer(const QString& file, bool loop);
     QProcess* m_process{nullptr};
     QString m_externalFile;
     bool m_externalLoop{false};
     bool m_externalStopping{false};
+    bool m_externalRestart{false};
     QElapsedTimer m_externalStarted;
     QSoundEffect* m_effect{nullptr};
     QMediaPlayer* m_player{nullptr};

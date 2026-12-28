@@ -467,7 +467,9 @@ ApplicationWindow {
         width: Math.min(parent.width - 32, noticeText.implicitWidth + 32)
         height: noticeText.implicitHeight + 20
         radius: Theme.shapeMedium
-        color: ThemeManager.isDarkMode ? "#38404A" : "#E6081B3A"
+        color: ThemeManager.surfaceColor
+        border.color: ThemeManager.borderColor
+        border.width: 1
 
         Text {
             id: noticeText
@@ -477,7 +479,7 @@ ApplicationWindow {
             horizontalAlignment: Text.AlignHCenter
             font.family: Theme.fontFamily
             font.pixelSize: 12
-            color: "#FFFFFF"
+            color: ThemeManager.textColor
         }
         Timer {
             id: noticeTimer

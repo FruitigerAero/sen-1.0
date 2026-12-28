@@ -36,7 +36,7 @@ void TestSystem::testMessageSearchFtsAndRawCodec() {
             QCOMPARE(ids(store.searchMessages("DUONG fixt", "u-fts-a")), QStringList{"7001"});
             QCOMPARE(ids(store.searchMessages("hen gap")), QStringList{"7001"});
             QVERIFY(store.searchMessages("\"").isEmpty());
-            QVERIFY(store.markRecalled("7003", "Tin nhắn đã được thu hồi"));
+            QVERIFY(store.markRecalled("u-fts-b", "7003", "Tin nhắn đã được thu hồi"));
             QCOMPARE(ids(store.searchMessages("duong")), QStringList{"7001"});
             QVERIFY(store.deleteMessage("7001"));
             QVERIFY(store.searchMessages("duong").isEmpty());

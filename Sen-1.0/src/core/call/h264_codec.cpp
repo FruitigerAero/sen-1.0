@@ -192,7 +192,11 @@ QVideoFrame H264Decoder::decode(const QByteArray& accessUnit, bool* damaged) {
     auto copyPlane = [&](int plane, const unsigned char* src, int srcStride, int rows, int cols) {
         uchar* dst = frame.bits(plane);
         const int dstStride = frame.bytesPerLine(plane);
-        for (int y = 0; y < rows; ++y) std::memcpy(dst + y * dstStride, src + y * srcStride, size_t(cols));
+        const int dstBytes = frame.mappedBytes(plane);
+        if (!dst || dstStride <= 0 || dstBytes <= 0) return;
+        const int dstRows = qMin(rows, dstBytes / dstStride);
+        const int dstCols = qMin(cols, dstStride);
+        for (int y = 0; y < dstRows; ++y) std::memcpy(dst + y * dstStride, src + y * srcStride, size_t(dstCols));
     };
     copyPlane(0, planes[0], strideY, h, w);
     copyPlane(1, planes[1], strideUV, (h + 1) / 2, (w + 1) / 2);

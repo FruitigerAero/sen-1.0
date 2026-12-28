@@ -17,6 +17,9 @@ struct MessageMention {
     QString uid;
     int pos{0};
     int len{0};
+    bool operator==(const MessageMention& other) const {
+        return uid == other.uid && pos == other.pos && len == other.len;
+    }
 };
 
 enum class TsOrigin : quint8 { Provisional, Stored, Server };
@@ -106,6 +109,7 @@ public:
     void setSenderResolver(SenderResolver resolver) { m_senderResolver = std::move(resolver); }
     void refreshSenders();
     void refreshRunsAround(int row);
+    void invalidateRichText();
     void refreshTimeAround(int row);
 
     int rowCount(const QModelIndex& parent = QModelIndex()) const override;

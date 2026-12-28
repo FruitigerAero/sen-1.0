@@ -196,8 +196,8 @@ import Sen
                             { st: "lst_2", icon: "format_list_numbered", vi: "Danh sách đánh số", en: "Numbered list" },
                             { st: "ind_inc", icon: "format_indent_increase", vi: "Tăng thụt lề", en: "Increase indent" },
                             { st: "ind_dec", icon: "format_indent_decrease", vi: "Giảm thụt lề", en: "Decrease indent" },
-                            { st: "undo", icon: "undo", vi: "Hoàn tác (Ctrl+Z)", en: "Undo (Ctrl+Z)" },
-                            { st: "redo", icon: "redo", vi: "Làm lại (Ctrl+Y)", en: "Redo (Ctrl+Y)" },
+                            { st: "undo", icon: "undo", vi: "Hoàn tác", en: "Undo" },
+                            { st: "redo", icon: "redo", vi: "Làm lại", en: "Redo" },
                             { st: "clear", icon: "format_clear", vi: "Xóa định dạng", en: "Clear formatting" }
                         ]
                         delegate: Rectangle {
@@ -232,6 +232,10 @@ import Sen
                                 ToolTip.visible: containsMouse
                                 ToolTip.delay: 300
                                 ToolTip.text: I18n.t(fmtButton.modelData.vi, fmtButton.modelData.en)
+                                              + (fmtButton.modelData.st === "undo"
+                                                 ? " (" + ZaloClient.shortcuts.primaryText("edit.undo") + ")"
+                                                 : fmtButton.modelData.st === "redo"
+                                                 ? " (" + ZaloClient.shortcuts.primaryText("edit.redo") + ")" : "")
                                 onClicked: {
                                     const st = fmtButton.modelData.st;
                                     if (st === "size") { fontSizePopup.parent = fmtButton; fontSizePopup.x = 0; fontSizePopup.y = -fontSizePopup.implicitHeight - 6; fontSizePopup.open(); }

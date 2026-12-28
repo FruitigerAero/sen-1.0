@@ -826,7 +826,8 @@ void ZaloOfflineStore::clearCache() {
         if (!q.exec(QStringLiteral("DELETE FROM %1;").arg(QLatin1String(table)))) return;
     }
     if (!q.exec("DELETE FROM meta WHERE key NOT IN "
-                "('fts_version', 'ttl_version', 'media_label_cleanup', 'dedup_cli_version', 'raw_codec');")) return;
+                "('fts_version', 'ttl_version', 'media_label_cleanup', 'dedup_cli_version', 'raw_codec', "
+                "'recall_scrub_version');")) return;
     if (!sp.release()) return;
     m_ownerUid.clear();
     m_ownerUidLoaded = true;
@@ -1385,13 +1386,14 @@ qint64 ZaloOfflineStore::nextExpiry(qint64 now) const {
     return (q.exec() && q.next()) ? q.value(0).toLongLong() : 0;
 }
 
-bool ZaloOfflineStore::markRecalled(const QString& msgId, const QString& placeholder) {
-    if (!m_db.isOpen() || msgId.isEmpty()) return false;
+bool ZaloOfflineStore::markRecalled(const QString& convId, const QString& msgId, const QString& placeholder) {
+    if (!m_db.isOpen() || convId.isEmpty() || msgId.isEmpty()) return false;
     QSqlQuery q(m_db);
     q.prepare("UPDATE messages SET is_recalled = 1, text = :text, message_type = 'text', media_url = '', "
-              "reaction = '', href = '', file_size = 0 WHERE id = :id;");
+              "reaction = '', href = '', file_size = 0 WHERE id = :id AND conv_id = :conv;");
     q.bindValue(":text", placeholder);
     q.bindValue(":id", msgId);
+    q.bindValue(":conv", convId);
     if (!q.exec()) return false;
     const bool touched = q.numRowsAffected() > 0;
     if (touched) scrubRecalled(msgId);

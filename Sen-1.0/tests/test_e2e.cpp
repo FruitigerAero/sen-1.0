@@ -451,7 +451,7 @@ private slots:
             QVERIFY(store.saveMessage(QStringLiteral("conv-recall"), m, raw));
             QCOMPARE(store.rawMessage(QStringLiteral("8501")).value("content").toObject().value("title").toString(),
                      QStringLiteral("secret title"));
-            QVERIFY(store.markRecalled(QStringLiteral("8501"), QStringLiteral("Message recalled")));
+            QVERIFY(store.markRecalled(QStringLiteral("conv-recall"), QStringLiteral("8501"), QStringLiteral("Message recalled")));
             const QJsonObject scrubbed = store.rawMessage(QStringLiteral("8501"));
             QCOMPARE(scrubbed.value("msgId").toString(), QStringLiteral("8501"));
             QCOMPARE(scrubbed.value("cliMsgId").toString(), QStringLiteral("cli-8501"));

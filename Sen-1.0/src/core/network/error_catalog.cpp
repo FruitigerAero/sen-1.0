@@ -1,9 +1,11 @@
 #include "error_catalog.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QHash>
+#include <QObject>
 #include <QStandardPaths>
 
 namespace Sen::Core::Network::ErrorCatalog {
@@ -242,7 +244,19 @@ QString render(int code, const QString& raw, bool english) {
     return text;
 }
 
-void trace(const QString& scope, const QString& line) {
+namespace {
+
+QByteArray& pendingTraceLines() {
+    static QByteArray lines;
+    return lines;
+}
+
+bool& traceFlushQueued() {
+    static bool queued = false;
+    return queued;
+}
+
+void writeTraceLines(const QByteArray& lines) {
     const QString dir = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath(QStringLiteral("logs"));
     QDir().mkpath(dir);
     QFile::setPermissions(dir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
@@ -250,7 +264,38 @@ void trace(const QString& scope, const QString& line) {
     if (f.size() > 512 * 1024) f.remove();
     if (!f.open(QIODevice::Append | QIODevice::Text)) return;
     f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-    f.write((QDateTime::currentDateTime().toString(Qt::ISODateWithMs) + " [" + scope + "] " + line + "\n").toUtf8());
+    f.write(lines);
+}
+
+void flushTraceLines() {
+    traceFlushQueued() = false;
+    if (pendingTraceLines().isEmpty()) return;
+    writeTraceLines(pendingTraceLines());
+    pendingTraceLines().clear();
+}
+
+void queueTraceLine(const QByteArray& entry) {
+    QCoreApplication* app = QCoreApplication::instance();
+    [[maybe_unused]] static const bool flushOnQuit = [app] {
+        QObject::connect(app, &QCoreApplication::aboutToQuit, app, [] { flushTraceLines(); });
+        return true;
+    }();
+    pendingTraceLines().append(entry);
+    if (traceFlushQueued()) return;
+    traceFlushQueued() = true;
+    QMetaObject::invokeMethod(app, [] { flushTraceLines(); }, Qt::QueuedConnection);
+}
+
+}
+
+void trace(const QString& scope, const QString& line) {
+    const QByteArray entry = (QDateTime::currentDateTime().toString(Qt::ISODateWithMs) + " [" + scope + "] " + line + "\n").toUtf8();
+    QCoreApplication* app = QCoreApplication::instance();
+    if (!app) {
+        writeTraceLines(entry);
+        return;
+    }
+    QMetaObject::invokeMethod(app, [entry]() { queueTraceLine(entry); }, Qt::QueuedConnection);
 }
 
 }

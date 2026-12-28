@@ -1085,7 +1085,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         m_messageModel->markRecalled(thread, msgId, it->placeholder);
         forgetRecalledContent(msgId);
         if (isThreadResident(thread) && !m_messageModel->message(thread, msgId).id.isEmpty()) persistMessage(thread, msgId);
-        else if (m_offlineStore) m_offlineStore->markRecalled(msgId, it->placeholder);
+        else if (m_offlineStore) m_offlineStore->markRecalled(thread, msgId, it->placeholder);
         if (m_offlineStore) m_offlineStore->removeUnreadReactions(msgId);
     }
     if (m_offlineStore) m_offlineStore->endBatch();

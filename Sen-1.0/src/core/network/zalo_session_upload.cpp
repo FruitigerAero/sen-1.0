@@ -8,6 +8,7 @@
 
 #include <QBuffer>
 #include <QColor>
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -23,6 +24,7 @@
 #include <QSaveFile>
 #include <QScopeGuard>
 #include <QStandardPaths>
+#include <QThreadPool>
 #include <QUrl>
 #include <QUrlQuery>
 
@@ -665,53 +667,68 @@ bool avatarJpeg(const QString& path, QByteArray* jpeg, QSize* size) {
     return true;
 }
 
+void avatarJpegAsync(const QString& path, std::function<void(bool, const QByteArray&, const QSize&)> done) {
+    QThreadPool::globalInstance()->start([path, done = std::move(done)]() {
+        QByteArray jpeg;
+        QSize size;
+        const bool ok = avatarJpeg(path, &jpeg, &size);
+        QObject* app = QCoreApplication::instance();
+        if (!app) return;
+        QMetaObject::invokeMethod(app, [done, ok, jpeg, size]() { done(ok, jpeg, size); }, Qt::QueuedConnection);
+    });
+}
+
 }
 
 void ZaloSession::uploadProfileAvatar(const QString& imagePath, Callback cb) {
-    QByteArray jpeg;
-    QSize size;
-    if (!avatarJpeg(imagePath, &jpeg, &size)) {
-        cb(false, {}, QStringLiteral("file_unreadable"), -1);
-        return;
-    }
-    const QString base = serviceUrl("file");
-    if (base.isEmpty() || m_secretKey.isEmpty()) {
-        cb(false, {}, QStringLiteral("not_logged_in"), -1);
-        return;
-    }
-    const QJsonObject dims{{"width", size.width()}, {"height", size.height()}};
-    QJsonObject processed = dims;
-    processed["size"] = jpeg.size();
-    const QJsonObject params{
-        {"avatarSize", 120},
-        {"clientId", QString::number(QDateTime::currentMSecsSinceEpoch())},
-        {"language", "vi"},
-        {"metaData", compactJson(QJsonObject{{"origin", dims}, {"processed", processed}})},
-    };
-    postMultipartFile(base + apiRoute("profile.upavatar"), params, jpeg, cb);
+    QPointer<ZaloSession> self(this);
+    avatarJpegAsync(imagePath, [self, cb](bool ok, const QByteArray& jpeg, const QSize& size) {
+        if (!self) return;
+        if (!ok) {
+            cb(false, {}, QStringLiteral("file_unreadable"), -1);
+            return;
+        }
+        const QString base = self->serviceUrl("file");
+        if (base.isEmpty() || self->m_secretKey.isEmpty()) {
+            cb(false, {}, QStringLiteral("not_logged_in"), -1);
+            return;
+        }
+        const QJsonObject dims{{"width", size.width()}, {"height", size.height()}};
+        QJsonObject processed = dims;
+        processed["size"] = jpeg.size();
+        const QJsonObject params{
+            {"avatarSize", 120},
+            {"clientId", QString::number(QDateTime::currentMSecsSinceEpoch())},
+            {"language", "vi"},
+            {"metaData", compactJson(QJsonObject{{"origin", dims}, {"processed", processed}})},
+        };
+        self->postMultipartFile(base + apiRoute("profile.upavatar"), params, jpeg, cb);
+    });
 }
 
 void ZaloSession::uploadGroupAvatar(const QString& groupId, const QString& imagePath, Callback cb) {
-    QByteArray jpeg;
-    QSize size;
-    if (!avatarJpeg(imagePath, &jpeg, &size)) {
-        cb(false, {}, QStringLiteral("file_unreadable"), -1);
-        return;
-    }
-    const QString base = serviceUrl("file");
-    if (base.isEmpty() || m_secretKey.isEmpty()) {
-        cb(false, {}, QStringLiteral("not_logged_in"), -1);
-        return;
-    }
-    const QJsonObject params{
-        {"grid", groupId},
-        {"avatarSize", 120},
-        {"clientId", QString::number(QDateTime::currentMSecsSinceEpoch())},
-        {"originWidth", size.width()},
-        {"originHeight", size.height()},
-        {"imei", m_imei},
-    };
-    postMultipartFile(base + apiRoute("group.upavatar"), params, jpeg, cb);
+    QPointer<ZaloSession> self(this);
+    avatarJpegAsync(imagePath, [self, groupId, cb](bool ok, const QByteArray& jpeg, const QSize& size) {
+        if (!self) return;
+        if (!ok) {
+            cb(false, {}, QStringLiteral("file_unreadable"), -1);
+            return;
+        }
+        const QString base = self->serviceUrl("file");
+        if (base.isEmpty() || self->m_secretKey.isEmpty()) {
+            cb(false, {}, QStringLiteral("not_logged_in"), -1);
+            return;
+        }
+        const QJsonObject params{
+            {"grid", groupId},
+            {"avatarSize", 120},
+            {"clientId", QString::number(QDateTime::currentMSecsSinceEpoch())},
+            {"originWidth", size.width()},
+            {"originHeight", size.height()},
+            {"imei", self->m_imei},
+        };
+        self->postMultipartFile(base + apiRoute("group.upavatar"), params, jpeg, cb);
+    });
 }
 
 void ZaloSession::postMultipartFile(const QString& url, const QJsonObject& params, const QByteArray& content,
