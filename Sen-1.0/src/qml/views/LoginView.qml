@@ -86,13 +86,13 @@ Rectangle {
         ctx.fillStyle = "#FFFFFF";
         ctx.fillRect(0, 0, w, h);
 
-        function isFinderEye(x: int, y: int): bool {
+        function isFinderEye(x, y) {
             if (x < 7 && y < 7) return true;
             if (x >= size - 7 && y < 7) return true;
             if (x < 7 && y >= size - 7) return true;
             return false;
         }
-        function fillRoundedRect(x: real, y: real, rw: real, rh: real, r: real, color: string): void {
+        function fillRoundedRect(x, y, rw, rh, r, color) {
             ctx.fillStyle = color;
             ctx.beginPath();
             ctx.moveTo(x + r, y);
@@ -120,7 +120,7 @@ Rectangle {
                 }
             }
         }
-        function drawZaloEye(mx: int, my: int): void {
+        function drawZaloEye(mx, my) {
             var ex = (mx + quiet) * cellSize;
             var ey = (my + quiet) * cellSize;
             var outerSize = 7 * cellSize;
