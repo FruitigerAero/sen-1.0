@@ -53,8 +53,9 @@ public:
     QJsonObject loginInfo() const { return m_loginInfo; }
     QString phonebookVersion() const;
 
-    bool saveCredentials(const QString& path) const;
-    static bool loadCredentials(const QString& path, SessionCookieJar* jar, QString* imei, QString* userAgent);
+    void saveCredentials(const QString& path, QObject* context, std::function<void(bool)> done = {}) const;
+    static void loadCredentials(const QString& path, SessionCookieJar* jar, QObject* context,
+                                std::function<void(bool ok, const QString& imei, const QString& userAgent)> done);
     static void importCookies(SessionCookieJar* jar, const QJsonArray& cookies);
 
     void apiGet(const QString& service, const QString& path, const QJsonObject& params, Callback cb,

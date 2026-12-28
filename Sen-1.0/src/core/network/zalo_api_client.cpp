@@ -7,7 +7,6 @@
 #include "core/platform/secret_store.h"
 
 #include <QCoreApplication>
-#include <QEventLoop>
 #include <QFileInfo>
 #include <QDateTime>
 #include <QDir>
@@ -30,17 +29,6 @@ constexpr auto kTagAttr = QNetworkRequest::Attribute(QNetworkRequest::User + 1);
 constexpr auto kGenAttr = QNetworkRequest::Attribute(QNetworkRequest::User + 2);
 constexpr int kTransferTimeoutMs = 45000;
 constexpr int kLongPollTimeoutMs = 180000;
-
-void deleteSecretSync(const QString& purpose) {
-    bool done = false;
-    QEventLoop loop;
-    Platform::SecretStore::deleteAsync(QStringLiteral("settings-key"), purpose, &loop,
-                                       [&](bool) {
-                                           done = true;
-                                           loop.quit();
-                                       });
-    if (!done) loop.exec();
-}
 
 void applyIdHeaders(QNetworkRequest& req, const QString& referer, bool navigate = false) {
     req.setHeader(QNetworkRequest::UserAgentHeader, ZaloSession::kDefaultUserAgent);
@@ -162,19 +150,32 @@ void ZaloApiClient::checkSession() {
 }
 
 void ZaloApiClient::startSessionLogin(const QString& imei, const QString& userAgent, const QString& language) {
+    ++m_restoreGen;
     m_language = language;
     m_session->login(imei, userAgent, language);
 }
 
-bool ZaloApiClient::restoreSavedSession(const QString& language) {
-    QString imei;
-    QString userAgent;
-    if (!ZaloSession::loadCredentials(credentialsPath(), m_jar, &imei, &userAgent)) return false;
-    startSessionLogin(imei, userAgent, language);
-    return true;
+void ZaloApiClient::restoreSavedSession(const QString& language, QObject* context,
+                                        std::function<void(bool)> done) {
+    const quint64 gen = ++m_restoreGen;
+    m_language = language;
+    QPointer<ZaloApiClient> self(this);
+    ZaloSession::loadCredentials(
+        credentialsPath(), m_jar, context ? context : this,
+        [self, gen, language, done = std::move(done)](bool ok, const QString& imei,
+                                                      const QString& userAgent) mutable {
+            if (!self || gen != self->m_restoreGen) return;
+            if (!ok) {
+                if (done) done(false);
+                return;
+            }
+            self->startSessionLogin(imei, userAgent, language);
+            if (done) done(true);
+        });
 }
 
 void ZaloApiClient::forgetSession(bool explicitLogout) {
+    ++m_restoreGen;
     cancelQrLogin();
     m_session->reset();
     m_jar->replaceCookies({});
@@ -183,8 +184,12 @@ void ZaloApiClient::forgetSession(bool explicitLogout) {
     // would keep a backup copy of it decryptable. Delete the session key
     // always; the scheduler key only on explicit logout, so scheduled
     // messages stay decryptable after a session-expiry re-login.
-    deleteSecretSync(QStringLiteral("session_credentials"));
-    if (explicitLogout) deleteSecretSync(QStringLiteral("scheduled_messages"));
+    Platform::SecretStore::deleteAsync(QStringLiteral("settings-key"), QStringLiteral("session_credentials"),
+                                       this, [](bool) {});
+    if (explicitLogout) {
+        Platform::SecretStore::deleteAsync(QStringLiteral("settings-key"), QStringLiteral("scheduled_messages"),
+                                           this, [](bool) {});
+    }
     const QString appData = QFileInfo(credentialsPath()).absolutePath();
     QFile::remove(QDir(appData).filePath(QStringLiteral("session.key")));
     if (explicitLogout) QFile::remove(QDir(appData).filePath(QStringLiteral("scheduler.key")));

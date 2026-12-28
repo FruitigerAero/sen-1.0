@@ -6844,13 +6844,15 @@ private slots:
     void testForgetSessionDeletesEncryptionKeys() {
         using Sen::Core::Platform::SecretStore;
         SecretStore::clearCacheForTesting();
+        QMutex deletedMutex;
         QStringList deletedPurposes;
         SecretStore::setBackendForTesting(
             [](const QString&, const QString&, int) {
                 return SecretStore::ReadResult{SecretStore::ReadStatus::Missing, {}};
             },
             {},
-            [&deletedPurposes](const QString&, const QString& purpose, int) {
+            [&deletedMutex, &deletedPurposes](const QString&, const QString& purpose, int) {
+                QMutexLocker locker(&deletedMutex);
                 deletedPurposes.append(purpose);
                 return true;
             });
@@ -6874,6 +6876,11 @@ private slots:
         Sen::Core::Network::ZaloApiClient client;
         client.forgetSession();
 
+        QTRY_VERIFY_WITH_TIMEOUT(([&]() {
+            QMutexLocker locker(&deletedMutex);
+            return deletedPurposes.contains(QStringLiteral("session_credentials"))
+                   && deletedPurposes.contains(QStringLiteral("scheduled_messages"));
+        }()), 5000);
         QVERIFY2(deletedPurposes.contains(QStringLiteral("session_credentials")),
                  "logout must delete the session key from the keyring");
         QVERIFY2(deletedPurposes.contains(QStringLiteral("scheduled_messages")),
@@ -6885,13 +6892,15 @@ private slots:
     void testForgetSessionKeepsSchedulerKeyOnExpiry() {
         using Sen::Core::Platform::SecretStore;
         SecretStore::clearCacheForTesting();
+        QMutex deletedMutex;
         QStringList deletedPurposes;
         SecretStore::setBackendForTesting(
             [](const QString&, const QString&, int) {
                 return SecretStore::ReadResult{SecretStore::ReadStatus::Missing, {}};
             },
             {},
-            [&deletedPurposes](const QString&, const QString& purpose, int) {
+            [&deletedMutex, &deletedPurposes](const QString&, const QString& purpose, int) {
+                QMutexLocker locker(&deletedMutex);
                 deletedPurposes.append(purpose);
                 return true;
             });
@@ -6915,6 +6924,10 @@ private slots:
         Sen::Core::Network::ZaloApiClient client;
         client.forgetSession(false);
 
+        QTRY_VERIFY_WITH_TIMEOUT(([&]() {
+            QMutexLocker locker(&deletedMutex);
+            return deletedPurposes.contains(QStringLiteral("session_credentials"));
+        }()), 5000);
         QVERIFY2(deletedPurposes.contains(QStringLiteral("session_credentials")),
                  "session expiry must still delete the session key from the keyring");
         QVERIFY2(!deletedPurposes.contains(QStringLiteral("scheduled_messages")),
@@ -7417,30 +7430,48 @@ private slots:
         };
         const QByteArray good = R"({"imei":"fixture-imei","userAgent":"fixture-ua",)"
                                 R"("cookies":[{"name":"zpsid","value":"fixture-value","domain":"chat.zalo.me","path":"/"}]})";
+        QObject context;
+        auto load = [&context](const QString& path, SessionCookieJar* jar, QString* imei, QString* ua) {
+            bool ok = false;
+            bool called = false;
+            QString loadedImei;
+            QString loadedUa;
+            ZaloSession::loadCredentials(path, jar, &context,
+                [&](bool success, const QString& loadedI, const QString& loadedU) {
+                    ok = success;
+                    loadedImei = loadedI;
+                    loadedUa = loadedU;
+                    called = true;
+                });
+            Q_ASSERT(called);
+            if (imei) *imei = loadedImei;
+            if (ua) *ua = loadedUa;
+            return ok;
+        };
         QString imei;
         QString ua;
         {
             SessionCookieJar jar;
-            QVERIFY(ZaloSession::loadCredentials(write("good.json", good), &jar, &imei, &ua));
+            QVERIFY(load(write("good.json", good), &jar, &imei, &ua));
             QCOMPARE(imei, QString("fixture-imei"));
             QCOMPARE(ua, QString("fixture-ua"));
             QCOMPARE(jar.cookiesForUrl(QUrl("https://chat.zalo.me/")).size(), 1);
         }
         {
             SessionCookieJar jar;
-            QVERIFY(!ZaloSession::loadCredentials(write("truncated.json", good.left(good.size() - 9)), &jar, &imei, &ua));
+            QVERIFY(!load(write("truncated.json", good.left(good.size() - 9)), &jar, &imei, &ua));
         }
         {
             SessionCookieJar jar;
-            QVERIFY(!ZaloSession::loadCredentials(write("no-imei.json", R"({"cookies":[{"name":"a","value":"b"}]})"), &jar, &imei, &ua));
+            QVERIFY(!load(write("no-imei.json", R"({"cookies":[{"name":"a","value":"b"}]})"), &jar, &imei, &ua));
         }
         {
             SessionCookieJar jar;
-            QVERIFY(!ZaloSession::loadCredentials(write("no-cookies.json", R"({"imei":"fixture-imei","cookies":[]})"), &jar, &imei, &ua));
+            QVERIFY(!load(write("no-cookies.json", R"({"imei":"fixture-imei","cookies":[]})"), &jar, &imei, &ua));
         }
         {
             SessionCookieJar jar;
-            QVERIFY(!ZaloSession::loadCredentials(dir.filePath("missing.json"), &jar, &imei, &ua));
+            QVERIFY(!load(dir.filePath("missing.json"), &jar, &imei, &ua));
         }
     }
 
@@ -7482,7 +7513,21 @@ private slots:
                 return true;
             });
 
-        QVERIFY(!session.saveCredentials(encryptedPath));
+        QObject context;
+        bool saveDone = false;
+        bool saveOk = true;
+        auto startSave = [&](const QString& path) {
+            saveDone = false;
+            saveOk = true;
+            session.saveCredentials(path, &context, [&](bool ok) {
+                saveOk = ok;
+                saveDone = true;
+            });
+        };
+        auto waitSave = [&]() { return QTest::qWaitFor([&]() { return saveDone; }, 5000); };
+        startSave(encryptedPath);
+        QVERIFY(waitSave());
+        QVERIFY(!saveOk);
         {
             QFile existing(encryptedPath);
             QVERIFY(existing.open(QIODevice::ReadOnly));
@@ -7491,7 +7536,9 @@ private slots:
         QCOMPARE(writes, 0);
 
         const QString plainPath = dir.filePath("plain.json");
-        QVERIFY(session.saveCredentials(plainPath));
+        startSave(plainPath);
+        QVERIFY(waitSave());
+        QVERIFY(saveOk);
         QFile plainFile(plainPath);
         QVERIFY(plainFile.open(QIODevice::ReadOnly));
         const QByteArray plainBody = plainFile.readAll();

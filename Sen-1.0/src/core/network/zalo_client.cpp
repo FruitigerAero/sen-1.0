@@ -124,7 +124,11 @@ ZaloClient::ZaloClient(QObject* parent)
     connect(m_restoreRetryTimer, &QTimer::timeout, this, [this]() {
         if (m_isLoggedIn || !m_restoringSession) return;
         setLoginStatus(L("Đang kết nối tới máy chủ...", "Connecting to the server..."), false);
-        if (!m_apiClient->restoreSavedSession(m_appLanguage)) onSessionLoginFailed(QStringLiteral("no_credentials"));
+        const quint64 gen = m_accountLoadGen;
+        m_apiClient->restoreSavedSession(m_appLanguage, this, [this, gen](bool ok) {
+            if (gen != m_accountLoadGen) return;
+            if (!ok) onSessionLoginFailed(QStringLiteral("no_credentials"));
+        });
     });
     watchConnectivity();
     connect(session, &ZaloSession::messagesReceived, this, &ZaloClient::handleIncomingMessages);
@@ -645,7 +649,13 @@ ZaloClient::ZaloClient(QObject* parent)
     m_qrTimer->start(1000);
 
     m_apiClient->setLanguage(m_appLanguage);
-    if (m_apiClient->restoreSavedSession(m_appLanguage)) {
+    const quint64 restoreGen = m_accountLoadGen;
+    m_apiClient->restoreSavedSession(m_appLanguage, this, [this, restoreGen](bool ok) {
+        if (restoreGen != m_accountLoadGen) return;
+        if (!ok) {
+            m_apiClient->generateQrToken();
+            return;
+        }
         m_restoringSession = true;
         m_isLoggingIn = true;
         m_loginStatusMessage = L("Đang kết nối tới máy chủ...", "Connecting to the server...");
@@ -654,9 +664,7 @@ ZaloClient::ZaloClient(QObject* parent)
             emit offlineModeChanged();
         }
         emit restoringSessionChanged();
-    } else {
-        m_apiClient->generateQrToken();
-    }
+    });
 }
 
 QString ZaloClient::friendlyError(const QString& error, int code) const {
@@ -881,7 +889,7 @@ void ZaloClient::onSessionLoggedIn() {
     m_hasLoginError = false;
     m_loginStatusMessage = L("Đăng nhập thành công!", "Signed in successfully!");
     m_apiClient->cancelQrLogin();
-    session->saveCredentials(ZaloApiClient::credentialsPath());
+    session->saveCredentials(ZaloApiClient::credentialsPath(), session);
     saveSession();
 
     emit loginStateChanged();
@@ -1024,7 +1032,6 @@ void ZaloClient::logout() {
     m_recentIds.clear();
     m_recentIdOrder.clear();
     m_calls->shutdown();
-    m_apiClient->forgetSession(true);
     m_isLoggedIn = false;
     m_restoringSession = false;
     emit restoringSessionChanged();
@@ -1134,6 +1141,7 @@ void ZaloClient::logout() {
     m_conversationModel->clearAll();
     m_messageModel->clearAll();
     m_contactModel->clearAll();
+    m_apiClient->forgetSession(true);
     saveSession();
     refreshQrCode();
     emit loginStateChanged();

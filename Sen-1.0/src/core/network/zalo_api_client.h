@@ -10,6 +10,8 @@
 #include <QString>
 #include <QTimer>
 
+#include <functional>
+
 #include "network/zalo_session.h"
 
 namespace Sen::Core::Network {
@@ -37,7 +39,7 @@ public:
 
     Q_INVOKABLE void syncFromBrowserSession();
 
-    bool restoreSavedSession(const QString& language);
+    void restoreSavedSession(const QString& language, QObject* context, std::function<void(bool)> done);
     void startSessionLogin(const QString& imei, const QString& userAgent, const QString& language);
     void forgetSession(bool explicitLogout = true);
     static QString credentialsPath();
@@ -73,6 +75,7 @@ private:
     QString m_qrImageUrl;
     int m_qrGeneration{0};
     quint64 m_browserSyncGen{0};
+    quint64 m_restoreGen{0};
     int m_qrPollRetries{0};
     bool m_isPollingScan{false};
     bool m_isPollingConfirm{false};

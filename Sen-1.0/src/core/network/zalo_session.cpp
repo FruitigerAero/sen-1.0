@@ -7,7 +7,6 @@
 #include "core/platform/secret_store.h"
 
 #include <QDateTime>
-#include <QEventLoop>
 #include <QStandardPaths>
 #include <QDir>
 #include <QFile>
@@ -138,66 +137,46 @@ QByteArray decryptSessionPayload(const QByteArray& stored, const QByteArray& key
     return plain;
 }
 
-Platform::SecretStore::ReadResult readSecretSync(const QString& account, const QString& purpose) {
-    Platform::SecretStore::ReadResult result;
-    bool done = false;
-    QEventLoop loop;
-    Platform::SecretStore::readAsync(account, purpose, &loop,
-        [&](Platform::SecretStore::ReadResult r) {
-            result = r;
-            done = true;
-            loop.quit();
+void obtainSessionKeyAsync(bool createIfMissing, QObject* context, std::function<void(const QByteArray&)> done) {
+    const QString account = QString::fromLatin1(kSessionAccount);
+    const QString purpose = QString::fromLatin1(kSessionPurpose);
+    Platform::SecretStore::readAsync(
+        account, purpose, context,
+        [createIfMissing, context, account, purpose, done = std::move(done)](
+            Platform::SecretStore::ReadResult result) mutable {
+            if (result.status == Platform::SecretStore::ReadStatus::Found && result.value.size() == 32) {
+                if (done) done(result.value);
+                return;
+            }
+            if (result.status != Platform::SecretStore::ReadStatus::Missing) {
+                if (done) done({});
+                return;
+            }
+            const QString fallbackPath = sessionKeyFile();
+            const QByteArray fallback = readSessionKeyFile(fallbackPath);
+            if (fallback.size() == 32) {
+                if (done) done(fallback);
+                return;
+            }
+            if (!createIfMissing) {
+                if (done) done({});
+                return;
+            }
+            QByteArray key(32, Qt::Uninitialized);
+            if (RAND_bytes(reinterpret_cast<unsigned char*>(key.data()), key.size()) != 1) {
+                if (done) done({});
+                return;
+            }
+            Platform::SecretStore::writeAsync(
+                account, key, purpose, context,
+                [fallbackPath, key, done = std::move(done)](bool written) mutable {
+                    if (written || writeSessionKeyFile(fallbackPath, key)) {
+                        if (done) done(key);
+                    } else if (done) {
+                        done({});
+                    }
+                });
         });
-    if (!done) loop.exec();
-    return result;
-}
-
-bool writeSecretSync(const QString& account, const QByteArray& value, const QString& purpose) {
-    bool ok = false;
-    bool done = false;
-    QEventLoop loop;
-    Platform::SecretStore::writeAsync(account, value, purpose, &loop, [&](bool written) {
-        ok = written;
-        done = true;
-        loop.quit();
-    });
-    if (!done) loop.exec();
-    return ok;
-}
-
-struct SessionKeyResult {
-    QByteArray key;
-    bool unavailable{false};
-};
-
-SessionKeyResult obtainSessionKey(bool createIfMissing) {
-    SessionKeyResult out;
-    const Platform::SecretStore::ReadResult result =
-        readSecretSync(QString::fromLatin1(kSessionAccount), QString::fromLatin1(kSessionPurpose));
-    if (result.status == Platform::SecretStore::ReadStatus::Found && result.value.size() == 32) {
-        out.key = result.value;
-        return out;
-    }
-    if (result.status == Platform::SecretStore::ReadStatus::Unavailable) {
-        out.unavailable = true;
-        return out;
-    }
-    if (result.status != Platform::SecretStore::ReadStatus::Missing) return out;
-    const QString fallbackPath = sessionKeyFile();
-    const QByteArray fallback = readSessionKeyFile(fallbackPath);
-    if (fallback.size() == 32) {
-        out.key = fallback;
-        return out;
-    }
-    if (!createIfMissing) return out;
-    QByteArray key(32, Qt::Uninitialized);
-    if (RAND_bytes(reinterpret_cast<unsigned char*>(key.data()), key.size()) != 1) return out;
-    if (!writeSecretSync(QString::fromLatin1(kSessionAccount), key, QString::fromLatin1(kSessionPurpose))
-        && !writeSessionKeyFile(fallbackPath, key)) {
-        return out;
-    }
-    out.key = key;
-    return out;
 }
 
 bool writeCredentialsFile(const QString& path, const QByteArray& payload) {
@@ -295,8 +274,11 @@ QString ZaloSession::phonebookVersion() const {
     return QString::number(m_extraVer.value("phonebook").toVariant().toLongLong());
 }
 
-bool ZaloSession::saveCredentials(const QString& path) const {
-    if (!m_jar || m_imei.isEmpty()) return false;
+void ZaloSession::saveCredentials(const QString& path, QObject* context, std::function<void(bool)> done) const {
+    if (!m_jar || m_imei.isEmpty()) {
+        if (done) done(false);
+        return;
+    }
     QJsonArray cookies;
     for (const QNetworkCookie& c : m_jar->cookies()) {
         if (!c.domain().contains("zalo.me")) continue;
@@ -311,44 +293,67 @@ bool ZaloSession::saveCredentials(const QString& path) const {
     }
     const QJsonObject root{{"imei", m_imei}, {"userAgent", m_userAgent}, {"cookies", cookies}};
     const QByteArray plain = QJsonDocument(root).toJson(QJsonDocument::Compact);
-    const SessionKeyResult key = obtainSessionKey(true);
-    if (key.key.size() == 32) {
-        const QByteArray encrypted = encryptSessionPayload(plain, key.key);
-        return !encrypted.isEmpty() && writeCredentialsFile(path, encrypted);
-    }
-    QFile existing(path);
-    if (existing.exists() && (!existing.open(QIODevice::ReadOnly)
-                              || existing.read(qstrlen(kSessionEncPrefix)).startsWith(kSessionEncPrefix))) {
-        return false;
-    }
-    return writeCredentialsFile(path, plain);
+    obtainSessionKeyAsync(
+        true, context,
+        [path, plain, done = std::move(done)](const QByteArray& key) mutable {
+            if (key.size() == 32) {
+                const QByteArray encrypted = encryptSessionPayload(plain, key);
+                if (done) done(!encrypted.isEmpty() && writeCredentialsFile(path, encrypted));
+                return;
+            }
+            QFile existing(path);
+            if (existing.exists() && (!existing.open(QIODevice::ReadOnly)
+                                      || existing.read(qstrlen(kSessionEncPrefix)).startsWith(kSessionEncPrefix))) {
+                if (done) done(false);
+                return;
+            }
+            if (done) done(writeCredentialsFile(path, plain));
+        });
 }
 
-bool ZaloSession::loadCredentials(const QString& path, SessionCookieJar* jar, QString* imei, QString* userAgent) {
+void ZaloSession::loadCredentials(
+    const QString& path, SessionCookieJar* jar, QObject* context,
+    std::function<void(bool ok, const QString& imei, const QString& userAgent)> done) {
     QFile file(path);
-    if (!jar || !file.open(QIODevice::ReadOnly)) return false;
+    if (!jar || !file.open(QIODevice::ReadOnly)) {
+        if (done) done(false, {}, {});
+        return;
+    }
     const QByteArray stored = file.readAll();
     const bool legacyPlaintext = !stored.startsWith(kSessionEncPrefix);
-    QByteArray plain = stored;
-    if (!legacyPlaintext) {
-        const SessionKeyResult key = obtainSessionKey(false);
-        if (key.key.size() != 32) return false;
-        plain = decryptSessionPayload(stored, key.key);
-        if (plain.isEmpty()) return false;
-    }
-    const QJsonObject root = QJsonDocument::fromJson(plain).object();
-    if (root.value("imei").toString().isEmpty() || root.value("cookies").toArray().isEmpty()) return false;
-    importCookies(jar, root.value("cookies").toArray());
-    if (imei) *imei = root.value("imei").toString();
-    if (userAgent) *userAgent = root.value("userAgent").toString(kDefaultUserAgent);
-    if (legacyPlaintext && plain == stored) {
-        const SessionKeyResult key = obtainSessionKey(true);
-        if (key.key.size() == 32) {
-            const QByteArray encrypted = encryptSessionPayload(plain, key.key);
-            if (!encrypted.isEmpty()) writeCredentialsFile(path, encrypted);
+    QPointer<SessionCookieJar> safeJar(jar);
+    auto finish = [path, stored, legacyPlaintext, context, safeJar,
+                   done = std::move(done)](const QByteArray& plain) mutable {
+        const QJsonObject root = QJsonDocument::fromJson(plain).object();
+        const QString imei = root.value("imei").toString();
+        SessionCookieJar* targetJar = safeJar.data();
+        if (imei.isEmpty() || root.value("cookies").toArray().isEmpty() || !targetJar) {
+            if (done) done(false, {}, {});
+            return;
         }
+        importCookies(targetJar, root.value("cookies").toArray());
+        const QString userAgent = root.value("userAgent").toString(kDefaultUserAgent);
+        if (done) done(true, imei, userAgent);
+        if (legacyPlaintext && plain == stored) {
+            obtainSessionKeyAsync(true, context, [path, plain](const QByteArray& key) {
+                if (key.size() == 32) {
+                    const QByteArray encrypted = encryptSessionPayload(plain, key);
+                    if (!encrypted.isEmpty()) writeCredentialsFile(path, encrypted);
+                }
+            });
+        }
+    };
+    if (legacyPlaintext) {
+        finish(stored);
+        return;
     }
-    return true;
+    obtainSessionKeyAsync(false, context, [finish = std::move(finish), stored](const QByteArray& key) mutable {
+        if (key.size() != 32) {
+            finish({});
+            return;
+        }
+        finish(decryptSessionPayload(stored, key));
+    });
 }
 
 void ZaloSession::importCookies(SessionCookieJar* jar, const QJsonArray& cookies) {
