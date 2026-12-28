@@ -828,7 +828,8 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         const QJsonValue content = msg.value("content");
 
         if (msg.value("msgType").toString() == QLatin1String("chat.delete")) {
-            handleRemoteDeletes(content.isArray() ? content.toArray() : QJsonArray{content}, isGroup);
+            handleRemoteDeletes(content.isArray() ? content.toArray() : QJsonArray{content},
+                                idOf(msg.value("uidFrom")), isGroup);
             ++m_ingestDrops[QStringLiteral("remote_delete")];
             continue;
         }
@@ -1780,9 +1781,11 @@ void ZaloClient::pinConversation(const QString& id) {
     if (id.isEmpty()) return;
     const bool pinned = !m_conversationModel->conversation(id).isPinned;
     const bool isGroup = isGroupThread(id);
+    const quint64 gen = m_accountLoadGen;
     m_apiClient->session()->apiPost("conversation", apiRoute("pinconvers.updatev2"),
         {{"actionType", pinned ? 1 : 2}, {"conversations", QJsonArray{(isGroup ? "g" : "u") + id}}},
-        [this, id, pinned](bool ok, const QJsonValue&, const QString&, int) {
+        [this, id, pinned, gen](bool ok, const QJsonValue&, const QString&, int) {
+            if (gen != m_accountLoadGen) return;
             if (!ok) {
                 emit notice(L("Không thể cập nhật ghim hội thoại.", "Couldn't update the pinned state."));
                 return;
@@ -1807,8 +1810,10 @@ void ZaloClient::muteConversationFor(const QString& id, int seconds) {
         duration = qMax<qint64>(60, now.secsTo(next));
     }
     const bool mute = duration != 0;
+    const quint64 gen = m_accountLoadGen;
     m_apiClient->session()->setMute(id, isGroupThread(id), duration,
-        [this, id, mute, duration](bool ok, const QJsonValue&, const QString& error, int code) {
+        [this, id, mute, duration, gen](bool ok, const QJsonValue&, const QString& error, int code) {
+            if (gen != m_accountLoadGen) return;
             if (!ok) {
                 emit notice(L("Không thể thay đổi thông báo của hội thoại: ", "Couldn't change notifications for this chat: ")
                             + friendlyError(error, code));
@@ -2013,9 +2018,10 @@ QString ZaloClient::avatarOf(const QString& uid) const {
 void ZaloClient::loadAliases(int page, QHash<QString, QString> collected) {
     if (!m_isLoggedIn) return;
     constexpr int kPage = 100;
-    m_apiClient->session()->fetchAliasList(page, kPage, [this, page, collected](bool ok, const QJsonValue& data,
+    const quint64 gen = m_accountLoadGen;
+    m_apiClient->session()->fetchAliasList(page, kPage, [this, page, collected, gen](bool ok, const QJsonValue& data,
                                                                                const QString&, int) mutable {
-        if (!ok) return;
+        if (!ok || gen != m_accountLoadGen) return;
         const QJsonArray items = data.toObject().value("items").toArray();
         for (const QJsonValue& v : items) {
             const QJsonObject o = v.toObject();
@@ -2115,7 +2121,8 @@ void ZaloClient::addSystemNotice(const QString& threadId, bool isGroup, const QS
     m_conversationModel->recordMessage(threadId, text, QString(), ts, false);
 }
 
-void ZaloClient::handleRemoteDeletes(const QJsonArray& entries, bool isGroup) {
+void ZaloClient::handleRemoteDeletes(const QJsonArray& entries, const QString& actor, bool isGroup) {
+    const bool ownActor = actor == QLatin1String("0") || (!m_myUid.isEmpty() && actor == m_myUid);
     for (const QJsonValue& v : entries) {
         const QJsonObject e = v.toObject();
         const QString from = idOf(e.value("uidFrom"));
@@ -2124,17 +2131,23 @@ void ZaloClient::handleRemoteDeletes(const QJsonArray& entries, bool isGroup) {
         const QString thread = isGroup ? to : ((to == m_myUid || to == "0") ? from : to);
         if (thread.isEmpty() || target.isEmpty()) continue;
         const int type = e.value("type").toInt();
+        if ((type == 2 || type == 4) && !ownActor) continue;
         if (type == 2 || type == 4) {
             m_messageModel->removeMessagesUpTo(thread, target);
             if (m_offlineStore) m_offlineStore->deleteMessagesUpTo(thread, target);
             revalidateReplyTarget();
             refreshUnreadReactions();
-            if (m_messageModel->threadSize(thread) == 0) {
-                if (thread == m_currentConvId) openWelcomeScreen();
-                m_conversationModel->removeConversation(thread);
-                m_cacheMerged.remove(thread);
-                if (m_offlineStore) m_offlineStore->deleteConversation(thread);
-            }
+            const auto& shown = m_messageModel->threadOf(thread);
+            const bool keeps = std::any_of(shown.cbegin(), shown.cend(), [](const Models::MessageItem& item) {
+                return !item.id.startsWith(QLatin1String("sys-"));
+            });
+            if (keeps) continue;
+            if (m_offlineStore && m_offlineStore->isDatabaseOpen()
+                && !m_offlineStore->dropEmptyConversation(thread)) continue;
+            if (thread == m_currentConvId) openWelcomeScreen();
+            m_messageModel->clearThread(thread);
+            m_conversationModel->removeConversation(thread);
+            m_cacheMerged.remove(thread);
         } else {
             m_messageModel->removeMessage(thread, target);
             m_rawMessages.remove(target);

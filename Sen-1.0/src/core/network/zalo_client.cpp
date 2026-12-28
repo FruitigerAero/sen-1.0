@@ -1400,9 +1400,11 @@ void ZaloClient::loadAccountData() {
 }
 
 void ZaloClient::loadGroupInfo(const QStringList& groupIds) {
+    const quint64 gen = m_accountLoadGen;
     for (int i = 0; i < groupIds.size(); i += kGroupInfoBatch) {
         const QStringList batch = groupIds.mid(i, kGroupInfoBatch);
-        m_apiClient->session()->fetchGroupInfo(batch, [this, batch](bool ok, const QJsonValue& data, const QString&, int) {
+        m_apiClient->session()->fetchGroupInfo(batch, [this, batch, gen](bool ok, const QJsonValue& data, const QString&, int) {
+            if (gen != m_accountLoadGen) return;
             for (const QString& id : batch) m_groupLookupInFlight.remove(id);
             if (ok) {
                 applyGroupInfo(data.toObject().value("gridInfoMap").toObject());
@@ -1493,7 +1495,9 @@ void ZaloClient::lookupCompositeMembers() {
         it = m_compositeLookups.erase(it);
     }
     m_compositeLookupInFlight = true;
-    m_apiClient->session()->fetchGroupMembersInfo(batch, [this, batch](bool ok, const QJsonValue& data, const QString&, int) {
+    const quint64 gen = m_accountLoadGen;
+    m_apiClient->session()->fetchGroupMembersInfo(batch, [this, batch, gen](bool ok, const QJsonValue& data, const QString&, int) {
+        if (gen != m_accountLoadGen) return;
         m_compositeLookupInFlight = false;
         if (ok) {
             QSet<QString> resolved;
@@ -2196,8 +2200,9 @@ void ZaloClient::deleteQuickMessage(qint64 id) {
 
 void ZaloClient::loadServerSettings() {
     if (!m_isLoggedIn) return;
-    m_apiClient->session()->getSettings([this](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!ok) return;
+    const quint64 gen = m_accountLoadGen;
+    m_apiClient->session()->getSettings([this, gen](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!ok || gen != m_accountLoadGen) return;
         const QJsonObject o = data.toObject();
         if (o.isEmpty()) return;
         for (auto it = o.constBegin(); it != o.constEnd(); ++it) {
@@ -2214,8 +2219,9 @@ void ZaloClient::setServerSetting(const QString& type, int value) {
     const int previous = m_serverSettings.value(type, value);
     m_serverSettings[type] = value;
     emit serverSettingsChanged();
-    m_apiClient->session()->updateSetting(type, value, [this, type, previous](bool ok, const QJsonValue&, const QString& error, int) {
-        if (ok) return;
+    const quint64 gen = m_accountLoadGen;
+    m_apiClient->session()->updateSetting(type, value, [this, type, previous, gen](bool ok, const QJsonValue&, const QString& error, int) {
+        if (ok || gen != m_accountLoadGen) return;
         m_serverSettings[type] = previous;
         emit serverSettingsChanged();
         emit notice(L("Không thể cập nhật cài đặt: ", "Couldn't update setting: ") + friendlyError(error));

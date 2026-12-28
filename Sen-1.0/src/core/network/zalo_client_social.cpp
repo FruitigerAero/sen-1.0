@@ -497,7 +497,9 @@ void ZaloClient::findUserByUsername(const QString& username) {
         emit userSearchFinished(false, {}, L("Nhập tên người dùng để tìm.", "Enter a username to search."));
         return;
     }
-    m_apiClient->session()->findUserByUsername(uname, [this](bool ok, const QJsonValue& data, const QString& error, int code) {
+    const quint64 gen = m_accountLoadGen;
+    m_apiClient->session()->findUserByUsername(uname, [this, gen](bool ok, const QJsonValue& data, const QString& error, int code) {
+        if (gen != m_accountLoadGen) return;
         const QJsonObject obj = data.toObject();
         const QString uid = idOf(obj.value("uid"));
         if (!ok || uid.isEmpty()) {
@@ -1559,8 +1561,10 @@ void ZaloClient::hideConversation(const QString& id, bool hide) {
 
 void ZaloClient::archiveConversation(const QString& id, bool archive) {
     if (id.isEmpty()) return;
+    const quint64 gen = m_accountLoadGen;
     m_apiClient->session()->setArchivedChat(id, isGroupThread(id), archive,
-                                            [this, id, archive](bool ok, const QJsonValue&, const QString& error, int) {
+                                            [this, id, archive, gen](bool ok, const QJsonValue&, const QString& error, int) {
+        if (gen != m_accountLoadGen) return;
         if (!ok) {
             emit notice(L("Không thể lưu trữ hội thoại: ", "Couldn't archive the conversation: ") + friendlyError(error));
             return;
@@ -1574,8 +1578,10 @@ void ZaloClient::archiveConversation(const QString& id, bool archive) {
 
 void ZaloClient::setConversationAutoDelete(const QString& id, qint64 ttl) {
     if (id.isEmpty()) return;
+    const quint64 gen = m_accountLoadGen;
     m_apiClient->session()->setAutoDeleteChat(id, isGroupThread(id), ttl,
-                                             [this, id, ttl](bool ok, const QJsonValue&, const QString& error, int) {
+                                             [this, id, ttl, gen](bool ok, const QJsonValue&, const QString& error, int) {
+        if (gen != m_accountLoadGen) return;
         if (!ok) {
             emit notice(L("Không thể đặt tin tự xóa: ", "Couldn't set disappearing messages: ") + friendlyError(error));
             return;

@@ -1006,7 +1006,7 @@ private:
     void refreshStrangerRank(const QString& convId);
     void syncFriendContext();
     QString ttlText(qint64 ttlMs) const;
-    void handleRemoteDeletes(const QJsonArray& entries, bool isGroup);
+    void handleRemoteDeletes(const QJsonArray& entries, const QString& actor, bool isGroup);
     void addSystemNotice(const QString& threadId, bool isGroup, const QString& text, qint64 ts);
     void loadAliases(int page = 1, QHash<QString, QString> collected = {});
     void applyAliases(const QHash<QString, QString>& complete);

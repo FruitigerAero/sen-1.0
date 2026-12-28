@@ -1410,6 +1410,15 @@ bool ZaloOfflineStore::deleteMessage(const QString& msgId) {
     return true;
 }
 
+bool ZaloOfflineStore::dropEmptyConversation(const QString& convId) {
+    if (!m_db.isOpen() || convId.isEmpty()) return false;
+    QSqlQuery left(m_db);
+    left.prepare("SELECT 1 FROM messages WHERE conv_id = :conv AND id NOT GLOB 'sys-*' LIMIT 1;");
+    left.bindValue(":conv", convId);
+    if (!left.exec() || left.next()) return false;
+    return deleteConversation(convId);
+}
+
 bool ZaloOfflineStore::deleteMessagesUpTo(const QString& convId, const QString& lastMsgId) {
     if (!m_db.isOpen() || convId.isEmpty()) return false;
     bool numeric = false;
