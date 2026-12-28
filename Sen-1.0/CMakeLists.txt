@@ -213,6 +213,19 @@ set_source_files_properties(src/qml/widgets/Theme.qml src/qml/widgets/I18n.qml s
         QT_QML_SINGLETON_TYPE TRUE
 )
 
+set(SEN_APP_RESOURCES
+    assets/config/api.json
+    assets/icons/sen-icon.svg
+    assets/icons/sen-icon-mono.svg
+    assets/icons/presence-pc-dark.svg
+    assets/icons/presence-pc-light.svg
+    assets/icons/presence-mobile-dark.svg
+    assets/icons/presence-mobile-light.svg
+    assets/icons/presence-web-dark.svg
+    assets/icons/presence-web-light.svg
+    assets/icons/pacman.png
+)
+
 qt_add_qml_module(sen
     URI Sen
     VERSION 1.0
@@ -276,16 +289,7 @@ qt_add_qml_module(sen
         src/qml/shell/PinMenuHost.qml
         src/qml/views/CloudView.qml
     RESOURCES
-        assets/config/api.json
-        assets/icons/sen-icon.svg
-        assets/icons/sen-icon-mono.svg
-        assets/icons/presence-pc-dark.svg
-        assets/icons/presence-pc-light.svg
-        assets/icons/presence-mobile-dark.svg
-        assets/icons/presence-mobile-light.svg
-        assets/icons/presence-web-dark.svg
-        assets/icons/presence-web-light.svg
-        assets/icons/pacman.png
+        ${SEN_APP_RESOURCES}
 )
 
 target_include_directories(sen PRIVATE
@@ -545,6 +549,7 @@ if(BUILD_TESTING)
         ${CMAKE_CURRENT_BINARY_DIR}/sen_qmltyperegistrations.cpp
     )
     set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/sen_qmltyperegistrations.cpp PROPERTIES GENERATED TRUE)
+    qt_add_resources(test_system sen_test_app_resources PREFIX "/Sen" FILES ${SEN_APP_RESOURCES})
     add_dependencies(test_system sen)
     target_link_libraries(test_system PRIVATE sen_test_core)
     add_test(NAME test_system COMMAND test_system)
