@@ -456,6 +456,56 @@ private slots:
         QVERIFY(html.contains("<a href=\"https://www.example.org\">www.example.org</a>."));
     }
 
+    void testMentionRenderingUsesLocalAliasAndFallback() {
+        MessageModel model;
+        model.loadConversation("c");
+        QHash<QString, QString> aliases{{"u-a", "My Bro"}, {"u-at", "@Already"}};
+        model.setSenderResolver([&aliases](const QString& uid) {
+            return qMakePair(aliases.value(uid), QString());
+        });
+        MessageItem m;
+        m.id = "1";
+        m.senderId = "u-peer";
+        m.text = QStringLiteral("@Lê Văn A hi @All @Ghost @Already");
+        m.ts = 100;
+        const auto addMention = [&m](const QString& uid, const QString& needle) {
+            MessageMention mention;
+            mention.uid = uid;
+            mention.pos = m.text.indexOf(needle);
+            mention.len = needle.size();
+            m.mentions.append(mention);
+        };
+        addMention("u-a", "@Lê Văn A");
+        addMention("-1", "@All");
+        addMention("u-missing", "@Ghost");
+        addMention("u-at", "@Already");
+        model.mergeMessages("c", {m});
+        const int row = model.rowOfMessage("1");
+        QVERIFY(row >= 0);
+        const auto html = [&model, row]() {
+            return model.data(model.index(row), MessageModel::RichTextRole).toString();
+        };
+        QVERIFY(html().contains(">@My Bro<"));
+        QVERIFY(!html().contains("Lê Văn A"));
+        QVERIFY(html().contains(">@All<"));
+        QVERIFY(html().contains(">@Ghost<"));
+        QVERIFY(html().contains(">@Already<"));
+        QVERIFY(!html().contains("@@Already"));
+
+        aliases["u-a"] = "Bestie";
+        model.refreshSenders();
+        QVERIFY(html().contains(">@Bestie<"));
+        QVERIFY(!html().contains("@My Bro"));
+
+        // A style boundary splitting a mention must still render its label once.
+        const QString styled = MessageModel::styledHtml(
+            QStringLiteral("@Lê Văn A hi"), {MessageMention{QStringLiteral("u-a"), 0, 9}},
+            QVariantList{QVariantMap{{"start", 0}, {"len", 4}, {"st", "b"}}},
+            [](const QString& uid) { return uid == QLatin1String("u-a") ? QStringLiteral("My Bro") : QString(); });
+        QCOMPARE(styled.count(QStringLiteral("@My Bro")), 1);
+        QVERIFY(!styled.contains("Lê Văn A"));
+    }
+
     void testMediaItemsForViewer() {
         MessageModel model;
         model.loadConversation("t");

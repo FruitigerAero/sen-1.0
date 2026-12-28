@@ -347,7 +347,7 @@ Rectangle {
             if (!ZaloClient.canSendFiles(urls)) return;
             const hasText = trimmed.length > 0;
             if (attCount === 1 && hasText && draftAttachmentsModel.get(0).isImage) {
-                ZaloClient.sendFile(draftAttachmentsModel.get(0).url, trimmed);
+                ZaloClient.sendFile(draftAttachmentsModel.get(0).url, text, mentions);
             } else {
                 if (hasText) {
                     ZaloClient.sendComposedMessage(text, mentions, ZaloClient.composer.styles());
@@ -414,9 +414,10 @@ Rectangle {
             const members = ZaloClient.groupMembers(ZaloClient.currentConversationId);
             for (let i = 0; i < members.length && items.length < 8; ++i) {
                 const m = members[i];
-                const realName = (m.realName !== undefined && m.realName !== null && m.realName.length > 0)
-                    ? m.realName : m.name;
-                if (m.isMe || !m.name || m.name.length === 0 || !realName || realName.length === 0) continue;
+                // Never fall back to the private alias as the inserted mention
+                // text: the label is sent on the wire and would leak the alias.
+                const realName = (m.realName !== undefined && m.realName !== null) ? m.realName : "";
+                if (m.isMe || !m.name || m.name.length === 0 || realName.length === 0) continue;
                 const memberFolded = (m.foldedName !== undefined && m.foldedName !== null) ? m.foldedName : root.foldText(m.name);
                 if (q.length > 0 && memberFolded.indexOf(q) < 0
                         && (realName === m.name || root.foldText(realName).indexOf(q) < 0)) continue;

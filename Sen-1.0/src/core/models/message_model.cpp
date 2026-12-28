@@ -65,7 +65,9 @@ QString displayText(const MessageItem& item) {
 
 void MessageModel::refreshSenders() {
     if (m_items.isEmpty()) return;
-    emit dataChanged(index(0), index(int(m_items.size()) - 1), {SenderNameRole, SenderAvatarRole});
+    invalidateRichText();
+    emit dataChanged(index(0), index(int(m_items.size()) - 1),
+                     {SenderNameRole, SenderAvatarRole, RichTextRole});
 }
 
 QVariant MessageModel::data(const QModelIndex& index, int role) const {
@@ -132,9 +134,13 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
                 return *cached;
             }
             const QVariantList styles = item.extra.value("styles").toList();
+            MentionResolver resolveMention;
+            if (m_senderResolver) {
+                resolveMention = [this](const QString& uid) { return m_senderResolver(uid).first; };
+            }
             const QString html = !styles.isEmpty()
-                ? styledHtml(text, item.mentions, styles)
-                : (item.mentions.isEmpty() ? linkify(text) : linkify(text, item.mentions));
+                ? styledHtml(text, item.mentions, styles, resolveMention)
+                : (item.mentions.isEmpty() ? linkify(text) : linkify(text, item.mentions, resolveMention));
             m_richTextLru.insert(key, new QString(html));
             return html;
         }
@@ -1631,7 +1637,21 @@ QList<int> MessageModel::searchMessages(const QString& query) const {
     return results;
 }
 
-QString MessageModel::linkify(const QString& text, const QVector<MessageMention>& mentions) {
+namespace {
+
+QString mentionLabel(const MessageMention& mention, const QString& original,
+                     const MessageModel::MentionResolver& resolve) {
+    if (mention.uid == QLatin1String("-1") || !resolve) return original;
+    QString name = resolve(mention.uid).trimmed();
+    while (name.startsWith(QLatin1Char('@'))) name.remove(0, 1);
+    name = name.trimmed();
+    return name.isEmpty() ? original : QLatin1Char('@') + name;
+}
+
+}
+
+QString MessageModel::linkify(const QString& text, const QVector<MessageMention>& mentions,
+                              MentionResolver resolveMention) {
     QVector<MessageMention> sorted = mentions;
     std::sort(sorted.begin(), sorted.end(), [](const MessageMention& a, const MessageMention& b) { return a.pos < b.pos; });
     QString out;
@@ -1640,14 +1660,16 @@ QString MessageModel::linkify(const QString& text, const QVector<MessageMention>
         if (m.pos < last || m.len <= 0 || m.pos + m.len > text.size()) continue;
         out += linkify(text.mid(last, m.pos - last));
         out += QStringLiteral("<a href=\"sen-mention:%1\"><b>%2</b></a>")
-                   .arg(m.uid.toHtmlEscaped(), text.mid(m.pos, m.len).toHtmlEscaped());
+                   .arg(m.uid.toHtmlEscaped(),
+                        mentionLabel(m, text.mid(m.pos, m.len), resolveMention).toHtmlEscaped());
         last = m.pos + m.len;
     }
     out += linkify(text.mid(last));
     return out;
 }
 
-QString MessageModel::styledHtml(const QString& text, const QVector<MessageMention>& mentions, const QVariantList& styles) {
+QString MessageModel::styledHtml(const QString& text, const QVector<MessageMention>& mentions, const QVariantList& styles,
+                                 MentionResolver resolveMention) {
     struct Range { int start; int end; QString st; };
     QVector<Range> ranges;
     QSet<int> cuts{0, int(text.size())};
@@ -1695,6 +1717,13 @@ QString MessageModel::styledHtml(const QString& text, const QVector<MessageMenti
         const int from = points.at(k);
         const int to = points.at(k + 1);
         if (from >= to) continue;
+        const MessageMention* mention = nullptr;
+        for (const MessageMention& m : mentions) {
+            if (from >= m.pos && to <= m.pos + m.len) { mention = &m; break; }
+        }
+        // A style boundary inside a mention splits it into pieces; render the
+        // resolved label once at the mention start.
+        if (mention && from > mention->pos) continue;
         const bool lineStart = from == 0 || text.at(from - 1) == QLatin1Char('\n');
         if (lineStart) {
             const QString ind = active(from, QStringLiteral("ind_"));
@@ -1715,13 +1744,11 @@ QString MessageModel::styledHtml(const QString& text, const QVector<MessageMenti
         }
         const QString piece = text.mid(from, to - from);
         QString html;
-        const MessageMention* mention = nullptr;
-        for (const MessageMention& m : mentions) {
-            if (from >= m.pos && to <= m.pos + m.len) { mention = &m; break; }
-        }
         if (mention) {
             html = QStringLiteral("<a href=\"sen-mention:%1\"><b>%2</b></a>")
-                       .arg(mention->uid.toHtmlEscaped(), piece.toHtmlEscaped());
+                       .arg(mention->uid.toHtmlEscaped(),
+                            mentionLabel(*mention, text.mid(mention->pos, mention->len), resolveMention)
+                                .toHtmlEscaped());
         } else {
             const LinkSpan* link = nullptr;
             for (const LinkSpan& span : links) {

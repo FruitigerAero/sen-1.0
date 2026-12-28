@@ -2220,6 +2220,8 @@ void ZaloClient::applyAliases(const QHash<QString, QString>& complete) {
     for (const QString& uid : touched) applyProfileToConversation(uid);
     refreshGroupSenderPrefixes(touched);
     m_conversationModel->endBatch();
+    m_groupMembersCache.clear();
+    if (isGroupThread(m_currentConvId)) emit groupMembersChanged(m_currentConvId);
     m_messageModel->refreshSenders();
     rebuildContacts();
 }

@@ -116,7 +116,7 @@ bool ZaloClient::canSendFiles(const QStringList& fileUrls) {
     return true;
 }
 
-void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) {
+void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption, const QVariantList& mentionList) {
     const QUrl url(fileUrlOrPath);
     const QString path = url.isLocalFile() ? url.toLocalFile() : fileUrlOrPath;
     const bool ephemeral = Platform::isPrivateTempPath(path);
@@ -137,8 +137,12 @@ void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) 
     const bool isGif = ext == "gif";
     const bool isImage = isGif || ext == "jpg" || ext == "jpeg" || ext == "png" || ext == "webp" || ext == "jxl";
     const bool isVideo = ext == "mp4" || ext == "mov" || ext == "webm" || ext == "mkv" || ext == "avi";
+    const QString captionText = caption.trimmed();
+    const int lead = leadingSpaces(caption);
+    const QJsonArray mentions = (isGroup && !mentionList.isEmpty())
+        ? composerMentions(mentionList, lead, captionText.size()) : QJsonArray();
 
-    if (!caption.trimmed().isEmpty() && !isImage && !isVideo) sendMessage(caption);
+    if (!captionText.isEmpty() && !isImage && !isVideo) sendCurrentChat(caption, mentionList, {}, false);
 
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     Models::MessageItem local = newLocalOutgoingItem(convId, now);
@@ -149,7 +153,17 @@ void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) 
         local.href = QUrl::fromLocalFile(path).toString();
     }
     if (isGif) local.extra.insert(QStringLiteral("animatedUrl"), local.mediaUrl);
-    local.text = (isImage || (isVideo && !caption.trimmed().isEmpty())) ? caption.trimmed() : info.fileName();
+    local.text = (isImage || (isVideo && !captionText.isEmpty())) ? captionText : info.fileName();
+    if (isGroup && (isImage || isVideo)) {
+        for (const QJsonValue& v : mentions) {
+            const QJsonObject o = v.toObject();
+            Models::MessageMention mention;
+            mention.uid = o.value("uid").toString();
+            mention.pos = o.value("pos").toInt();
+            mention.len = o.value("len").toInt();
+            local.mentions.append(mention);
+        }
+    }
     m_messageModel->mergeMessages(convId, {local});
     m_conversationModel->recordMessage(convId, isImage ? L("[Hình ảnh]", "[Photo]") : (isVideo ? L("[Video] ", "[Video] ") + info.fileName() : L("[Tệp] ", "[File] ") + info.fileName()),
                                        L("Bạn: ", "You: "), local.ts, false);
@@ -175,7 +189,7 @@ void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) 
     registerUpload(localId, info.fileName(), info.size(), convId);
     const QString cliMsgId = local.cliMsgId;
     const qint64 ttl = m_autoDeleteTtl.value(convId, 0);
-    m_apiClient->session()->sendAttachment(convId, isGroup, path, (isImage || isVideo) ? caption.trimmed() : QString(),
+    m_apiClient->session()->sendAttachment(convId, isGroup, path, (isImage || isVideo) ? captionText : QString(),
         [this, convId, localId, cliMsgId, ephemeral, path, thumbPath, isImage, isVideo, isGif](bool ok, const QJsonValue& data, const QString& error, int code) {
             m_pendingAttachments = qMax(0, m_pendingAttachments - 1);
             emit attachmentStateChanged();
@@ -246,8 +260,8 @@ void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) 
             if (m_cancelledUploads.contains(localId)) return false;
             updateUploadProgress(localId, sentBytes);
             return true;
-        });
-    if ((isImage || isVideo) && !caption.trimmed().isEmpty()) setDraft(convId, QString());
+        }, mentions);
+    if ((isImage || isVideo) && !captionText.isEmpty()) setDraft(convId, QString());
     handedOff = true;
 }
 

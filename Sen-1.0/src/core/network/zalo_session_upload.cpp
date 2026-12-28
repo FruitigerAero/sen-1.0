@@ -68,7 +68,7 @@ int ZaloSession::sharefileSetting(const char* key, int fallback) const {
 
 void ZaloSession::sendAttachment(const QString& threadId, bool isGroup, const QString& filePath,
                                  const QString& caption, Callback cb, const QString& sendClientId, qint64 ttl,
-                                 ProgressCallback progress) {
+                                 ProgressCallback progress, const QJsonArray& mentions) {
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly)) {
         cb(false, {}, QStringLiteral("file_unreadable"), -1);
@@ -100,7 +100,7 @@ void ZaloSession::sendAttachment(const QString& threadId, bool isGroup, const QS
     file.close();
     if (isGif) {
         sendGif(threadId, isGroup, filePath, info.fileName(), size.width(), size.height(), caption, cb, sendClientId, ttl,
-                progress);
+                progress, mentions);
         return;
     }
     const UploadKind kind = isImage ? UploadKind::Photo : (isVideo ? UploadKind::Video : UploadKind::File);
@@ -113,29 +113,30 @@ void ZaloSession::sendAttachment(const QString& threadId, bool isGroup, const QS
         };
         QPointer<ZaloSession> self(this);
         Sen::Core::Media::MediaUtils::videoInfoAsync(
-            filePath, [self, threadId, isGroup, filePath, fileName, caption, cleanupCb, sendClientId, ttl, thumbPath, progress](
+            filePath, [self, threadId, isGroup, filePath, fileName, caption, cleanupCb, sendClientId, ttl, thumbPath, progress, mentions](
                           bool, int vw, int vh, qint64 durationMs) {
                 if (!self) return;
                 Sen::Core::Media::MediaUtils::extractVideoThumbnailAsync(
                     filePath, thumbPath, 1000,
                     [self, threadId, isGroup, filePath, fileName, caption, cleanupCb, sendClientId, ttl, vw, vh,
-                     durationMs, thumbPath, progress](bool ok) {
+                     durationMs, thumbPath, progress, mentions](bool ok) {
                         if (!self) return;
                         if (!ok && !thumbPath.isEmpty()) QFile::remove(thumbPath);
                         self->uploadChunks(threadId, isGroup, filePath, fileName, UploadKind::Video,
                                            vw > 0 ? vw : 1280, vh > 0 ? vh : 720, caption, cleanupCb, sendClientId,
-                                           ttl, durationMs, thumbPath, progress);
+                                           ttl, durationMs, thumbPath, progress, mentions);
                     });
             });
         return;
     }
     uploadChunks(threadId, isGroup, filePath, info.fileName(), kind,
-                 size.width(), size.height(), caption, cb, sendClientId, ttl, 0, QString(), progress);
+                 size.width(), size.height(), caption, cb, sendClientId, ttl, 0, QString(), progress, mentions);
 }
 
 void ZaloSession::sendGif(const QString& threadId, bool isGroup, const QString& filePath, const QString& fileName,
                           int width, int height, const QString& caption, Callback cb,
-                          const QString& sendClientId, qint64 ttl, ProgressCallback progress) {
+                          const QString& sendClientId, qint64 ttl, ProgressCallback progress,
+                          const QJsonArray& mentions) {
     const QString base = serviceUrl("file");
     if (base.isEmpty() || m_secretKey.isEmpty()) {
         cb(false, {}, QStringLiteral("not_logged_in"), -1);
@@ -223,6 +224,10 @@ void ZaloSession::sendGif(const QString& threadId, bool isGroup, const QString& 
             if (isGroup) {
                 params["grid"] = threadId;
                 params["visibility"] = 0;
+                if (!mentions.isEmpty()) {
+                    const QString mentionInfo = mentionInfoJson(mentions, caption.size());
+                    if (!mentionInfo.isEmpty()) params["mentionInfo"] = mentionInfo;
+                }
             } else {
                 params["toid"] = threadId;
             }
@@ -289,7 +294,7 @@ void ZaloSession::sendVoice(const QString& threadId, bool isGroup, const QString
 void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QString& filePath,
                                const QString& fileName, UploadKind kind, int width, int height, const QString& caption,
                                Callback cb, const QString& sendClientId, qint64 ttl, qint64 durationMs,
-                               const QString& thumbPath, ProgressCallback progress) {
+                               const QString& thumbPath, ProgressCallback progress, const QJsonArray& mentions) {
     const bool isImage = kind == UploadKind::Photo || kind == UploadKind::PhotoRaw;
     auto source = std::make_shared<QFile>(filePath);
     if (!source->open(QIODevice::ReadOnly) || source->size() <= 0) {
@@ -427,6 +432,10 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
                     if (isGroup) {
                         send["grid"] = threadId;
                         send["oriUrl"] = res.value("normalUrl");
+                        if (!mentions.isEmpty()) {
+                            const QString mentionInfo = mentionInfoJson(mentions, caption.size());
+                            if (!mentionInfo.isEmpty()) send["mentionInfo"] = mentionInfo;
+                        }
                     } else {
                         send["toid"] = threadId;
                         send["normalUrl"] = res.value("normalUrl");
@@ -515,7 +524,7 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
                             return;
                         }
                         sendVideoForward(threadId, isGroup, fileUrl, thumbPath, width, height,
-                                         durationMs, totalSize, caption, clientId, ttl, cb);
+                                         durationMs, totalSize, caption, clientId, ttl, cb, mentions);
                         return;
                     }
                     QJsonObject send{
@@ -552,7 +561,7 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
 void ZaloSession::sendVideoForward(const QString& threadId, bool isGroup, const QString& videoUrl,
                                    const QString& thumbPath, int width, int height, qint64 durationMs,
                                    qint64 fileSize, const QString& caption, qint64 clientId, qint64 ttl,
-                                   Callback cb) {
+                                   Callback cb, const QJsonArray& mentions) {
     const QString base = serviceUrl("file");
     if (base.isEmpty() || m_secretKey.isEmpty()) {
         cb(false, {}, QStringLiteral("not_logged_in"), -1);
@@ -637,6 +646,10 @@ void ZaloSession::sendVideoForward(const QString& threadId, bool isGroup, const 
             if (isGroup) {
                 send["grid"] = threadId;
                 send["visibility"] = 0;
+                if (!mentions.isEmpty()) {
+                    const QString mentionInfo = mentionInfoJson(mentions, caption.size());
+                    if (!mentionInfo.isEmpty()) send["mentionInfo"] = mentionInfo;
+                }
             } else {
                 send["toId"] = threadId;
             }

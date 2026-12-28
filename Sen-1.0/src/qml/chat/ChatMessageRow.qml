@@ -202,7 +202,7 @@ Item {
     readonly property bool captionIsDevicePath: isPhoto && /^\/storage\/emulated\/\S+$/.test(text.trim())
     readonly property bool isSingleEmoji: !hasCard && !isPhoto && !isSticker && !isRecalled && isSingleEmojiText(text)
     readonly property bool bubbleless: (isPhoto && (text.length === 0 || captionIsDevicePath) && quoteText.length === 0) || isSticker || isSingleEmoji
-    readonly property bool bareText: !hasCard && !isPhoto
+    readonly property bool bareText: !hasCard
     readonly property real maxBubble: Math.min(msgRow.listWidth * 0.7, 560)
     readonly property bool isSearchHit: msgRow.searchFocusId.length > 0 && msgId === msgRow.searchFocusId
     readonly property var menuInfo: ({ id: msgRow.msgId, text: msgRow.text, isMine: msgRow.isMine,
@@ -566,7 +566,6 @@ Item {
                             fillMode: Image.PreserveAspectFit
                             sourceSize.width: 640
                             sourceSize.height: 1280
-                            topOnly: !msgRow.bubbleless
                         }
                         ColumnLayout {
                             objectName: "mediaExpiredHint"
@@ -833,13 +832,11 @@ Item {
                     Layout.preferredWidth: implicitWidth
                     Layout.preferredHeight: implicitHeight
                     Layout.alignment: Qt.AlignLeft
-                    // Uniform corners (no notch). A photo caption bubble has a
-                    // square top so it joins the image's square bottom edge
-                    // seamlessly; the old full-width strip child poked square
-                    // corners out past the rounded bubble instead.
+                    // Uniform corners (no notch, no top strip). Photo captions
+                    // render chromeless under the image like plain text.
                     radius: 16
-                    topLeftRadius: msgRow.isPhoto ? 0 : 16
-                    topRightRadius: msgRow.isPhoto ? 0 : 16
+                    topLeftRadius: 16
+                    topRightRadius: 16
                     bottomLeftRadius: 16
                     bottomRightRadius: 16
                     color: msgRow.bareText ? "transparent"

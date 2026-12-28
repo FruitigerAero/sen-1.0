@@ -106,6 +106,7 @@ public:
 
     explicit MessageModel(QObject* parent = nullptr);
     using SenderResolver = std::function<QPair<QString, QString>(const QString& uid)>;
+    using MentionResolver = std::function<QString(const QString& uid)>;
     void setSenderResolver(SenderResolver resolver) { m_senderResolver = std::move(resolver); }
     void refreshSenders();
     void refreshRunsAround(int row);
@@ -183,8 +184,10 @@ public:
     static QString convertForSending(const QString& text);
     void clearRichTextCache();
     static QString linkify(const QString& text);
-    static QString linkify(const QString& text, const QVector<MessageMention>& mentions);
-    static QString styledHtml(const QString& text, const QVector<MessageMention>& mentions, const QVariantList& styles);
+    static QString linkify(const QString& text, const QVector<MessageMention>& mentions,
+                           MentionResolver resolveMention = {});
+    static QString styledHtml(const QString& text, const QVector<MessageMention>& mentions, const QVariantList& styles,
+                              MentionResolver resolveMention = {});
     static QString internMessageType(QStringView type);
     static QString internStatus(QStringView status);
     void setPollData(qint64 pollId, const QVariantMap& data, const QString& convId = QString());

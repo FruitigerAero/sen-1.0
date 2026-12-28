@@ -752,7 +752,8 @@ public:
     Q_INVOKABLE void loadOlderMessages();
     Q_INVOKABLE void refreshContacts();
 
-    Q_INVOKABLE void sendFile(const QString& fileUrlOrPath, const QString& caption = QString());
+    Q_INVOKABLE void sendFile(const QString& fileUrlOrPath, const QString& caption = QString(),
+                              const QVariantList& mentionList = QVariantList());
     Q_INVOKABLE bool canSendFiles(const QStringList& fileUrls);
     Q_INVOKABLE void sendStickerItem(qint64 stickerId, qint64 cateId, int type);
     Q_INVOKABLE void sendCustomEmoji(const QString& id);

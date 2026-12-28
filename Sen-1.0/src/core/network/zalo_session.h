@@ -3,6 +3,7 @@
 #include <QElapsedTimer>
 #include <QHash>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QNetworkCookie>
@@ -30,6 +31,19 @@ inline QString jsonIdText(const QJsonValue& v) {
     const double number = v.toDouble();
     if (number >= -9.2e18 && number <= 9.2e18) return QString::number(v.toInteger(qint64(number)));
     return QString::number(number, 'f', 0);
+}
+
+inline QString mentionInfoJson(const QJsonArray& mentions, qsizetype length) {
+    QJsonArray valid;
+    for (const QJsonValue& v : mentions) {
+        const QJsonObject m = v.toObject();
+        const QString uid = jsonIdText(m.value("uid"));
+        const int pos = m.value("pos").toInt(-1);
+        const int len = m.value("len").toInt();
+        if (uid.isEmpty() || pos < 0 || len <= 0 || pos + len > length) continue;
+        valid.append(QJsonObject{{"pos", pos}, {"uid", uid}, {"len", len}, {"type", uid == "-1" ? 1 : 0}});
+    }
+    return valid.isEmpty() ? QString() : QString::fromUtf8(QJsonDocument(valid).toJson(QJsonDocument::Compact));
 }
 
 class SessionCookieJar : public QNetworkCookieJar {
@@ -125,10 +139,11 @@ public:
 
     void sendAttachment(const QString& threadId, bool isGroup, const QString& filePath, const QString& caption,
                         Callback cb, const QString& sendClientId = QString(), qint64 ttl = 0,
-                        ProgressCallback progress = {});
+                        ProgressCallback progress = {}, const QJsonArray& mentions = QJsonArray());
     void sendGif(const QString& threadId, bool isGroup, const QString& filePath, const QString& fileName,
                  int width, int height, const QString& caption, Callback cb,
-                 const QString& sendClientId = QString(), qint64 ttl = 0, ProgressCallback progress = {});
+                 const QString& sendClientId = QString(), qint64 ttl = 0, ProgressCallback progress = {},
+                 const QJsonArray& mentions = QJsonArray());
     void sendVoice(const QString& threadId, bool isGroup, const QString& filePath, const QString& clientId, Callback cb, qint64 ttl = 0);
     void sendSticker(const QString& threadId, bool isGroup, qint64 stickerId, qint64 cateId, int type, Callback cb,
                      const QString& cliMsgId = QString(), qint64 ttl = 0);
@@ -382,11 +397,12 @@ private:
     void uploadChunks(const QString& threadId, bool isGroup, const QString& filePath, const QString& fileName,
                       UploadKind kind, int width, int height, const QString& caption, Callback cb,
                       const QString& sendClientId = QString(), qint64 ttl = 0, qint64 durationMs = 0,
-                      const QString& thumbPath = QString(), ProgressCallback progress = {});
+                      const QString& thumbPath = QString(), ProgressCallback progress = {},
+                      const QJsonArray& mentions = QJsonArray());
     static QJsonObject globalIdDecryptParams(const QStringList& globalIds);
     void sendVideoForward(const QString& threadId, bool isGroup, const QString& videoUrl, const QString& thumbPath,
                           int width, int height, qint64 durationMs, qint64 fileSize, const QString& caption,
-                          qint64 clientId, qint64 ttl, Callback cb);
+                          qint64 clientId, qint64 ttl, Callback cb, const QJsonArray& mentions = QJsonArray());
     int sharefileSetting(const char* key, int fallback) const;
 
     QNetworkAccessManager* m_nam{nullptr};

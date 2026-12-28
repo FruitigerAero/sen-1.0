@@ -1498,6 +1498,58 @@ private slots:
         QVERIFY(entryB.value("realName").toString().isEmpty());
     }
 
+    void testAliasChangeRefreshesGroupMembersAndMentions() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-real-me"));
+        client.setUserForTesting(QStringLiteral("u-real-a"), QStringLiteral("Fixture Alpha"), QString());
+        client.applyAliasesForTesting({{QStringLiteral("u-real-a"), QStringLiteral("Private Label")}});
+        client.applyGroupInfoForTesting(QJsonObject{{"g-real", QJsonObject{
+            {"name", "Fixture Group"}, {"totalMember", 2}, {"creatorId", "u-real-me"},
+            {"memVerList", QJsonArray{"u-real-me_0", "u-real-a_0"}}}}});
+        client.selectConversation(QStringLiteral("g-real"), QStringLiteral("Fixture Group"), QString());
+        const QVariantList before = client.groupMembers(QStringLiteral("g-real"));
+        QVERIFY(!before.isEmpty());
+        QSignalSpy changedSpy(&client, &ZaloClient::groupMembersChanged);
+        client.applyAliasesForTesting({{QStringLiteral("u-real-a"), QStringLiteral("Bestie")}});
+        QVERIFY(changedSpy.count() >= 1);
+        QCOMPARE(changedSpy.last().at(0).toString(), QStringLiteral("g-real"));
+        const QVariantList rows = client.groupMembers(QStringLiteral("g-real"));
+        QVariantMap entryA;
+        for (const QVariant& v : rows) {
+            const QVariantMap m = v.toMap();
+            if (m.value("id").toString() == QLatin1String("u-real-a")) entryA = m;
+        }
+        QCOMPARE(entryA.value("name").toString(), QStringLiteral("Bestie"));
+        QCOMPARE(entryA.value("realName").toString(), QStringLiteral("Fixture Alpha"));
+    }
+
+    void testSendFileCaptionMentionPayloadHelpers() {
+        const QString caption = QStringLiteral("  @Lê Văn A hi @All");
+        const int lead = Sen::Core::Network::Detail::leadingSpaces(caption);
+        QCOMPARE(lead, 2);
+        const QString trimmed = caption.trimmed();
+        const int allPos = trimmed.indexOf(QStringLiteral("@All"));
+        const QVariantList list{
+            QVariantMap{{"uid", "u-a"}, {"pos", 2}, {"len", 9}},
+            QVariantMap{{"uid", "-1"}, {"pos", allPos + 2}, {"len", 4}},
+            QVariantMap{{"uid", "u-oob"}, {"pos", 999}, {"len", 4}},
+        };
+        const QJsonArray mentions = Sen::Core::Network::Detail::composerMentions(list, lead, trimmed.size());
+        QCOMPARE(mentions.size(), 2);
+        QCOMPARE(mentions.at(0).toObject().value("pos").toInt(), 0);
+        QCOMPARE(mentions.at(0).toObject().value("uid").toString(), QStringLiteral("u-a"));
+        QCOMPARE(mentions.at(1).toObject().value("pos").toInt(), allPos);
+        const QString info = mentionInfoJson(mentions, trimmed.size());
+        QVERIFY(!info.isEmpty());
+        const QJsonArray wire = QJsonDocument::fromJson(info.toUtf8()).array();
+        QCOMPARE(wire.size(), 2);
+        QCOMPARE(wire.at(0).toObject().value("type").toInt(), 0);
+        QCOMPARE(wire.at(1).toObject().value("type").toInt(), 1);
+        QCOMPARE(wire.at(1).toObject().value("uid").toString(), QStringLiteral("-1"));
+        QVERIFY(mentionInfoJson(QJsonArray{}, 5).isEmpty());
+    }
+
     void testScheduledMessagesKeepMentions() {
         const QString uid = QStringLiteral("u-sched-mention");
         const QString key = QStringLiteral("scheduler/") + uid;

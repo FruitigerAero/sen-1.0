@@ -768,8 +768,8 @@ void TestSystem::testBubbleCornersHaveNoStripOrNotch() {
                                       return bubbles.size() >= 2;
                                   })(), 5000);
 
-        bool sawSquareTop = false;
-        bool sawRoundedTop = false;
+        bool sawBareCaption = false;
+        bool sawFilledBubble = false;
         for (QQuickItem* bubble : std::as_const(bubbles)) {
             const double bl = bubble->property("bottomLeftRadius").toDouble();
             const double br = bubble->property("bottomRightRadius").toDouble();
@@ -777,10 +777,11 @@ void TestSystem::testBubbleCornersHaveNoStripOrNotch() {
             const double tr = bubble->property("topRightRadius").toDouble();
             QVERIFY2(qFuzzyCompare(bl, 16.0) && qFuzzyCompare(br, 16.0),
                      qPrintable(QStringLiteral("notched bubble corner: bottom %1/%2").arg(bl).arg(br)));
-            QVERIFY2(qFuzzyCompare(tl, tr) && (qFuzzyCompare(tl, 16.0) || qFuzzyCompare(tl, 0.0)),
-                     qPrintable(QStringLiteral("uneven bubble top corners: %1/%2").arg(tl).arg(tr)));
-            sawSquareTop = sawSquareTop || qFuzzyCompare(tl, 0.0);
-            sawRoundedTop = sawRoundedTop || qFuzzyCompare(tl, 16.0);
+            QVERIFY2(qFuzzyCompare(tl, 16.0) && qFuzzyCompare(tr, 16.0),
+                     qPrintable(QStringLiteral("photo caption corners must stay rounded: %1/%2").arg(tl).arg(tr)));
+            const QColor fill = bubble->property("color").value<QColor>();
+            sawBareCaption = sawBareCaption || fill.alpha() == 0;
+            sawFilledBubble = sawFilledBubble || fill.alpha() > 0;
             // No protruding strip child: a full-width 8px square rectangle at y=0.
             for (QQuickItem* child : bubble->childItems()) {
                 QVERIFY2(!(qFuzzyCompare(child->width(), bubble->width()) && qFuzzyCompare(child->height(), 8.0)
@@ -788,8 +789,8 @@ void TestSystem::testBubbleCornersHaveNoStripOrNotch() {
                          "bubble still carries the protruding top strip");
             }
         }
-        QVERIFY(sawSquareTop);   // photo caption bubble joins the square-bottom image
-        QVERIFY(sawRoundedTop);  // ordinary bubble keeps all-round corners
+        QVERIFY(sawBareCaption);  // photo caption renders chromeless like plain text
+        QVERIFY(sawFilledBubble); // ordinary bubble keeps its fill
     }
 
 void TestSystem::testReactionsNeverCoverTextAndHoverBarSitsBeside() {

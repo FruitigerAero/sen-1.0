@@ -1036,23 +1036,6 @@ void ZaloSession::fetchCloudHistory(const QString& threadId, bool isMyCloud, con
             {{"nretry", "0"}}, -1);
 }
 
-namespace {
-
-QString mentionInfoJson(const QJsonArray& mentions, qsizetype length) {
-    QJsonArray valid;
-    for (const QJsonValue& v : mentions) {
-        const QJsonObject m = v.toObject();
-        const QString uid = jsonIdText(m.value("uid"));
-        const int pos = m.value("pos").toInt(-1);
-        const int len = m.value("len").toInt();
-        if (uid.isEmpty() || pos < 0 || len <= 0 || pos + len > length) continue;
-        valid.append(QJsonObject{{"pos", pos}, {"uid", uid}, {"len", len}, {"type", uid == "-1" ? 1 : 0}});
-    }
-    return valid.isEmpty() ? QString() : QString::fromUtf8(QJsonDocument(valid).toJson(QJsonDocument::Compact));
-}
-
-} // namespace
-
 void ZaloSession::sendQuote(const QString& threadId, bool isGroup, const QString& text, const QJsonObject& quoted,
                             Callback cb, const QString& cliMsgId, const QJsonArray& styles,
                             const QJsonArray& mentions, qint64 ttl) {
