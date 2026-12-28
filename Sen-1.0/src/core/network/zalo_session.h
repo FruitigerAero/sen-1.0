@@ -131,6 +131,7 @@ public:
     void fetchStickerDetail(qint64 stickerId, Callback cb);
     void fetchStickerCategories(Callback cb);
     void fetchPersonalStickerList(Callback cb);
+    void fetchStickerCategoryDetail(int cateId, Callback cb);
     void fetchCategoryStickers(qint64 cateId, Callback cb);
     void searchStickerIds(const QString& keyword, int limit, Callback cb);
 

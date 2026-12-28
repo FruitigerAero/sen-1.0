@@ -63,6 +63,18 @@ QJsonArray StickerStore::stickerArray(const QJsonValue& data) {
     return {};
 }
 
+QVariantMap StickerStore::describeCategory(int cateId, const QJsonValue& data) {
+    const QJsonObject root = data.toObject();
+    const QJsonObject c = root.value("cate").isObject() ? root.value("cate").toObject() : root;
+    const QString name = c.value("name").toString();
+    QString iconUrl = c.value("iconUrl").toString();
+    if (iconUrl.isEmpty()) iconUrl = c.value("thumbImg").toString();
+    if (iconUrl.startsWith(QStringLiteral("http://")))
+        iconUrl.replace(0, 7, QStringLiteral("https://"));
+    if (name.isEmpty() && iconUrl.isEmpty()) return {};
+    return {{"id", cateId}, {"name", name}, {"iconUrl", iconUrl}};
+}
+
 StickerStore::StickerStore(Hooks hooks, QObject* parent) : QObject(parent), m_hooks(std::move(hooks)) {
     m_saveTimer.setSingleShot(true);
     m_saveTimer.setInterval(2000);
@@ -254,6 +266,7 @@ void StickerStore::applyPersonal(const QJsonObject& data) {
         if (id > 0 && !m_personal.contains(id)) m_personal.append(id);
     }
     emit categoriesChanged();
+    backfillCategories();
     if (m_pendingPersonal && !m_personal.isEmpty()) {
         m_pendingPersonal = false;
         selectCategory(m_personal.first());
@@ -275,11 +288,33 @@ void StickerStore::applyCatalog(const QJsonArray& cates) {
         if (!m_catalogOrder.contains(id)) m_catalogOrder.append(id);
     }
     emit categoriesChanged();
+    backfillCategories();
     if (m_current == kRecentId && m_stickers.isEmpty() && recent().isEmpty()) {
         const QVariantList cats = categories();
         if (!cats.isEmpty()) selectCategory(cats.first().toMap().value("id").toInt());
     } else if (m_current != kRecentId && !m_catalog.value(m_current).isEmpty()) {
         emit stickersChanged();
+    }
+}
+
+void StickerStore::backfillCategories() {
+    ZaloSession* s = session();
+    if (!s) return;
+    QPointer<StickerStore> self(this);
+    const quint64 gen = m_resetGen;
+    for (int cid : m_personal) {
+        if (cid <= 0 || m_catalog.contains(cid) || m_cateDetailInFlight.contains(cid)) continue;
+        m_cateDetailInFlight.insert(cid);
+        s->fetchStickerCategoryDetail(cid, [self, cid, gen](bool ok, const QJsonValue& data, const QString&, int) {
+            if (!self || gen != self->m_resetGen) return;
+            self->m_cateDetailInFlight.remove(cid);
+            if (!ok) return;
+            const QVariantMap entry = describeCategory(cid, data);
+            if (entry.isEmpty()) return;
+            self->m_catalog.insert(cid, entry);
+            emit self->categoriesChanged();
+            if (self->m_current == cid) emit self->stickersChanged();
+        });
     }
 }
 
@@ -476,6 +511,7 @@ void StickerStore::reset() {
     const bool wasLoading = loading();
     m_loading = 0;
     m_personal.clear();
+    m_cateDetailInFlight.clear();
     m_catalogOrder.clear();
     m_excludedCates.clear();
     m_byCategory.clear();

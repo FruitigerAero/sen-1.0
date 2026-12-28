@@ -1311,6 +1311,10 @@ void ZaloSession::fetchPersonalStickerList(Callback cb) {
     apiGet("sticker", apiRoute("message.sticker.personalized.list"), {{"imei", m_imei}}, cb);
 }
 
+void ZaloSession::fetchStickerCategoryDetail(int cateId, Callback cb) {
+    apiGet("sticker", apiRoute("message.sticker.category.detail"), {{"cid", cateId}}, cb);
+}
+
 void ZaloSession::fetchCategoryStickers(qint64 cateId, Callback cb) {
     sendApi("sticker", apiRoute("message.sticker.category.sticker_detail"), false, {}, cb,
             {{"__raw_params", QStringLiteral("{\"cid\":\"%1\"}").arg(cateId)}}, -1);

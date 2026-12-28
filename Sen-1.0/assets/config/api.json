@@ -151,6 +151,7 @@
     "message.seenv2": "/api/message/seenv2",
     "message.sms": "/api/message/sms",
     "message.sticker": "/api/message/sticker",
+    "message.sticker.category.detail": "/api/message/sticker/category/detail",
     "message.sticker.category.list.v2": "/api/message/sticker/category/list/v2",
     "message.sticker.category.sticker_detail": "/api/message/sticker/category/sticker_detail",
     "message.sticker.personalized.list": "/api/message/sticker/personalized/list",

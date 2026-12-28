@@ -14,6 +14,7 @@
 #include "core/models/conversation_model.h"
 #include "core/models/message_model.h"
 #include "core/offline/offline_store.h"
+#include "core/network/sticker_store.h"
 
 using namespace Sen::Core::Network;
 using namespace Sen::Core::Platform;
@@ -374,6 +375,20 @@ private slots:
         QCOMPARE(store.latestOwnMessageIdAtOrBefore(conv1, 3000), QStringLiteral("202"));
         QCOMPARE(store.latestOwnMessageIdAtOrBefore(conv2, 2000), QStringLiteral("300"));
         QCOMPARE(store.latestOwnMessageIdAtOrBefore(QStringLiteral("missing"), 3000), QString());
+    }
+
+    void testStickerCategoryDetailParsing() {
+        const QVariantMap direct = StickerStore::describeCategory(
+            5, QJsonObject{{"name", "Fixture Pack"}, {"thumbImg", "http://example.com/i.png"}});
+        QCOMPARE(direct.value("id").toInt(), 5);
+        QCOMPARE(direct.value("name").toString(), QStringLiteral("Fixture Pack"));
+        QCOMPARE(direct.value("iconUrl").toString(), QStringLiteral("https://example.com/i.png"));
+        const QVariantMap nested = StickerStore::describeCategory(
+            9, QJsonObject{{"cate", QJsonObject{{"name", "Nested"}, {"iconUrl", "https://example.com/n.png"}}}});
+        QCOMPARE(nested.value("id").toInt(), 9);
+        QCOMPARE(nested.value("name").toString(), QStringLiteral("Nested"));
+        QCOMPARE(nested.value("iconUrl").toString(), QStringLiteral("https://example.com/n.png"));
+        QVERIFY(StickerStore::describeCategory(5, QJsonObject{}).isEmpty());
     }
 
     void testSystemTraySync() {

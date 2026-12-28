@@ -28,6 +28,8 @@ private slots:
         QCOMPARE(ApiConfig::instance().value(QStringLiteral("host.chat")), QStringLiteral("https://chat.zalo.me/"));
         QVERIFY(!ApiConfig::instance().value(QStringLiteral("crypto.zcidKey")).isEmpty());
         QCOMPARE(ApiConfig::instance().route(QStringLiteral("board.list")), QStringLiteral("/api/board/list"));
+        QCOMPARE(ApiConfig::instance().route(QStringLiteral("message.sticker.category.detail")),
+                 QStringLiteral("/api/message/sticker/category/detail"));
     }
 
     void apiConfigSettingsOverridesWin() {

@@ -5,6 +5,7 @@
 #include <QHash>
 #include <QJsonObject>
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include <QTimer>
 #include <QVariantList>
@@ -44,6 +45,7 @@ public:
 
     static QVariantMap describe(const QJsonObject& detail);
     static QJsonArray stickerArray(const QJsonValue& data);
+    static QVariantMap describeCategory(int cateId, const QJsonValue& data);
 
     explicit StickerStore(Hooks hooks, QObject* parent = nullptr);
     ~StickerStore() override;
@@ -85,6 +87,7 @@ private:
     void applyPersonal(const QJsonObject& data);
     void applyCatalog(const QJsonArray& cates);
     void applyCategory(int cateId, const QJsonValue& data);
+    void backfillCategories();
     void setStickers(int cateId, const QVariantList& list, const QString& query = QString());
     void busy(int delta);
     QVariantList recent() const;
@@ -94,6 +97,7 @@ private:
 
     Hooks m_hooks;
     QList<int> m_personal;
+    QSet<int> m_cateDetailInFlight;
     QHash<int, QVariantMap> m_catalog;
     QList<int> m_catalogOrder;
     QList<int> m_excludedCates;
