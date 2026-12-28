@@ -377,6 +377,34 @@ private slots:
         QCOMPARE(store.latestOwnMessageIdAtOrBefore(QStringLiteral("missing"), 3000), QString());
     }
 
+    void testDeleteMessagesUpToPreservesNewerSyntheticIds() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        Sen::Core::Offline::ZaloOfflineStore store;
+        QVERIFY(store.initializeDatabase(tmp.filePath(QStringLiteral("offline.db"))));
+        auto saveMsg = [&store](const QString& convId, const QString& id, qint64 ts) {
+            MessageItem m;
+            m.id = id;
+            m.cliMsgId = QStringLiteral("cli-") + id;
+            m.senderId = QStringLiteral("u-peer");
+            m.messageType = QStringLiteral("text");
+            m.text = QStringLiteral("msg ") + id;
+            m.ts = ts;
+            QCOMPARE(store.saveMessage(convId, m), !id.startsWith(QLatin1String("local-")));
+        };
+        const QString conv = QStringLiteral("conv-del");
+        saveMsg(conv, QStringLiteral("10"), 100);
+        saveMsg(conv, QStringLiteral("7_old"), 90);
+        saveMsg(conv, QStringLiteral("8_new"), 200);
+        saveMsg(conv, QStringLiteral("20"), 300);
+        saveMsg(QStringLiteral("other"), QStringLiteral("9_other"), 50);
+        QVERIFY(store.deleteMessagesUpTo(conv, QStringLiteral("10")));
+        QSet<QString> left;
+        for (const auto& m : store.loadMessages(conv)) left.insert(m.id);
+        QCOMPARE(left, (QSet<QString>{QStringLiteral("8_new"), QStringLiteral("20")}));
+        QVERIFY(store.messageTs(QStringLiteral("9_other")) > 0);
+    }
+
     void testStickerCategoryDetailParsing() {
         const QVariantMap direct = StickerStore::describeCategory(
             5, QJsonObject{{"name", "Fixture Pack"}, {"thumbImg", "http://example.com/i.png"}});

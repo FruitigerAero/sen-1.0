@@ -851,6 +851,34 @@ private slots:
         QCOMPARE(model.rowOfMessage("30"), 0);
     }
 
+    void testRemoveMessagesUpToKeepsNewerSyntheticIds() {
+        MessageModel model;
+        model.loadConversation("t");
+        MessageItem anchor; anchor.id = "10"; anchor.ts = 100;
+        MessageItem oldSynthetic; oldSynthetic.id = "7_old"; oldSynthetic.ts = 90;
+        MessageItem newSynthetic; newSynthetic.id = "8_new"; newSynthetic.ts = 200;
+        MessageItem later; later.id = "20"; later.ts = 300;
+        model.mergeMessages("t", {anchor, oldSynthetic, newSynthetic, later});
+        model.removeMessagesUpTo("t", "10");
+        QVERIFY(!model.contains("t", "10"));
+        QVERIFY(!model.contains("t", "7_old"));
+        QVERIFY(model.contains("t", "8_new"));
+        QVERIFY(model.contains("t", "20"));
+
+        MessageItem storedAnchor; storedAnchor.id = "10"; storedAnchor.ts = 100;
+        MessageItem storedOld; storedOld.id = "7_old"; storedOld.ts = 90;
+        MessageItem storedNew; storedNew.id = "8_new"; storedNew.ts = 200;
+        model.mergeMessages("u", {storedAnchor, storedOld, storedNew});
+        model.removeMessagesUpTo("u", "10");
+        QVERIFY(!model.contains("u", "10"));
+        QVERIFY(!model.contains("u", "7_old"));
+        QVERIFY(model.contains("u", "8_new"));
+        model.loadConversation("u");
+        QVERIFY(!model.contains("u", "10"));
+        QVERIFY(!model.contains("u", "7_old"));
+        QVERIFY(model.contains("u", "8_new"));
+    }
+
     void testMessageItemPackingAndStringInterning() {
         const size_t expectedSize = 15 * sizeof(QString) + 5 * sizeof(qint64) + 2 * sizeof(QVariantMap)
                                   + sizeof(QVector<MessageMention>) + sizeof(QStringList) + 8;

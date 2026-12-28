@@ -1361,23 +1361,34 @@ bool ZaloOfflineStore::deleteMessagesUpTo(const QString& convId, const QString& 
     bool numeric = false;
     lastMsgId.toLongLong(&numeric);
     if (!numeric) return false;
+    qint64 lastTs = 0;
+    {
+        QSqlQuery tsQuery(m_db);
+        tsQuery.prepare("SELECT ts FROM messages WHERE id = :id LIMIT 1;");
+        tsQuery.bindValue(":id", lastMsgId);
+        if (tsQuery.exec() && tsQuery.next()) lastTs = tsQuery.value(0).toLongLong();
+    }
     SqlSavepoint tx(m_db, QStringLiteral("delete_messages_up_to"));
     if (!tx.active) return false;
     QSqlQuery q(m_db);
-    const auto execWithRange = [&](const char* sql) {
-        if (!q.prepare(QString::fromLatin1(sql))) return false;
+    const auto execWithRange = [&](const QString& sql) {
+        if (!q.prepare(sql)) return false;
         q.bindValue(":conv", convId);
         q.bindValue(":last", lastMsgId);
+        q.bindValue(":last_ts", lastTs);
         return q.exec();
     };
-    bool ok = execWithRange("DELETE FROM reaction_events WHERE msg_id IN "
-                            "(SELECT id FROM messages WHERE conv_id = :conv AND id GLOB '[0-9]*' AND length(id) > 0 "
-                            "AND CAST(id AS INTEGER) <= CAST(:last AS INTEGER));")
-              && execWithRange("DELETE FROM unread_reactions WHERE conv_id = :conv AND msg_id IN "
-                               "(SELECT id FROM messages WHERE conv_id = :conv AND id GLOB '[0-9]*' AND length(id) > 0 "
-                               "AND CAST(id AS INTEGER) <= CAST(:last AS INTEGER));")
-              && execWithRange("DELETE FROM messages WHERE conv_id = :conv AND id GLOB '[0-9]*' AND length(id) > 0 "
-                               "AND CAST(id AS INTEGER) <= CAST(:last AS INTEGER);");
+    const QString bound = QStringLiteral("((id NOT GLOB '*[^0-9]*' AND length(id) > 0 "
+                                         "AND CAST(id AS INTEGER) <= CAST(:last AS INTEGER)) "
+                                         "OR (instr(id, '_') > 0 AND ts <= :last_ts))");
+    bool ok = execWithRange(QStringLiteral("DELETE FROM reaction_events WHERE msg_id IN "
+                                           "(SELECT id FROM messages WHERE conv_id = :conv AND %1);")
+                                .arg(bound))
+              && execWithRange(QStringLiteral("DELETE FROM unread_reactions WHERE conv_id = :conv AND msg_id IN "
+                                              "(SELECT id FROM messages WHERE conv_id = :conv AND %1);")
+                                   .arg(bound))
+              && execWithRange(QStringLiteral("DELETE FROM messages WHERE conv_id = :conv AND %1;")
+                                   .arg(bound));
     if (!ok) {
         m_databaseError = q.lastError().text();
         tx.rollback();

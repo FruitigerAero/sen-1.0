@@ -894,10 +894,11 @@ void MessageModel::removeMessagesUpTo(const QString& convId, const QString& last
     bool ok = false;
     const qulonglong last = lastMsgId.toULongLong(&ok);
     if (!ok) return;
-    auto older = [last](const MessageItem& m) {
+    const qint64 lastTs = message(convId, lastMsgId).ts;
+    auto older = [last, lastTs](const MessageItem& m) {
         bool numeric = false;
         const qulonglong id = m.id.toULongLong(&numeric);
-        return numeric && id <= last;
+        return numeric ? id <= last : m.id.contains(QLatin1Char('_')) && m.ts <= lastTs;
     };
     if (m_currentConvId != convId) {
         auto it = m_store.find(convId);
