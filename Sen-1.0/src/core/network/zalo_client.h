@@ -406,6 +406,8 @@ public:
     Q_INVOKABLE void trimMemoryForBackground();
     Q_INVOKABLE void requestMemoryTrim();
     void setWindowVisible(bool visible);
+    void setWindowViewing(bool viewing);
+    bool windowViewingForTesting() const { return m_windowViewing; }
 
     bool showAddFriendModal() const { return m_showAddFriendModal; }
     void setShowAddFriendModal(bool show);
@@ -1155,6 +1157,7 @@ private:
     quint64 m_localSeq{0};
     QTimer* m_presenceTimer{nullptr};
     bool m_windowVisible{true};
+    bool m_windowViewing{true};
     QTimer* m_typingTimer{nullptr};
     QVector<Models::ContactItem> m_friendRequests;
     QVariantList m_sentFriendRequests;

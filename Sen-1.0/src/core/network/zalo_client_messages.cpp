@@ -866,8 +866,9 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         bool numericId = false;
         const qulonglong numericMsgId = item.id.toULongLong(&numericId);
         const bool alreadyRead = numericId && numericMsgId > 0 && numericMsgId <= readPointOf(threadId);
-        const bool unread = fresh && !quiet && (threadId != m_currentConvId || !m_windowVisible) && !alreadyRead;
-        if (fresh && !unread && numericId && numericMsgId > 0 && threadId == m_currentConvId && m_windowVisible) {
+        const bool viewing = threadId == m_currentConvId && m_windowViewing;
+        const bool unread = fresh && !quiet && !viewing && !alreadyRead;
+        if (fresh && viewing && numericId && numericMsgId > 0) {
             advanceReadPoint(threadId, item.id);
         }
         bool hasMention = false;
@@ -940,7 +941,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
     if (!byThread.isEmpty()) evictColdThreads();
     trimMessageCaches();
     sendDeliveredReceipts(receiptCandidates, isGroup);
-    if (m_windowVisible && byThread.contains(m_currentConvId)) {
+    if (m_windowViewing && byThread.contains(m_currentConvId)) {
         sendSeenForCurrent();
         emit conversationStatusChanged();
     }
