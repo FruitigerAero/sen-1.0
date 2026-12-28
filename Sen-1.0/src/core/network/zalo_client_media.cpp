@@ -352,7 +352,7 @@ void ZaloClient::downloadVideoConfigured(const QString& url, int height, double 
     if (height > 0) name += QStringLiteral("-%1p").arg(height);
     if (!qFuzzyCompare(speed, 1.0)) name += QStringLiteral("-%1x").arg(speed, 0, 'f', 2);
     if (!qFuzzyCompare(pitchRatio, 1.0)) name += QStringLiteral("-pitch%1").arg(qRound(pitchRatio * 100));
-    const QString output = dir + QLatin1Char('/') + name + QStringLiteral(".mp4");
+    const QString output = uniqueFilePath(dir, name + QStringLiteral(".mp4"));
     auto* proc = new QProcess(this);
     proc->start(QStringLiteral("ffmpeg"),
                 Sen::Core::Media::MediaUtils::transformArguments(input, output, height, speed, pitchRatio, false));
