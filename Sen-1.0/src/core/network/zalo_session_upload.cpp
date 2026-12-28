@@ -524,7 +524,7 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
                         {"totalSize", totalSize},
                         {"fileName", fileName},
                         {"clientId", res.value("clientFileId")},
-                        {"fType", kind == UploadKind::Video ? 2 : 1},
+                        {"fType", 1},
                         {"fileCount", 0},
                         {"fdata", "{}"},
                         {"fileUrl", fileUrl},
