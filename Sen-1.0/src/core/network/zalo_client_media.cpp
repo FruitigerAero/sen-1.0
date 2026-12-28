@@ -121,6 +121,10 @@ QString ZaloClient::suggestedMediaFileName(const QString& url) const {
                    .arg(QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss"),
                         isVid ? QStringLiteral("mp4") : QStringLiteral("jpg"));
     }
+    if (name.endsWith(QLatin1String(".jxl"), Qt::CaseInsensitive)) {
+        name.chop(4);
+        name += QStringLiteral(".jpg");
+    }
     return name;
 }
 
@@ -147,7 +151,8 @@ void ZaloClient::saveMediaTo(const QString& url, const QString& destinationFileU
                         + (error.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(friendlyError(error))));
             return;
         }
-        emit notice(L("Đã lưu vào ", "Saved to ") + dest);
+        const QString saved = Media::MediaUtils::matchPhotoToSuffix(dest);
+        emit notice(L("Đã lưu vào ", "Saved to ") + saved);
     });
 }
 
@@ -276,9 +281,10 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
             emit notice(L("Tải tệp thất bại", "Download failed") + " (" + friendlyError(error) + ")");
             return;
         }
-        QSettings().setValue(key, path);
-        emit notice(L("Đã tải về ", "Downloaded to ") + path);
-        openLocalFile(path);
+        const QString saved = Media::MediaUtils::matchPhotoToSuffix(path);
+        QSettings().setValue(key, saved);
+        emit notice(L("Đã tải về ", "Downloaded to ") + saved);
+        openLocalFile(saved);
     });
 }
 

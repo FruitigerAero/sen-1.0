@@ -210,6 +210,31 @@ set(SEN_APP_RESOURCES
     assets/icons/presence-web-dark.svg
     assets/icons/presence-web-light.svg
     assets/icons/pacman.png
+    assets/emoticons/annoyed.svg
+    assets/emoticons/bandit.svg
+    assets/emoticons/bye.svg
+    assets/emoticons/cat-smile.svg
+    assets/emoticons/charred.svg
+    assets/emoticons/clapping.svg
+    assets/emoticons/cool-laugh.svg
+    assets/emoticons/embarrassed.svg
+    assets/emoticons/evil-grin.svg
+    assets/emoticons/glare.svg
+    assets/emoticons/hammered.svg
+    assets/emoticons/headband.svg
+    assets/emoticons/horror.svg
+    assets/emoticons/nose-pick.svg
+    assets/emoticons/nosebleed.svg
+    assets/emoticons/pacman.svg
+    assets/emoticons/panic.svg
+    assets/emoticons/question.svg
+    assets/emoticons/shout.svg
+    assets/emoticons/shy.svg
+    assets/emoticons/slapped.svg
+    assets/emoticons/smoking.svg
+    assets/emoticons/sulk.svg
+    assets/emoticons/wipe.svg
+    assets/emoticons/wobbly.svg
 )
 
 qt_add_qml_module(sen

@@ -133,7 +133,7 @@ void ZaloClient::sendFile(const QString& fileUrlOrPath, const QString& caption) 
     const bool isGroup = currentConversationIsGroup();
     const QString ext = info.suffix().toLower();
     const bool isGif = ext == "gif";
-    const bool isImage = isGif || ext == "jpg" || ext == "jpeg" || ext == "png" || ext == "webp";
+    const bool isImage = isGif || ext == "jpg" || ext == "jpeg" || ext == "png" || ext == "webp" || ext == "jxl";
     const bool isVideo = ext == "mp4" || ext == "mov" || ext == "webm" || ext == "mkv" || ext == "avi";
 
     if (!caption.trimmed().isEmpty() && !isImage && !isVideo) sendMessage(caption);

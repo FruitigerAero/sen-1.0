@@ -1,5 +1,7 @@
 #include "message_model.h"
+#include "models/zalo_icon_emoticons.h"
 
+#include <QByteArrayView>
 #include <QJsonDocument>
 #include <QJsonObject>
 
@@ -1180,6 +1182,8 @@ QVariantMap MessageModel::getMessageById(const QString& msgId) const {
 namespace {
 bool s_emoticonsEnabled = true;
 
+constexpr int kNormalEmojiPx = 19;
+
 bool isEmoticonStartBoundary(QChar c) { return c.isSpace(); }
 
 bool isEmoticonEndBoundary(QChar c) { return c.isSpace(); }
@@ -1191,58 +1195,62 @@ QString convertEmoticons(const QString& text) {
         const char* emoji;
     };
     static constexpr EmoticonRule rules[] = {
-        {"/-showlove", "🤟"}, {"/-thanks", "🙏"},   {":handclap", "👏"},
-        {"/-coffee", "☕"},   {"/-heart", "❤️"},    {"/-strong", "👍"},
-        {"/-break", "💔"},    {"/-punch", "👊"},    {"/-share", "🤝"},
-        {"/-loveu", "🫶"},    {"/-rose", "🌹"},     {"/-fade", "🥀"},
-        {"/-bome", "💣"},     {"/-cake", "🍰"},     {"/-shit", "💩"},
-        {"/-weak", "👎"},     {"/-flag", "🚩"},     {"/-beer", "🍺"},
-        {":-bye", "🙋"},      {":-dig", "🤨"},      {":wipe", "😅"},
-        {":-((", "😭"},       {":)))", "😆"},       {"=)))", "🤣"},
-        {"$ -)", "🤩"},       {"$-)", "🤩"},        {"/--|", "😐"},
-        {":--|", "😑"},       {"/-bd", "🎂"},       {"/-li", "⚡"},
-        {"/-ok", "👌"},       {"/-no", "🙅"},       {"/-bad", "👎"},
-        {"/-jj", "🎉"},       {"_()_", "🙇"},       {"8*)", "🤑"},
-        {":-D", "😀"},        {":-P", "😛"},        {":-p", "😛"},
-        {":-O", "😮"},        {":-o", "🤯"},        {";-)", "😉"},
-        {":-)", "🙂"},        {":-(", "🙁"},        {":-*", "😘"},
-        {":-|", "😐"},        {":-/", "😕"},        {":-h", "👋"},
-        {":-f", "😪"},        {":-l", "😔"},        {":-r", "😕"},
-        {":-<", "🥺"},        {";-d", "🤪"},        {";-/", "😖"},
-        {";-x", "🤬"},        {";-s", "🤢"},        {";-a", "🥳"},
-        {";-!", "🤕"},        {";xx", "😵"},        {"x-)", "😆"},
-        {"8-)", "😎"},        {"B-)", "😎"},        {"b-)", "😎"},
-        {"p-(", "😩"},        {"&-(", "😠"},        {">-|", "🙄"},
-        {"|-)", "🥱"},        {":v:", "✌️"},        {"=))", "🤣"},
-        {":))", "🤣"},        {":((", "😭"},        {":')", "😂"},
-        {":D", "😀"},         {":d", "😄"},         {":P", "😛"},
-        {":p", "😜"},         {":O", "😮"},         {":o", "😲"},
-        {";)", "😉"},         {":)", "😊"},         {":(", "🙁"},
-        {":*", "😚"},         {":|", "😐"},         {":/", "😕"},
-        {":3", "😗"},         {":b", "😛"},         {";d", "😜"},
-        {":~", "🥴"},         {":>", "😏"},         {";p", "😝"},
-        {";o", "😮"},         {":$", "😳"},         {":q", "😣"},
-        {":z", "😴"},         {":Z", "😴"},         {":l", "😒"},
-        {":x", "🤐"},         {":!", "😱"},         {"8*", "🤩"},
-        {":t", "😤"},         {";?", "🤔"},         {";g", "😬"},
-        {";!", "😰"},         {";f", "🥵"},         {":;", "🥶"},
-        {"/-v", "✌️"},        {"<3", "❤️"},         {":v", "ICON_PACMAN_PLACEHOLDER"},
-        {":V", "ICON_PACMAN_PLACEHOLDER"},
+        {"/-thanks", "👏"}, {"/-coffee", "☕"}, {"/-heart", "❤️"},
+        {"/-strong", "👍"}, {"/-break", "💔"}, {"/-punch", "✊"},
+        {"/-share", "🤝"}, {"/-loveu", "🤟"}, {"/-rose", "🌹"},
+        {"/-fade", "🥀"}, {"/-bome", "💣"}, {"/-cake", "🎂"},
+        {"/-shit", "💩"}, {"/-weak", "👎"}, {"/-flag", "🇻🇳"},
+        {"/-beer", "🍺"}, {":-((", "😭"}, {":)))", "😆"},
+        {"=)))", "🤣"}, {"$ -)", "🤑"}, {"$-)", "🤑"},
+        {"/--|", "😐"}, {":--|", "😟"}, {"/-bd", "🔪"},
+        {"/-li", "⚡"}, {"/-ok", "👌"}, {"/-no", "☝️"},
+        {"/-bad", "🤙"}, {"/-jj", "🎉"}, {"_()_", "🙏"},
+        {":-D", "😀"}, {":-P", "😛"}, {":-p", "😛"},
+        {":-o", "🥱"}, {";-)", "😏"}, {":-)", "🙂"},
+        {":-(", "🙁"}, {":-*", "😘"}, {":-/", "😕"},
+        {":-h", "😡"}, {":-f", "😵‍💫"}, {":-<", "😒"},
+        {";-d", "😌"}, {";-x", "🤫"}, {";-!", "💀"},
+        {"8-)", "😎"}, {"b-)", "😀"}, {"p-(", "😞"},
+        {"&-(", "😰"}, {">-|", "😠"}, {"|-)", "🫩"},
+        {":v:", "✌️"}, {"=))", "🤣"}, {":((", "😢"},
+        {":')", "😂"}, {":d", "😁"}, {":p", "😜"},
+        {":o", "😲"}, {";)", "😉"}, {":)", "🙂"},
+        {":(", "🙁"}, {":*", "😚"}, {":|", "😑"},
+        {":/", "😕"}, {":b", "😍"}, {";d", "🤔"},
+        {":>", "🤣"}, {";p", "🤭"}, {";o", "🙄"},
+        {":$", "☺️"}, {":q", "😫"}, {":z", "😴"},
+        {":x", "🤐"}, {"8*", "🥺"}, {":t", "🤮"},
+        {";g", "😋"}, {"/-v", "✌️"}, {"<3", "❤️"},
+        {"--b", "😓"}, {";8", "😫"},
     };
     struct CompiledRule {
-        QLatin1String code;
+        QString code;
         QString emoji;
         int len;
     };
     struct LookupTable {
         bool hasTrigger[128]{};
         QVector<CompiledRule> buckets[128];
+        void add(QByteArrayView code, const QString& emoji) {
+            const auto u = static_cast<unsigned char>(code.front());
+            hasTrigger[u] = true;
+            buckets[u].append({QString::fromLatin1(code), emoji, int(code.size())});
+        }
+        bool contains(const QString& code) const {
+            const auto& bucket = buckets[code.front().unicode()];
+            return std::any_of(bucket.cbegin(), bucket.cend(), [&code](const CompiledRule& r) { return r.code == code; });
+        }
         LookupTable() {
-            for (const auto& r : rules) {
-                const auto u = static_cast<unsigned char>(r.code[0]);
-                const int len = int(std::strlen(r.code));
-                hasTrigger[u] = true;
-                buckets[u].append({QLatin1String(r.code, len), QString::fromUtf8(r.emoji), len});
+            for (int k = 0; k < kZaloIconEmoticonCount; ++k)
+                add(kZaloIconEmoticons[k].code, QString(QChar(char16_t(kZaloIconMarkerBase + k))));
+            for (const auto& r : rules) add(r.code, QString::fromUtf8(r.emoji));
+            for (int u = 0; u < 128; ++u) {
+                const QVector<CompiledRule> bucket = buckets[u];
+                for (const CompiledRule& r : bucket) {
+                    const QString upper = r.code.toUpper();
+                    if (contains(upper)) continue;
+                    add(upper.toLatin1(), r.emoji);
+                }
             }
         }
     };
@@ -1288,6 +1296,192 @@ QString convertEmoticons(const QString& text) {
     }
     return res;
 }
+
+char32_t readCodePoint(const QString& s, int pos, int* step) {
+    const QChar ch = s.at(pos);
+    if (ch.isHighSurrogate() && pos + 1 < s.size() && s.at(pos + 1).isLowSurrogate()) {
+        *step = 2;
+        return QChar::surrogateToUcs4(ch, s.at(pos + 1));
+    }
+    *step = 1;
+    return ch.unicode();
+}
+
+bool isEmojiBase(char32_t cp) {
+    if (cp >= 0x1F000 && cp <= 0x1FAFF) return true;
+    if (cp >= 0x1F170 && cp <= 0x1F251) return true;
+    if (cp >= 0x2600 && cp <= 0x27BF) return true;
+    switch (cp) {
+        case 0x203C:
+        case 0x2049:
+        case 0x231A:
+        case 0x231B:
+        case 0x2328:
+        case 0x23CF:
+        case 0x25AA:
+        case 0x25AB:
+        case 0x25B6:
+        case 0x25C0:
+        case 0x2934:
+        case 0x2935:
+        case 0x2B1B:
+        case 0x2B1C:
+        case 0x2B50:
+        case 0x2B55:
+        case 0x3030:
+        case 0x303D:
+        case 0x3297:
+        case 0x3299:
+            return true;
+        default:
+            break;
+    }
+    return (cp >= 0x23E9 && cp <= 0x23F3) || (cp >= 0x23F8 && cp <= 0x23FA)
+           || (cp >= 0x25FB && cp <= 0x25FE) || (cp >= 0x2B05 && cp <= 0x2B07);
+}
+
+bool isRegionalIndicator(char32_t cp) {
+    return cp >= 0x1F1E6 && cp <= 0x1F1FF;
+}
+
+bool isEmojiClusterAt(const QString& s, int pos, int* nextPos) {
+    if (pos < 0 || pos >= s.size()) return false;
+    const int n = s.size();
+    int step = 0;
+    const char32_t first = readCodePoint(s, pos, &step);
+    int cur = pos + step;
+
+    if ((first >= U'0' && first <= U'9') || first == U'#' || first == U'*') {
+        if (cur < n && s.at(cur).unicode() == 0xFE0F) ++cur;
+        if (cur < n && s.at(cur).unicode() == 0x20E3) {
+            if (nextPos) *nextPos = cur + 1;
+            return true;
+        }
+        return false;
+    }
+
+    if (isRegionalIndicator(first)) {
+        if (cur < n) {
+            int s2 = 0;
+            const char32_t second = readCodePoint(s, cur, &s2);
+            if (isRegionalIndicator(second)) {
+                if (nextPos) *nextPos = cur + s2;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    if (!isEmojiBase(first)) return false;
+
+    auto consumeModifiers = [&](int& idx) -> bool {
+        while (idx < n) {
+            int ms = 0;
+            const char32_t mcp = readCodePoint(s, idx, &ms);
+            if (mcp == 0xFE0E) return false;
+            if (mcp == 0xFE0F || mcp == 0x20E3
+                || (mcp >= 0x1F3FB && mcp <= 0x1F3FF)
+                || (mcp >= 0xE0020 && mcp <= 0xE007F)) {
+                idx += ms;
+                continue;
+            }
+            break;
+        }
+        return true;
+    };
+
+    if (!consumeModifiers(cur)) return false;
+
+    while (cur < n && s.at(cur).unicode() == 0x200D) {
+        int probe = cur + 1;
+        if (probe >= n) break;
+        int js = 0;
+        const char32_t nextBase = readCodePoint(s, probe, &js);
+        if (!isEmojiBase(nextBase)) break;
+        probe += js;
+        if (!consumeModifiers(probe)) return false;
+        cur = probe;
+    }
+
+    if (nextPos) *nextPos = cur;
+    return true;
+}
+
+QString anchorHtml(const QString& href, const QString& label) {
+    return QStringLiteral("<a href=\"%1\">%2</a>").arg(href.toHtmlEscaped(), label.toHtmlEscaped());
+}
+
+const ZaloIconEmoticon* iconEmoticonAt(QStringView view, int i) {
+    const int slot = view.at(i).unicode() - kZaloIconMarkerBase;
+    return slot >= 0 && slot < kZaloIconEmoticonCount ? &kZaloIconEmoticons[slot] : nullptr;
+}
+
+QString emoticonHtml(const QString& text, int emojiPx = kNormalEmojiPx) {
+    if (!s_emoticonsEnabled) {
+        QString out = text.toHtmlEscaped();
+        out.replace(QLatin1Char('\n'), QStringLiteral("<br>"));
+        return out;
+    }
+    const QString converted = convertEmoticons(text);
+    const QStringView view(converted);
+    const int n = converted.size();
+    QString out;
+    out.reserve(n + 32);
+    int i = 0;
+    while (i < n) {
+        if (const ZaloIconEmoticon* icon = iconEmoticonAt(view, i)) {
+            out += QStringLiteral("<img src=\"image://icon/%1/%2\" width=\"%2\" height=\"%2\" align=\"top\"/>"
+                                  "<span style=\"font-family:'Twemoji Mozilla';font-size:%2px;\">&#65039;</span>")
+                       .arg(QString(icon->icon))
+                       .arg(emojiPx);
+            ++i;
+            continue;
+        }
+        int nextEmoji = 0;
+        if (isEmojiClusterAt(converted, i, &nextEmoji)) {
+            int end = nextEmoji;
+            while (end < n && !iconEmoticonAt(view, end)
+                   && isEmojiClusterAt(converted, end, &nextEmoji)) {
+                end = nextEmoji;
+            }
+            out += QStringLiteral("<span style=\"font-size:%1px;\">%2</span>")
+                       .arg(emojiPx)
+                       .arg(converted.mid(i, end - i));
+            i = end;
+            continue;
+        }
+        const QChar ch = converted.at(i);
+        if (ch == QLatin1Char('\n')) out += QStringLiteral("<br>");
+        else if (ch == QLatin1Char('&')) out += QStringLiteral("&amp;");
+        else if (ch == QLatin1Char('<')) out += QStringLiteral("&lt;");
+        else if (ch == QLatin1Char('>')) out += QStringLiteral("&gt;");
+        else if (ch == QLatin1Char('"')) out += QStringLiteral("&quot;");
+        else out += ch;
+        ++i;
+    }
+    return out;
+}
+}
+
+void MessageModel::setEmoticonsEnabled(bool enabled) { s_emoticonsEnabled = enabled; }
+bool MessageModel::emoticonsEnabled() { return s_emoticonsEnabled; }
+void MessageModel::clearRichTextCache() { m_richTextLru.clear(); }
+
+QString MessageModel::convertForSending(const QString& text) {
+    if (!s_emoticonsEnabled) return text;
+    static constexpr const char* kFallbackGlyphs[kZaloIconEmoticonCount] = {
+        "😃", "😄", "🥷", "😙", "🥹", "😆", "🤨", "😵", "🫤", "👋", "😅", "😱", "🤥",
+        "🙌", "😾", "😳", "😖", "😤", "😯", "😨", "💪", "🚬", "😬", "🥰", "😐",
+    };
+    QString out = convertEmoticons(text);
+    for (int i = 0; i < out.size(); ++i) {
+        const int slot = out.at(i).unicode() - kZaloIconMarkerBase;
+        if (slot < 0 || slot >= kZaloIconEmoticonCount) continue;
+        const QString glyph = QString::fromUtf8(kFallbackGlyphs[slot]);
+        out.replace(i, 1, glyph);
+        i += glyph.size() - 1;
+    }
+    return out;
 }
 
 QVector<MessageModel::LinkSpan> MessageModel::findLinks(const QString& text) {
@@ -1308,30 +1502,6 @@ QVector<MessageModel::LinkSpan> MessageModel::findLinks(const QString& text) {
                                || link.startsWith(QLatin1String("https://"), Qt::CaseInsensitive);
         out.append({int(m.capturedStart()), int(link.size()), hasScheme ? link : QStringLiteral("https://") + link});
     }
-    return out;
-}
-
-namespace {
-QString anchorHtml(const QString& href, const QString& label) {
-    return QStringLiteral("<a href=\"%1\">%2</a>").arg(href.toHtmlEscaped(), label.toHtmlEscaped());
-}
-
-QString emoticonHtml(const QString& text) {
-    QString out = (s_emoticonsEnabled ? convertEmoticons(text) : text).toHtmlEscaped();
-    out.replace(QStringLiteral("ICON_PACMAN_PLACEHOLDER"),
-                QStringLiteral("<img src=\"qrc:/Sen/assets/icons/pacman.png\" width=\"18\" height=\"18\" style=\"vertical-align:middle;\"/>"));
-    return out.replace(QLatin1Char('\n'), QStringLiteral("<br>"));
-}
-}
-
-void MessageModel::setEmoticonsEnabled(bool enabled) { s_emoticonsEnabled = enabled; }
-bool MessageModel::emoticonsEnabled() { return s_emoticonsEnabled; }
-void MessageModel::clearRichTextCache() { m_richTextLru.clear(); }
-
-QString MessageModel::convertForSending(const QString& text) {
-    if (!s_emoticonsEnabled) return text;
-    QString out = convertEmoticons(text);
-    out.replace(QStringLiteral("ICON_PACMAN_PLACEHOLDER"), QStringLiteral("✌️"));
     return out;
 }
 

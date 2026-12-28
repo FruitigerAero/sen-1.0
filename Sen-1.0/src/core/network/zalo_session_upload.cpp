@@ -86,7 +86,7 @@ void ZaloSession::sendAttachment(const QString& threadId, bool isGroup, const QS
         return;
     }
 
-    const bool isImage = (ext == "jpg" || ext == "jpeg" || ext == "png" || ext == "webp");
+    const bool isImage = (ext == "jpg" || ext == "jpeg" || ext == "png" || ext == "webp" || ext == "jxl");
     const bool isGif = (ext == "gif");
     if (isGif && info.size() > kMaxGifBytes) {
         cb(false, {}, QStringLiteral("file_too_large"), -2);

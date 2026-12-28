@@ -189,13 +189,23 @@ Rectangle {
                                 id: emojiCell
                                 required property string glyph
                                 required property string code
+                                required property string icon
                                 width: emojiListContainer.cellSize
                                 height: 40
                                 radius: Theme.shapeMedium
                                 color: emojiMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
 
+                                Image {
+                                    anchors.centerIn: parent
+                                    visible: emojiCell.icon.length > 0
+                                    source: emojiCell.icon.length > 0 ? "image://icon/" + emojiCell.icon + "/20" : ""
+                                    sourceSize.width: 20
+                                    sourceSize.height: 20
+                                    smooth: true
+                                }
                                 Text {
                                     anchors.centerIn: parent
+                                    visible: emojiCell.icon.length === 0
                                     text: emojiCell.glyph
                                     font.pixelSize: 20
                                 }

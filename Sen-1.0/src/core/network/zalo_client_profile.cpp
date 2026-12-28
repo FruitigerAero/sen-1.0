@@ -1011,7 +1011,7 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
             const QString tempPath = QDir(tempDir).filePath(name);
             const QString caption = msgType == QLatin1String("file") ? QString() : text;
             downloadToFile(sourceUrl, tempPath, 512LL * 1024 * 1024,
-                         [this, targetThreadId, isGroup, text, caption, mediaUrl, tempDir, tempPath, cliId, finish](const QString& err) {
+                         [this, targetThreadId, isGroup, text, caption, mediaUrl, tempDir, tempPath, cliId, finish, msgType](const QString& err) {
                 if (!err.isEmpty()) {
                     QDir(tempDir).removeRecursively();
                     const QString forwardContent = text.isEmpty() ? mediaUrl : (text + "\n" + mediaUrl);
@@ -1029,7 +1029,9 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
                     finish(false, {}, QStringLiteral("not_logged_in"));
                     return;
                 }
-                m_apiClient->session()->sendAttachment(targetThreadId, isGroup, tempPath, caption,
+                const QString readyPath = msgType == QLatin1String("image")
+                    ? Sen::Core::Media::MediaUtils::matchPhotoToSuffix(tempPath) : tempPath;
+                m_apiClient->session()->sendAttachment(targetThreadId, isGroup, readyPath, caption,
                     [finish, tempDir](bool ok, const QJsonValue& res, const QString& sErr, int) {
                         QDir(tempDir).removeRecursively();
                         finish(ok, res, sErr);

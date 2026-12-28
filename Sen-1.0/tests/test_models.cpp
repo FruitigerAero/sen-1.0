@@ -188,16 +188,24 @@ private slots:
     }
 
     void testEmoticonShortcodes() {
-        QVERIFY(MessageModel::linkify(QStringLiteral("hay :v")).contains(QStringLiteral("width=\"18\" height=\"18\"")));
-        QVERIFY(MessageModel::linkify(QStringLiteral("hay :V")).contains(QStringLiteral("qrc:/Sen/assets/icons/pacman.png")));
+        const QString pacman = MessageModel::linkify(QStringLiteral("hay :v"));
+        QVERIFY(pacman.contains(QStringLiteral("image://icon/pacman/19")));
+        QVERIFY(pacman.contains(QStringLiteral("width=\"19\" height=\"19\"")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("hay :V")).contains(QStringLiteral("image://icon/pacman/19")));
         QVERIFY(MessageModel::linkify(QStringLiteral("peace :v:")).contains(QString::fromUtf8("✌️")));
         QVERIFY(MessageModel::linkify(QStringLiteral("haha =))")).contains(QString::fromUtf8("🤣")));
-        QVERIFY(MessageModel::linkify(QStringLiteral("gui /-loveu")).contains(QString::fromUtf8("🫶")));
-        QVERIFY(MessageModel::linkify(QStringLiteral("vo tay :handclap")).contains(QString::fromUtf8("👏")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("gui /-loveu")).contains(QString::fromUtf8("🤟")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("vo tay :handclap")).contains(QStringLiteral("image://icon/clapping/19")));
         QVERIFY(MessageModel::linkify(QStringLiteral("tang /-rose va /-coffee")).contains(QString::fromUtf8("🌹")));
         QVERIFY(MessageModel::linkify(QStringLiteral("tang /-rose va /-coffee")).contains(QString::fromUtf8("☕")));
         QVERIFY(MessageModel::linkify(QStringLiteral("ok /-strong")).contains(QString::fromUtf8("👍")));
-        QVERIFY(MessageModel::linkify(QStringLiteral("cam on /-thanks /-showlove")).contains(QString::fromUtf8("🙏")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("cam on /-thanks")).contains(QString::fromUtf8("👏")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("co /-flag")).contains(QString::fromUtf8("🇻🇳")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("e then /-showlove")).contains(QStringLiteral("image://icon/shy/19")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("hi :-|")).contains(QStringLiteral("image://icon/embarrassed/19")));
+        QCOMPARE(MessageModel::convertForSending(QStringLiteral("hi :v :handclap :-|")),
+                 QStringLiteral("hi 😃 🙌 😐"));
+        QVERIFY(!MessageModel::convertForSending(QStringLiteral(":v :+")).contains(QChar(0xFDD0)));
         QVERIFY(MessageModel::linkify(QStringLiteral("12:30")).contains(QStringLiteral("12:30")));
         QVERIFY(MessageModel::linkify(QStringLiteral("https://a.b:8080/v")).contains(QStringLiteral("8080/v")));
         QVERIFY(!MessageModel::linkify(QStringLiteral(":))))")).contains(QString::fromUtf8("😆")));
@@ -689,6 +697,17 @@ private slots:
         QCOMPARE(catalog.categories().size(), 11);
         QCOMPARE(catalog.currentCategory(), QStringLiteral("zalo"));
         QVERIFY(catalog.items().size() >= 80);
+        bool sawPacman = false;
+        for (const QVariant& v : catalog.items()) {
+            const QVariantMap item = v.toMap();
+            if (item.value(QStringLiteral("code")).toString() == QLatin1String(":v")) {
+                QCOMPARE(item.value(QStringLiteral("icon")).toString(), QStringLiteral("pacman"));
+                sawPacman = true;
+            }
+            if (item.value(QStringLiteral("code")).toString() == QLatin1String(":)"))
+                QVERIFY(item.value(QStringLiteral("icon")).toString().isEmpty());
+        }
+        QVERIFY(sawPacman);
 
         catalog.selectCategory(QStringLiteral("smileys"));
         QVERIFY(catalog.items().size() >= 100);
@@ -813,7 +832,7 @@ private slots:
 
         QCOMPARE(MessageModel::linkify(QStringLiteral("plain text")), QStringLiteral("plain text"));
         QVERIFY(MessageModel::linkify(QStringLiteral("hi :-) :v")).contains(QStringLiteral("🙂")));
-        QVERIFY(MessageModel::linkify(QStringLiteral("hi :v")).contains(QStringLiteral("pacman.png")));
+        QVERIFY(MessageModel::linkify(QStringLiteral("hi :v")).contains(QStringLiteral("image://icon/pacman/19")));
         QCOMPARE(MessageModel::linkify(QStringLiteral("https://example.com/path?q=:)&x=1")),
                  QStringLiteral("<a href=\"https://example.com/path?q=:)&amp;x=1\">https://example.com/path?q=:)&amp;x=1</a>"));
 

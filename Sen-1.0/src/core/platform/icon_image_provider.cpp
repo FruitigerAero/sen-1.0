@@ -3,12 +3,28 @@
 #include "app_icon.h"
 
 #include <QColor>
+#include <QCoreApplication>
+#include <QFile>
+#include <QGuiApplication>
 #include <QMutexLocker>
 #include <QPainter>
 #include <QSvgRenderer>
 #include <QUrl>
 
+#include <cmath>
+
 namespace Sen::Core::Platform {
+
+namespace {
+QMutex& emoticonCacheMutex() {
+    static QMutex mutex;
+    return mutex;
+}
+QCache<QString, QImage>& emoticonCache() {
+    static QCache<QString, QImage> cache(512);
+    return cache;
+}
+} // namespace
 
 IconImageProvider::IconImageProvider() : QQuickImageProvider(QQuickImageProvider::Image) {}
 
@@ -26,6 +42,48 @@ QByteArray IconImageProvider::svgFor(bool filled, const QColor& color, const QSt
 }
 
 QImage IconImageProvider::requestImage(const QString& id, QSize* size, const QSize& requestedSize) {
+    const qsizetype nameEnd = id.indexOf(QLatin1Char('/'));
+    if (nameEnd > 1) {
+        const QString name = id.left(nameEnd);
+        const QString svgPath = QStringLiteral(":/Sen/assets/emoticons/%1.svg").arg(name);
+        if (QFile::exists(svgPath)) {
+            const int logicalPx = qBound(8, id.mid(nameEnd + 1).toInt(), 128);
+            qreal dpr = qApp ? qApp->devicePixelRatio() : 1.0;
+            if (dpr <= 1.0) {
+                bool ok = false;
+                const qreal scale = qEnvironmentVariable("QT_SCALE_FACTOR").toDouble(&ok);
+                if (ok && scale > 0.25 && scale < 1.0) dpr = scale;
+            }
+            if (dpr <= 0.0) dpr = 1.0;
+            const int phys = qMax(8, int(std::lround(logicalPx * dpr)));
+            const QSize target = requestedSize.isValid() && !requestedSize.isEmpty()
+                ? requestedSize : QSize(phys, phys);
+            const QString key = name + QLatin1Char('@') + QString::number(target.width())
+                                + QLatin1Char('x') + QString::number(target.height());
+            {
+                QMutexLocker lock(&emoticonCacheMutex());
+                if (const QImage* cached = emoticonCache().object(key)) {
+                    if (size) *size = cached->size();
+                    return *cached;
+                }
+            }
+            QImage image(target, QImage::Format_ARGB32_Premultiplied);
+            image.fill(Qt::transparent);
+            QSvgRenderer renderer(svgPath);
+            if (renderer.isValid()) {
+                QPainter painter(&image);
+                painter.setRenderHint(QPainter::Antialiasing, true);
+                painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+                renderer.render(&painter, QRectF(QPointF(0, 0), QSizeF(target)));
+            }
+            if (size) *size = image.size();
+            {
+                QMutexLocker lock(&emoticonCacheMutex());
+                emoticonCache().insert(key, new QImage(image));
+            }
+            return image;
+        }
+    }
     const int first = id.indexOf('/');
     const int second = first < 0 ? -1 : id.indexOf('/', first + 1);
     const QSize target = requestedSize.isValid() && !requestedSize.isEmpty() ? requestedSize : QSize(24, 24);

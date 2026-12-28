@@ -4,9 +4,12 @@
 #include <QImageReader>
 #include <QImageWriter>
 #include <QBuffer>
+#include <QColorSpace>
 #include <QFileInfo>
 #include <QFile>
+#include <QPainter>
 #include <QProcess>
+#include <QSaveFile>
 #include <QDebug>
 #include <QFutureWatcher>
 #include <QObject>
@@ -197,6 +200,64 @@ bool MediaUtils::isAllowedImageBytes(const QByteArray& bytes) {
     if (!buffer.open(QIODevice::ReadOnly)) return false;
     QImageReader reader(&buffer);
     return reader.canRead() && isAllowedImageFormat(reader.format());
+}
+
+QByteArray MediaUtils::imageFormatOf(const QString& path) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) return {};
+    const QByteArray head = file.read(12);
+    file.close();
+    if (head.startsWith(QByteArrayLiteral("\xFF\x0A")) || head == QByteArray("\x00\x00\x00\x0CJXL \r\n\x87\n", 12)) return "jxl";
+    return QImageReader::imageFormat(path);
+}
+
+bool MediaUtils::transcodeImage(const QString& source, const QString& target) {
+    const QString suffix = QFileInfo(target).suffix().toLower();
+    const bool png = suffix == QLatin1String("png");
+    QImage image;
+    {
+        QImageReader reader(source);
+        reader.setDecideFormatFromContent(true);
+        reader.setAutoTransform(true);
+        image = reader.read();
+    }
+    if (image.isNull()) return false;
+    if (!png && image.hasAlphaChannel()) {
+        QImage flat(image.size(), QImage::Format_RGB32);
+        flat.fill(Qt::white);
+        flat.setColorSpace(image.colorSpace());
+        QPainter painter(&flat);
+        painter.drawImage(0, 0, image);
+        painter.end();
+        image = flat;
+    }
+    QSaveFile out(target);
+    if (!out.open(QIODevice::WriteOnly)) return false;
+    QImageWriter writer(&out, png ? "png" : "jpeg");
+    if (!png) writer.setQuality(95);
+    if (!writer.write(image)) {
+        out.cancelWriting();
+        return false;
+    }
+    return out.commit();
+}
+
+QString MediaUtils::matchPhotoToSuffix(const QString& path) {
+    const QByteArray format = imageFormatOf(path);
+    const QFileInfo info(path);
+    const QString suffix = info.suffix().toLower();
+    const QByteArray wanted = suffix == QLatin1String("jpg") ? QByteArrayLiteral("jpeg") : suffix.toLatin1();
+    if (format.isEmpty() || format == wanted) return path;
+    const bool readable = format == "jxl" || format == "png" || format == "jpeg";
+    if (readable && (wanted == "jpeg" || wanted == "png") && transcodeImage(path, path)) return path;
+    const QString realSuffix = format == "jpeg" ? QStringLiteral("jpg") : QString::fromLatin1(format);
+    const QFileInfo fi(path);
+    const QString stem = fi.completeBaseName().isEmpty() ? fi.fileName() : fi.completeBaseName();
+    QString candidate = fi.absolutePath() + QLatin1Char('/') + stem + QLatin1Char('.') + realSuffix;
+    for (int n = 1; QFileInfo::exists(candidate) && n < 10000; ++n) {
+        candidate = fi.absolutePath() + QLatin1Char('/') + stem + QStringLiteral(" (%1).").arg(n) + realSuffix;
+    }
+    return QFile::rename(path, candidate) ? candidate : path;
 }
 
 bool MediaUtils::isIrCamera(const QString& deviceLabel) {
