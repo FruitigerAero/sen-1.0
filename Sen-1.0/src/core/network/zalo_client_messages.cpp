@@ -2029,17 +2029,13 @@ void ZaloClient::deleteConversation(const QString& id) {
 }
 
 QString ZaloClient::undoTargetOf(const QJsonObject& msg) {
-    const QString type = msg.value("msgType").toString();
     const QJsonValue raw = msg.value("content");
-    const QJsonObject content = raw.isString() ? QJsonDocument::fromJson(raw.toString().toUtf8()).object() : raw.toObject();
-    const bool undo = type == QLatin1String("chat.undo") || type == QLatin1String("chat.delete.everyone")
-                      || content.contains(QLatin1String("deleteMsg"));
-    if (!undo) return {};
-    for (const char* key : {"globalMsgId", "msgId", "cliMsgId"}) {
-        const QString id = idOf(content.value(QLatin1String(key)));
-        if (!id.isEmpty() && id != "0" && id != idOf(msg.value("msgId"))) return id;
-    }
-    return {};
+    if (!raw.isObject()) return {};
+    const QJsonObject content = raw.toObject();
+    if (!content.contains(QLatin1String("deleteMsg"))) return {};
+    const QString id = idOf(content.value(QLatin1String("globalMsgId")));
+    if (id.isEmpty() || id == "0" || id == idOf(msg.value("msgId"))) return {};
+    return id;
 }
 
 QString ZaloClient::linkHrefOf(const QJsonObject& obj, const QJsonObject& params) {
@@ -2610,9 +2606,10 @@ void ZaloClient::handleSyncControl(const QString& actType, const QString& act, c
     } else if (actType == "pinned_convers") {
         const bool pin = obj.value("action").toInt() == 1;
         for (const QJsonValue& v : obj.value("pinIds").toArray()) {
-            QString raw = v.toString();
+            QString raw = idOf(v);
             const bool isGroup = raw.startsWith('g');
             if (raw.startsWith('g') || raw.startsWith('u')) raw.remove(0, 1);
+            if (raw.isEmpty()) continue;
             if (pin) ensureConversation(raw, isGroup);
             m_conversationModel->setPinned(raw, pin);
         }

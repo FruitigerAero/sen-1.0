@@ -413,7 +413,7 @@ void TestSystem::testUndoEventsAndAccountStates() {
         emit session->messagesReceived(QJsonArray{msg("9903", "webchat", QString("fixture later recalled"), 40)}, false, true);
         QCOMPARE(store->searchMessages("fixture later recalled").size(), 1);
         emit session->messagesReceived(QJsonArray{msg("9904", "chat.undo",
-            QString("{\"globalMsgId\":\"9903\",\"deleteMsg\":1}"), 5)}, false, true);
+            QJsonObject{{"globalMsgId", "9903"}, {"deleteMsg", 1}}, 5)}, false, true);
         QCOMPARE(store->searchMessages("fixture later recalled").size(), 0);
         emit session->messagesReceived(QJsonArray{msg("9903", "webchat", QString("fixture later recalled"), 40)}, false, true);
         QCOMPARE(store->searchMessages("fixture later recalled").size(), 0);
@@ -427,7 +427,8 @@ void TestSystem::testUndoEventsAndAccountStates() {
         }
         QCOMPARE(recalled, 2);
 
-        QCOMPARE(ZaloClient::undoTargetOf(msg("9905", "chat.undo", QString("{\"msgId\":\"9801\"}"), 0)), QString("9801"));
+        QCOMPARE(ZaloClient::undoTargetOf(msg("9905", "chat.undo", QString("{\"globalMsgId\":\"9801\",\"deleteMsg\":1}"), 0)), QString());
+        QCOMPARE(ZaloClient::undoTargetOf(msg("9905", "chat.undo", QJsonObject{{"globalMsgId", "9801"}, {"deleteMsg", 1}}, 0)), QString("9801"));
         QCOMPARE(ZaloClient::undoTargetOf(original), QString());
         const MessageItem bareUndo = client.toMessageItemForTesting(msg("9906", "chat.undo", QJsonObject{}, 0), false);
         QVERIFY(bareUndo.isRecalled);

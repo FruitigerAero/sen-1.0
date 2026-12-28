@@ -96,7 +96,7 @@ bool ZaloClient::loadOfflineCache() {
         }
         m_conversationModel->upsertConversation(item);
     }
-    if (m_labelManager && m_offlineStore) {
+    if (m_labelManager && !m_labelManager->loaded() && m_offlineStore) {
         const QString cachedLabels = m_offlineStore->metaValue(QStringLiteral("labels_cache"));
         if (!cachedLabels.isEmpty()) {
             const QJsonDocument doc = QJsonDocument::fromJson(cachedLabels.toUtf8());

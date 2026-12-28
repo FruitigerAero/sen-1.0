@@ -4,6 +4,9 @@
 #include "platform/private_temp.h"
 #include "core/media/media_utils.h"
 
+#include <QCoreApplication>
+#include <QThreadPool>
+
 namespace Sen::Core::Network {
 
 using namespace Detail;
@@ -320,8 +323,16 @@ void ZaloClient::downloadToFile(const QString& url, const QString& path, qint64 
             done(QStringLiteral("file_too_large"));
             return;
         }
-        QFile::remove(path);
-        done(QFile::copy(localPath, path) ? QString() : QStringLiteral("local_file_error"));
+        const QPointer<ZaloClient> self(this);
+        QThreadPool::globalInstance()->start([self, localPath, path, done]() {
+            QFile::remove(path);
+            const bool copied = QFile::copy(localPath, path);
+            QObject* app = QCoreApplication::instance();
+            if (!app) return;
+            QMetaObject::invokeMethod(app, [self, done, copied]() {
+                if (self) done(copied ? QString() : QStringLiteral("local_file_error"));
+            }, Qt::QueuedConnection);
+        });
         return;
     }
     if (!isAllowedCdnUrl(u)) {

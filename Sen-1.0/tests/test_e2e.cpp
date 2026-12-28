@@ -951,7 +951,7 @@ private slots:
                                    {"content", "top secret"}};
         const QJsonObject spoofed{{"msgId", "9101"}, {"cliMsgId", "c9101"}, {"uidFrom", "u-spoofer"},
                                   {"idTo", "g-recall"}, {"ts", "1700000001000"}, {"msgType", "chat.undo"},
-                                  {"content", QJsonObject{{"globalMsgId", "9100"}}}};
+                                  {"content", QJsonObject{{"globalMsgId", "9100"}, {"deleteMsg", 1}}}};
         client.handleIncomingMessagesForTesting(QJsonArray{original, spoofed}, true, true);
         const MessageItem kept = client.messageModel()->message(QStringLiteral("g-recall"), QStringLiteral("9100"));
         QCOMPARE(kept.text, QStringLiteral("top secret"));
@@ -959,7 +959,7 @@ private slots:
 
         const QJsonObject genuine{{"msgId", "9102"}, {"cliMsgId", "c9102"}, {"uidFrom", "u-original"},
                                   {"idTo", "g-recall"}, {"ts", "1700000002000"}, {"msgType", "chat.undo"},
-                                  {"content", QJsonObject{{"globalMsgId", "9100"}}}};
+                                  {"content", QJsonObject{{"globalMsgId", "9100"}, {"deleteMsg", 1}}}};
         client.handleIncomingMessagesForTesting(QJsonArray{genuine}, true, true);
         const MessageItem recalled = client.messageModel()->message(QStringLiteral("g-recall"), QStringLiteral("9100"));
         QVERIFY(recalled.isRecalled);
