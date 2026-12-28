@@ -12,6 +12,7 @@
 
 #include "network/api_config.h"
 #include "network/zalo_crypto.h"
+#include "platform/user_agent.h"
 
 using namespace Sen::Core::Network;
 
@@ -181,6 +182,18 @@ private slots:
 
         QCOMPARE(ZaloCrypto::decodeEventData(QString::fromUtf8(json), 0, QString(), &ok), json);
         QVERIFY(ok);
+    }
+
+    void userAgentTracksChromeSchedule() {
+        using namespace Sen::Core::UserAgent;
+        QCOMPARE(estimatedChromeMajor(QDate(2026, 12, 8)), kAnchorChromeMajor - kSafetyLag);
+        QCOMPARE(estimatedChromeMajor(QDate(2026, 12, 22)), kAnchorChromeMajor);
+        QVERIFY(chromeLinux(159).startsWith(QStringLiteral("Mozilla/5.0 (X11; Linux x86_64)")));
+        QVERIFY(chromeLinux(159).contains(QStringLiteral("Chrome/159.0.0.0")));
+        QVERIFY(secChUa(159).contains("\"Google Chrome\";v=\"159\""));
+        QCOMPARE(chromeMajorFromVersionFile("159.0.1.2\n", QDate(2026, 12, 22)), 159);
+        QCOMPARE(chromeMajorFromVersionFile("garbage", QDate(2026, 12, 22)), 0);
+        QCOMPARE(chromeMajorFromVersionFile("999.0.0.0", QDate(2026, 12, 22)), 0);
     }
 
     void imeiFormat() {

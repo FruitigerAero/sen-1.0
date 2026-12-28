@@ -180,6 +180,8 @@ set(SEN_SOURCES
     src/core/platform/file_picker.cpp
     src/core/platform/browser_session_reader.h
     src/core/platform/browser_session_reader.cpp
+    src/core/platform/user_agent.h
+    src/core/platform/user_agent.cpp
     src/core/platform/secret_store.h
     src/core/platform/secret_store.cpp
     src/core/platform/qml_singletons.h
@@ -422,6 +424,7 @@ if(BUILD_TESTING)
         tests/test_protocol.cpp
         src/core/network/zalo_crypto.cpp
         src/core/network/api_config.cpp
+        src/core/platform/user_agent.cpp
     )
     target_include_directories(test_protocol PRIVATE src src/core)
     target_link_libraries(test_protocol PRIVATE
