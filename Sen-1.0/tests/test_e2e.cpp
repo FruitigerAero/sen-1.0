@@ -4,6 +4,7 @@
 #include <QStandardPaths>
 #include <QFont>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 
 #include "core/network/zalo_client.h"
 #include "core/platform/theme_manager.h"
@@ -340,6 +341,39 @@ private slots:
         const auto unrelated = store.conversationsWithUnreadMatching([](const QJsonObject&) { return false; });
         QVERIFY(unrelated.isEmpty());
         QVERIFY(store.conversationsWithUnreadMatching({}).isEmpty());
+    }
+
+    void testLatestOwnMessageIdAtOrBeforeInOfflineStore() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        Sen::Core::Offline::ZaloOfflineStore store;
+        QVERIFY(store.initializeDatabase(tmp.filePath(QStringLiteral("offline.db"))));
+        auto saveMsg = [&store](const QString& convId, const QString& id, qint64 ts, bool isMine) {
+            MessageItem m;
+            m.id = id;
+            m.cliMsgId = QStringLiteral("cli-") + id;
+            m.senderId = isMine ? QStringLiteral("u-me") : QStringLiteral("u-peer");
+            m.isMine = isMine;
+            m.messageType = QStringLiteral("text");
+            m.text = QStringLiteral("msg ") + id;
+            m.ts = ts;
+            QCOMPARE(store.saveMessage(convId, m), !id.startsWith(QLatin1String("local-")));
+        };
+        const QString conv1 = QStringLiteral("conv-1");
+        const QString conv2 = QStringLiteral("conv-2");
+        saveMsg(conv1, QStringLiteral("200"), 1000, true);
+        saveMsg(conv1, QStringLiteral("201"), 1500, false);
+        saveMsg(conv1, QStringLiteral("202"), 2000, true);
+        saveMsg(conv1, QStringLiteral("local-9"), 2500, true);
+        saveMsg(conv2, QStringLiteral("300"), 1800, true);
+        QCOMPARE(store.latestOwnMessageIdAtOrBefore(conv1, 0), QString());
+        QCOMPARE(store.latestOwnMessageIdAtOrBefore(conv1, 999), QString());
+        QCOMPARE(store.latestOwnMessageIdAtOrBefore(conv1, 1000), QStringLiteral("200"));
+        QCOMPARE(store.latestOwnMessageIdAtOrBefore(conv1, 1500), QStringLiteral("200"));
+        QCOMPARE(store.latestOwnMessageIdAtOrBefore(conv1, 2000), QStringLiteral("202"));
+        QCOMPARE(store.latestOwnMessageIdAtOrBefore(conv1, 3000), QStringLiteral("202"));
+        QCOMPARE(store.latestOwnMessageIdAtOrBefore(conv2, 2000), QStringLiteral("300"));
+        QCOMPARE(store.latestOwnMessageIdAtOrBefore(QStringLiteral("missing"), 3000), QString());
     }
 
     void testSystemTraySync() {

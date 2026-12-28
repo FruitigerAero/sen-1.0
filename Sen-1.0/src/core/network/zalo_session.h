@@ -288,6 +288,7 @@ signals:
     void typingReceived(const QString& threadId, const QString& userId, bool isGroup, const QString& platform);
     void seenReceived(const QString& threadId, const QString& msgId, const QString& userId, bool isGroup);
     void deliveredReceived(const QString& threadId, const QString& msgId, bool isGroup);
+    void deliveredTsReceived(const QString& threadId, qint64 ts, bool isGroup);
     void readPointsReceived(const QJsonArray& clearUnreads);
     void friendEventReceived(const QString& action, const QJsonValue& data);
     void voipControlReceived(const QJsonObject& content);

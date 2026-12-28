@@ -999,6 +999,37 @@ private slots:
         QVERIFY(model.contains(QStringLiteral("c-call"), serverCall.id));
         QVERIFY(!model.contains(QStringLiteral("c-call"), recentLocal.id));
     }
+
+    void testLatestOwnMessageIdAtOrBeforeInMessageModel() {
+        MessageModel model;
+        const QString convId = QStringLiteral("conv-1");
+        auto makeMsg = [](const QString& id, qint64 ts, bool isMine) {
+            MessageItem m;
+            m.id = id;
+            m.cliMsgId = QStringLiteral("cli-") + id;
+            m.senderId = isMine ? QStringLiteral("u-me") : QStringLiteral("u-peer");
+            m.isMine = isMine;
+            m.messageType = QStringLiteral("text");
+            m.text = QStringLiteral("msg ") + id;
+            m.ts = ts;
+            return m;
+        };
+        model.mergeMessages(convId, {
+            makeMsg(QStringLiteral("100"), 1000, true),
+            makeMsg(QStringLiteral("101"), 1500, false),
+            makeMsg(QStringLiteral("102"), 2000, true),
+            makeMsg(QStringLiteral("103"), 2500, false),
+            makeMsg(QStringLiteral("local-1"), 3000, true),
+            makeMsg(QStringLiteral("nonnum-1"), 3500, true),
+        });
+        QCOMPARE(model.latestOwnMessageIdAtOrBefore(convId, 0), QString());
+        QCOMPARE(model.latestOwnMessageIdAtOrBefore(convId, 999), QString());
+        QCOMPARE(model.latestOwnMessageIdAtOrBefore(convId, 1000), QStringLiteral("100"));
+        QCOMPARE(model.latestOwnMessageIdAtOrBefore(convId, 1500), QStringLiteral("100"));
+        QCOMPARE(model.latestOwnMessageIdAtOrBefore(convId, 2000), QStringLiteral("102"));
+        QCOMPARE(model.latestOwnMessageIdAtOrBefore(convId, 4000), QStringLiteral("102"));
+        QCOMPARE(model.latestOwnMessageIdAtOrBefore(QStringLiteral("missing"), 4000), QString());
+    }
 };
 
 QTEST_MAIN(TestModels)

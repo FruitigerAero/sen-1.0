@@ -133,6 +133,7 @@ public:
     qint64 oldestTimestamp(const QString& convId) const;
     qint64 oldestRowid(const QString& convId) const;
     QString latestMessageId(const QString& convId) const;
+    QString latestOwnMessageIdAtOrBefore(const QString& convId, qint64 ts) const;
     MessageItem message(const QString& convId, const QString& msgId) const;
     const QVector<MessageItem>& threadOf(const QString& convId) const;
     int countIncomingAfter(const QString& convId, const QString& readPoint) const;

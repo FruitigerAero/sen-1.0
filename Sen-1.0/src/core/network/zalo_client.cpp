@@ -162,6 +162,7 @@ void ZaloClient::wireSessionSignals() {
     connect(session, &ZaloSession::typingReceived, this, &ZaloClient::handleTyping);
     connect(session, &ZaloSession::seenReceived, this, &ZaloClient::handleSeen);
     connect(session, &ZaloSession::deliveredReceived, this, &ZaloClient::handleDeliveredReceipt);
+    connect(session, &ZaloSession::deliveredTsReceived, this, &ZaloClient::handleDeliveredTsReceipt);
     connect(session, &ZaloSession::friendEventReceived, this, [this](const QString& act, const QJsonValue& eventData) {
         if (!qEnvironmentVariableIsEmpty("SEN_PRESENCE_DEBUG")) {
             fprintf(stderr, "[presence] friend act=%s data=%s\n", qPrintable(act),

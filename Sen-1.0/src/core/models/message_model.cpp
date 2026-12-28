@@ -828,6 +828,24 @@ QString MessageModel::latestMessageId(const QString& convId) const {
     return {};
 }
 
+QString MessageModel::latestOwnMessageIdAtOrBefore(const QString& convId, qint64 ts) const {
+    if (convId.isEmpty() || ts <= 0) return {};
+    const auto& thread = threadOf(convId);
+    QString bestId;
+    qint64 bestTs = 0;
+    for (auto it = thread.crbegin(); it != thread.crend(); ++it) {
+        if (!it->isMine || it->id.startsWith(QLatin1String("local-")) || it->ts <= 0 || it->ts > ts) continue;
+        bool numeric = false;
+        it->id.toULongLong(&numeric);
+        if (!numeric) continue;
+        if (it->ts > bestTs) {
+            bestTs = it->ts;
+            bestId = it->id;
+        }
+    }
+    return bestId;
+}
+
 MessageItem MessageModel::message(const QString& convId, const QString& msgId) const {
     if (!convId.isEmpty() && convId == m_currentConvId) {
         const int row = m_activeRowById.value(msgId, -1);

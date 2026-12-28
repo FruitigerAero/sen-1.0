@@ -1201,6 +1201,15 @@ void ZaloClient::handleDeliveredReceipt(const QString& threadId, const QString& 
     m_messageModel->markDeliveredUpTo(threadId, msgId);
 }
 
+void ZaloClient::handleDeliveredTsReceipt(const QString& threadId, qint64 ts, bool isGroup) {
+    if (threadId.isEmpty() || ts <= 0) return;
+    QString msgId = m_messageModel->latestOwnMessageIdAtOrBefore(threadId, ts);
+    if (msgId.isEmpty() && cacheUsable()) {
+        msgId = m_offlineStore->latestOwnMessageIdAtOrBefore(threadId, ts);
+    }
+    if (!msgId.isEmpty()) handleDeliveredReceipt(threadId, msgId, isGroup);
+}
+
 void ZaloClient::handleSeen(const QString& threadId, const QString& msgId, const QString& userId, bool isGroup) {
     if (userId == m_myUid) {
         if (isGroup && !threadId.isEmpty() && !msgId.isEmpty())

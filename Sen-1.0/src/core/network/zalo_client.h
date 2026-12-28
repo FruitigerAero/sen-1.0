@@ -1094,6 +1094,7 @@ private:
     void handleTyping(const QString& threadId, const QString& userId, bool isGroup, const QString& platform);
     void handleSeen(const QString& threadId, const QString& msgId, const QString& userId, bool isGroup);
     void handleDeliveredReceipt(const QString& threadId, const QString& msgId, bool isGroup);
+    void handleDeliveredTsReceipt(const QString& threadId, qint64 ts, bool isGroup);
     void sendSeenForCurrent();
     void refreshPresence();
     void loadLabels();

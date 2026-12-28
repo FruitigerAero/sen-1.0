@@ -107,6 +107,7 @@ public:
     void setFtsAvailableForTesting(bool available) { m_ftsAvailable = available; }
 #endif
     qint64 messageTs(const QString& msgId, QString* convId = nullptr) const;
+    QString latestOwnMessageIdAtOrBefore(const QString& convId, qint64 ts) const;
     qint64 messageRowid(const QString& msgId) const;
     int countMessagesBetween(const QString& convId, qint64 fromTs, qint64 toTs) const;
     using RawMatcher = std::function<bool(const QJsonObject& raw)>;
