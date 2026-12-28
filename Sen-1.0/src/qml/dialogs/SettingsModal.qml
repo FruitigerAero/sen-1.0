@@ -419,7 +419,9 @@ Item {
 
         MouseArea {
             anchors.fill: parent
-            onClicked: ZaloClient.closeSettings()
+            hoverEnabled: true
+            acceptedButtons: Qt.AllButtons
+            onClicked: (mouse) => { if (mouse.button === Qt.LeftButton) ZaloClient.closeSettings(); }
         }
     }
 

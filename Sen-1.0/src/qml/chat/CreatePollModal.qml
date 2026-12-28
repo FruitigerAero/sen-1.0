@@ -122,7 +122,9 @@ Item {
 
         MouseArea {
             anchors.fill: parent
-            onClicked: root.closeModal()
+            hoverEnabled: true
+            acceptedButtons: Qt.AllButtons
+            onClicked: (mouse) => { if (mouse.button === Qt.LeftButton) root.closeModal(); }
         }
     }
 

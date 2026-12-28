@@ -6,7 +6,7 @@ Rectangle {
     id: root
     color: Qt.rgba(0, 0, 0, 0.45)
 
-    MouseArea { anchors.fill: parent }
+    MouseArea { anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.AllButtons }
 
     Rectangle {
         anchors.centerIn: parent

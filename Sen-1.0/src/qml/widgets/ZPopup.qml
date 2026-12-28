@@ -46,6 +46,13 @@ Popup {
         else root.transformOrigin = Popup.BottomRight;
     }
 
+    Connections {
+        target: UiWindow
+        function onDismissMenusRequested(): void {
+            if (!root.modal && root.visible) root.close();
+        }
+    }
+
     onAboutToShow: syncOrigin()
 
     enter: Transition {

@@ -60,8 +60,10 @@ Item {
         }
         MouseArea {
             anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.AllButtons
             enabled: root.open && root.presented && root.scrimVisible
-            onClicked: root.dismissed()
+            onClicked: (mouse) => { if (mouse.button === Qt.LeftButton) root.dismissed(); }
         }
     }
 

@@ -29,7 +29,8 @@ Item {
     readonly property int retryRevision: ZaloClient.imageRetryRevision
 
     readonly property bool hasImage: avatarImage.status === Image.Ready
-    readonly property bool imagePending: root.avatarUrl.length > 0 && avatarImage.status === Image.Loading
+    readonly property bool imagePending: root.avatarUrl.length > 0
+                                        && (root.retrying || avatarImage.status === Image.Loading || avatarImage.status === Image.Null)
     readonly property bool isMyDocs: !root.isGroup && root.name === "My Documents"
     readonly property bool showVerifiedBadge: (root.isVerified || root.isMyDocs) && !root.isGroup
     readonly property color placeholderColor: Theme.surfaceLow

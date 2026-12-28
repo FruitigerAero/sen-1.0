@@ -30,7 +30,12 @@ Item {
         anchors.fill: parent
         color: "#000000"
         opacity: 0.5
-        MouseArea { anchors.fill: parent; onClicked: root.close() }
+        MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.AllButtons
+            onClicked: (mouse) => { if (mouse.button === Qt.LeftButton) root.close(); }
+        }
     }
 
     component SectionTitle: Text {

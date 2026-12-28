@@ -196,7 +196,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(sen PRIVATE $<$<CONFIG:Release>:-Os>)
 endif()
 
-set_source_files_properties(src/qml/widgets/Theme.qml src/qml/widgets/I18n.qml src/qml/chat/ImageViewerState.qml
+set_source_files_properties(src/qml/widgets/Theme.qml src/qml/widgets/I18n.qml src/qml/chat/ImageViewerState.qml src/qml/shell/UiWindow.qml
     PROPERTIES
         QT_QML_SINGLETON_TYPE TRUE
 )
@@ -245,6 +245,7 @@ qt_add_qml_module(sen
     DEPENDENCIES QtQuick
     QML_FILES
         src/qml/shell/Main.qml
+        src/qml/shell/UiWindow.qml
         src/qml/shell/NavigationRail.qml
         src/qml/shell/Sidebar.qml
         src/qml/shell/WelcomeArea.qml

@@ -370,6 +370,14 @@ ApplicationWindow {
 
     }
 
+    onAnyModalOpenChanged: if (mainWindow.anyModalOpen) UiWindow.dismissMenusRequested()
+    Connections {
+        target: ImageViewerState
+        function onOpenChanged(): void {
+            if (ImageViewerState.open) UiWindow.dismissMenusRequested();
+        }
+    }
+
     readonly property bool shortcutsLive: (ZaloClient.isLoggedIn || ZaloClient.isOfflineMode)
                                        && !ZaloClient.appLock.locked
                                        && !mainWindow.anyModalOpen
