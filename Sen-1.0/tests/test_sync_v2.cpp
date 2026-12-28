@@ -44,6 +44,7 @@ private slots:
     void protoSyncV2ChunkParsesPartitionAndMessage();
     void protoSyncV2ConversationAndMetaFields();
     void fallbackDecisions();
+    void v2BatchErrorActions();
 };
 
 void TestSyncV2::framesSplitInLittleEndianLength() {
@@ -366,6 +367,15 @@ void TestSyncV2::fallbackDecisions() {
     QCOMPARE(static_cast<int>(decideFallback(500, false, true)), static_cast<int>(T::None));
     QCOMPARE(static_cast<int>(decideFallback(400, false, false)), static_cast<int>(T::None));
     QCOMPARE(static_cast<int>(decideFallback(0, false, true)), static_cast<int>(T::None));
+}
+
+void TestSyncV2::v2BatchErrorActions() {
+    using A = V2BatchErrorAction;
+    QCOMPARE(static_cast<int>(classifyV2BatchError(1, 502)), static_cast<int>(A::EmptyPartition));
+    QCOMPARE(static_cast<int>(classifyV2BatchError(1, 0)), static_cast<int>(A::PartialBatch));
+    QCOMPARE(static_cast<int>(classifyV2BatchError(1, 500)), static_cast<int>(A::PartialBatch));
+    QCOMPARE(static_cast<int>(classifyV2BatchError(2, 502)), static_cast<int>(A::Fail));
+    QCOMPARE(static_cast<int>(classifyV2BatchError(0, 500)), static_cast<int>(A::Fail));
 }
 
 QTEST_APPLESS_MAIN(TestSyncV2)

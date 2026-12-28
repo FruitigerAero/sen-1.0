@@ -1766,32 +1766,45 @@ void MobileHistorySync::handleV2Control(const QString& act, const QJsonObject& d
         return;
     }
 
-    if (act == QLatin1String("transfer_error")) {
-        const int err = data.value("errorCode").toInt(data.value("err").toInt(0));
+    const int batchType = data.value("batchType").toVariant().toInt();
+    bool idxOk = false;
+    const int idxParsed = data.value("idx").toVariant().toInt(&idxOk);
+    const int batchIdx = (data.contains("idx") && idxOk && idxParsed >= 0) ? idxParsed : -1;
+    const bool isLast = data.value("isLast").toVariant().toInt() == 1 || data.value("isLast").toBool();
+    const bool transferError = act == QLatin1String("transfer_error");
+    const int batchErr = transferError
+        ? (data.contains("errorCode") ? data.value("errorCode").toVariant().toInt() : data.value("err").toVariant().toInt())
+        : data.value("err").toVariant().toInt();
+    if (transferError || (act == QLatin1String("upload_batch") && batchErr != 0)) {
+        const V2::V2BatchErrorAction batchAction = V2::classifyV2BatchError(batchType, batchErr);
+        if (batchAction != V2::V2BatchErrorAction::Fail) {
+            Network::ErrorCatalog::trace("phone-sync", QStringLiteral("v2 %1 code=%2 name=%3 type=%4 idx=%5 last=%6")
+                                                           .arg(act).arg(batchErr).arg(Network::ErrorCatalog::phoneSyncName(batchErr))
+                                                           .arg(batchType).arg(batchIdx).arg(isLast));
+            if (batchIdx >= 0) m_v2SeenBatchIdxs.insert(batchIdx);
+            if (isLast) {
+                m_v2SawLastBatch = true;
+                if (batchIdx >= 0) m_v2ExpectedBatches = batchIdx + 1;
+            }
+            if (batchAction == V2::V2BatchErrorAction::PartialBatch) m_v2SessionPartial = true;
+            processNextV2Download();
+            return;
+        }
         releaseV2Sessions(2);
         m_v2Active = false;
-        Network::ErrorCatalog::trace("phone-sync", QStringLiteral("v2 transfer_error code=%1 name=%2")
-                                                       .arg(err).arg(Network::ErrorCatalog::phoneSyncName(err)));
-        fail(Network::ErrorCatalog::pick(Network::ErrorCatalog::phoneSyncError(err), m_lang == QLatin1String("en")));
+        Network::ErrorCatalog::trace("phone-sync", QStringLiteral("v2 %1 code=%2 name=%3")
+                                                       .arg(act).arg(batchErr).arg(Network::ErrorCatalog::phoneSyncName(batchErr)));
+        if (transferError) {
+            fail(Network::ErrorCatalog::pick(Network::ErrorCatalog::phoneSyncError(batchErr), m_lang == QLatin1String("en")));
+        } else {
+            fail(L("Điện thoại gặp lỗi khi gửi tin nhắn. Vui lòng thử lại.",
+                   "The phone ran into an error while sending messages. Please try again."));
+        }
         return;
     }
 
     if (act == QLatin1String("upload_batch")) {
-        const int err = data.value("err").toVariant().toInt();
-        if (err != 0) {
-            releaseV2Sessions(2);
-            m_v2Active = false;
-            Network::ErrorCatalog::trace("phone-sync", QStringLiteral("v2 upload_batch err=%1").arg(err));
-            fail(L("Điện thoại gặp lỗi khi gửi tin nhắn. Vui lòng thử lại.",
-                   "The phone ran into an error while sending messages. Please try again."));
-            return;
-        }
         const QString msgUrl = data.value("msgUrl").toString(data.value("url").toString());
-        const int batchType = data.value("batchType").toVariant().toInt();
-        bool idxOk = false;
-        const int idxParsed = data.value("idx").toVariant().toInt(&idxOk);
-        const int batchIdx = (data.contains("idx") && idxOk && idxParsed >= 0) ? idxParsed : -1;
-        const bool isLast = data.value("isLast").toVariant().toInt() == 1 || data.value("isLast").toBool();
         log(QStringLiteral("v2 batch idx=%1 last=%2 type=%3 url=%4 seen=%5")
                 .arg(batchIdx).arg(isLast).arg(batchType).arg(!msgUrl.isEmpty()).arg(m_v2SeenBatchIdxs.size()));
         if (batchIdx >= 0) m_v2SeenBatchIdxs.insert(batchIdx);

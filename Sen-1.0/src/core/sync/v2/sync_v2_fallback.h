@@ -10,4 +10,13 @@ inline FallbackTrigger decideFallback(int pullErrorCode, bool confirmTimedOut, b
     return FallbackTrigger::None;
 }
 
+enum class V2BatchErrorAction { Fail, EmptyPartition, PartialBatch };
+
+inline V2BatchErrorAction classifyV2BatchError(int batchType, int batchErr) {
+    if (batchType == 1) {
+        return batchErr == 502 ? V2BatchErrorAction::EmptyPartition : V2BatchErrorAction::PartialBatch;
+    }
+    return V2BatchErrorAction::Fail;
+}
+
 }
