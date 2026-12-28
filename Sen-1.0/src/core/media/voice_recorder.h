@@ -71,4 +71,8 @@ private:
     bool m_recording{false};
 };
 
+enum class VoiceClipAction { Send, Discard };
+
+VoiceClipAction voiceClipAction(int durationMs, const QString& recordedFor, const QString& currentConvId);
+
 }

@@ -132,6 +132,11 @@ void VoiceRecorder::stop() { finish(true); }
 
 void VoiceRecorder::cancel() { finish(false); }
 
+VoiceClipAction voiceClipAction(int durationMs, const QString& recordedFor, const QString& currentConvId) {
+    const bool reachedLimit = durationMs >= VoiceRecorder::kMaxDurationMs;
+    return reachedLimit && recordedFor != currentConvId ? VoiceClipAction::Discard : VoiceClipAction::Send;
+}
+
 void VoiceRecorder::finish(bool keep) {
     if (!m_recording) return;
     m_tick.stop();

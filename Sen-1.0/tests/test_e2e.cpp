@@ -9,8 +9,10 @@
 #include "core/platform/theme_manager.h"
 #include "core/platform/system_tray.h"
 #include "core/crypto/db_cross.h"
+#include "core/media/voice_recorder.h"
 #include "core/models/conversation_model.h"
 #include "core/models/message_model.h"
+#include "core/offline/offline_store.h"
 
 using namespace Sen::Core::Network;
 using namespace Sen::Core::Platform;
@@ -274,6 +276,70 @@ private slots:
 
         client.triggerSimulatedIncomingCall("Người gọi Zalo");
         client.declineCall();
+    }
+
+    void testVoiceClipActionBoundary() {
+        const int max = Sen::Core::Media::VoiceRecorder::kMaxDurationMs;
+        QCOMPARE(Sen::Core::Media::voiceClipAction(max - 1, "a", "b"),
+                 Sen::Core::Media::VoiceClipAction::Send);
+        QCOMPARE(Sen::Core::Media::voiceClipAction(max, "a", "a"),
+                 Sen::Core::Media::VoiceClipAction::Send);
+        QCOMPARE(Sen::Core::Media::voiceClipAction(max, "a", "b"),
+                 Sen::Core::Media::VoiceClipAction::Discard);
+    }
+
+    void testConversationsWithUnreadMatching() {
+        Sen::Core::Offline::ZaloOfflineStore store;
+        store.clearCache();
+        auto conv = [](const QString& id, int unread) {
+            ConversationItem item;
+            item.id = id;
+            item.unreadCount = unread;
+            return item;
+        };
+        QVERIFY(store.saveConversation(conv("c-mention", 1)));
+        QVERIFY(store.saveConversation(conv("c-read", 1)));
+        QVERIFY(store.saveConversation(conv("c-clean", 0)));
+        QVERIFY(store.saveConversation(conv("c-old", 1)));
+        QVERIFY(store.saveReadPoint("c-mention", "100"));
+        QVERIFY(store.saveReadPoint("c-read", "2000"));
+        QVERIFY(store.saveReadPoint("c-clean", "100"));
+        QVERIFY(store.saveReadPoint("c-old", "3000"));
+
+        auto save = [&store](const QString& convId, const QString& id, bool mine, bool recalled,
+                             const QJsonObject& raw) {
+            MessageItem m;
+            m.id = id;
+            m.text = "fixture";
+            m.messageType = "text";
+            m.senderName = "Fixture";
+            m.isMine = mine;
+            m.isRecalled = recalled;
+            m.ts = id.toLongLong();
+            QVERIFY(store.saveMessage(convId, m, raw));
+        };
+        const QJsonObject mention{{"mentions", QJsonArray{QJsonObject{{"uid", "me"}}}}};
+        const QJsonObject other{{"mentions", QJsonArray{QJsonObject{{"uid", "someone"}}}}};
+        save("c-mention", "1200", false, false, mention);
+        save("c-read", "1100", false, false, mention);
+        save("c-clean", "2200", false, false, mention);
+        save("c-old", "1150", false, false, mention);
+        save("c-mention", "1300", true, false, mention);
+        save("c-mention", "1400", false, true, mention);
+
+        const QString myUid = QStringLiteral("me");
+        const auto found = store.conversationsWithUnreadMatching([&myUid](const QJsonObject& raw) {
+            for (const QJsonValue& v : raw.value("mentions").toArray()) {
+                const QString uid = v.toObject().value("uid").toVariant().toString();
+                if (!uid.isEmpty() && (uid == myUid || uid == "-1")) return true;
+            }
+            return false;
+        });
+        QCOMPARE(found, QSet<QString>{QStringLiteral("c-mention")});
+
+        const auto unrelated = store.conversationsWithUnreadMatching([](const QJsonObject&) { return false; });
+        QVERIFY(unrelated.isEmpty());
+        QVERIFY(store.conversationsWithUnreadMatching({}).isEmpty());
     }
 
     void testSystemTraySync() {

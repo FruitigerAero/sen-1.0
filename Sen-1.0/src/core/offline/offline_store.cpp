@@ -536,6 +536,28 @@ int ZaloOfflineStore::countMessagesBetween(const QString& convId, qint64 fromTs,
     return (q.exec() && q.next()) ? q.value(0).toInt() : 0;
 }
 
+QSet<QString> ZaloOfflineStore::conversationsWithUnreadMatching(const RawMatcher& matches) const {
+    QSet<QString> out;
+    if (!m_db.isOpen() || !matches) return out;
+    QSqlQuery q(m_db);
+    if (!q.exec(QStringLiteral("SELECT m.conv_id, m.raw FROM conversations c "
+                               "JOIN read_points r ON r.conv_id = c.id "
+                               "JOIN messages m ON m.conv_id = c.id "
+                               "WHERE c.unread_count > 0 "
+                               "AND m.is_mine = 0 AND m.is_recalled = 0 AND m.raw IS NOT NULL "
+                               "AND m.id <> '' AND m.id NOT GLOB '*[^0-9]*' "
+                               "AND CAST(r.msg_id AS INTEGER) > 0 "
+                               "AND CAST(m.id AS INTEGER) > CAST(r.msg_id AS INTEGER);"))) {
+        return out;
+    }
+    while (q.next()) {
+        const QString convId = q.value(0).toString();
+        if (out.contains(convId)) continue;
+        if (matches(decodeRaw(q.value(1)))) out.insert(convId);
+    }
+    return out;
+}
+
 bool ZaloOfflineStore::hasAnyMessages() const {
     if (!m_db.isOpen()) return false;
     QSqlQuery q(m_db);

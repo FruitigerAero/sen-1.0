@@ -5,6 +5,16 @@ namespace Sen::Core::Network {
 
 using namespace Detail;
 
+namespace {
+bool mentionsSelfOrAll(const QJsonObject& raw, const QString& myUid) {
+    for (const QJsonValue& v : raw.value(QLatin1String("mentions")).toArray()) {
+        const QString uid = idOf(v.toObject().value(QLatin1String("uid")));
+        if (!uid.isEmpty() && (uid == myUid || uid == QLatin1String("-1"))) return true;
+    }
+    return false;
+}
+}
+
 qint64 ZaloClient::clearOfflineMessages() {
     if (!m_offlineStore) return 0;
     // A running phone sync would re-save imported chunks into the cleared
@@ -50,6 +60,9 @@ bool ZaloClient::loadOfflineCache() {
         }
     }
     const auto convs = m_offlineStore->loadConversations();
+    const QString myUid = m_myUid;
+    const QSet<QString> mentioned = m_offlineStore->conversationsWithUnreadMatching(
+        [&myUid](const QJsonObject& raw) { return mentionsSelfOrAll(raw, myUid); });
     m_conversationModel->beginBatch();
     struct BatchGuard {
         Models::ConversationModel* model;
@@ -63,6 +76,7 @@ bool ZaloClient::loadOfflineCache() {
             item.name = L("My Documents", "My Documents");
         }
         item.isOnline = false;
+        item.hasUnreadMention = item.unreadCount > 0 && mentioned.contains(item.id);
         if (item.isMuted) m_mutedIds.insert(item.id);
         if (item.isGroup) m_groupIds.insert(item.id);
         if (item.isGroup && item.senderPrefix.isEmpty() && !item.lastMessage.isEmpty()) {

@@ -109,6 +109,8 @@ public:
     qint64 messageTs(const QString& msgId, QString* convId = nullptr) const;
     qint64 messageRowid(const QString& msgId) const;
     int countMessagesBetween(const QString& convId, qint64 fromTs, qint64 toTs) const;
+    using RawMatcher = std::function<bool(const QJsonObject& raw)>;
+    QSet<QString> conversationsWithUnreadMatching(const RawMatcher& matches) const;
     bool hasAnyMessages() const;
     static QByteArray encodeRaw(const QJsonObject& raw);
     static QJsonObject decodeRaw(const QVariant& stored);
