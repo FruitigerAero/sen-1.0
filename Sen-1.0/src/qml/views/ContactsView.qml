@@ -22,6 +22,14 @@ Rectangle {
         return (Theme.stateLayer(Theme.surfaceText, Theme.stateHover));
     }
 
+    function subTabCount(k: string): int {
+        if (k === "received") return ZaloClient.contactModel.count;
+        if (k === "sent") return ZaloClient.sentFriendRequests.length;
+        if (k === "group_invites") return ZaloClient.groupInvites.length;
+        if (k === "recommended") return ZaloClient.friendRecommendations.length;
+        return 0;
+    }
+
     component CategoryItem: Rectangle {
         id: cat
         property string key: ""
@@ -255,34 +263,37 @@ Rectangle {
                         Row {
                             visible: root.compact
                             spacing: 4
+                            ListModel {
+                                id: categoryChipModel
+                                ListElement { key: "friends"; vi: "Bạn bè"; en: "Friends" }
+                                ListElement { key: "groups"; vi: "Nhóm"; en: "Groups" }
+                                ListElement { key: "invites"; vi: "Lời mời"; en: "Requests" }
+                            }
                             Repeater {
-                                model: [
-                                    { key: "friends", vi: "Bạn bè", en: "Friends" },
-                                    { key: "groups", vi: "Nhóm", en: "Groups" },
-                                    { key: "invites", vi: "Lời mời", en: "Requests" }
-                                ]
+                                model: categoryChipModel
                                 Rectangle {
+                                    id: chipItem
                                     required property string key
                                     required property string vi
                                     required property string en
-                                    readonly property bool selected: root.activeCategory === key
+                                    readonly property bool selected: root.activeCategory === chipItem.key
                                     width: chipText.implicitWidth + 20
                                     height: 28
                                     radius: Theme.shapeSmall
-                                    color: selected ? Theme.surfaceHigh : root.hoverColor()
+                                    color: chipItem.selected ? Theme.surfaceHigh : root.hoverColor()
                                     Text {
                                         id: chipText
                                         anchors.centerIn: parent
-                                        text: I18n.t(vi, en)
+                                        text: I18n.t(chipItem.vi, chipItem.en)
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 12
-                                        font.weight: selected ? Font.Medium : Font.Normal
+                                        font.weight: chipItem.selected ? Font.Medium : Font.Normal
                                         color: Theme.surfaceText
                                     }
                                     MouseArea {
                                         anchors.fill: parent
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: ZaloClient.contactModel.setCategoryFilter(key)
+                                        onClicked: ZaloClient.contactModel.setCategoryFilter(chipItem.key)
                                     }
                                 }
                             }
@@ -298,9 +309,8 @@ Rectangle {
                     spacing: 12
 
                     Text {
+                        visible: root.activeCategory !== "invites"
                         text: (root.activeCategory === "groups" ? I18n.t("Nhóm", "Groups")
-                               : root.activeCategory === "invites" ? (root.showingSentRequests ? I18n.t("Đã gửi", "Sent")
-                                                                                               : I18n.t("Lời mời đã nhận", "Received"))
                                : I18n.t("Bạn bè", "Friends"))
                               + " (" + (root.showingSentRequests ? ZaloClient.sentFriendRequests.length : ZaloClient.contactModel.count) + ")"
                         font.family: Theme.fontFamily
@@ -344,8 +354,9 @@ Rectangle {
                                     color: subTabChip.on ? Theme.surfaceHigh : Theme.stateLayer(Theme.surfaceText, Theme.stateHover)
                                     Text {
                                         id: subTabText
+                                        textFormat: Text.PlainText
                                         anchors.centerIn: parent
-                                        text: I18n.t(subTabChip.vi, subTabChip.en)
+                                        text: I18n.t(subTabChip.vi, subTabChip.en) + " (" + root.subTabCount(subTabChip.k) + ")"
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 12
                                         font.weight: subTabChip.on ? Font.Medium : Font.Normal
@@ -532,12 +543,12 @@ Rectangle {
                         reuseItems: true
                         cacheBuffer: 160
 
-                        section.property: root.activeCategory === "invites" ? "" : "name"
+                        section.property: "name"
                         section.criteria: ViewSection.FirstCharacter
                         section.delegate: Text {
                             required property string section
                             width: contactsList.width
-                            height: 32
+                            height: root.activeCategory === "invites" ? 0 : 32
                             leftPadding: 8
                             verticalAlignment: Text.AlignVCenter
                             text: section.toUpperCase()
@@ -956,7 +967,7 @@ Rectangle {
                             Layout.alignment: Qt.AlignHCenter
                             Layout.preferredHeight: 34
                             Layout.preferredWidth: 90
-                            visible: !ZaloClient.isSyncing && ZaloClient.isLoggedIn
+                            visible: !ZaloClient.isSyncing && ZaloClient.isLoggedIn && root.activeCategory !== "invites"
                             background: Rectangle {
                                 radius: Theme.shapeSmall
                                 color: reloadContactsBtn.pressed ? Theme.zaloBlueHover : (reloadContactsBtn.hovered ? Theme.zaloBlueHover : Theme.zaloBlue)

@@ -256,6 +256,24 @@ Rectangle {
                 cursorShape: Qt.PointingHandCursor
                 hoverEnabled: true
                 onClicked: accountMenu.visible ? accountMenu.close() : accountMenu.open()
+                onContainsMouseChanged: {
+                    if (containsMouse) {
+                        accountOpenTimer.restart();
+                    } else {
+                        accountOpenTimer.stop();
+                        accountLeaveTimer.restart();
+                    }
+                }
+            }
+            Timer {
+                id: accountOpenTimer
+                interval: 180
+                onTriggered: if (avatarMouse.containsMouse && !accountMenu.visible) accountMenu.open()
+            }
+            Timer {
+                id: accountLeaveTimer
+                interval: 220
+                onTriggered: if (!avatarMouse.containsMouse && !accountMenuHover.hovered) accountMenu.close()
             }
             ToolTip.visible: avatarMouse.containsMouse && !accountMenu.visible && ZaloClient.currentUserName.length > 0
             ToolTip.delay: 400
@@ -376,6 +394,10 @@ Rectangle {
 
         contentItem: ColumnLayout {
             spacing: 2
+            HoverHandler {
+                id: accountMenuHover
+                onHoveredChanged: if (!hovered) accountLeaveTimer.restart()
+            }
 
                 Text {
                     Layout.fillWidth: true

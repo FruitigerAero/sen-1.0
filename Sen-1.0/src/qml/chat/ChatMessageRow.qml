@@ -892,7 +892,7 @@ Item {
                                     }
                                     Text {
                                         Layout.fillWidth: true
-                                        text: msgRow.quoteText
+                                        text: I18n.localizeNotice(msgRow.quoteText)
                                         textFormat: Text.PlainText
                                         elide: Text.ElideRight
                                         maximumLineCount: 2
@@ -1693,7 +1693,11 @@ Item {
                         }
                         Text {
                             visible: msgRow.isRecalled
-                            text: msgRow.text
+                            text: msgRow.extra.recall === "delete"
+                                  ? I18n.t("Tin nhắn đã bị xóa", "Message deleted")
+                                  : (msgRow.extra.recall === "undo"
+                                     ? I18n.t("Tin nhắn đã thu hồi", "Message recalled")
+                                     : I18n.localizeNotice(msgRow.text))
                             font.family: Theme.fontFamily
                             font.pixelSize: 14
                             font.italic: true
@@ -1902,7 +1906,7 @@ Item {
                             anchors.centerIn: parent
                             visible: actionBtn.modelData.act === "like"
                             text: "👍"
-                            font.family: Theme.fontFamily
+                            font.family: ThemeManager.emojiFontFamily !== "" ? ThemeManager.emojiFontFamily : Theme.fontFamily
                             font.pixelSize: 13
                         }
                         MouseArea {

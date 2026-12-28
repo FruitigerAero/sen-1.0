@@ -123,7 +123,7 @@ public:
     void confirmMessage(const QString& convId, const QString& localId, const QString& serverId);
     void removeMessage(const QString& convId, const QString& msgId);
     void setReaction(const QString& convId, const QString& msgId, const QString& summary);
-    void markRecalled(const QString& convId, const QString& msgId, const QString& placeholder);
+    void markRecalled(const QString& convId, const QString& msgId, const QString& placeholder, const QString& kind = QString());
     void setMedia(const QString& convId, const QString& msgId, const QString& mediaUrl);
     void setHref(const QString& convId, const QString& msgId, const QString& href);
     void setSticker(const QString& convId, const QString& msgId, const QVariantMap& info);

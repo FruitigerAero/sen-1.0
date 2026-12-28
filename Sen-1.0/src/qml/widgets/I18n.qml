@@ -210,4 +210,27 @@ QtObject {
     function t(vi: string, en: string): string {
         return currentLanguage === "en" ? en : vi;
     }
+
+    function localizeNotice(text: string): string {
+        if (!text) return "";
+        const undoTexts = ["Tin nhắn đã thu hồi", "Tin nhắn đã được thu hồi", "Message recalled"];
+        const deleteTexts = ["Tin nhắn đã bị xóa", "Message deleted"];
+        let body = text;
+        let prefix = "";
+        if (body.startsWith("Bạn: ")) {
+            prefix = "Bạn: ";
+            body = body.slice(6);
+        } else if (body.startsWith("You: ")) {
+            prefix = "You: ";
+            body = body.slice(5);
+        }
+        const bracketed = body.length >= 2 && body.startsWith("[") && body.endsWith("]");
+        const bare = bracketed ? body.slice(1, -1) : body;
+        let out = body;
+        if (undoTexts.indexOf(bare) >= 0) out = root.t("Tin nhắn đã thu hồi", "Message recalled");
+        else if (deleteTexts.indexOf(bare) >= 0) out = root.t("Tin nhắn đã bị xóa", "Message deleted");
+        if (bracketed && out !== body) out = "[" + out + "]";
+        const localizedPrefix = prefix.length > 0 ? root.t("Bạn: ", "You: ") : "";
+        return localizedPrefix + out;
+    }
 }

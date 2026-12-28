@@ -1837,6 +1837,7 @@ void ZaloClient::setAppLanguage(const QString& lang) {
         saveSession();
         emit appLanguageChanged();
         emit composerStateChanged();
+        emit conversationStatusChanged();
     }
 }
 

@@ -41,6 +41,33 @@ Item {
     readonly property bool votersPage: votersPageMode < 0 ? ZaloClient.pollDialogVoters : votersPageMode === 1
     readonly property bool hasChange: root.addedTexts.length > 0 || !root.sameAsSaved()
 
+    ListModel { id: votersModel }
+    onCanViewVotersChanged: root.rebuildVoters()
+    onLoadedChanged: root.rebuildVoters()
+    function rebuildVoters(): void {
+        votersModel.clear();
+        if (!root.canViewVoters) return;
+        const noVotesText = I18n.t("Chưa có ai chọn", "No votes yet");
+        const opts = root.options || [];
+        for (let i = 0; i < opts.length; ++i) {
+            const opt = opts[i];
+            votersModel.append({ kind: "header", label: String(opt.content || ""), avatar: "", isMe: false,
+                                 votes: Number(opt.votes || 0), percent: Number(opt.percent || 0),
+                                 weight: Number(opt.weight || 0) });
+            const voters = opt.voters || [];
+            if (voters.length === 0) {
+                votersModel.append({ kind: "empty", label: noVotesText, avatar: "", isMe: false,
+                                     votes: 0, percent: 0, weight: 0 });
+                continue;
+            }
+            for (let j = 0; j < voters.length; ++j) {
+                const v = voters[j];
+                votersModel.append({ kind: "voter", label: String(v.name || ""), avatar: String(v.avatar || ""),
+                                     isMe: v.isMe === true, votes: 0, percent: 0, weight: 0 });
+            }
+        }
+    }
+
     function showVotersPage(on: bool): void { root.votersPageMode = on ? 1 : 0; }
     function sameAsSaved(): bool {
         const opts = root.options;
@@ -158,9 +185,13 @@ Item {
         return "";
     }
 
-    onPollChanged: root.syncFromPoll()
+    onPollChanged: {
+        root.syncFromPoll();
+        root.rebuildVoters();
+    }
     Component.onCompleted: {
         root.syncFromPoll();
+        root.rebuildVoters();
         root.forceActiveFocus();
     }
     Keys.onEscapePressed: root.requestClose()
@@ -589,75 +620,125 @@ Item {
                         cacheBuffer: 160
                         boundsBehavior: Flickable.StopAtBounds
                         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-                        model: {
-                            if (!root.canViewVoters || !root.options) return null;
-                            const rows = [];
-                            for (let i = 0; i < root.options.length; ++i) {
-                                const opt = root.options[i];
-                                rows.push({ kind: "header", label: String(opt.content || "") + " · " + Number(opt.votes || 0), avatar: "", isMe: false });
-                                const voters = opt.voters || [];
-                                if (voters.length === 0) {
-                                    rows.push({ kind: "empty", label: I18n.t("Chưa có ai chọn", "No votes yet"), avatar: "", isMe: false });
-                                } else {
-                                    for (let j = 0; j < voters.length; ++j) {
-                                        const v = voters[j];
-                                        rows.push({ kind: "voter", label: String(v.name || ""), avatar: String(v.avatar || ""), isMe: v.isMe === true });
-                                    }
-                                }
-                            }
-                            return rows;
-                        }
+                        model: votersModel
                         delegate: Item {
                             id: voterEntry
                             required property string kind
                             required property string label
                             required property string avatar
                             required property bool isMe
-                            readonly property string entryKind: String(kind || "voter")
+                            required property var votes
+                            required property var percent
+                            required property var weight
                             width: votersList.width
-                            height: kind === "header" ? 30 : (kind === "empty" ? 24 : 36)
+                            height: kind === "header" ? 54 : (kind === "empty" ? 30 : 46)
 
-                            Text {
-                                visible: voterEntry.entryKind === "header"
+                            Item {
+                                visible: voterEntry.kind === "header"
                                 anchors.left: parent.left
                                 anchors.right: parent.right
                                 anchors.bottom: parent.bottom
-                                anchors.bottomMargin: 4
+                                anchors.bottomMargin: 6
+                                height: 44
+
+                                RowLayout {
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    spacing: 8
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: voterEntry.label
+                                        textFormat: Text.PlainText
+                                        elide: Text.ElideRight
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: 13
+                                        font.weight: Font.DemiBold
+                                        color: Theme.surfaceText
+                                    }
+                                    Rectangle {
+                                        Layout.preferredHeight: 20
+                                        Layout.preferredWidth: pillText.implicitWidth + 16
+                                        radius: 10
+                                        color: Theme.zaloBlueLight
+                                        Text {
+                                            id: pillText
+                                            anchors.centerIn: parent
+                                            text: voterEntry.votes + " · " + voterEntry.percent + "%"
+                                            textFormat: Text.PlainText
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: 12
+                                            font.weight: Font.DemiBold
+                                            color: Theme.zaloBlueTonalText
+                                        }
+                                    }
+                                }
+                                Rectangle {
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.bottom: parent.bottom
+                                    height: 4
+                                    radius: 2
+                                    color: Theme.surfaceHigh
+                                    Rectangle {
+                                        width: parent.width * Math.max(0, Math.min(1, voterEntry.weight))
+                                        height: parent.height
+                                        radius: 2
+                                        color: Theme.zaloBlue
+                                    }
+                                }
+                            }
+
+                            Text {
+                                visible: voterEntry.kind === "empty"
+                                anchors.left: parent.left
+                                anchors.leftMargin: 42
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
                                 text: voterEntry.label
                                 textFormat: Text.PlainText
                                 elide: Text.ElideRight
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 13
-                                font.weight: Font.Medium
-                                color: Theme.surfaceText
-                            }
-                            Text {
-                                visible: voterEntry.entryKind === "empty"
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: voterEntry.label
-                                font.family: Theme.fontFamily
                                 font.pixelSize: 12
                                 color: Theme.surfaceVariantText
                             }
+
                             RowLayout {
-                                visible: voterEntry.entryKind === "voter"
+                                visible: voterEntry.kind === "voter"
                                 anchors.fill: parent
-                                spacing: 8
+                                spacing: 10
                                 ZAvatar {
-                                    size: 28
+                                    Layout.preferredWidth: 32
+                                    Layout.preferredHeight: 32
+                                    size: 32
                                     avatarUrl: voterEntry.avatar
                                     name: voterEntry.label
                                 }
                                 Text {
                                     Layout.fillWidth: true
-                                    text: voterEntry.label + (voterEntry.isMe ? I18n.t(" (Bạn)", " (You)") : "")
+                                    text: voterEntry.label
                                     textFormat: Text.PlainText
                                     elide: Text.ElideRight
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 13
                                     color: Theme.surfaceText
+                                }
+                                Rectangle {
+                                    visible: voterEntry.isMe
+                                    Layout.preferredHeight: 18
+                                    Layout.preferredWidth: meTag.implicitWidth + 12
+                                    radius: 9
+                                    color: Theme.zaloBlueLight
+                                    Text {
+                                        id: meTag
+                                        anchors.centerIn: parent
+                                        text: I18n.t("Bạn", "You")
+                                        textFormat: Text.PlainText
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: 11
+                                        font.weight: Font.DemiBold
+                                        color: Theme.zaloBlueTonalText
+                                    }
                                 }
                             }
                         }

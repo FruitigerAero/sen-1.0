@@ -578,6 +578,8 @@ void MessageModel::mergeMessages(const QString& convId, const QVector<MessageIte
             if (existing.isRecalled) {
                 merged.isRecalled = true;
                 merged.text = existing.text;
+                const QString oldKind = existing.extra.value(QStringLiteral("recall")).toString();
+                if (!oldKind.isEmpty()) merged.extra.insert(QStringLiteral("recall"), oldKind);
             }
             if (merged.extra.value(QStringLiteral("animatedUrl")).toString().isEmpty()) {
                 const QString oldAnim = existing.extra.value(QStringLiteral("animatedUrl")).toString();
@@ -902,14 +904,15 @@ void MessageModel::invalidateRichText() {
     m_richTextLru.clear();
 }
 
-void MessageModel::markRecalled(const QString& convId, const QString& msgId, const QString& placeholder) {
+void MessageModel::markRecalled(const QString& convId, const QString& msgId, const QString& placeholder, const QString& kind) {
     updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId, [&](MessageItem& m) {
         m.isRecalled = true;
         m.text = placeholder;
         m.messageType = "text";
         m.mediaUrl.clear();
         m.reaction.clear();
-    }, this, {IsRecalledRole, TextRole, RichTextRole, MessageTypeRole, MediaUrlRole, ReactionRole});
+        m.extra.insert(QStringLiteral("recall"), kind.isEmpty() ? QStringLiteral("undo") : kind);
+    }, this, {IsRecalledRole, TextRole, RichTextRole, MessageTypeRole, MediaUrlRole, ReactionRole, ExtraRole});
 }
 
 void MessageModel::setMedia(const QString& convId, const QString& msgId, const QString& mediaUrl) {

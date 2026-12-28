@@ -63,6 +63,7 @@ public:
 
     void addContact(const ContactItem& item);
     void setContacts(const QVector<ContactItem>& items);
+    bool sameContacts(const QVector<ContactItem>& items) const;
     void setOnlineIds(const QSet<QString>& ids);
 
 signals:

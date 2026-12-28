@@ -1492,6 +1492,39 @@ private slots:
             QCOMPARE(model.rowOfMessage(model.data(model.index(row), MessageModel::IdRole).toString()), row);
         }
     }
+
+    void testContactSetSkipsUnchanged() {
+        ContactModel model;
+        ContactItem a; a.id = "u1"; a.name = "Alice"; a.category = "friends"; a.isOnline = true;
+        model.setContacts({a});
+        QSignalSpy resets(&model, &QAbstractItemModel::modelReset);
+        QSignalSpy counts(&model, &ContactModel::countChanged);
+        model.setContacts({a});
+        QCOMPARE(resets.count(), 0);
+        QCOMPARE(counts.count(), 0);
+        a.isOnline = false;
+        model.setContacts({a});
+        QVERIFY(resets.count() > 0 || counts.count() > 0);
+    }
+
+    void testRecallKindStoredAndPreserved() {
+        MessageModel model;
+        model.loadConversation("c");
+        MessageItem m; m.id = "1"; m.senderId = "u-peer"; m.text = "Tin nhắn đã thu hồi"; m.ts = 100; m.messageType = "text";
+        model.mergeMessages("c", {m});
+        model.markRecalled("c", "1", "Tin nhắn đã thu hồi", "undo");
+        int row = model.rowOfMessage("1");
+        QVERIFY(row >= 0);
+        QCOMPARE(model.data(model.index(row), MessageModel::ExtraRole).toMap().value("recall").toString(), QStringLiteral("undo"));
+        MessageItem server = m; server.text = QStringLiteral("other");
+        model.mergeMessages("c", {server});
+        row = model.rowOfMessage("1");
+        QVERIFY(model.data(model.index(row), MessageModel::IsRecalledRole).toBool());
+        QCOMPARE(model.data(model.index(row), MessageModel::ExtraRole).toMap().value("recall").toString(), QStringLiteral("undo"));
+        model.markRecalled("c", "1", "Tin nhắn đã bị xóa", "delete");
+        row = model.rowOfMessage("1");
+        QCOMPARE(model.data(model.index(row), MessageModel::ExtraRole).toMap().value("recall").toString(), QStringLiteral("delete"));
+    }
 };
 
 QTEST_MAIN(TestModels)

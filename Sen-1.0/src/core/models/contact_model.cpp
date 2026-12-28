@@ -214,7 +214,24 @@ void ContactModel::addContact(const ContactItem& item) {
     applyFilter();
 }
 
+bool ContactModel::sameContacts(const QVector<ContactItem>& items) const {
+    if (items.size() != m_allItems.size()) return false;
+    QHash<QString, const ContactItem*> byId;
+    byId.reserve(items.size());
+    for (const ContactItem& item : items) byId.insert(item.id, &item);
+    if (byId.size() != items.size()) return false;
+    for (const ContactItem& mine : m_allItems) {
+        const ContactItem* theirs = byId.value(mine.id, nullptr);
+        if (!theirs || theirs->name != mine.name || theirs->avatarUrl != mine.avatarUrl || theirs->isGroup != mine.isGroup
+            || theirs->isOnline != mine.isOnline
+            || theirs->memberCount != mine.memberCount || theirs->category != mine.category || theirs->subtitle != mine.subtitle)
+            return false;
+    }
+    return true;
+}
+
 void ContactModel::setContacts(const QVector<ContactItem>& items) {
+    if (sameContacts(items)) return;
     m_allItems = items;
     for (auto& item : m_allItems) {
         if (item.foldedName.isEmpty()) item.foldedName = foldForSearch(item.name);

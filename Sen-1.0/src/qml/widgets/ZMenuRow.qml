@@ -7,6 +7,7 @@ Rectangle {
     property string icon: ""
     property string label: ""
     property bool danger: false
+    property bool hasSubmenu: false
     signal triggered()
 
     Layout.fillWidth: true
@@ -40,6 +41,12 @@ Rectangle {
             font.family: Theme.fontFamily
             font.pixelSize: 13
             color: row.danger ? Theme.badgeRed : Theme.surfaceText
+        }
+        ZIcon {
+            visible: row.hasSubmenu
+            name: "chevron_right_small"
+            size: 16
+            color: Theme.surfaceVariantText
         }
     }
 
