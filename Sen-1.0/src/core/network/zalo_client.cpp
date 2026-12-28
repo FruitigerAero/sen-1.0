@@ -28,6 +28,20 @@ ZaloClient::ZaloClient(QObject* parent)
             "Không mở được hộp thoại chọn tệp. Hãy cài xdg-desktop-portal (kèm giao diện GNOME/KDE/GTK) hoặc zenity/kdialog.",
             "Couldn't open the file chooser. Install xdg-desktop-portal (with its GNOME/KDE/GTK backend) or zenity/kdialog."));
     });
+    setupCoreModels();
+    wireLoginSignals();
+    wireSessionSignals();
+    setupScheduler();
+    setupPlatformServices();
+    setupStores();
+    setupSearch();
+    setupMediaAndNotifications();
+    setupCalls();
+    setupTimersAndRealtime();
+    startSessionRestore();
+}
+
+void ZaloClient::setupCoreModels() {
     m_conversationModel = new Models::ConversationModel(this);
     m_conversationModel->setCategoryFilter(QString());
     m_messageModel = new Models::MessageModel(this);
@@ -60,7 +74,9 @@ ZaloClient::ZaloClient(QObject* parent)
             emit incomingCallStateChanged(false);
         }
     });
+}
 
+void ZaloClient::wireLoginSignals() {
     connect(m_apiClient, &ZaloApiClient::qrTokenGenerated, this, [this](const QString& qrUrl, const QString& token) {
         m_qrImageUrl = qrUrl;
         m_qrCodeData = token;
@@ -131,6 +147,10 @@ ZaloClient::ZaloClient(QObject* parent)
         });
     });
     watchConnectivity();
+}
+
+void ZaloClient::wireSessionSignals() {
+    ZaloSession* session = m_apiClient->session();
     connect(session, &ZaloSession::messagesReceived, this, &ZaloClient::handleIncomingMessages);
     connect(session, &ZaloSession::fetchCursorChanged, this, [this](const QString& action, const QString& other) {
         if (!m_offlineStore) return;
@@ -223,7 +243,9 @@ ZaloClient::ZaloClient(QObject* parent)
         loadAliases();
         scheduleReadPointSync();
     });
+}
 
+void ZaloClient::setupScheduler() {
     m_scheduler = new MessageScheduler(this);
     m_scheduler->setReadyCheck([this]() { return m_isLoggedIn; });
     m_scheduler->setSender([this](const QString& convId, bool isGroup, const QString& text,
@@ -240,7 +262,9 @@ ZaloClient::ZaloClient(QObject* parent)
                         ? L("Tin nhắn hẹn giờ chưa gửi được.", "A scheduled message failed.")
                         : L("Tin nhắn hẹn giờ chưa gửi được: ", "A scheduled message failed: ") + friendlyError(error));
     });
+}
 
+void ZaloClient::setupPlatformServices() {
     m_sound = new Platform::SoundEngine(this);
     connect(m_sound, &Platform::SoundEngine::playingChanged, this, [this](bool playing) {
         if (playing || !m_isPreviewPlaying || !Platform::SoundEngine::isSystemKey(m_currentPreviewSound)) return;
@@ -270,6 +294,9 @@ ZaloClient::ZaloClient(QObject* parent)
         };
         m_groupAdmin = new GroupAdmin(std::move(hooks), this);
     }
+}
+
+void ZaloClient::setupStores() {
     m_composer = new Models::RichComposer(this);
     {
         LabelManager::Hooks hooks;
@@ -331,7 +358,9 @@ ZaloClient::ZaloClient(QObject* parent)
     m_emojiCatalog = new Models::EmojiCatalog(this);
     m_customEmojiStore = new Models::CustomEmojiStore(this);
     m_gifStore = new GifStore(this);
-    connect(m_gifStore, &GifStore::sendRequested, this, &ZaloClient::sendGifFromUrl);
+}
+
+void ZaloClient::setupSearch() {
     {
         PinBoard::Hooks hooks;
         hooks.session = [this]() { return m_isLoggedIn ? m_apiClient->session() : nullptr; };
@@ -444,7 +473,9 @@ ZaloClient::ZaloClient(QObject* parent)
             if (m_isLoggedIn) m_pinBoard->reload();
         });
     }
+}
 
+void ZaloClient::setupMediaAndNotifications() {
     m_voiceRecorder = new Media::VoiceRecorder(this);
     connect(m_voiceRecorder, &Media::VoiceRecorder::recordingChanged, this, [this]() {
         if (m_voiceRecorder->recording()) m_voiceTarget = m_currentConvId;
@@ -477,7 +508,10 @@ ZaloClient::ZaloClient(QObject* parent)
         sendTextTo(convId, isGroupThread(convId), clean, {}, {}, {});
         markThreadRead(convId);
     });
+}
 
+void ZaloClient::setupCalls() {
+    ZaloSession* session = m_apiClient->session();
     m_calls = new Call::CallBridge(session, this);
     m_calls->setProfileResolver([this](const QString& uid) {
         const Profile p = m_users.value(uid);
@@ -564,7 +598,10 @@ ZaloClient::ZaloClient(QObject* parent)
             });
         }
     });
+}
 
+void ZaloClient::setupTimersAndRealtime() {
+    ZaloSession* session = m_apiClient->session();
     m_presenceTimer = new QTimer(this);
     m_presenceTimer->setInterval(15000);
     connect(m_presenceTimer, &QTimer::timeout, this, &ZaloClient::refreshPresence);
@@ -629,7 +666,9 @@ ZaloClient::ZaloClient(QObject* parent)
         emit notice(L("Zalo đang được mở ở một trình duyệt hoặc máy tính khác nên kết nối tại đây đã tạm dừng.",
                       "Zalo was opened in another browser or computer, so this connection was paused."));
     });
+}
 
+void ZaloClient::startSessionRestore() {
     loadSession();
 
     m_qrTimer = new QTimer(this);

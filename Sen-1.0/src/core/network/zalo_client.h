@@ -946,6 +946,17 @@ private:
     void executeScreenshotCapture();
     void saveSession();
     void loadSession();
+    void setupCoreModels();
+    void wireLoginSignals();
+    void wireSessionSignals();
+    void setupScheduler();
+    void setupPlatformServices();
+    void setupStores();
+    void setupSearch();
+    void setupMediaAndNotifications();
+    void setupCalls();
+    void setupTimersAndRealtime();
+    void startSessionRestore();
     void generateQrMatrix();
     QString L(const QString& vi, const QString& en) const { return m_appLanguage == "en" ? en : vi; }
     void noticeCallUnavailable(const QString& reason);
