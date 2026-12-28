@@ -7,12 +7,16 @@ namespace Sen::Core::Network {
 
 using namespace Detail;
 
+namespace {
+constexpr char kDefaultCoverUrl[] = "https://cover-talk.zadn.vn/default";
+}
+
 QString ZaloClient::backgroundOf(const QJsonObject& obj) {
     for (const char* key : {"cover", "bgavatar", "fullAvt"}) {
         const QString v = obj.value(key).toString();
         if (!v.isEmpty()) return v;
     }
-    return {};
+    return QString::fromLatin1(kDefaultCoverUrl);
 }
 
 ZaloClient::ZaloClient(QObject* parent)

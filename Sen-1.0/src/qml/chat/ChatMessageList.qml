@@ -404,7 +404,8 @@ Item {
         anchors.fill: parent
         clip: true
         model: ZaloClient.messageModel
-        reuseItems: true
+        reuseItems: false
+        highlightFollowsCurrentItem: false
         cacheBuffer: 280
         // No list spacing: each row carries its own top/bottom padding
         // so grouped messages can sit tight (see ChatMessageRow height).

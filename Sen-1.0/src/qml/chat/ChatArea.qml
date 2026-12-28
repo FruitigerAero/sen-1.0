@@ -339,7 +339,10 @@ Rectangle {
         root.headerMembers = ZaloClient.currentConversationIsGroup
             ? ZaloClient.groupMembers(ZaloClient.currentConversationId) : [];
     }
-    Component.onCompleted: root.refreshHeaderMembers()
+    Component.onCompleted: {
+        root.refreshHeaderMembers();
+        if (ZaloClient.currentConversationId !== "") root.swapDraft();
+    }
     property string suggestMode: ""
     property int suggestStart: -1
     property var suggestItems: []
