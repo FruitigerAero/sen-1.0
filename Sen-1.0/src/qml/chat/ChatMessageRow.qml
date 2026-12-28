@@ -1126,7 +1126,7 @@ Item {
                                     spacing: 8
                                     ZButton {
                                         Layout.fillWidth: true
-                                        variant: "tonal"
+                                        variant: "primary"
                                         enabled: contactCard.uid.length > 0 && contactCard.uid !== ZaloClient.myUid
                                         text: I18n.t("Nhắn tin", "Message")
                                         onClicked: ZaloClient.openConversationWithContact(contactCard.uid, msgRow.text, msgRow.mediaUrl)

@@ -861,7 +861,7 @@ Rectangle {
                                     onClicked: ZaloClient.joinGroupInvite(grpInvRow.grpId)
                                 }
                                 ZButton {
-                                    variant: "secondary"
+                                    variant: "danger"
                                     text: I18n.t("Xóa", "Delete")
                                     onClicked: ZaloClient.deleteGroupInvite(grpInvRow.grpId, false)
                                 }

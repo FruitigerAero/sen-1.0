@@ -73,20 +73,20 @@ Item {
     }
     onEmojiPickerOpenChanged: {
         if (emojiPickerOpen) {
-            const p = chat.composerItem.mapToItem(chat, 48, chat.composerItem.height);
+            const p = chat.composerItem.mapToItem(chat, chat.composerItem.width - 48, chat.composerItem.height);
             emojiPopup.originPoint = p;
             emojiPopup.open();
         } else {
             emojiPopup.close();
         }
     }
-    readonly property real emojiPopupWidth: Math.min(380, Math.max(0, chat.chatColumnItem.width - 24))
+    readonly property real emojiPopupWidth: Math.min(380, Math.max(0, chat.chatColumnItem.width - 32))
     readonly property real emojiPopupHeight: Math.min(420, Math.max(0, chat.composerItem.y - 24))
     ZPopup {
         id: emojiPopup
         parent: chat
-        x: chat.chatColumnItem.x + 12
-        y: Math.max(16, chat.chatColumnItem.y + chat.composerItem.y - 8 - emojiPopupHeight)
+        x: Math.max(10, chat.chatColumnItem.x + chat.chatColumnItem.width - emojiPopupWidth - 10)
+        y: Math.max(16, chat.chatColumnItem.y + chat.composerItem.y - 10 - emojiPopupHeight)
         width: root.emojiPopupWidth
         height: root.emojiPopupHeight
         padding: 0

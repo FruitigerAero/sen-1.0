@@ -380,32 +380,34 @@ Item {
 
                 Item { Layout.fillWidth: true }
 
-                Button {
+                Rectangle {
                     id: previewBtn
                     Layout.alignment: Qt.AlignRight
+                    Layout.preferredWidth: 34
                     Layout.preferredHeight: 34
-                    Layout.preferredWidth: 90
-                    background: Rectangle {
-                        radius: Theme.shapeSmall
-                        color: soundPicker.previewing ? Theme.badgeRed
-                               : previewBtn.pressed ? Theme.zaloBlueHover
-                               : previewBtn.hovered ? Theme.zaloBlueHover : Theme.zaloBlue
-                        Behavior on color { ColorAnimation { duration: 120 } }
+                    radius: Theme.shapeControl
+                    color: previewMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : "transparent"
+
+                    ZIcon {
+                        anchors.centerIn: parent
+                        name: soundPicker.previewing ? "volume_off" : "volume"
+                        size: 18
+                        color: soundPicker.previewing ? Theme.badgeRed : Theme.surfaceVariantText
                     }
-                    contentItem: Text {
-                        text: soundPicker.previewing ? I18n.t("Dừng", "Stop") : I18n.t("Nghe thử", "Preview")
-                        color: "#FFFFFF"
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 13
-                        font.weight: Font.Medium
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
-                    onClicked: {
-                        if (ZaloClient.isPreviewPlaying)
-                            ZaloClient.stopSoundPreview();
-                        else
-                            ZaloClient.playSoundPreview(soundPicker.soundType, soundPicker.selectedKey);
+                    MouseArea {
+                        id: previewMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        ToolTip.visible: containsMouse
+                        ToolTip.delay: 350
+                        ToolTip.text: soundPicker.previewing ? I18n.t("Dừng", "Stop") : I18n.t("Nghe thử", "Preview")
+                        onClicked: {
+                            if (soundPicker.previewing)
+                                ZaloClient.stopSoundPreview();
+                            else
+                                ZaloClient.playSoundPreview(soundPicker.soundType, soundPicker.selectedKey);
+                        }
                     }
                 }
             }
@@ -1572,38 +1574,45 @@ Item {
                                     onToggled: (value) => ZaloClient.notifySound = value
                                 }
 
-                                SoundPicker {
-                                    title: I18n.t("Âm báo tin nhắn", "Message sound")
-                                    subtitle: I18n.t("Âm thanh phát khi có tin nhắn mới",
-                                                     "Sound played when a new message arrives")
-                                    soundType: "noti"
-                                    selectedKey: ZaloClient.selectedNotiSound
-                                    onPicked: (key) => ZaloClient.selectedNotiSound = key
-                                    options: [
-                                        { key: "pop", label: I18n.t("Bong bóng pop", "Pop") },
-                                        { key: "bubble", label: I18n.t("Bọt nước", "Bubble") },
-                                        { key: "chime", label: I18n.t("Chuông thanh", "Chime") },
-                                        { key: "bell", label: I18n.t("Chuông ngân", "Bell") },
-                                        { key: "digital", label: I18n.t("Kỹ thuật số", "Digital") },
-                                        { key: "positive", label: I18n.t("Tích cực", "Positive") },
-                                        { key: "confirm", label: I18n.t("Xác nhận", "Confirm") },
-                                        { key: "magic", label: I18n.t("Phép thuật", "Magic") }
-                                    ].concat(root.systemSounds)
-                                }
+                                GridLayout {
+                                    Layout.fillWidth: true
+                                    columns: notificationsTab.width >= 480 ? 2 : 1
+                                    columnSpacing: 12
+                                    rowSpacing: 12
 
-                                SoundPicker {
-                                    title: I18n.t("Nhạc chuông cuộc gọi đến", "Incoming call ringtone")
-                                    subtitle: I18n.t("Giai điệu phát khi có người gọi tới",
-                                                     "Tune played when someone calls you")
-                                    soundType: "ringtone"
-                                    selectedKey: ZaloClient.selectedRingtone
-                                    onPicked: (key) => ZaloClient.selectedRingtone = key
-                                    options: [
-                                        { key: "classic", label: I18n.t("Điện thoại văn phòng (mặc định)", "Classic (default)") },
-                                        { key: "marimba", label: I18n.t("Marimba du dương", "Marimba") },
-                                        { key: "digital_ring", label: I18n.t("Chuông kỹ thuật số", "Digital Ring") },
-                                        { key: "soft", label: I18n.t("Giai điệu nhẹ nhàng", "Soft") }
-                                    ].concat(root.systemSounds)
+                                    SoundPicker {
+                                        title: I18n.t("Âm báo tin nhắn", "Message sound")
+                                        subtitle: I18n.t("Âm thanh phát khi có tin nhắn mới",
+                                                         "Sound played when a new message arrives")
+                                        soundType: "noti"
+                                        selectedKey: ZaloClient.selectedNotiSound
+                                        onPicked: (key) => ZaloClient.selectedNotiSound = key
+                                        options: [
+                                            { key: "pop", label: I18n.t("Bong bóng pop", "Pop") },
+                                            { key: "bubble", label: I18n.t("Bọt nước", "Bubble") },
+                                            { key: "chime", label: I18n.t("Chuông thanh", "Chime") },
+                                            { key: "bell", label: I18n.t("Chuông ngân", "Bell") },
+                                            { key: "digital", label: I18n.t("Kỹ thuật số", "Digital") },
+                                            { key: "positive", label: I18n.t("Tích cực", "Positive") },
+                                            { key: "confirm", label: I18n.t("Xác nhận", "Confirm") },
+                                            { key: "magic", label: I18n.t("Phép thuật", "Magic") }
+                                        ].concat(root.systemSounds)
+                                    }
+
+                                    SoundPicker {
+                                        title: I18n.t("Nhạc chuông cuộc gọi đến", "Incoming call ringtone")
+                                        subtitle: I18n.t("Giai điệu phát khi có người gọi tới",
+                                                         "Tune played when someone calls you")
+                                        soundType: "ringtone"
+                                        selectedKey: ZaloClient.selectedRingtone
+                                        onPicked: (key) => ZaloClient.selectedRingtone = key
+                                        options: [
+                                            { key: "classic", label: I18n.t("Điện thoại văn phòng (mặc định)", "Classic (default)") },
+                                            { key: "marimba", label: I18n.t("Marimba du dương", "Marimba") },
+                                            { key: "digital_ring", label: I18n.t("Chuông kỹ thuật số", "Digital Ring") },
+                                            { key: "soft", label: I18n.t("Giai điệu nhẹ nhàng", "Soft") }
+                                        ].concat(root.systemSounds)
+                                    }
                                 }
                             }
                         }
@@ -1939,7 +1948,7 @@ Item {
                                             }
                                             ZButton {
                                                 Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                                                variant: "secondary"
+                                                variant: usageRow.itemClearable ? "danger" : "secondary"
                                                 text: usageRow.itemClearable ? I18n.t("Xóa", "Clear") : I18n.t("Mở thư mục", "Open folder")
                                                 enabled: !usageRow.itemClearable || usageRow.itemBytes > 0
                                                 onClicked: {
@@ -2034,12 +2043,18 @@ Item {
                                         anchors.margins: 16
                                         spacing: 12
 
-                                        RowLayout {
+                                        Flow {
+                                            id: syncHead
                                             Layout.fillWidth: true
                                             spacing: 16
+                                            readonly property real iconWidth: 40
+                                            readonly property bool buttonVisible: ZaloClient.mobileSyncState === 0 || ZaloClient.mobileSyncState === 4
+                                                                                    || ZaloClient.mobileSyncState === 5 || ZaloClient.mobileSyncState === 6
+                                            readonly property real buttonWidth: buttonVisible ? syncBtn.implicitWidth : 0
+                                            readonly property bool sideBySide: width >= iconWidth + spacing * 2 + 180 + buttonWidth
 
                                             Rectangle {
-                                                width: 40
+                                                width: syncHead.iconWidth
                                                 height: 40
                                                 radius: Theme.shapeControl
                                                 color: Theme.surfaceHigh
@@ -2054,7 +2069,10 @@ Item {
                                             }
 
                                             ColumnLayout {
-                                                Layout.fillWidth: true
+                                                id: syncTextCol
+                                                width: Math.max(0, syncHead.sideBySide
+                                                                    ? syncHead.width - syncHead.iconWidth - syncHead.spacing * 2 - syncHead.buttonWidth
+                                                                    : syncHead.width - syncHead.iconWidth - syncHead.spacing)
                                                 spacing: 4
 
                                                 Text {
@@ -2086,6 +2104,23 @@ Item {
                                                     wrapMode: Text.WordWrap
                                                 }
                                             }
+
+                                            Item {
+                                                visible: syncHead.buttonVisible
+                                                width: syncHead.buttonWidth
+                                                height: syncHead.sideBySide ? syncTextCol.implicitHeight : syncBtn.implicitHeight
+
+                                                ZButton {
+                                                    id: syncBtn
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    text: ZaloClient.mobileSyncState === 4
+                                                          ? I18n.t("Đồng bộ lại", "Sync again")
+                                                          : ((ZaloClient.mobileSyncState === 5 || ZaloClient.mobileSyncState === 6)
+                                                             ? I18n.t("Thử lại", "Retry")
+                                                             : I18n.t("Bắt đầu đồng bộ", "Start sync"))
+                                                    onClicked: ZaloClient.requestMobileSync()
+                                                }
+                                            }
                                         }
 
                                         ProgressBar {
@@ -2101,58 +2136,11 @@ Item {
 
                                             Item { Layout.fillWidth: true }
 
-                                            Rectangle {
+                                            ZButton {
                                                 visible: ZaloClient.mobileSyncState === 1 || ZaloClient.mobileSyncState === 2
-                                                width: 80
-                                                height: 32
-                                                radius: Theme.shapeSmall
-                                                color: cancelHover.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
-                                                border.color: Theme.outlineVariant
-                                                border.width: 1
-
-                                                Text {
-                                                    anchors.centerIn: parent
-                                                    text: I18n.t("Hủy", "Cancel")
-                                                    font.family: Theme.fontFamily
-                                                    font.pixelSize: 13
-                                                    color: Theme.surfaceText
-                                                }
-                                                MouseArea {
-                                                    id: cancelHover
-                                                    anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    cursorShape: Qt.PointingHandCursor
-                                                    onClicked: ZaloClient.cancelMobileSync()
-                                                }
-                                            }
-
-                                            Rectangle {
-                                                visible: ZaloClient.mobileSyncState === 0 || ZaloClient.mobileSyncState === 4 || ZaloClient.mobileSyncState === 5 || ZaloClient.mobileSyncState === 6
-                                                width: syncBtnText.implicitWidth + 24
-                                                height: 34
-                                                radius: Theme.shapeSmall
-                                                color: syncBtnHover.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlue
-
-                                                Text {
-                                                    id: syncBtnText
-                                                    anchors.centerIn: parent
-                                                    text: ZaloClient.mobileSyncState === 4
-                                                          ? I18n.t("Đồng bộ lại", "Sync again")
-                                                          : ((ZaloClient.mobileSyncState === 5 || ZaloClient.mobileSyncState === 6)
-                                                             ? I18n.t("Thử lại", "Retry")
-                                                             : I18n.t("Bắt đầu đồng bộ", "Start sync"))
-                                                    font.family: Theme.fontFamily
-                                                    font.pixelSize: 13
-                                                    font.weight: Font.Medium
-                                                    color: "#FFFFFF"
-                                                }
-                                                MouseArea {
-                                                    id: syncBtnHover
-                                                    anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    cursorShape: Qt.PointingHandCursor
-                                                    onClicked: ZaloClient.requestMobileSync()
-                                                }
+                                                variant: "secondary"
+                                                text: I18n.t("Hủy", "Cancel")
+                                                onClicked: ZaloClient.cancelMobileSync()
                                             }
                                         }
                                     }

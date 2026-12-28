@@ -908,7 +908,7 @@ Rectangle {
                 }
 
                 ZButton {
-                    variant: "secondary"
+                    variant: "danger"
                     text: I18n.t("Xóa hết", "Clear all")
                     onClicked: draftAttachmentsModel.clear()
                 }
@@ -971,7 +971,7 @@ Rectangle {
                 }
                 ZButton {
                     visible: ZaloClient.composerLockDeletable
-                    variant: "secondary"
+                    variant: "danger"
                     text: I18n.t("Xoá trò chuyện", "Delete conversation")
                     onClicked: ZaloClient.deleteConversation(ZaloClient.currentConversationId)
                 }
