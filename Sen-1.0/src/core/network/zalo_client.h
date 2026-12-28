@@ -8,6 +8,7 @@ class QJSEngine;
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QJsonValue>
 #include <QObject>
 #include <functional>
 #include <QPointer>
@@ -930,6 +931,16 @@ private:
         QString avatar;
         int memberCount{0};
     };
+    struct MessageParseContext {
+        const QJsonObject& msg;
+        const QJsonObject& obj;
+        const QJsonObject& objParams;
+        const QJsonValue& content;
+        const QString& type;
+        bool isGroup;
+        Models::MessageItem& item;
+        QString& label;
+    };
 
     void notifyIncomingCallDbus(const QString& callerName);
     void executeScreenshotCapture();
@@ -1031,6 +1042,25 @@ private:
     void resolveUnknownUsers();
     void handleIncomingMessages(const QJsonArray& messages, bool isGroup, bool isOld);
     Models::MessageItem toMessageItem(const QJsonObject& msg, bool isGroup, QString* threadId, QString* preview) const;
+    void parseTextContent(MessageParseContext& ctx) const;
+    void parsePhotoContent(MessageParseContext& ctx) const;
+    void parseFileContent(MessageParseContext& ctx) const;
+    void parseStickerContent(MessageParseContext& ctx) const;
+    void parseVoiceContent(MessageParseContext& ctx) const;
+    void parseVideoContent(MessageParseContext& ctx) const;
+    void parseLocationContent(MessageParseContext& ctx) const;
+    void parseEcardContent(MessageParseContext& ctx) const;
+    void parseListActionContent(MessageParseContext& ctx) const;
+    void parseWebcontentContent(MessageParseContext& ctx) const;
+    void parseTodoContent(MessageParseContext& ctx) const;
+    void parseRecommendedContent(MessageParseContext& ctx) const;
+    void parsePollContent(MessageParseContext& ctx) const;
+    void parseContactContent(MessageParseContext& ctx) const;
+    void parseFallbackContent(MessageParseContext& ctx) const;
+    void applyPinNotice(Models::MessageItem& item, QString& label) const;
+    void applyUndoOverride(const QString& type, Models::MessageItem& item, QString& label) const;
+    void finishMessageItem(const QJsonObject& msg, const QString& type, QString* threadId, QString* preview,
+                           Models::MessageItem& item, QString label) const;
     QString fillHighlights(const QString& text, const QJsonArray& highlights) const;
     static bool isQuietMessageType(const QString& msgType);
     void ensureConversation(const QString& threadId, bool isGroup);
