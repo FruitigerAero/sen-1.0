@@ -1796,27 +1796,44 @@ void ZaloClient::deleteConversation(const QString& id) {
         return;
     }
     if (!m_isLoggedIn) return;
-    const QJsonObject last = rawMessage(m_messageModel->latestMessageId(id));
+    const QString lastId = m_messageModel->latestMessageId(id);
+    const QJsonObject last = rawMessage(lastId);
     if (last.isEmpty()) {
         emit notice(L("Chưa tải được tin nhắn mới nhất của hội thoại nên chưa thể xoá. Hãy mở hội thoại rồi thử lại.",
                       "The latest message of this chat isn't loaded yet. Open the chat and try again."));
         return;
     }
     m_apiClient->session()->deleteConversation(id, isGroupThread(id), last,
-        [this, id](bool ok, const QJsonValue&, const QString& error, int code) {
+        [this, id, lastId](bool ok, const QJsonValue&, const QString& error, int code) {
             if (!ok) {
                 emit notice(L("Không thể xoá hội thoại: ", "Couldn't delete the conversation: ") + friendlyError(error, code));
+                return;
+            }
+            m_messageModel->removeMessagesUpTo(id, lastId);
+            bool localOk = !m_offlineStore || m_offlineStore->deleteMessagesUpTo(id, lastId);
+            if (m_messageModel->threadSize(id) > 0) {
+                if (!localOk) {
+                    emit notice(L("Đã xoá trên Zalo nhưng chưa xoá được lịch sử trên máy.",
+                                  "Deleted on Zalo, but its local history couldn't be cleared."));
+                } else {
+                    emit notice(L("Đã xoá hội thoại.", "Conversation deleted."));
+                }
                 return;
             }
             if (id == m_currentConvId) openWelcomeScreen();
             m_messageModel->clearThread(id);
             m_conversationModel->removeConversation(id);
             m_historyLoaded.remove(id);
-        m_historyExhausted.remove(id);
-        m_cloudPageState.remove(id);
+            m_historyExhausted.remove(id);
+            m_cloudPageState.remove(id);
             m_markedUnread.remove(id);
-            if (m_offlineStore) m_offlineStore->deleteConversation(id);
-            emit notice(L("Đã xoá hội thoại.", "Conversation deleted."));
+            if (m_offlineStore && !m_offlineStore->deleteConversation(id)) localOk = false;
+            if (!localOk) {
+                emit notice(L("Đã xoá trên Zalo nhưng chưa xoá được lịch sử trên máy.",
+                              "Deleted on Zalo, but its local history couldn't be cleared."));
+            } else {
+                emit notice(L("Đã xoá hội thoại.", "Conversation deleted."));
+            }
         });
 }
 
