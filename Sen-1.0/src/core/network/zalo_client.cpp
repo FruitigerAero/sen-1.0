@@ -271,6 +271,38 @@ ZaloClient::ZaloClient(QObject* parent)
         m_labelManager = new LabelManager(std::move(hooks), this);
     }
     {
+        DraftAndReplyLaterStore::Hooks hooks;
+        hooks.myUid = [this]() { return m_myUid; };
+        hooks.isHiddenThread = [this](const QString& id) { return m_hiddenThreads.contains(id); };
+        hooks.messageById = [this](const QString& id) { return m_messageModel->getMessageById(id); };
+        hooks.messageConvId = [this](const QString& id) {
+            QString convId;
+            if (m_offlineStore) m_offlineStore->messageTs(id, &convId);
+            return convId;
+        };
+        hooks.currentConvId = [this]() { return m_currentConvId; };
+        hooks.conversation = [this](const QString& id) {
+            const Models::ConversationItem c = m_conversationModel->conversation(id);
+            return QVariantMap{{"id", c.id}, {"name", c.name}, {"avatar", c.avatarUrl}, {"isGroup", c.isGroup}};
+        };
+        hooks.currentConversation = [this]() {
+            return QVariantMap{{"name", m_currentConvName}, {"avatar", m_currentConvAvatar},
+                               {"isGroup", currentConversationIsGroup()}};
+        };
+        hooks.userName = [this](const QString& uid) { return m_users.value(uid).name; };
+        hooks.tr = [this](const QString& vi, const QString& en) { return L(vi, en); };
+        hooks.notice = [this](const QString& text) { emit notice(text); };
+        hooks.draft = [this](const QString& id) { return m_conversationModel->draft(id); };
+        hooks.applyDraft = [this](const QString& id, const QString& text) { m_conversationModel->setDraft(id, text); };
+        hooks.clearDrafts = [this]() { m_conversationModel->clearDrafts(); };
+        m_draftAndReplyLaterStore = new DraftAndReplyLaterStore(std::move(hooks), this);
+        connect(m_draftAndReplyLaterStore, &DraftAndReplyLaterStore::replyLaterChanged,
+                this, &ZaloClient::replyLaterChanged);
+        connect(this, &ZaloClient::userProfileChanged, this,
+                [this]() { m_draftAndReplyLaterStore->loadReplyLater(); });
+        m_draftAndReplyLaterStore->loadReplyLater();
+    }
+    {
         StickerStore::Hooks hooks;
         hooks.session = [this]() { return m_isLoggedIn ? m_apiClient->session() : nullptr; };
         hooks.fetchBytes = [this](const QString& url, std::function<void(const QByteArray&, const QString&)> done) {
@@ -381,8 +413,6 @@ ZaloClient::ZaloClient(QObject* parent)
         m_hiddenRefreshTimer = new QTimer(this);
         m_hiddenRefreshTimer->setInterval(24 * 60 * 60 * 1000);
         connect(m_hiddenRefreshTimer, &QTimer::timeout, this, &ZaloClient::loadHiddenConversations);
-        connect(this, &ZaloClient::userProfileChanged, this, [this]() { loadReplyLater(); });
-        loadReplyLater();
         connect(this, &ZaloClient::currentConversationChanged, this, [this]() {
             m_pinBoard->setCurrent(m_currentConvId);
             if (m_currentConvId == m_remindersConvId) return;
@@ -804,7 +834,7 @@ void ZaloClient::onSessionLoggedIn() {
     m_restoringSession = false;
     emit restoringSessionChanged();
     m_myUid = session->uid();
-    loadDrafts();
+    m_draftAndReplyLaterStore->loadDrafts();
     pumpStickerQueue();
     if (m_offlineStore && m_offlineStore->bindOwner(m_myUid)) {
         m_conversationModel->clearAll();
@@ -995,20 +1025,7 @@ void ZaloClient::logout() {
     m_userName.clear();
     m_userPhone.clear();
     m_userAvatar.clear();
-    {
-        QSettings settings;
-        if (!m_myUid.isEmpty()) {
-            settings.remove(QStringLiteral("drafts/") + m_myUid);
-            settings.remove(QStringLiteral("replyLater/") + m_myUid);
-        }
-        settings.remove(QStringLiteral("replyLater/anon"));
-        settings.sync();
-    }
-    if (!m_replyLater.isEmpty()) {
-        m_replyLater.clear();
-        emit replyLaterChanged();
-    }
-    m_replyLaterAccount.clear();
+    m_draftAndReplyLaterStore->clearForLogout();
     m_myUid.clear();
     m_myProfile = {};
     m_activeProfile = {};
@@ -1078,7 +1095,6 @@ void ZaloClient::logout() {
     m_replyTarget.clear();
     m_scheduler->clear();
     m_notifications->closeAll();
-    m_conversationModel->clearDrafts();
     m_historyLoaded.clear();
     m_rawMessages.clear();
     m_messageThread.clear();

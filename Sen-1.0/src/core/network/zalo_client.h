@@ -32,6 +32,7 @@ class QNetworkAccessManager;
 #include "network/sticker_store.h"
 #include "network/gif_store.h"
 #include "network/pin_board.h"
+#include "network/draft_and_reply_later_store.h"
 #include "models/rich_composer.h"
 #include "models/message_search_model.h"
 #include "models/emoji_catalog.h"
@@ -490,7 +491,7 @@ public:
     Q_INVOKABLE void setAntiPeeking(bool val);
     Q_INVOKABLE void confirmAntiPeeking(bool val);
     QVariantMap replyTarget() const { return m_replyTarget; }
-    QVariantList replyLater() const { return m_replyLater; }
+    QVariantList replyLater() const { return m_draftAndReplyLaterStore->replyLater(); }
     QVariantList scheduledMessages() const;
     bool historyExhausted() const { return m_historyExhausted.contains(m_currentConvId); }
     void setNotifySound(bool val);
@@ -602,7 +603,7 @@ public:
         handleReactions(reactions, isGroup, live);
     }
     Platform::DesktopNotifications* notificationsForTesting() const { return m_notifications; }
-    void reloadDraftsForTesting() { loadDrafts(); }
+    void reloadDraftsForTesting() { m_draftAndReplyLaterStore->loadDrafts(); }
     void resolveUnknownUsersForTesting() { resolveUnknownUsers(); }
     bool openOfflineCacheForTesting(const QString& uid) {
         m_cachedUid = uid;
@@ -1001,7 +1002,6 @@ private:
     void onNotificationAction(const QString& key, const QString& action, const QString& activationToken);
     void openConversationById(const QString& id);
     void markThreadRead(const QString& convId);
-    void loadDrafts();
     void sendSeenFor(const QString& convId, bool isGroup);
     void sendTextTo(const QString& convId, bool isGroup, const QString& cleanText,
                     const QVector<Models::MessageMention>& localMentions, const QJsonArray& mentions,
@@ -1212,10 +1212,6 @@ private:
     void fetchCloudHistoryPage(const QString& convId, bool isGroup, bool isMyCloud, const QString& cursor,
                                bool useOld, bool initialOpen, bool allowOldFollowup);
     QVariantMap m_replyTarget;
-    QVariantList m_replyLater;
-    QString m_replyLaterAccount;
-    void loadReplyLater();
-    void persistReplyLater();
     class MessageScheduler* m_scheduler{nullptr};
     Platform::DesktopNotifications* m_notifications{nullptr};
     Media::VoiceRecorder* m_voiceRecorder{nullptr};
@@ -1229,6 +1225,7 @@ private:
     Models::EmojiCatalog* m_emojiCatalog{nullptr};
     Models::CustomEmojiStore* m_customEmojiStore{nullptr};
     PinBoard* m_pinBoard{nullptr};
+    DraftAndReplyLaterStore* m_draftAndReplyLaterStore{nullptr};
     Models::MessageSearchModel* m_messageSearch{nullptr};
     Models::MessageSearchModel* m_fileSearch{nullptr};
     Models::MessageSearchModel* m_peopleSearch{nullptr};
