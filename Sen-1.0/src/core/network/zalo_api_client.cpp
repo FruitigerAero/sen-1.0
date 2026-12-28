@@ -31,7 +31,7 @@ constexpr int kTransferTimeoutMs = 45000;
 constexpr int kLongPollTimeoutMs = 180000;
 
 void applyIdHeaders(QNetworkRequest& req, const QString& referer, bool navigate = false) {
-    req.setHeader(QNetworkRequest::UserAgentHeader, ZaloSession::kDefaultUserAgent);
+    req.setHeader(QNetworkRequest::UserAgentHeader, ZaloSession::defaultUserAgent());
     req.setRawHeader("Accept", navigate ? "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" : "*/*");
     req.setRawHeader("Accept-Language", "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7");
     req.setRawHeader("sec-ch-ua", "\"Chromium\";v=\"130\", \"Google Chrome\";v=\"130\", \"Not?A_Brand\";v=\"99\"");
@@ -73,7 +73,7 @@ void ZaloApiClient::pingConnectivity() {
     emit networkStatusChanged(m_networkStatus);
 
     QNetworkRequest request(QUrl(apiUrl("host.chat.bare")));
-    request.setHeader(QNetworkRequest::UserAgentHeader, ZaloSession::kDefaultUserAgent);
+    request.setHeader(QNetworkRequest::UserAgentHeader, ZaloSession::defaultUserAgent());
     request.setAttribute(kTagAttr, "ping");
     m_netManager->head(request);
 }
@@ -220,7 +220,7 @@ void ZaloApiClient::syncFromBrowserSession() {
                 ZaloSession::importCookies(self->m_jar, res.cookies);
                 emit self->credentialsObtained();
                 self->startSessionLogin(
-                    res.imei, res.userAgent.isEmpty() ? ZaloSession::kDefaultUserAgent : res.userAgent,
+                    res.imei, res.userAgent.isEmpty() ? ZaloSession::defaultUserAgent() : res.userAgent,
                     self->m_language);
             },
             Qt::QueuedConnection);
@@ -244,7 +244,7 @@ void ZaloApiClient::onReplyFinished(QNetworkReply* reply) {
     if (tag == "qr_step7_check_session") {
         if (reply->error() == QNetworkReply::NoError || reply->error() == QNetworkReply::UnknownContentError) {
             emit credentialsObtained();
-            startSessionLogin(ZaloCrypto::generateImei(ZaloSession::kDefaultUserAgent), ZaloSession::kDefaultUserAgent,
+            startSessionLogin(ZaloCrypto::generateImei(ZaloSession::defaultUserAgent()), ZaloSession::defaultUserAgent(),
                               m_language);
         } else {
             emit qrFailed(reply->errorString());

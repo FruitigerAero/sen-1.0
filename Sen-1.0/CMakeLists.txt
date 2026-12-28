@@ -429,6 +429,7 @@ if(BUILD_TESTING)
     target_include_directories(test_protocol PRIVATE src src/core)
     target_link_libraries(test_protocol PRIVATE
         Qt6::Core
+        Qt6::Network
         Qt6::Test
         OpenSSL::Crypto
         ZLIB::ZLIB

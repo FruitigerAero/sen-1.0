@@ -6,9 +6,12 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonValue>
+#include <QRegularExpression>
 #include <QString>
+#include <QStringList>
 #include <QUrl>
 
+#include <optional>
 #include <utility>
 
 namespace Sen::Core::Network::Detail {
@@ -58,6 +61,43 @@ inline QString sanitizeUploadFilename(const QString& name) {
         out.append(c);
     }
     return out.isEmpty() ? QStringLiteral("file") : out;
+}
+
+struct ApiBuild {
+    int type{0};
+    int version{0};
+};
+
+inline std::optional<ApiBuild> parseApiBuild(const QString& script, const QString& bundleName) {
+    static const QRegularExpression versionRe(QStringLiteral(R"(\bapiVersion:(\d+))"));
+    static const QRegularExpression typeRe(
+        QStringLiteral(R"(\bapiType:(?:"embed"===__ZaBUNDLENAME__\?(\d+):(\d+)|(\d+)))"));
+    const QRegularExpressionMatch versionMatch = versionRe.match(script);
+    const QRegularExpressionMatch typeMatch = typeRe.match(script);
+    if (!versionMatch.hasMatch() || !typeMatch.hasMatch()) return std::nullopt;
+    const QString literal = typeMatch.captured(3);
+    const bool embed = bundleName.toLower() == QLatin1String("embed");
+    const QString picked = literal.isEmpty() ? (embed ? typeMatch.captured(1) : typeMatch.captured(2)) : literal;
+    const ApiBuild build{picked.toInt(), versionMatch.captured(1).toInt()};
+    if (build.type <= 0 || build.version <= 0) return std::nullopt;
+    return build;
+}
+
+inline QStringList chatBundleUrls(const QString& html,
+                                  const QString& baseUrl = QStringLiteral("https://chat.zalo.me/")) {
+    static const QRegularExpression scriptRe(QStringLiteral(R"(<script[^>]+src=["']([^"']+\.js)["'])"));
+    static const QRegularExpression configRe(QStringLiteral(R"(/default-embed-render\.[0-9a-f]+\.js$)"));
+    const QUrl base(baseUrl);
+    QStringList configFirst;
+    QStringList others;
+    QRegularExpressionMatchIterator it = scriptRe.globalMatch(html);
+    while (it.hasNext()) {
+        const QUrl url = base.resolved(QUrl(it.next().captured(1)));
+        if (!url.host().startsWith(QLatin1String("zalo-chat-static."))) continue;
+        const QString href = url.toString();
+        (configRe.match(href).hasMatch() ? configFirst : others).append(href);
+    }
+    return configFirst + others;
 }
 
 inline QJsonValue parseMaybeJsonString(const QJsonValue& value) {

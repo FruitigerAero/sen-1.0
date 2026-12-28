@@ -12,6 +12,7 @@
 #include <QTimer>
 
 #include <functional>
+#include <optional>
 
 class QNetworkAccessManager;
 class QNetworkReply;
@@ -34,7 +35,17 @@ class ZaloSession : public QObject {
 public:
     static constexpr int kApiType = 30;
     static constexpr int kApiVersion = 695;
-    static const QString kDefaultUserAgent;
+    static constexpr int kDefaultApiType = kApiType;
+    static constexpr int kDefaultApiVersion = kApiVersion;
+    struct ApiBuild {
+        int type{0};
+        int version{0};
+    };
+    static std::optional<ApiBuild> parseApiBuild(const QString& script, const QString& bundleName);
+    static QStringList chatBundleUrls(const QString& html);
+    static QString defaultUserAgent();
+    int apiType() const { return m_apiType; }
+    int apiVersion() const { return m_apiVersion; }
 
     using Callback = std::function<void(bool ok, const QJsonValue& data, const QString& error, int errorCode)>;
     // Upload progress: (bytes sent, total bytes); return false to cancel.
@@ -304,6 +315,11 @@ private:
     void applyHeaders(QNetworkRequest& req, bool isPost = false) const;
     void handleApiReply(QNetworkReply* reply, Callback cb);
     void postMultipartFile(const QString& url, const QJsonObject& params, const QByteArray& content, Callback cb);
+    void requestLoginInfo(quint64 gen);
+    void resolveApiBuild(const std::function<void()>& done);
+    void probeApiBundles(const QStringList& urls, int index, const QString& bundleName,
+                         const std::function<void()>& done);
+    void useStoredApiBuild();
     void requestServerInfo(int retryCount = 0, bool signAll = false);
     void sendWs(int cmd, int subCmd, QJsonObject data, const QString& reqIdKey = QStringLiteral("req_id"));
     void enqueuePendingWsFrame(int cmd, int subCmd, QJsonObject data, const QString& reqIdKey);
@@ -360,6 +376,8 @@ private:
     QJsonObject m_extraVer;
     int m_drSupportMaintenance = 0;
     int m_drBucketId = 0;
+    int m_apiType{kApiType};
+    int m_apiVersion{kApiVersion};
 
     QWebSocket* m_ws{nullptr};
     QTimer m_pingTimer;

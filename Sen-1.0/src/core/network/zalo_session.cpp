@@ -5,8 +5,11 @@
 #include "zalo_crypto.h"
 #include "core/media/media_utils.h"
 #include "core/platform/secret_store.h"
+#include "core/platform/user_agent.h"
 
 #include <QDateTime>
+#include <QRegularExpression>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QDir>
 #include <QFile>
@@ -191,9 +194,9 @@ bool writeCredentialsFile(const QString& path, const QByteArray& payload) {
 
 using namespace Detail;
 
-const QString ZaloSession::kDefaultUserAgent =
-    QStringLiteral("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-                   "Chrome/130.0.0.0 Safari/537.36");
+QString ZaloSession::defaultUserAgent() {
+    return UserAgent::current();
+}
 
 
 ZaloSession::ZaloSession(QNetworkAccessManager* nam, SessionCookieJar* jar, QObject* parent)
@@ -332,7 +335,7 @@ void ZaloSession::loadCredentials(
             return;
         }
         importCookies(targetJar, root.value("cookies").toArray());
-        const QString userAgent = root.value("userAgent").toString(kDefaultUserAgent);
+        const QString userAgent = root.value("userAgent").toString(defaultUserAgent());
         if (done) done(true, imei, userAgent);
         if (legacyPlaintext && plain == stored) {
             obtainSessionKeyAsync(true, context, [path, plain](const QByteArray& key) {
@@ -371,24 +374,107 @@ void ZaloSession::importCookies(SessionCookieJar* jar, const QJsonArray& cookies
     }
 }
 
+std::optional<ZaloSession::ApiBuild> ZaloSession::parseApiBuild(const QString& script, const QString& bundleName) {
+    const auto build = Detail::parseApiBuild(script, bundleName);
+    if (!build) return std::nullopt;
+    return ApiBuild{build->type, build->version};
+}
+
+QStringList ZaloSession::chatBundleUrls(const QString& html) {
+    return Detail::chatBundleUrls(html, apiUrl("host.chat"));
+}
+
+void ZaloSession::resolveApiBuild(const std::function<void()>& done) {
+    QNetworkRequest req(QUrl(apiUrl("host.chat")));
+    req.setTransferTimeout(8000);
+    req.setRawHeader("User-Agent", m_userAgent.toUtf8());
+    req.setRawHeader("Accept", "text/html");
+    QNetworkReply* reply = m_nam->get(req);
+    Detail::capReplySize(reply, Detail::kMaxJsonReplyBytes);
+    const QPointer<ZaloSession> guard(this);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, guard, done]() {
+        reply->deleteLater();
+        if (!guard) return;
+        const QString html = reply->error() == QNetworkReply::NoError ? QString::fromUtf8(reply->readAll()) : QString();
+        static const QRegularExpression nameRe(QStringLiteral(R"(__ZaBUNDLENAME__\s*=\s*['"](\w+)['"])"));
+        const QRegularExpressionMatch nameMatch = nameRe.match(html);
+        const QString bundleName = nameMatch.hasMatch() ? nameMatch.captured(1) : QStringLiteral("WEB");
+        const QStringList urls = chatBundleUrls(html);
+        const QString cachedUrl = QSettings().value(QStringLiteral("api/bundleUrl")).toString();
+        if (!cachedUrl.isEmpty() && urls.contains(cachedUrl)) {
+            useStoredApiBuild();
+            done();
+            return;
+        }
+        probeApiBundles(urls, 0, bundleName, done);
+    });
+}
+
+void ZaloSession::probeApiBundles(const QStringList& urls, int index, const QString& bundleName,
+                                  const std::function<void()>& done) {
+    if (index >= urls.size()) {
+        useStoredApiBuild();
+        done();
+        return;
+    }
+    QNetworkRequest req(QUrl(urls.at(index)));
+    req.setTransferTimeout(8000);
+    req.setRawHeader("User-Agent", m_userAgent.toUtf8());
+    req.setRawHeader("Accept", "*/*");
+    QNetworkReply* reply = m_nam->get(req);
+    Detail::capReplySize(reply, Detail::kMaxJsonReplyBytes);
+    const QPointer<ZaloSession> guard(this);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, guard, urls, index, bundleName, done]() {
+        reply->deleteLater();
+        if (!guard) return;
+        if (reply->error() == QNetworkReply::NoError) {
+            const std::optional<ApiBuild> build = parseApiBuild(QString::fromUtf8(reply->readAll()), bundleName);
+            if (build) {
+                m_apiType = build->type;
+                m_apiVersion = build->version;
+                QSettings settings;
+                settings.setValue(QStringLiteral("api/bundleUrl"), urls.at(index));
+                settings.setValue(QStringLiteral("api/apiType"), m_apiType);
+                settings.setValue(QStringLiteral("api/apiVersion"), m_apiVersion);
+                done();
+                return;
+            }
+        }
+        probeApiBundles(urls, index + 1, bundleName, done);
+    });
+}
+
+void ZaloSession::useStoredApiBuild() {
+    QSettings settings;
+    const int type = settings.value(QStringLiteral("api/apiType")).toInt();
+    const int version = settings.value(QStringLiteral("api/apiVersion")).toInt();
+    m_apiType = type > 0 ? type : kDefaultApiType;
+    m_apiVersion = version > 0 ? version : kDefaultApiVersion;
+}
+
 void ZaloSession::login(const QString& imei, const QString& userAgent, const QString& language) {
     reset();
     const quint64 gen = ++m_sessionGen;
     m_imei = imei;
-    m_userAgent = userAgent.isEmpty() ? kDefaultUserAgent : userAgent;
+    m_userAgent = userAgent.isEmpty() ? defaultUserAgent() : userAgent;
     m_language = language.isEmpty() ? QStringLiteral("vi") : language;
+    resolveApiBuild([this, gen]() {
+        if (gen == m_sessionGen) requestLoginInfo(gen);
+    });
+}
 
+void ZaloSession::requestLoginInfo(quint64 gen) {
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     const QJsonObject data{{"computer_name", "Web"}, {"imei", m_imei}, {"language", m_language}, {"ts", now}};
-    const ZaloCrypto::ParamsEncryptor encryptor(kApiType, m_imei, now);
+    const ZaloCrypto::ParamsEncryptor encryptor(m_apiType, m_imei, now);
 
     QMap<QString, QString> params{
         {"zcid", encryptor.zcid()},
         {"zcid_ext", encryptor.zcidExt()},
         {"enc_ver", encryptor.encVersion()},
         {"params", encryptor.encrypt(compactJson(data).toUtf8())},
-        {"type", QString::number(kApiType)},
-        {"client_version", QString::number(kApiVersion)},
+        {"type", QString::number(m_apiType)},
+        {"client_version", QString::number(m_apiVersion)},
     };
     const QString sign = ZaloCrypto::signKey("getlogininfo", params);
 
@@ -470,7 +556,7 @@ QList<QPair<QString, QString>> buildServerInfoQuery(const QString& imei, int api
 } // namespace
 
 void ZaloSession::requestServerInfo(int retryCount, bool signAll) {
-    const auto query = buildServerInfoQuery(m_imei, kApiType, kApiVersion, signAll,
+    const auto query = buildServerInfoQuery(m_imei, m_apiType, m_apiVersion, signAll,
                                             m_drSupportMaintenance, m_drBucketId);
     QNetworkRequest req(makeUrl(apiUrl("url.wpa.serverInfo"), query, false));
     applyHeaders(req, false);
@@ -590,8 +676,8 @@ bool ZaloSession::isFailoverError(int networkError, int httpStatus) {
 QUrl ZaloSession::makeUrl(const QString& base, const QList<QPair<QString, QString>>& query, bool withVersion) const {
     QList<QPair<QString, QString>> items;
     if (withVersion) {
-        items.append(qMakePair(QStringLiteral("zpw_ver"), QString::number(kApiVersion)));
-        items.append(qMakePair(QStringLiteral("zpw_type"), QString::number(kApiType)));
+        items.append(qMakePair(QStringLiteral("zpw_ver"), QString::number(m_apiVersion)));
+        items.append(qMakePair(QStringLiteral("zpw_type"), QString::number(m_apiType)));
     }
     items.append(query);
     QByteArray encoded = base.toUtf8();
@@ -603,7 +689,7 @@ QUrl ZaloSession::makeUrl(const QString& base, const QList<QPair<QString, QStrin
 }
 
 void ZaloSession::applyHeaders(QNetworkRequest& req, bool isPost) const {
-    req.setHeader(QNetworkRequest::UserAgentHeader, m_userAgent.isEmpty() ? kDefaultUserAgent : m_userAgent);
+    req.setHeader(QNetworkRequest::UserAgentHeader, m_userAgent.isEmpty() ? defaultUserAgent() : m_userAgent);
     if (isPost) {
         req.setHeader(QNetworkRequest::ContentTypeHeader, "application/x-www-form-urlencoded");
     }
@@ -1364,7 +1450,7 @@ bool ZaloSession::isSafeRealtimeUrl(const QUrl& url) {
 
 QNetworkReply* ZaloSession::getWithCookies(const QUrl& url) {
     QNetworkRequest req(url);
-    req.setHeader(QNetworkRequest::UserAgentHeader, m_userAgent.isEmpty() ? kDefaultUserAgent : m_userAgent);
+    req.setHeader(QNetworkRequest::UserAgentHeader, m_userAgent.isEmpty() ? defaultUserAgent() : m_userAgent);
     req.setRawHeader("Accept", "*/*");
     req.setRawHeader("Accept-Language", "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7");
 

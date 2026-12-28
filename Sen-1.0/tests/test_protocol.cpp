@@ -12,6 +12,7 @@
 
 #include "network/api_config.h"
 #include "network/zalo_crypto.h"
+#include "network/zalo_session_helpers.h"
 #include "platform/user_agent.h"
 
 using namespace Sen::Core::Network;
@@ -194,6 +195,35 @@ private slots:
         QCOMPARE(chromeMajorFromVersionFile("159.0.1.2\n", QDate(2026, 12, 22)), 159);
         QCOMPARE(chromeMajorFromVersionFile("garbage", QDate(2026, 12, 22)), 0);
         QCOMPARE(chromeMajorFromVersionFile("999.0.0.0", QDate(2026, 12, 22)), 0);
+    }
+
+    void apiBuildParsingAndBundleOrder() {
+        using Sen::Core::Network::Detail::ApiBuild;
+        using Sen::Core::Network::Detail::chatBundleUrls;
+        using Sen::Core::Network::Detail::parseApiBuild;
+        const QString script = QStringLiteral("x,apiVersion:700,apiType:\"embed\"===__ZaBUNDLENAME__?31:30,y");
+        const auto web = parseApiBuild(script, QStringLiteral("WEB"));
+        QVERIFY(web.has_value());
+        QCOMPARE(web->type, 30);
+        QCOMPARE(web->version, 700);
+        const auto embed = parseApiBuild(script, QStringLiteral("embed"));
+        QVERIFY(embed.has_value());
+        QCOMPARE(embed->type, 31);
+        const auto literal = parseApiBuild(QStringLiteral("apiVersion:701,apiType:33"), QStringLiteral("WEB"));
+        QVERIFY(literal.has_value());
+        QCOMPARE(literal->type, 33);
+        QVERIFY(!parseApiBuild(QStringLiteral("no build here"), QStringLiteral("WEB")).has_value());
+        QVERIFY(!parseApiBuild(QStringLiteral("apiVersion:0,apiType:30"), QStringLiteral("WEB")).has_value());
+
+        const QString html = QStringLiteral(
+            "<script src=\"https://zalo-chat-static.example.test/main.1a2b3c.js\"></script>"
+            "<script src=\"https://other.example.test/evil.js\"></script>"
+            "<script src=\"https://zalo-chat-static.example.test/default-embed-render.9f8e7d.js\"></script>");
+        const QStringList urls = chatBundleUrls(html);
+        QCOMPARE(urls.size(), 2);
+        QCOMPARE(urls.at(0), QStringLiteral("https://zalo-chat-static.example.test/default-embed-render.9f8e7d.js"));
+        QCOMPARE(urls.at(1), QStringLiteral("https://zalo-chat-static.example.test/main.1a2b3c.js"));
+        QVERIFY(chatBundleUrls(QString()).isEmpty());
     }
 
     void imeiFormat() {
