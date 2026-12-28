@@ -1,5 +1,4 @@
 #include "api_config.h"
-#include "rust_config.h"
 
 #include <QDebug>
 #include <QDir>
@@ -78,17 +77,6 @@ void ApiConfig::reload() {
     m_loaded = loaded;
     applySettings();
 
-    // Hand the config bytes to the staged Rust core — no paths or secrets
-    // are embedded in either language.
-    QFile resource(defaultConfigPath());
-    QByteArray defaultBytes;
-    if (resource.open(QIODevice::ReadOnly)) defaultBytes = resource.readAll();
-    QByteArray overrideBytes;
-    if (!override.isEmpty()) {
-        QFile overrideFile(override);
-        if (overrideFile.open(QIODevice::ReadOnly)) overrideBytes = overrideFile.readAll();
-    }
-    RustConfig::instance().init(defaultBytes, overrideBytes);
     if (!qEnvironmentVariableIsEmpty("SEN_API_DEBUG")) {
         fprintf(stderr, "[api-config] host.chat=%s message.sms=%s\n",
                 qPrintable(value(QStringLiteral("host.chat"))),
@@ -107,17 +95,10 @@ void ApiConfig::ensureLoaded() const {
 
 QString ApiConfig::route(const QString& name) const {
     ensureLoaded();
-    // The C++ maps hold the bundled defaults, the SEN_API_CONFIG file and
-    // the QSettings overrides (applied last), so they must win over Rust,
-    // whose route() always returns a derived path for unknown keys.
+    // The map holds the bundled defaults, the SEN_API_CONFIG file and the
+    // QSettings overrides (applied last).
     const QJsonValue configured = m_routes.value(name);
     if (configured.isString()) return configured.toString();
-    const QString rust = RustConfig::instance().route(name);
-    if (!rust.isEmpty()) {
-        if (!qEnvironmentVariableIsEmpty("SEN_RUST_DEBUG"))
-            fprintf(stderr, "[rust-core] route hit: %s = %s\n", qPrintable(name), qPrintable(rust));
-        return rust;
-    }
     // Deterministic fallback keeps a typo from silently hitting an empty URL.
     QString derived = name;
     derived.replace(QLatin1Char('.'), QLatin1Char('/'));
@@ -126,11 +107,8 @@ QString ApiConfig::route(const QString& name) const {
 
 QString ApiConfig::value(const QString& key) const {
     ensureLoaded();
-    // As in route(): bundled/file/QSettings values in the C++ map win over
-    // the Rust copy, which never sees the QSettings overrides.
     const QJsonValue configured = m_values.value(key);
-    if (configured.isString()) return configured.toString();
-    return RustConfig::instance().value(key);
+    return configured.isString() ? configured.toString() : QString();
 }
 
 } // namespace Sen::Core::Network

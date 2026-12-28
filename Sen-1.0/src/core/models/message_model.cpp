@@ -1,6 +1,5 @@
 #include "message_model.h"
 
-#include "core/network/rust_config.h"
 #include <QJsonDocument>
 #include <QJsonObject>
 
@@ -1471,8 +1470,7 @@ void MessageModel::updatePollVote(const QString& convId, qint64 pollId, int opti
 }
 
 QString MessageModel::internMessageType(QStringView type) {
-    // Cache so repeated interning returns the same QString instance; the
-    // Rust FFI round-trip allocates a fresh string per call.
+    // Cache so repeated interning returns the same QString instance.
     static QHash<QString, QString> cache;
     static QMutex mutex;
     const QString key = type.toString();
@@ -1482,14 +1480,6 @@ QString MessageModel::internMessageType(QStringView type) {
     }
     QString result;
     {
-    const QJsonObject request{{QStringLiteral("op"), QStringLiteral("intern_type")},
-                               {QStringLiteral("value"), type.toString()}};
-    const QByteArray rust = Sen::Core::Network::RustConfig::instance().callJson(
-        "cp_protocol_helper", QJsonDocument(request).toJson(QJsonDocument::Compact));
-    const QString fromRust = QJsonDocument::fromJson(rust).object()
-                                 .value(QStringLiteral("value")).toString();
-    if (!fromRust.isEmpty()) result = fromRust;
-    else {
     static const QString kText = QStringLiteral("text");
     static const QString kImage = QStringLiteral("image");
     static const QString kFile = QStringLiteral("file");
@@ -1520,7 +1510,6 @@ QString MessageModel::internMessageType(QStringView type) {
     else if (type == kPoll) result = kPoll;
     else result = type.toString();
     }
-    }
     QMutexLocker lock(&mutex);
     cache.insert(key, result);
     return result;
@@ -1535,15 +1524,7 @@ QString MessageModel::internStatus(QStringView status) {
         if (auto it = cache.constFind(key); it != cache.constEnd()) return it.value();
     }
     QString result;
-    const QJsonObject request{{QStringLiteral("op"), QStringLiteral("intern_status")},
-                              {QStringLiteral("value"), status.toString()}};
-    const QByteArray rust = Sen::Core::Network::RustConfig::instance().callJson(
-        "cp_protocol_helper", QJsonDocument(request).toJson(QJsonDocument::Compact));
-    const QString fromRust = QJsonDocument::fromJson(rust).object()
-                                 .value(QStringLiteral("value")).toString();
-    if (!fromRust.isEmpty()) {
-        result = fromRust;
-    } else if (status.isEmpty()) {
+    if (status.isEmpty()) {
         result = {};
     } else {
         static const QString kSent = QStringLiteral("sent");

@@ -1,7 +1,6 @@
 #include "offline_store.h"
 
 #include "../models/text_fold.h"
-#include "core/network/rust_config.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -51,17 +50,6 @@ void ZaloOfflineStore::resetCachedQueries() {
     m_ftsCheckQuery.reset();
     m_ftsDeleteQuery.reset();
     m_ftsInsertQuery.reset();
-}
-
-namespace {
-QByteArray rustOfflineCall(const QString& op, const QString& value,
-                           const QJsonObject& extra = QJsonObject{}) {
-    QJsonObject request = extra;
-    request.insert(QStringLiteral("op"), op);
-    request.insert(QStringLiteral("value"), value);
-    return Sen::Core::Network::RustConfig::instance().callJson(
-        "cp_offline_helper", QJsonDocument(request).toJson(QJsonDocument::Compact));
-}
 }
 
 namespace {
@@ -404,9 +392,6 @@ void ZaloOfflineStore::indexMessage(const QString& msgId, const Models::MessageI
 }
 
 QString ZaloOfflineStore::ftsQuery(const QString& input) {
-    const QByteArray rust = rustOfflineCall(QStringLiteral("fts"), input);
-    const QJsonValue value = QJsonDocument::fromJson(rust).object().value(QStringLiteral("value"));
-    if (value.isString() && (!value.toString().isEmpty() || input.isEmpty())) return value.toString();
     const QString folded = Models::foldForSearch(input);
     QStringList terms;
     QString word;
@@ -1024,10 +1009,6 @@ QJsonObject ZaloOfflineStore::rawMessage(const QString& msgId) const {
 
 bool ZaloOfflineStore::isAnimatedImageHref(const QString& msgType, const QString& href) {
     if (href.isEmpty()) return false;
-    const QByteArray rust = rustOfflineCall(QStringLiteral("animated"), href,
-        QJsonObject{{QStringLiteral("msgType"), msgType}});
-    const QJsonValue value = QJsonDocument::fromJson(rust).object().value(QStringLiteral("value"));
-    if (value.isBool()) return value.toBool();
     if (msgType == QLatin1String("chat.gif")) return true;
     const QUrl hrefUrl(href);
     const QString hrefPath = hrefUrl.path().toLower();
@@ -1257,10 +1238,6 @@ bool ZaloOfflineStore::reparseStoredChunk(const StoredReparseFn& fn, qint64& aft
 }
 
 qint64 ZaloOfflineStore::expiryOf(const QJsonObject& raw, qint64 ts) {
-    const QByteArray rust = rustOfflineCall(QStringLiteral("expiry"), QString(),
-        QJsonObject{{QStringLiteral("ts"), ts}, {QStringLiteral("raw"), raw}});
-    const QJsonValue value = QJsonDocument::fromJson(rust).object().value(QStringLiteral("value"));
-    if (value.isDouble()) return value.toVariant().toLongLong();
     static const QSet<QString> broadcast{QStringLiteral("chat.webcontent"), QStringLiteral("chat.webcontent.v2"),
                                          QStringLiteral("chat.list.action"), QStringLiteral("chat.ecard")};
     if (ts <= 0 || broadcast.contains(raw.value("msgType").toString())) return 0;

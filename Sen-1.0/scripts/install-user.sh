@@ -35,11 +35,10 @@ echo "==> Installing call engines to ${LIBEXEC_DIR}..."
 ENGINE_BUILD_DIR="${ROOT_DIR}/build/engines/zcall-cpp"
 for expected in \
     "${ENGINE_BUILD_DIR}/engine/sen-call" \
-    "${ENGINE_BUILD_DIR}/audio/sen-call-audio" \
-    "${ROOT_DIR}/build/libchatplus_core.so"; do
+    "${ENGINE_BUILD_DIR}/audio/sen-call-audio"; do
     if [ ! -f "${expected}" ]; then
         echo "❌ Expected file not found: ${expected}" >&2
-        echo "Please build Sen first (engines and the Rust core live under ${ROOT_DIR}/build)." >&2
+        echo "Please build Sen first (engines live under ${ROOT_DIR}/build)." >&2
         exit 1
     fi
 done
@@ -49,9 +48,6 @@ for entry in "sen-call:engine" "sen-call-audio:audio"; do
     cp -f "${ENGINE_BUILD_DIR}/${subdir}/${engine}" "${LIBEXEC_DIR}/${engine}"
     chmod +x "${LIBEXEC_DIR}/${engine}"
 done
-
-echo "==> Installing Rust core to ${BIN_DIR}/libchatplus_core.so..."
-cp -f "${ROOT_DIR}/build/libchatplus_core.so" "${BIN_DIR}/libchatplus_core.so"
 
 echo "==> Installing icon to ${ICON_DIR}/sen.svg..."
 if [ -f "${ROOT_DIR}/assets/icons/sen-icon.svg" ]; then

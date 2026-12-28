@@ -1,11 +1,7 @@
 #include "zalo_crypto.h"
-#include "rust_config.h"
 #include "api_config.h"
 
 #include <QCryptographicHash>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QDebug>
 #include <QRandomGenerator>
 #include <QUrl>
@@ -45,35 +41,6 @@ void setOk(bool* ok, bool value) {
     if (ok) *ok = value;
 }
 
-QByteArray rustCrypto(const QJsonObject& request) {
-    if (!qEnvironmentVariableIsEmpty("SEN_RUST_DEBUG")) {
-        // Log shape only: key/plain/cipher payloads must not reach stderr.
-        QJsonObject redacted = request;
-        for (auto it = redacted.begin(); it != redacted.end(); ++it) {
-            const QString key = it.key();
-            if (key.contains(QStringLiteral("key"), Qt::CaseInsensitive)
-                || key.contains(QStringLiteral("plain"), Qt::CaseInsensitive)
-                || key.contains(QStringLiteral("cipher"), Qt::CaseInsensitive)
-                || key.contains(QStringLiteral("data"), Qt::CaseInsensitive)
-                || key.contains(QStringLiteral("iv"), Qt::CaseInsensitive)) {
-                it.value() = QStringLiteral("***");
-            }
-        }
-        fprintf(stderr, "[rust-crypto] %s\n", QJsonDocument(redacted).toJson(QJsonDocument::Compact).constData());
-    }
-    const QByteArray response = Sen::Core::Network::RustConfig::instance().callJson(
-        QStringLiteral("cp_crypto_call"), QJsonDocument(request).toJson(QJsonDocument::Compact));
-    if (response.isEmpty()) return {};
-    const QJsonObject obj = QJsonDocument::fromJson(response).object();
-    if (obj.contains(QStringLiteral("hex")))
-        return QByteArray::fromHex(obj.value(QStringLiteral("hex")).toString().toLatin1());
-    if (obj.contains(QStringLiteral("b64")))
-        return obj.value(QStringLiteral("b64")).toString().toLatin1();
-    if (obj.contains(QStringLiteral("value")))
-        return obj.value(QStringLiteral("value")).toString().toUtf8();
-    return {};
-}
-
 QByteArray fromBase64Lenient(const QString& data) {
     const QString decoded = data.contains('%') ? QUrl::fromPercentEncoding(data.toLatin1()) : data;
     return QByteArray::fromBase64(decoded.toLatin1());
@@ -82,10 +49,6 @@ QByteArray fromBase64Lenient(const QString& data) {
 }
 
 QByteArray aesCbcEncrypt(const QByteArray& key, const QByteArray& plain) {
-    const QByteArray rust = rustCrypto({{QStringLiteral("op"), QStringLiteral("aes_cbc_encrypt")},
-                                        {QStringLiteral("keyHex"), QString::fromLatin1(key.toHex())},
-                                        {QStringLiteral("plainHex"), QString::fromLatin1(plain.toHex())}});
-    if (!rust.isEmpty()) return rust;
     const EVP_CIPHER* cipher = cbcCipherForKey(key.size());
     if (!cipher) return {};
 
@@ -110,10 +73,6 @@ QByteArray aesCbcEncrypt(const QByteArray& key, const QByteArray& plain) {
 
 QByteArray aesCbcDecrypt(const QByteArray& key, const QByteArray& cipherText, bool* ok) {
     setOk(ok, false);
-    const QByteArray rust = rustCrypto({{QStringLiteral("op"), QStringLiteral("aes_cbc_decrypt")},
-                                        {QStringLiteral("keyHex"), QString::fromLatin1(key.toHex())},
-                                        {QStringLiteral("cipherHex"), QString::fromLatin1(cipherText.toHex())}});
-    if (!rust.isEmpty()) { setOk(ok, true); return rust; }
     const EVP_CIPHER* cipher = cbcCipherForKey(key.size());
     if (!cipher || cipherText.isEmpty()) return {};
 
@@ -143,12 +102,6 @@ QByteArray aesGcmDecrypt(const QByteArray& key, const QByteArray& iv, const QByt
     const EVP_CIPHER* cipher = gcmCipherForKey(key.size());
     if (!cipher || cipherWithTag.size() < 16 || iv.isEmpty()) return {};
 
-    const QByteArray rust = rustCrypto({{QStringLiteral("op"), QStringLiteral("aes_gcm_decrypt")},
-                                        {QStringLiteral("keyHex"), QString::fromLatin1(key.toHex())},
-                                        {QStringLiteral("ivHex"), QString::fromLatin1(iv.toHex())},
-                                        {QStringLiteral("aadHex"), QString::fromLatin1(aad.toHex())},
-                                        {QStringLiteral("cipherHex"), QString::fromLatin1(cipherWithTag.toHex())}});
-    if (!rust.isEmpty()) { setOk(ok, true); return rust; }
     const QByteArray body = cipherWithTag.left(cipherWithTag.size() - 16);
     QByteArray tag = cipherWithTag.right(16);
 
@@ -188,9 +141,6 @@ QByteArray aesGcmDecrypt(const QByteArray& key, const QByteArray& iv, const QByt
 QByteArray zlibInflate(const QByteArray& compressed, bool* ok) {
     setOk(ok, false);
     if (compressed.isEmpty()) return {};
-    const QByteArray rust = rustCrypto({{QStringLiteral("op"), QStringLiteral("inflate")},
-                                        {QStringLiteral("compressedHex"), QString::fromLatin1(compressed.toHex())}});
-    if (!rust.isEmpty()) { setOk(ok, true); return rust; }
 
     z_stream stream{};
     if (inflateInit2(&stream, 15 + 32) != Z_OK) return {};
@@ -237,52 +187,24 @@ QByteArray zlibInflate(const QByteArray& compressed, bool* ok) {
 }
 
 QString md5Hex(const QByteArray& data) {
-    const QByteArray rust = Sen::Core::Network::RustConfig::instance().callJson(
-        QStringLiteral("cp_crypto_md5_hex"), data.toHex());
-    if (!rust.isEmpty()) {
-        if (!qEnvironmentVariableIsEmpty("SEN_RUST_DEBUG"))
-            fprintf(stderr, "[rust-core] md5 from Rust\n");
-        return QString::fromUtf8(rust);
-    }
     return QString::fromLatin1(QCryptographicHash::hash(data, QCryptographicHash::Md5).toHex());
 }
 
 QString encodeAES(const QString& secretKeyB64, const QByteArray& plain) {
-    const QByteArray rust = rustCrypto({{QStringLiteral("op"), QStringLiteral("encode_aes")},
-                                        {QStringLiteral("key"), secretKeyB64},
-                                        {QStringLiteral("plainHex"), QString::fromLatin1(plain.toHex())}});
-    if (!rust.isEmpty()) return QString::fromLatin1(rust);
     const QByteArray key = QByteArray::fromBase64(secretKeyB64.toLatin1());
     return QString::fromLatin1(aesCbcEncrypt(key, plain).toBase64());
 }
 
 QByteArray decodeAES(const QString& secretKeyB64, const QString& dataB64, bool* ok) {
-    const QByteArray rust = rustCrypto({{QStringLiteral("op"), QStringLiteral("decode_aes")},
-                                        {QStringLiteral("key"), secretKeyB64},
-                                        {QStringLiteral("data"), dataB64}});
-    if (!rust.isEmpty()) { setOk(ok, true); return rust; }
     const QByteArray key = QByteArray::fromBase64(secretKeyB64.toLatin1());
     return aesCbcDecrypt(key, fromBase64Lenient(dataB64), ok);
 }
 
 QByteArray decodeRespAES(const QByteArray& utf8Key, const QString& dataB64, bool* ok) {
-    const QByteArray rust = rustCrypto({{QStringLiteral("op"), QStringLiteral("decode_resp")},
-                                        {QStringLiteral("keyHex"), QString::fromLatin1(utf8Key.toHex())},
-                                        {QStringLiteral("data"), dataB64}});
-    if (!rust.isEmpty()) { setOk(ok, true); return rust; }
     return aesCbcDecrypt(utf8Key, fromBase64Lenient(dataB64), ok);
 }
 
 QString signKey(const QString& type, const QMap<QString, QString>& params) {
-    const QJsonObject request{{QStringLiteral("type"), type},
-                              {QStringLiteral("values"), QJsonArray::fromStringList(params.values())}};
-    const QByteArray rust = Sen::Core::Network::RustConfig::instance().callJson(
-        QStringLiteral("cp_crypto_sign_key"), QJsonDocument(request).toJson(QJsonDocument::Compact));
-    if (!rust.isEmpty()) {
-        if (!qEnvironmentVariableIsEmpty("SEN_RUST_DEBUG"))
-            fprintf(stderr, "[rust-core] signKey from Rust\n");
-        return QString::fromUtf8(rust);
-    }
     QString material = QStringLiteral("zsecure") + type;
     for (auto it = params.cbegin(); it != params.cend(); ++it) {
         material += it.value();
@@ -292,13 +214,6 @@ QString signKey(const QString& type, const QMap<QString, QString>& params) {
 
 QByteArray decodeEventData(const QString& data, int encryptType, const QString& cipherKeyB64, bool* ok) {
     setOk(ok, false);
-    if (encryptType != 0) {
-        const QByteArray rust = rustCrypto({{QStringLiteral("op"), QStringLiteral("decode_event")},
-                                            {QStringLiteral("data"), data},
-                                            {QStringLiteral("encryptType"), encryptType},
-                                            {QStringLiteral("cipherKey"), cipherKeyB64}});
-        if (!rust.isEmpty()) { setOk(ok, true); return rust; }
-    }
     if (encryptType == 0) {
         setOk(ok, true);
         return data.toUtf8();
@@ -324,9 +239,6 @@ QByteArray decodeEventData(const QString& data, int encryptType, const QString& 
 }
 
 QString generateImei(const QString& userAgent) {
-    const QByteArray rust = rustCrypto({{QStringLiteral("op"), QStringLiteral("generate_imei")},
-                                        {QStringLiteral("userAgent"), userAgent}});
-    if (!rust.isEmpty()) return QString::fromUtf8(rust);
     return QUuid::createUuid().toString(QUuid::WithoutBraces) + "-" + md5Hex(userAgent.toUtf8());
 }
 
@@ -334,18 +246,6 @@ ParamsEncryptor::ParamsEncryptor(int apiType, const QString& imei, qint64 firstL
     : m_zcidExt(zcidExt.isEmpty() ? randomHex() : zcidExt) {
     const QString zcidKeyHex = Sen::Core::Network::ApiConfig::instance()
                                    .value(QStringLiteral("crypto.zcidKey"));
-    if (!zcidKeyHex.isEmpty()) {
-        const QByteArray rust = rustCrypto({{QStringLiteral("op"), QStringLiteral("params_encryptor")},
-                                            {QStringLiteral("apiType"), apiType},
-                                            {QStringLiteral("imei"), imei},
-                                            {QStringLiteral("firstLaunch"), firstLaunchTime},
-                                            {QStringLiteral("zcidExt"), m_zcidExt},
-                                            {QStringLiteral("keyHex"), zcidKeyHex}});
-        const QJsonObject obj = QJsonDocument::fromJson(rust).object();
-        m_zcid = obj.value(QStringLiteral("zcid")).toString();
-        m_encryptKey = obj.value(QStringLiteral("encryptKey")).toString();
-        if (!m_zcid.isEmpty() && !m_encryptKey.isEmpty()) return;
-    }
     // The configured key is a 32-character ASCII string (AES-256), not hex.
     const QByteArray kZcidKey = zcidKeyHex.toLatin1();
     const QByteArray msg = QStringLiteral("%1,%2,%3").arg(apiType).arg(imei).arg(firstLaunchTime).toUtf8();

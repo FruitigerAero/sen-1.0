@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "models/emoji_catalog.h"
-#include "core/network/rust_config.h"
 
 #include <QSettings>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
 #include <QDebug>
 #include <QSet>
 #include <QVariantMap>
@@ -1042,28 +1038,6 @@ QString localizedKeywords(const QString& all, bool english) {
 } // namespace
 
 QVariantList EmojiCatalog::suggest(const QString& fragment, int limit, const QString& language) const {
-    // Rust core owns the catalog and autocomplete when available.
-    const QJsonObject request{{QStringLiteral("query"), fragment},
-                              {QStringLiteral("limit"), limit},
-                              {QStringLiteral("language"), language}};
-    const QByteArray rust = Sen::Core::Network::RustConfig::instance().callJson(
-        QStringLiteral("cp_emoji_suggest_json"), QJsonDocument(request).toJson(QJsonDocument::Compact));
-    if (!rust.isEmpty()) {
-        const QJsonArray array = QJsonDocument::fromJson(rust).array();
-        if (!array.isEmpty()) {
-            if (!qEnvironmentVariableIsEmpty("SEN_RUST_DEBUG"))
-                fprintf(stderr, "[rust-core] emoji suggestions from Rust: %d\n", array.size());
-            QVariantList out;
-            for (const QJsonValue& v : array) {
-                const QJsonObject o = v.toObject();
-                out.append(QVariantMap{{QStringLiteral("glyph"), o.value(QStringLiteral("glyph")).toString()},
-                                       {QStringLiteral("code"), o.value(QStringLiteral("code")).toString()},
-                                       {QStringLiteral("label"), o.value(QStringLiteral("label")).toString()}});
-            }
-            return out;
-        }
-    }
-
     const QString q = fragment.trimmed().toLower();
     if (q.isEmpty()) return {};
     const bool english = !language.startsWith(QStringLiteral("vi"), Qt::CaseInsensitive);

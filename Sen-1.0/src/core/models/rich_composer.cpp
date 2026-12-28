@@ -1,7 +1,5 @@
 #include "rich_composer.h"
 
-#include "core/network/rust_config.h"
-
 #include <QColor>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -113,26 +111,10 @@ QString listKey(const QTextBlock& b) {
 
 const QStringList& RichComposer::colorStyles() {
     static const QStringList colors{"c_db342e", "c_f27806", "c_f7b503", "c_15a85f"};
-    static QStringList cached = colors;
-    const QJsonObject request{{QStringLiteral("op"), QStringLiteral("style_colors")}};
-    const QByteArray rust = Sen::Core::Network::RustConfig::instance().callJson(
-        "cp_ui_helper", QJsonDocument(request).toJson(QJsonDocument::Compact));
-    const QJsonValue value = QJsonDocument::fromJson(rust).object().value(QStringLiteral("value"));
-    if (value.isArray()) {
-        QStringList fromRust;
-        for (const QJsonValue& v : value.toArray()) fromRust << v.toString();
-        if (!fromRust.isEmpty()) cached = fromRust;
-    }
-    return cached;
+    return colors;
 }
 
 bool RichComposer::isKnownStyle(const QString& st) {
-    const QJsonObject request{{QStringLiteral("op"), QStringLiteral("style_known")},
-                              {QStringLiteral("value"), st}};
-    const QByteArray rust = Sen::Core::Network::RustConfig::instance().callJson(
-        "cp_ui_helper", QJsonDocument(request).toJson(QJsonDocument::Compact));
-    const QJsonValue value = QJsonDocument::fromJson(rust).object().value(QStringLiteral("value"));
-    if (value.isBool()) return value.toBool();
     static const QStringList simple{"b", "i", "u", "s", "f_13", "f_18", "lst_1", "lst_2"};
     return simple.contains(st) || colorStyles().contains(st) || parseIndentLevel(st) > 0;
 }

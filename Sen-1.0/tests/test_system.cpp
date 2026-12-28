@@ -9292,8 +9292,8 @@ private slots:
             const QString block = compose.mid(start, end - start);
             if (!block.contains(QStringLiteral("cmake")) && !block.contains(QStringLiteral("build-appimage.sh")))
                 continue;
-            QVERIFY2(block.contains(QStringLiteral("../chatplus-rust:/chatplus-rust:z")),
-                     qPrintable(QStringLiteral("compose service missing Rust mount: ") + services[i].first));
+            QVERIFY2(!block.contains(QStringLiteral("chatplus-rust")),
+                     qPrintable(QStringLiteral("compose service still references Rust: ") + services[i].first));
         }
     }
 

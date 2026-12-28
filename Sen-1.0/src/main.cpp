@@ -494,7 +494,7 @@ int main(int argc, char* argv[]) {
     parser.addOption(syncStartOption);
     QCommandLineOption syncCryptoOption("sync-crypto-check", "Diagnostic: sync V2 X25519 agreement.");
     parser.addOption(syncCryptoOption);
-    QCommandLineOption rustCheckOption("rust-check", "Diagnostic: exercise all Rust-delegated helpers.");
+    QCommandLineOption rustCheckOption("rust-check", "Diagnostic: exercise core helpers.");
     parser.addOption(rustCheckOption);
     QCommandLineOption foldOption("fold", "Diagnostic: fold text for search.", "text");
     parser.addOption(foldOption);
@@ -504,7 +504,7 @@ int main(int argc, char* argv[]) {
     parser.addOption(fetchMsgOption);
     QCommandLineOption m3Option("m3", "Diagnostic: M3 scheme (seedHex:dark).", "spec");
     parser.addOption(m3Option);
-    QCommandLineOption cryptoCheckOption("crypto-check", "Diagnostic: AES/zlib round-trip via Rust core.");
+    QCommandLineOption cryptoCheckOption("crypto-check", "Diagnostic: AES/zlib round-trip.");
     parser.addOption(cryptoCheckOption);
     QCommandLineOption cryptoOption("crypto", "Diagnostic: md5/signKey check.", "text");
     parser.addOption(cryptoOption);

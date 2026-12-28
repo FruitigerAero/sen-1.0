@@ -39,18 +39,17 @@ if [ -f "$PKG/assets/icons/sen-icon.svg" ]; then cp -f "$PKG/assets/icons/sen-ic
 if [ -f "$PKG/sen.desktop" ]; then cp -f "$PKG/sen.desktop" "$STAGE/sen.desktop"; fi
 if [ -f "$PKG/sen.desktop" ]; then cp -f "$PKG/sen.desktop" "$STAGE/assets/sen.desktop"; fi
 
-# 4. build (Rust core is picked up from ../chatplus-rust relative to STAGE)
+# 4. build
 cmake -S "$STAGE" -B "$STAGE/build" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
 cmake --build "$STAGE/build" -j"$(nproc)"
 
 # 5. package (strip debug symbols to keep the zip small)
-strip "$STAGE/build/sen" "$STAGE/build/libchatplus_core.so" \
+strip "$STAGE/build/sen" \
       "$STAGE/build/engines/zcall-cpp/engine/sen-call" \
       "$STAGE/build/engines/zcall-cpp/audio/sen-call-audio"
 mkdir -p "$PKG/bin" "$PKG/libexec/sen"
 cp -f "$STAGE/build/sen" "$PKG/bin/sen"
-cp -f "$STAGE/build/libchatplus_core.so" "$PKG/bin/libchatplus_core.so"
 cp -f "$STAGE/build/engines/zcall-cpp/engine/sen-call" "$PKG/libexec/sen/sen-call"
 cp -f "$STAGE/build/engines/zcall-cpp/audio/sen-call-audio" "$PKG/libexec/sen/sen-call-audio"
 

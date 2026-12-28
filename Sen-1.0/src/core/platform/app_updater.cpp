@@ -1,7 +1,5 @@
 #include "app_updater.h"
 
-#include "core/network/rust_config.h"
-
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -24,24 +22,7 @@ namespace Sen::Core::Platform {
 
 namespace {
 
-namespace {
-QJsonObject rustUpdaterCall(const QString& op, const QString& value,
-                            const QJsonObject& extra = QJsonObject{}) {
-    QJsonObject request = extra;
-    request.insert(QStringLiteral("op"), op);
-    request.insert(QStringLiteral("value"), value);
-    return QJsonDocument::fromJson(Sen::Core::Network::RustConfig::instance().callJson(
-        "cp_updater_helper", QJsonDocument(request).toJson(QJsonDocument::Compact))).object();
-}
-QString jstr(const QJsonObject& o, const char* k) { return o.value(QLatin1String(k)).toString(); }
-ReleaseAsset assetFromJson(const QJsonValue& v) {
-    const QJsonObject o = v.toObject();
-    return ReleaseAsset{jstr(o, "name"), jstr(o, "url"), o.value(QStringLiteral("size")).toVariant().toLongLong()};
-}
-}
 QString appImageArchTag(const QString& cpuArch) {
-    const QString fromRust = jstr(rustUpdaterCall(QStringLiteral("appimage_arch"), cpuArch), "value");
-    if (!fromRust.isEmpty()) return fromRust;
     const QString a = cpuArch.trimmed().toLower();
     if (a == QLatin1String("arm64") || a == QLatin1String("aarch64")) return QStringLiteral("aarch64");
     if (a == QLatin1String("x86_64") || a == QLatin1String("amd64")) return QStringLiteral("x86_64");
@@ -49,8 +30,6 @@ QString appImageArchTag(const QString& cpuArch) {
 }
 
 QString debArchTag(const QString& cpuArch) {
-    const QString fromRust = jstr(rustUpdaterCall(QStringLiteral("deb_arch"), cpuArch), "value");
-    if (!fromRust.isEmpty()) return fromRust;
     const QString a = cpuArch.trimmed().toLower();
     if (a == QLatin1String("arm64") || a == QLatin1String("aarch64")) return QStringLiteral("arm64");
     if (a == QLatin1String("x86_64") || a == QLatin1String("amd64")) return QStringLiteral("amd64");
@@ -98,13 +77,6 @@ PackageKind detectRuntimePackageKind() {
 }
 
 QString packageKindKey(PackageKind kind) {
-    const QJsonObject request{{QStringLiteral("op"), QStringLiteral("package_kind")},
-                              {QStringLiteral("value"), static_cast<int>(kind)}};
-    const QByteArray rust = Sen::Core::Network::RustConfig::instance().callJson(
-        "cp_ui_helper", QJsonDocument(request).toJson(QJsonDocument::Compact));
-    const QString fromRust = QJsonDocument::fromJson(rust).object()
-                                 .value(QStringLiteral("value")).toString();
-    if (!fromRust.isEmpty()) return fromRust;
     switch (kind) {
     case PackageKind::AppImage: return QStringLiteral("appimage");
     case PackageKind::Deb: return QStringLiteral("deb");
@@ -118,16 +90,6 @@ QString packageKindKey(PackageKind kind) {
 SelectedAssets selectAssetsForKind(PackageKind kind,
                                    const QString& cpuArch,
                                    const QJsonArray& assets) {
-    const QJsonObject rust = rustUpdaterCall(QStringLiteral("select_assets"), cpuArch,
-        QJsonObject{{QStringLiteral("kind"), static_cast<int>(kind)},
-                    {QStringLiteral("assets"), assets}});
-    if (rust.contains(QStringLiteral("package"))) {
-        const QJsonObject pkg = rust.value(QStringLiteral("package")).toObject();
-        const QJsonObject sums = rust.value(QStringLiteral("sums")).toObject();
-        if (!jstr(pkg, "url").isEmpty()) {
-            return SelectedAssets{assetFromJson(pkg), assetFromJson(sums)};
-        }
-    }
     SelectedAssets out;
     const QString arch64 = appImageArchTag(cpuArch);
     const QString debArch = debArchTag(cpuArch);
@@ -162,9 +124,6 @@ SelectedAssets selectAssetsForKind(PackageKind kind,
 }
 
 QString parseSha256ForFile(const QByteArray& sha256SumsContent, const QString& fileName) {
-    const QString fromRust = jstr(rustUpdaterCall(QStringLiteral("sha256_for_file"), fileName,
-        QJsonObject{{QStringLiteral("sums"), QString::fromUtf8(sha256SumsContent)}}), "value");
-    if (!fromRust.isEmpty()) return fromRust;
     if (fileName.isEmpty()) return QString();
     const QString text = QString::fromUtf8(sha256SumsContent);
     const QStringList lines = text.split(QLatin1Char('\n'));
