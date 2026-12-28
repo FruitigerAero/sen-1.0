@@ -956,6 +956,36 @@ private slots:
         QVERIFY(recalled.text != QStringLiteral("top secret"));
     }
 
+    void testSharedLinkCardShowsPageTitle() {
+        ZaloClient client;
+        const QJsonObject content{{"action", "recommened.link"}, {"title", "https://short.example.org/x1"},
+                                  {"description", "1 Fixture Street, Fixture City"},
+                                  {"href", "https://short.example.org/x1"}, {"thumb", ""},
+                                  {"params", QJsonObject{{"mediaTitle", "Fixture Place · Hotel"},
+                                                         {"src", "www.example.org"}}}};
+        const QJsonObject msg{{"msgId", "9301"}, {"cliMsgId", "c9301"}, {"uidFrom", "u-link"},
+                              {"idTo", "u-me"}, {"ts", 1700000000000LL}, {"msgType", "chat.recommended"},
+                              {"content", content}};
+        const MessageItem link = client.toMessageItemForTesting(msg, false);
+        QCOMPARE(link.messageType, QStringLiteral("link"));
+        QCOMPARE(link.text, QStringLiteral("https://short.example.org/x1"));
+        QCOMPARE(link.extra.value("linkTitle").toString(), QStringLiteral("Fixture Place · Hotel"));
+        QCOMPARE(link.extra.value("desc").toString(), QStringLiteral("1 Fixture Street, Fixture City"));
+        QCOMPARE(link.extra.value("domain").toString(), QStringLiteral("www.example.org"));
+
+        // A plain link card without mediaTitle keeps its previous shape.
+        const QJsonObject plainMsg{{"msgId", "9302"}, {"cliMsgId", "c9302"}, {"uidFrom", "u-link"},
+                                   {"idTo", "u-me"}, {"ts", 1700000001000LL}, {"msgType", "chat.recommended"},
+                                   {"content", QJsonObject{{"action", "recommened.link"},
+                                                           {"title", "https://example.org/a"},
+                                                           {"description", "About the fixture"},
+                                                           {"href", "https://example.org/a"}}}};
+        const MessageItem plain = client.toMessageItemForTesting(plainMsg, false);
+        QVERIFY(!plain.extra.contains("linkTitle"));
+        QCOMPARE(plain.extra.value("domain").toString(), QStringLiteral("example.org"));
+        QCOMPARE(plain.extra.value("desc").toString(), QStringLiteral("About the fixture"));
+    }
+
     void testGroupSettingTogglesDoNotRevert() {
         QString role = "admin";
         GroupAdmin::Hooks hooks;

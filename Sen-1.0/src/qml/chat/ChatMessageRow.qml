@@ -1147,7 +1147,10 @@ Item {
                             visible: active
                             Layout.preferredWidth: Math.min(320, bubbleRect.innerMax)
                             sourceComponent: RowLayout {
+                                id: linkCardRow
                                 spacing: 10
+                                readonly property string linkTitle: (msgRow.extra && msgRow.extra.linkTitle) ? String(msgRow.extra.linkTitle) : ""
+                                readonly property bool hasLinkNote: msgRow.href.length > 0 && linkTitle.length > 0
                                 Rectangle {
                                     objectName: "linkCardAccent"
                                     Layout.preferredWidth: 3
@@ -1159,6 +1162,21 @@ Item {
                                 ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 4
+                                Text {
+                                    id: linkCardNote
+                                    visible: linkCardRow.hasLinkNote
+                                    Layout.fillWidth: true
+                                    Layout.bottomMargin: 4
+                                    text: linkCardRow.hasLinkNote ? ZaloClient.linkifyText(msgRow.text) : ""
+                                    textFormat: Text.StyledText
+                                    linkColor: Theme.linkColor
+                                    onLinkActivated: function(link) { ZaloClient.openLink(link); }
+                                    HoverHandler { cursorShape: linkCardNote.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                                    wrapMode: Text.Wrap
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 14
+                                    color: Theme.surfaceText
+                                }
                                 Image {
                                     visible: msgRow.mediaUrl.length > 0 && status !== Image.Error
                                     Layout.fillWidth: true
@@ -1172,7 +1190,7 @@ Item {
                                 Text {
                                     id: linkCardTitle
                                     Layout.fillWidth: true
-                                    text: msgRow.href.length > 0 ? msgRow.text : ZaloClient.linkifyText(msgRow.text)
+                                    text: linkCardRow.hasLinkNote ? linkCardRow.linkTitle : (msgRow.href.length > 0 ? msgRow.text : ZaloClient.linkifyText(msgRow.text))
                                     textFormat: msgRow.href.length > 0 ? Text.PlainText : Text.StyledText
                                     linkColor: Theme.linkColor
                                     onLinkActivated: function(link) { ZaloClient.openLink(link); }
@@ -1212,8 +1230,8 @@ Item {
                                     color: Theme.linkColor
                                 }
                                 TapHandler {
-                                    enabled: msgRow.href.length > 0
-                                    onTapped: ZaloClient.openLink(msgRow.href, msgRow.text, msgRow.mediaUrl)
+                                    enabled: msgRow.href.length > 0 && linkCardNote.hoveredLink.length === 0
+                                    onTapped: ZaloClient.openLink(msgRow.href, linkCardRow.hasLinkNote ? linkCardRow.linkTitle : msgRow.text, msgRow.mediaUrl)
                                 }
                                 HoverHandler { cursorShape: msgRow.href.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
                                 }

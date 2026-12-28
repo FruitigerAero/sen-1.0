@@ -620,13 +620,18 @@ void ZaloClient::parseRecommendedContent(MessageParseContext& ctx) const {
     } else {
         const QString title = obj.value("title").toString();
         const QString href = linkHrefOf(obj, objParams);
+        const QString mediaTitle = objParams.value("mediaTitle").toString().trimmed();
+        const QString src = objParams.value("src").toString().trimmed();
         item.messageType = QStringLiteral("link");
         item.href = href;
         item.mediaUrl = obj.value("thumb").toString();
-        item.text = title.isEmpty() ? href : title;
+        item.text = title.isEmpty() ? (mediaTitle.isEmpty() ? href : mediaTitle) : title;
+        const QString cardTitle = mediaTitle.isEmpty() ? item.text : mediaTitle;
         const QString desc = obj.value("description").toString();
-        item.extra = {{"desc", desc == title ? QString() : desc}, {"domain", QUrl(href).host()}};
-        label = L("[Liên kết] ", "[Link] ") + item.text;
+        item.extra = {{"desc", desc == cardTitle ? QString() : desc},
+                      {"domain", src.isEmpty() || src.contains('/') ? QUrl(href).host() : src}};
+        if (cardTitle != item.text) item.extra.insert("linkTitle", cardTitle);
+        label = L("[Liên kết] ", "[Link] ") + cardTitle;
     }
 }
 
