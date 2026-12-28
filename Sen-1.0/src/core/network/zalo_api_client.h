@@ -71,9 +71,11 @@ private:
     QString m_networkStatus{"CONNECTED"};
     QString m_language{"vi"};
     QString m_qrVersion;
+    QString m_checkSessionUrl;
     QString m_qrCode;
     QString m_qrImageUrl;
     int m_qrGeneration{0};
+    int m_qrChromeMajor{0};
     quint64 m_browserSyncGen{0};
     quint64 m_restoreGen{0};
     int m_qrPollRetries{0};
