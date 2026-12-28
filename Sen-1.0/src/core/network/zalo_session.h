@@ -181,6 +181,7 @@ public:
                          const QString& phone, const QString& cliMsgId, Callback cb);
     static int clientMessageType(const QString& msgType);
     void fetchGroupPins(const QString& groupId, qint64 boardVersion, Callback cb);
+    void fetchGroupBoardList(const QString& groupId, Callback cb);
     void createGroupPin(const QString& groupId, const QJsonObject& topic, Callback cb);
     void unpinGroupPins(const QString& groupId, const QJsonArray& topics, qint64 boardVersion, Callback cb);
     void reorderGroupPins(const QString& groupId, const QJsonArray& topics, qint64 boardVersion, Callback cb);

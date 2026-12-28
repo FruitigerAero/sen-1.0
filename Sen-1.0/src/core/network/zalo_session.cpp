@@ -1949,6 +1949,12 @@ void ZaloSession::fetchGroupPins(const QString& groupId, qint64 boardVersion, Ca
     apiGet("group_board", apiRoute("board.pin.list"), {{"groupId", groupId}, {"boardVersion", boardVersion}, {"imei", m_imei}}, cb);
 }
 
+void ZaloSession::fetchGroupBoardList(const QString& groupId, Callback cb) {
+    apiGet("group_board", apiRoute("board.list"),
+           {{"group_id", groupId}, {"board_type", 0}, {"page", 0}, {"count", 50},
+            {"last_id", 0}, {"last_type", 0}, {"imei", m_imei}}, cb);
+}
+
 void ZaloSession::createGroupPin(const QString& groupId, const QJsonObject& topic, Callback cb) {
     QJsonObject params{{"grid", groupId},
                        {"type", topic.value("type").toInt(2)},

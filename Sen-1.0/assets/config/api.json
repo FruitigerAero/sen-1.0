@@ -42,6 +42,7 @@
     "alias.update": "/api/alias/update",
     "archivedchat.list": "/api/archivedchat/list",
     "archivedchat.update": "/api/archivedchat/update",
+    "board.list": "/api/board/list",
     "board.listReminder": "/api/board/listReminder",
     "board.multi_unpin": "/api/board/multi_unpin",
     "board.oneone.create": "/api/board/oneone/create",

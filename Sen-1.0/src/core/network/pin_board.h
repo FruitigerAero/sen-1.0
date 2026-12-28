@@ -80,8 +80,11 @@ private:
     QString err(const QString& e, int code) const { return m_hooks.friendlyError ? m_hooks.friendlyError(e, code) : e; }
     ZaloSession* session() const { return m_hooks.session ? m_hooks.session() : nullptr; }
     bool isGroup(const QString& convId) const { return m_hooks.isGroup && m_hooks.isGroup(convId); }
-    void load(const QString& convId);
+    void load(const QString& convId, const std::function<void(bool)>& after = {});
     void applyList(const QString& convId, const QJsonObject& data, bool isGroup);
+    void pinAttempt(const QString& convId, const QJsonObject& topic, bool retried);
+    void unpinAttempt(const QString& convId, const QString& topicId, bool retried);
+    bool hasTopic(const QString& convId, const QString& topicId) const;
     QJsonArray topicRefs(const QStringList& ids, const QString& convId) const;
     void changed(const QString& convId) { if (convId == m_current) emit pinsChanged(); }
 
