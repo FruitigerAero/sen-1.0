@@ -495,11 +495,6 @@ Item {
             function onIncomingAppended(count: int) {
                 if (!messageList.stickToBottom) chat.newBelow += count;
             }
-            function onUnreadMarkerChanged(row: int) {
-                if (row < 0) return;
-                messageList.stickToBottom = false;
-                Qt.callLater(() => messageList.positionViewAtIndex(row, ListView.Beginning));
-            }
             function onModelAboutToBeReset() {
                 messageList.countBeforeReset = messageList.count;
                 messageList.resetting = true;
@@ -508,7 +503,9 @@ Item {
                 Qt.callLater(() => { messageList.resetting = false; });
                 const added = messageList.count - messageList.countBeforeReset;
                 if (!messageList.stickToBottom && added > 0 && messageList.countBeforeReset > 0) {
-                    Qt.callLater(() => messageList.positionViewAtIndex(added, ListView.Beginning));
+                    Qt.callLater(() => {
+                        if (!messageList.stickToBottom) messageList.positionViewAtIndex(added, ListView.Beginning);
+                    });
                 }
             }
         }

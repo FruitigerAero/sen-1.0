@@ -566,10 +566,9 @@ Rectangle {
             root.swapDraft();
             root.newBelow = 0;
             chatMessageList.pinBarItem.expanded = false;
-            const markerRow = ZaloClient.messageModel.unreadMarkerRow();
-            chatMessageList.list.stickToBottom = markerRow < 0;
+            chatMessageList.list.stickToBottom = true;
             chatMessageList.list.endReached = false;
-            if (markerRow >= 0) Qt.callLater(() => chatMessageList.list.positionViewAtIndex(markerRow, ListView.Beginning));
+            Qt.callLater(root.followEnd);
         }
         function onNavigationTabChanged(): void {
             if (ZaloClient.currentNavigationTab !== "messages" || root.draftConvId.length === 0) return;

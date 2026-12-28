@@ -867,6 +867,9 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         const qulonglong numericMsgId = item.id.toULongLong(&numericId);
         const bool alreadyRead = numericId && numericMsgId > 0 && numericMsgId <= readPointOf(threadId);
         const bool unread = fresh && !quiet && (threadId != m_currentConvId || !m_windowVisible) && !alreadyRead;
+        if (fresh && !unread && numericId && numericMsgId > 0 && threadId == m_currentConvId && m_windowVisible) {
+            advanceReadPoint(threadId, item.id);
+        }
         bool hasMention = false;
         if (unread && !m_myUid.isEmpty()) {
             for (const auto& men : item.mentions) {
@@ -968,6 +971,13 @@ void ZaloClient::selectConversation(const QString& id, const QString& name, cons
     trimMessageCaches();
     m_messageModel->loadConversation(id);
     m_messageModel->setUnreadMarker(id, m_conversationModel->conversation(id).unreadCount);
+    qulonglong newestRead = 0;
+    for (const auto& m : m_messageModel->threadOf(id)) {
+        bool ok = false;
+        const qulonglong mid = m.id.toULongLong(&ok);
+        if (ok && mid > newestRead) newestRead = mid;
+    }
+    if (newestRead > 0) advanceReadPoint(id, QString::number(newestRead));
     m_conversationModel->clearUnread(id);
     if (m_offlineStore) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
     m_notifications->close(QStringLiteral("thread:") + id);
@@ -2554,14 +2564,14 @@ void ZaloClient::applyReadPoints(const QJsonArray& clearUnreads) {
 
         const auto conv = m_conversationModel->conversation(id);
         const int serverIncoming = m_messageModel->countIncomingAfter(id, point);
-        if (conv.unreadCount == 0 && serverIncoming > 0) {
-            sendSeenFor(id, isGroup);
+        if (conv.unreadCount == 0) {
+            if (serverIncoming > 0) sendSeenFor(id, isGroup);
             continue;
         }
 
         if (m_messageModel->threadSize(id) == 0) continue;
         const int unread = m_messageModel->countIncomingAfter(id, QString::number(readPointOf(id)));
-        if (unread == conv.unreadCount) continue;
+        if (unread < 0 || unread >= conv.unreadCount) continue;
         m_conversationModel->setUnreadCount(id, unread);
         if (m_offlineStore) m_offlineStore->saveConversation(m_conversationModel->conversation(id));
     }
