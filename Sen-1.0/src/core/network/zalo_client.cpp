@@ -172,8 +172,24 @@ void ZaloClient::wireSessionSignals() {
             fprintf(stderr, "[presence] friend act=%s data=%s\n", qPrintable(act),
                     qPrintable(QJsonDocument(eventData.toObject()).toJson(QJsonDocument::Compact)));
         }
-        if (act == "req_v2" || act == "undo_req" || act == "reject") {
+        const QJsonObject obj = eventData.toObject();
+        const QString fromUid = idOf(obj.value(QStringLiteral("fromUid")));
+        const QString toUid = idOf(obj.value(QStringLiteral("toUid")));
+        if (act == QLatin1String("req_v2")) {
+            if (!fromUid.isEmpty() && fromUid != m_myUid
+                && (toUid.isEmpty() || toUid == m_myUid)
+                && !m_friendIds.contains(fromUid)) {
+                m_pendingFriendRequestNotifyUids.insert(fromUid);
+            }
             refreshSentFriendRequests();
+        } else if (act == QLatin1String("undo_req") || act == QLatin1String("reject") || act == QLatin1String("add")) {
+            const QString targetUid = !fromUid.isEmpty() ? fromUid : idOf(eventData);
+            if (!targetUid.isEmpty()) {
+                m_pendingFriendRequestNotifyUids.remove(targetUid);
+                m_knownFriendRequestIds.remove(targetUid);
+                if (m_notifications) m_notifications->close(QStringLiteral("friend_request:") + targetUid);
+            }
+            if (act != QLatin1String("add")) refreshSentFriendRequests();
         }
         refreshFriendRequests();
         m_friendEventDebounce->start();
@@ -428,17 +444,28 @@ void ZaloClient::setupSearch() {
             QVector<Models::MessageSearchModel::Hit> out;
             const QStringList terms = Models::foldTerms(query);
             if (terms.isEmpty()) return out;
-            auto add = [&](const QString& id, const Profile& p, bool isGroup) {
-                if (id.isEmpty() || p.name.isEmpty() || m_hiddenThreads.contains(id)) return;
+            auto add = [&](const QString& id, const Profile& p, bool isGroup, const QString& label) {
+                if (id.isEmpty() || p.name.isEmpty() || id == m_myUid || m_hiddenThreads.contains(id)) return;
                 if (!m_conversationModel->conversation(id).id.isEmpty()) return;
                 if (!Models::containsAllTerms(Models::foldForSearch(p.name), terms)) return;
                 const QString sub = isGroup ? (p.memberCount > 0 ? L("Nhóm · %1 thành viên", "Group · %1 members").arg(p.memberCount)
                                                                  : L("Nhóm", "Group"))
-                                            : L("Bạn bè", "Friend");
+                                            : label;
                 out.append({QString(), id, p.name, p.avatar, isGroup, QString(), sub, 0});
             };
-            for (auto it = m_groups.cbegin(); it != m_groups.cend(); ++it) add(it.key(), it.value(), true);
-            for (const QString& uid : std::as_const(m_friendIds)) add(uid, m_users.value(uid), false);
+            QSet<QString> seen;
+            for (auto it = m_groups.cbegin(); it != m_groups.cend(); ++it) {
+                seen.insert(it.key());
+                add(it.key(), it.value(), true, QString());
+            }
+            for (const QString& uid : std::as_const(m_friendIds)) {
+                seen.insert(uid);
+                add(uid, m_users.value(uid), false, L("Bạn bè", "Friend"));
+            }
+            for (auto it = m_users.cbegin(); it != m_users.cend(); ++it) {
+                if (seen.contains(it.key())) continue;
+                add(it.key(), it.value(), false, L("Người dùng đã biết", "Known user"));
+            }
             std::stable_sort(out.begin(), out.end(), [](const auto& a, const auto& b) {
                 if (a.isGroup != b.isGroup) return a.isGroup;
                 return QString::localeAwareCompare(a.convName, b.convName) < 0;
@@ -803,6 +830,7 @@ void ZaloClient::loadSession() {
 
     m_notifyNewMessage = settings.value("settings/notifyNewMessage", true).toBool();
     m_notifyReactions = settings.value("settings/notifyReactions", true).toBool();
+    m_notifyFriendRequests = settings.value("settings/notifyFriendRequests", true).toBool();
     m_notifySound = settings.value("settings/notifySound", false).toBool();
     m_pinnedSectionCollapsed = settings.value("sidebar/pinnedCollapsed", false).toBool();
     m_pinnedSectionExpanded = settings.value("sidebar/pinnedExpanded", false).toBool();
@@ -826,6 +854,21 @@ void ZaloClient::loadSession() {
     if (m_chatBackgroundMode == QLatin1String("custom") && m_chatBackgroundImage.isEmpty())
         m_chatBackgroundMode = QStringLiteral("none");
     m_showLabelFolders = settings.value("settings/showLabelFolders", false).toBool();
+    const QString folderStyle = settings.value("settings/labelFolderStyle", QStringLiteral("classic")).toString();
+    if (folderStyle == QLatin1String("classic") || folderStyle == QLatin1String("squircle")
+        || folderStyle == QLatin1String("outline") || folderStyle == QLatin1String("glass")) {
+        m_labelFolderStyle = folderStyle;
+    } else {
+        m_labelFolderStyle = QStringLiteral("classic");
+    }
+    const QString folderBadge = settings.value("settings/labelFolderBadge", QStringLiteral("initials")).toString();
+    if (folderBadge == QLatin1String("initials") || folderBadge == QLatin1String("folder")
+        || folderBadge == QLatin1String("tag")) {
+        m_labelFolderBadge = folderBadge;
+    } else {
+        m_labelFolderBadge = QStringLiteral("initials");
+    }
+    m_labelFolderShowCount = settings.value("settings/labelFolderShowCount", false).toBool();
     m_convertEmoticons = settings.value("settings/convertEmoticons", false).toBool();
     Models::MessageModel::setEmoticonsEnabled(m_convertEmoticons);
     m_hardwareAcceleration = Platform::RenderGuard::hardwareAccelerationEnabled();
@@ -859,6 +902,7 @@ void ZaloClient::saveSession() {
 
     settings.setValue("settings/notifyNewMessage", m_notifyNewMessage);
     settings.setValue("settings/notifyReactions", m_notifyReactions);
+    settings.setValue("settings/notifyFriendRequests", m_notifyFriendRequests);
     settings.setValue("settings/notifySound", m_notifySound);
     settings.setValue("sidebar/pinnedCollapsed", m_pinnedSectionCollapsed);
     settings.setValue("sidebar/pinnedExpanded", m_pinnedSectionExpanded);
@@ -868,6 +912,9 @@ void ZaloClient::saveSession() {
     settings.remove(QLatin1String("settings/useAvatarAsChatBackground"));
     settings.setValue("settings/chatBackgroundImage", m_chatBackgroundImage);
     settings.setValue("settings/showLabelFolders", m_showLabelFolders);
+    settings.setValue("settings/labelFolderStyle", m_labelFolderStyle);
+    settings.setValue("settings/labelFolderBadge", m_labelFolderBadge);
+    settings.setValue("settings/labelFolderShowCount", m_labelFolderShowCount);
     settings.setValue("settings/convertEmoticons", m_convertEmoticons);
     settings.remove(QStringLiteral("settings/keepEmoticonsAsText"));
     settings.setValue("settings/startHiddenInTray", m_startHiddenInTray);
@@ -1190,6 +1237,7 @@ void ZaloClient::logout() {
     m_strangerLocks.clear();
     if (m_strangerUnlockTimer) m_strangerUnlockTimer->stop();
     m_archivedThreads.clear();
+    m_archiveOpGen.clear();
     m_autoDeleteTtl.clear();
     m_pollFetchedAt.clear();
     m_pollDetails.clear();
@@ -1244,6 +1292,16 @@ void ZaloClient::logout() {
     m_typingUser.clear();
     m_typingUntil.clear();
     m_friendRequests.clear();
+    m_friendRequestsSeeded = false;
+    m_knownFriendRequestIds.clear();
+    m_pendingFriendRequestNotifyUids.clear();
+    m_seenFriendRequestIds.clear();
+    m_seenFriendRequestsLoaded = false;
+    clearSidebarLookup();
+    if (m_unreadFriendRequestCount != 0) {
+        m_unreadFriendRequestCount = 0;
+        emit unreadFriendRequestCountChanged();
+    }
     m_currentLastOnline = 0;
     m_presenceTimer->stop();
     if (m_friendEventDebounce) m_friendEventDebounce->stop();
@@ -2255,19 +2313,30 @@ void ZaloClient::loadServerSettings() {
             if (v.isBool()) m_serverSettings[it.key()] = v.toBool() ? 1 : 0;
             else if (v.isDouble()) m_serverSettings[it.key()] = v.toInt();
         }
+        if (m_conversationModel) m_conversationModel->setSplitPriorityInbox(splitPriorityInbox());
         emit serverSettingsChanged();
     });
+}
+
+void ZaloClient::setSplitPriorityInbox(bool enabled) {
+    setServerSetting(QStringLiteral("archivedChatStatus"), enabled ? 1 : 0);
 }
 
 void ZaloClient::setServerSetting(const QString& type, int value) {
     if (!m_isLoggedIn || type.isEmpty()) return;
     const int previous = m_serverSettings.value(type, value);
     m_serverSettings[type] = value;
+    if (m_conversationModel && type == QLatin1String("archivedChatStatus")) {
+        m_conversationModel->setSplitPriorityInbox(value != 0);
+    }
     emit serverSettingsChanged();
     const quint64 gen = m_accountLoadGen;
     m_apiClient->session()->updateSetting(type, value, [this, type, previous, gen](bool ok, const QJsonValue&, const QString& error, int code) {
         if (ok || gen != m_accountLoadGen) return;
         m_serverSettings[type] = previous;
+        if (m_conversationModel && type == QLatin1String("archivedChatStatus")) {
+            m_conversationModel->setSplitPriorityInbox(splitPriorityInbox());
+        }
         emit serverSettingsChanged();
         emit notice(L("Không thể cập nhật cài đặt: ", "Couldn't update setting: ") + friendlyError(error, code));
     });

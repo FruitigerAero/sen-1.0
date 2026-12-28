@@ -98,6 +98,13 @@ void ThemeManager::setThemeMode(int mode) {
     emit themeColorsChanged();
 }
 
+int ThemeManager::normalizeScalePercent(int pct) {
+    if (pct < kMinInterfaceScale || pct > kMaxInterfaceScale) return 100;
+    return qBound(kMinInterfaceScale,
+                  ((pct + kInterfaceScaleStep / 2) / kInterfaceScaleStep) * kInterfaceScaleStep,
+                  kMaxInterfaceScale);
+}
+
 void ThemeManager::setUiScale(int percent) {
     percent = clampUiScale(percent);
     if (m_uiScale == percent) return;
@@ -108,7 +115,7 @@ void ThemeManager::setUiScale(int percent) {
 }
 
 QByteArray ThemeManager::uiScaleFactor(int percent) {
-    // percent is clamped to 80..200, so at most two decimal places.
+    // percent is clamped to 80..150, so at most two decimal places.
     const int p = clampUiScale(percent);
     if (p == 100) return QByteArrayLiteral("1");
     if (p % 100 == 0) return QByteArray::number(p / 100);
@@ -681,8 +688,47 @@ QColor ThemeManager::accentTonalTextColor() const {
     return m3().onPrimaryContainer;
 }
 
+namespace {
+double relativeLuminanceOf(const QColor& c) {
+    auto lin = [](double v) { return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * lin(c.redF()) + 0.7152 * lin(c.greenF()) + 0.0722 * lin(c.blueF());
+}
+double contrastRatioOf(const QColor& a, const QColor& b) {
+    const double la = relativeLuminanceOf(a);
+    const double lb = relativeLuminanceOf(b);
+    return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
+}
+}
+
+QColor ThemeManager::selectionTextColor() const {
+    const QColor bg = accentColor();
+    const QColor white(QStringLiteral("#FFFFFF"));
+    const QColor dark(QStringLiteral("#111827"));
+    return contrastRatioOf(white, bg) >= contrastRatioOf(dark, bg) ? white : dark;
+}
+
 QColor ThemeManager::railBackgroundColor() const {
     return m3().surfaceContainer;
+}
+
+bool ThemeManager::railIsLight() const {
+    return relativeLuminanceOf(railBackgroundColor()) > 0.45;
+}
+
+QColor ThemeManager::railForegroundColor() const {
+    return railIsLight() ? QColor(QStringLiteral("#1F2937")) : QColor(QStringLiteral("#FFFFFF"));
+}
+
+QColor ThemeManager::railSurfaceTint() const {
+    QColor c = railForegroundColor();
+    c.setAlphaF(0.16f);
+    return c;
+}
+
+QColor ThemeManager::railSurfaceActiveTint() const {
+    QColor c = railForegroundColor();
+    c.setAlphaF(0.28f);
+    return c;
 }
 
 QColor ThemeManager::chatBackgroundColor() const {

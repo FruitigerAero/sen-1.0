@@ -591,6 +591,37 @@ private slots:
         QVERIFY(changedRoles.contains(ConversationModel::UnreadCountRole));
     }
 
+    void testSplitPriorityArchivedVisibilityAndCount() {
+        ConversationModel model;
+        ConversationItem normal; normal.id = "c-normal"; normal.name = "Normal";
+        ConversationItem archived; archived.id = "c-arch"; archived.name = "Archived"; archived.unreadCount = 2;
+        ConversationItem archivedHidden; archivedHidden.id = "c-arch-hidden"; archivedHidden.name = "Hidden"; archivedHidden.unreadCount = 5;
+        model.setConversations({normal, archived, archivedHidden});
+        model.setArchivedThreads({"c-arch", "c-arch-hidden"});
+        model.setHiddenThreads({"c-arch-hidden"});
+
+        QCOMPARE(model.archivedUnreadCount(), 2);
+        QCOMPARE(model.rowCount(), 1);
+        model.setViewMode("archived");
+        QCOMPARE(model.rowCount(), 1);
+        QCOMPARE(model.data(model.index(0), ConversationModel::IdRole).toString(), "c-arch");
+
+        model.setSplitPriorityInbox(false);
+        QCOMPARE(model.viewMode(), QStringLiteral("normal"));
+        QCOMPARE(model.archivedUnreadCount(), 0);
+        QCOMPARE(model.rowCount(), 2);
+        QSet<QString> visible;
+        for (int row = 0; row < model.rowCount(); ++row)
+            visible.insert(model.data(model.index(row), ConversationModel::IdRole).toString());
+        QVERIFY(visible.contains("c-normal"));
+        QVERIFY(visible.contains("c-arch"));
+        QVERIFY(!visible.contains("c-arch-hidden"));
+
+        model.setSplitPriorityInbox(true);
+        QCOMPARE(model.archivedUnreadCount(), 2);
+        QCOMPARE(model.rowCount(), 1);
+    }
+
     void testMessageModelAdd() {
         MessageModel model;
         int countBefore = model.rowCount();

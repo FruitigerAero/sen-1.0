@@ -76,6 +76,10 @@ class ZaloClient : public QObject {
     Q_PROPERTY(Sen::Core::Models::MessageSearchModel* peopleSearch READ peopleSearch CONSTANT FINAL)
     Q_PROPERTY(Sen::Core::Models::MessageSearchModel* hiddenSearch READ hiddenSearch CONSTANT FINAL)
     Q_PROPERTY(Sen::Core::Models::MessageSearchModel* fileSearch READ fileSearch CONSTANT FINAL)
+    Q_PROPERTY(bool sidebarLookupBusy READ sidebarLookupBusy NOTIFY sidebarLookupChanged FINAL)
+    Q_PROPERTY(QString sidebarLookupError READ sidebarLookupError NOTIFY sidebarLookupChanged FINAL)
+    Q_PROPERTY(QVariantMap sidebarLookupUser READ sidebarLookupUser NOTIFY sidebarLookupChanged FINAL)
+    Q_PROPERTY(bool sidebarLookupHasResult READ sidebarLookupHasResult NOTIFY sidebarLookupChanged FINAL)
     Q_PROPERTY(bool hasHiddenPin READ hasHiddenPin NOTIFY hiddenPinChanged FINAL)
     Q_PROPERTY(bool hiddenUnread READ hiddenUnread NOTIFY hiddenUnreadChanged FINAL)
     Q_PROPERTY(Sen::Core::Models::RichComposer* composer READ composer CONSTANT FINAL)
@@ -180,6 +184,8 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool historyExhausted READ historyExhausted NOTIFY historyLoadingChanged FINAL)
     Q_PROPERTY(bool notifyNewMessage READ notifyNewMessage WRITE setNotifyNewMessage NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool notifyReactions READ notifyReactions WRITE setNotifyReactions NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool notifyFriendRequests READ notifyFriendRequests WRITE setNotifyFriendRequests NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(int unreadFriendRequestCount READ unreadFriendRequestCount NOTIFY unreadFriendRequestCountChanged FINAL)
     Q_PROPERTY(QStringList currentUnreadReactionIds READ currentUnreadReactionIds NOTIFY unreadReactionsChanged FINAL)
     Q_PROPERTY(int currentUnreadReactionCount READ currentUnreadReactionCount NOTIFY unreadReactionsChanged FINAL)
     Q_PROPERTY(QString currentUnreadReactionIcon READ currentUnreadReactionIcon NOTIFY unreadReactionsChanged FINAL)
@@ -192,6 +198,10 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QString chatBackgroundImage READ chatBackgroundImage NOTIFY chatBackgroundImageChanged FINAL)
     Q_PROPERTY(QString currentConversationBackground READ currentConversationBackground NOTIFY currentConversationBackgroundChanged FINAL)
     Q_PROPERTY(bool showLabelFolders READ showLabelFolders WRITE setShowLabelFolders NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(QString labelFolderStyle READ labelFolderStyle WRITE setLabelFolderStyle NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(QString labelFolderBadge READ labelFolderBadge WRITE setLabelFolderBadge NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(bool labelFolderShowCount READ labelFolderShowCount WRITE setLabelFolderShowCount NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(QString currentDeviceSummary READ currentDeviceSummary CONSTANT FINAL)
     Q_PROPERTY(bool hardwareAcceleration READ hardwareAcceleration WRITE setHardwareAcceleration NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool hardwareAccelerationRestartRequired READ hardwareAccelerationRestartRequired NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool hardwareAccelerationFailed READ hardwareAccelerationFailed NOTIFY settingsChanged FINAL)
@@ -227,6 +237,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool addFriendViaPhone READ addFriendViaPhone NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(bool addFriendViaQr READ addFriendViaQr NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(bool addFriendViaGroup READ addFriendViaGroup NOTIFY serverSettingsChanged FINAL)
+    Q_PROPERTY(bool splitPriorityInbox READ splitPriorityInbox WRITE setSplitPriorityInbox NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(bool receiveStrangerMessage READ receiveStrangerMessage NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(bool acceptStrangerCall READ acceptStrangerCall NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(QVariantList reminders READ reminders NOTIFY remindersChanged FINAL)
@@ -491,6 +502,11 @@ public:
     bool notifyNewMessage() const { return m_notifyNewMessage; }
     bool notifyReactions() const { return m_notifyReactions; }
     Q_INVOKABLE void setNotifyReactions(bool on);
+    bool notifyFriendRequests() const { return m_notifyFriendRequests; }
+    Q_INVOKABLE void setNotifyFriendRequests(bool on);
+    Q_INVOKABLE void openFriendRequests();
+    int unreadFriendRequestCount() const { return m_unreadFriendRequestCount; }
+    Q_INVOKABLE void markFriendRequestsSeen();
     QStringList currentUnreadReactionIds() const { return m_currentUnreadReactionIds; }
     int currentUnreadReactionCount() const { return int(m_currentUnreadReactionIds.size()); }
     QString currentUnreadReactionIcon() const { return m_currentUnreadReactionIcon; }
@@ -504,6 +520,8 @@ public:
     bool pinnedSectionExpanded() const { return m_pinnedSectionExpanded; }
     void setPinnedSectionExpanded(bool val);
     bool antiPeeking() const { return m_antiPeeking; }
+    bool splitPriorityInbox() const { return m_serverSettings.value(QStringLiteral("archivedChatStatus"), 1) != 0; }
+    void setSplitPriorityInbox(bool enabled);
     Q_INVOKABLE void setAntiPeeking(bool val);
     Q_INVOKABLE void confirmAntiPeeking(bool val);
     QVariantMap replyTarget() const { return m_replyTarget; }
@@ -522,6 +540,13 @@ public:
     Q_INVOKABLE void clearChatBackgroundImage();
     bool showLabelFolders() const { return m_showLabelFolders; }
     void setShowLabelFolders(bool val);
+    QString labelFolderStyle() const { return m_labelFolderStyle; }
+    void setLabelFolderStyle(const QString& style);
+    QString labelFolderBadge() const { return m_labelFolderBadge; }
+    void setLabelFolderBadge(const QString& badge);
+    bool labelFolderShowCount() const { return m_labelFolderShowCount; }
+    void setLabelFolderShowCount(bool val);
+    QString currentDeviceSummary() const;
     bool convertEmoticons() const { return m_convertEmoticons; }
     void setConvertEmoticons(bool val);
     bool hardwareAcceleration() const { return m_hardwareAcceleration; }
@@ -713,6 +738,17 @@ public:
     Q_INVOKABLE void toggleConversationInfo();
     Q_INVOKABLE void findUserByPhone(const QString& phone);
     Q_INVOKABLE void findUserByUsername(const QString& username);
+    Q_INVOKABLE QVariantList searchLocalPeople(const QString& query) const;
+    Q_INVOKABLE bool looksLikePhone(const QString& text) const;
+    Q_INVOKABLE QString phoneDigits(const QString& text) const;
+    Q_INVOKABLE int phoneDigitCount(const QString& text) const;
+    Q_INVOKABLE QString normalizeUsernameQuery(const QString& text) const;
+    bool sidebarLookupBusy() const { return m_sidebarLookupBusy; }
+    QString sidebarLookupError() const { return m_sidebarLookupError; }
+    QVariantMap sidebarLookupUser() const { return m_sidebarLookupUser; }
+    bool sidebarLookupHasResult() const { return m_sidebarLookupHasResult; }
+    Q_INVOKABLE void lookupSidebarUser(const QString& query);
+    Q_INVOKABLE void clearSidebarLookup();
     Q_INVOKABLE void sendFriendRequest(const QString& uid, const QString& message);
     Q_INVOKABLE void createGroup(const QString& name, const QStringList& members);
     Q_INVOKABLE void openMyCloud();
@@ -833,6 +869,9 @@ public:
 #ifdef SEN_TESTING
     void triggerSimulatedIncomingCall(const QString& callerName = "Người gọi Zalo");
     void setTrayAvailableForTesting(int mode) { m_trayAvailableOverride = mode; emit settingsChanged(); }
+    void triggerNotificationActionForTesting(const QString& key, const QString& action, const QString& token = {}) {
+        onNotificationAction(key, action, token);
+    }
 #endif
     Q_INVOKABLE void answerCall(bool withCamera = true);
     Q_INVOKABLE void declineCall();
@@ -846,6 +885,7 @@ public:
 
     Q_INVOKABLE QVariantMap getDiskUsage(const QString& path = QString());
     Q_INVOKABLE QVariantMap getDirectorySize(const QString& path);
+    Q_INVOKABLE QString cachedVideoThumbnail(const QString& key) const;
     Q_INVOKABLE void syncOfflineData();
 
 
@@ -932,7 +972,11 @@ signals:
     void historyLoadingChanged();
     void syncStateChanged();
     void userSearchFinished(bool ok, const QVariantMap& profile, const QString& message);
+    void sidebarLookupChanged();
     void friendRequestFinished(bool ok, const QString& message);
+    void friendRequestsOpened();
+    void unreadFriendRequestCountChanged();
+    void friendRequestArrived(const QString& uid, const QString& name, const QString& avatar, const QString& message);
     void groupCreateFinished(bool ok, const QString& message);
     void notice(const QString& message);
     void dangerousFileOpenRequested(const QString& path);
@@ -978,6 +1022,10 @@ private:
     };
 
     void notifyIncomingCallDbus(const QString& callerName);
+    void notifyIncomingFriendRequest(const QString& uid, const QString& name, const QString& avatar, const QString& message);
+    void loadSeenFriendRequests();
+    void saveSeenFriendRequests() const;
+    void recomputeUnreadFriendRequests();
     void executeScreenshotCapture();
     void saveSession();
     void loadSession();
@@ -1203,6 +1251,12 @@ private:
     bool m_windowViewing{true};
     QTimer* m_typingTimer{nullptr};
     QVector<Models::ContactItem> m_friendRequests;
+    bool m_friendRequestsSeeded{false};
+    QSet<QString> m_knownFriendRequestIds;
+    QSet<QString> m_pendingFriendRequestNotifyUids;
+    QSet<QString> m_seenFriendRequestIds;
+    bool m_seenFriendRequestsLoaded{false};
+    int m_unreadFriendRequestCount{0};
     QVariantList m_sentFriendRequests;
     QVariantList m_myAvatarHistory;
     Platform::SoundEngine* m_sound{nullptr};
@@ -1237,6 +1291,7 @@ private:
     QTimer* m_hiddenRefreshTimer{nullptr};
     QTimer* m_expiryTimer{nullptr};
     QSet<QString> m_archivedThreads;
+    QHash<QString, quint64> m_archiveOpGen;
     QHash<QString, qint64> m_autoDeleteTtl;
     QSet<QString> m_historyLoaded;
     QString m_myUid;
@@ -1340,6 +1395,11 @@ private:
     Models::MessageSearchModel* m_fileSearch{nullptr};
     Models::MessageSearchModel* m_peopleSearch{nullptr};
     Models::MessageSearchModel* m_hiddenSearch{nullptr};
+    QVariantMap m_sidebarLookupUser;
+    bool m_sidebarLookupBusy{false};
+    bool m_sidebarLookupHasResult{false};
+    QString m_sidebarLookupError;
+    quint64 m_sidebarLookupGen{0};
     QString m_screenshotRequest;
     QString m_screenshotTarget;
     Models::RichComposer* m_composer{nullptr};
@@ -1432,6 +1492,7 @@ private:
 
     bool m_notifyNewMessage{true};
     bool m_notifyReactions{true};
+    bool m_notifyFriendRequests{true};
     QStringList m_currentUnreadReactionIds;
     QString m_currentUnreadReactionIcon;
     static constexpr qint64 kReactionNotifyWindowMs = 120000;
@@ -1443,6 +1504,9 @@ private:
     qreal m_chatBackgroundOpacity{0.15};
     QString m_chatBackgroundImage;
     bool m_showLabelFolders{false};
+    QString m_labelFolderStyle{QStringLiteral("classic")};
+    QString m_labelFolderBadge{QStringLiteral("initials")};
+    bool m_labelFolderShowCount{false};
     bool m_convertEmoticons{false};
     bool m_hardwareAcceleration{false};
     bool m_startupHardwareAcceleration{false};

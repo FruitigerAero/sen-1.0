@@ -671,6 +671,9 @@ QStringList ZaloSession::serviceUrls(const QString& service) const {
     if (urls.isEmpty() && service == QLatin1String("settings")) {
         urls = QJsonArray{QStringLiteral("https://wpa.chat.zalo.me")};
     }
+    if (urls.isEmpty() && service == QLatin1String("aext")) {
+        urls = QJsonArray{QStringLiteral("https://aextra-wpa.chat.zalo.me")};
+    }
     QStringList out;
     for (const QJsonValue& v : urls) {
         const QString url = v.toString();
@@ -1156,11 +1159,33 @@ void ZaloSession::sendText(const QString& threadId, bool isGroup, const QString&
     }
 }
 
+QString ZaloSession::normalizePhoneForSearch(const QString& phone) {
+    const QString trimmed = phone.trimmed();
+    const bool hadPlus = trimmed.startsWith(QLatin1Char('+'));
+    bool hadInternationalPrefix = false;
+    QString digits;
+    digits.reserve(trimmed.size());
+    for (const QChar ch : trimmed) {
+        if (ch >= QLatin1Char('0') && ch <= QLatin1Char('9')) digits.append(ch);
+    }
+    if (!hadPlus && digits.startsWith(QLatin1String("00")) && digits.size() > 11) {
+        digits.remove(0, 2);
+        hadInternationalPrefix = true;
+    }
+    if (digits.startsWith(QLatin1String("840")) && digits.size() == 12) {
+        return QStringLiteral("84") + digits.mid(3);
+    }
+    if (!hadPlus && !hadInternationalPrefix && digits.startsWith(QLatin1Char('0')) && digits.size() >= 9 && digits.size() <= 11) {
+        return QStringLiteral("84") + digits.mid(1);
+    }
+    if (!hadPlus && !hadInternationalPrefix && !digits.startsWith(QLatin1Char('0')) && digits.size() == 9) {
+        return QStringLiteral("84") + digits;
+    }
+    return digits;
+}
+
 void ZaloSession::findUserByPhone(const QString& phone, Callback cb) {
-    QString normalized = phone;
-    normalized.remove(' ').remove('-').remove('.');
-    if (normalized.startsWith('+')) normalized.remove(0, 1);
-    if (normalized.startsWith('0') && m_language == "vi") normalized = "84" + normalized.mid(1);
+    const QString normalized = normalizePhoneForSearch(phone);
     apiGet("friend", apiRoute("friend.profile.get"),
            {{"phone", normalized}, {"avatar_size", 240}, {"language", m_language}, {"imei", m_imei}, {"reqSrc", 40}},
            cb);
@@ -2835,7 +2860,18 @@ void ZaloSession::handleControls(const QJsonArray& controls, bool replayed) {
                 }
                 emit controlReceived("pin_board", act, cdata, replayed);
             } else if (act != "req") {
-                emit friendEventReceived(act, content.value("data"));
+                QJsonValue parsedData = content.value("data");
+                if (parsedData.isString()) {
+                    const QString raw = parsedData.toString().trimmed();
+                    if (raw.startsWith('{') || raw.startsWith('[')) {
+                        QJsonParseError err;
+                        const QJsonDocument doc = QJsonDocument::fromJson(raw.toUtf8(), &err);
+                        if (err.error == QJsonParseError::NoError && !doc.isNull()) {
+                            parsedData = doc.isArray() ? QJsonValue(doc.array()) : QJsonValue(doc.object());
+                        }
+                    }
+                }
+                emit friendEventReceived(act, parsedData);
             }
         } else if (!type.isEmpty()) {
             QJsonValue data = content.value("data");

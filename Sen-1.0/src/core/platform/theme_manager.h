@@ -37,6 +37,10 @@ class ThemeManager : public QObject {
     Q_PROPERTY(bool isGtkEnvironment READ isGtkEnvironment CONSTANT FINAL)
     Q_PROPERTY(QColor primaryColor READ primaryColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor railBackgroundColor READ railBackgroundColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(bool railIsLight READ railIsLight NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor railForegroundColor READ railForegroundColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor railSurfaceTint READ railSurfaceTint NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor railSurfaceActiveTint READ railSurfaceActiveTint NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor chatBackgroundColor READ chatBackgroundColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor backgroundColor READ backgroundColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor surfaceColor READ surfaceColor NOTIFY themeColorsChanged FINAL)
@@ -60,6 +64,7 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor accentHoverColor READ accentHoverColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor accentTonalColor READ accentTonalColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor accentTonalTextColor READ accentTonalTextColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor selectionTextColor READ selectionTextColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor linkColor READ linkColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor badgeColor READ badgeColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor successColor READ successColor NOTIFY themeColorsChanged FINAL)
@@ -135,7 +140,11 @@ public:
 
     int uiScale() const { return m_uiScale; }
     Q_INVOKABLE void setUiScale(int percent);
-    static int clampUiScale(int percent) { return qBound(80, percent, 200); }
+    static constexpr int kMinInterfaceScale = 80;
+    static constexpr int kMaxInterfaceScale = 150;
+    static constexpr int kInterfaceScaleStep = 5;
+    static int normalizeScalePercent(int pct);
+    static int clampUiScale(int percent) { return normalizeScalePercent(percent); }
     // QT_SCALE_FACTOR value for a percent, e.g. 125 -> "1.25" (read at startup).
     static QByteArray uiScaleFactor(int percent);
 
@@ -171,6 +180,10 @@ public:
 
     QColor primaryColor() const;
     QColor railBackgroundColor() const;
+    bool railIsLight() const;
+    QColor railForegroundColor() const;
+    QColor railSurfaceTint() const;
+    QColor railSurfaceActiveTint() const;
     QColor chatBackgroundColor() const;
     QColor backgroundColor() const;
     QColor surfaceColor() const;
@@ -194,6 +207,7 @@ public:
     QColor accentHoverColor() const;
     QColor accentTonalColor() const;
     QColor accentTonalTextColor() const;
+    QColor selectionTextColor() const;
     QColor linkColor() const;
     QColor badgeColor() const;
     QColor successColor() const;

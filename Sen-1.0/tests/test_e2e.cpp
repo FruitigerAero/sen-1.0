@@ -120,23 +120,27 @@ private slots:
         settings.sync();
 
         ThemeManager theme;
-        QCOMPARE(theme.uiScale(), 200);
-        QCOMPARE(QSettings().value(QStringLiteral("appearance/uiScale")).toInt(), 200);
+        QCOMPARE(theme.uiScale(), 100);
+        QCOMPARE(QSettings().value(QStringLiteral("appearance/uiScale")).toInt(), 100);
 
         theme.setUiScale(50);
-        QCOMPARE(theme.uiScale(), 80);
-        QCOMPARE(QSettings().value(QStringLiteral("appearance/uiScale")).toInt(), 80);
+        QCOMPARE(theme.uiScale(), 100);
+        QCOMPARE(QSettings().value(QStringLiteral("appearance/uiScale")).toInt(), 100);
+
+        theme.setUiScale(113);
+        QCOMPARE(theme.uiScale(), 115);
+        QCOMPARE(QSettings().value(QStringLiteral("appearance/uiScale")).toInt(), 115);
 
         theme.setUiScale(150);
         QCOMPARE(theme.uiScale(), 150);
         QCOMPARE(QSettings().value(QStringLiteral("appearance/uiScale")).toInt(), 150);
 
-        QCOMPARE(ThemeManager::clampUiScale(0), 80);
-        QCOMPARE(ThemeManager::clampUiScale(500), 200);
+        QCOMPARE(ThemeManager::clampUiScale(0), 100);
+        QCOMPARE(ThemeManager::clampUiScale(80), 80);
+        QCOMPARE(ThemeManager::clampUiScale(500), 100);
         QCOMPARE(ThemeManager::uiScaleFactor(80), QByteArray("0.8"));
         QCOMPARE(ThemeManager::uiScaleFactor(100), QByteArray("1"));
         QCOMPARE(ThemeManager::uiScaleFactor(125), QByteArray("1.25"));
-        QCOMPARE(ThemeManager::uiScaleFactor(200), QByteArray("2"));
 
         settings.setValue(QStringLiteral("appearance/uiScale"),
                           previous.isValid() ? previous : QVariant(100));
@@ -1697,6 +1701,103 @@ private slots:
         client.updateMyProfile(QStringLiteral("Me"), 0, QStringLiteral("1899-12-31"), QString());
         QCOMPARE(noticeSpy.count(), 3);
         QCOMPARE(client.profileDob(), QStringLiteral("31/12/1990"));
+    }
+
+    void testPeopleLookupHelpersAndLocalSearch() {
+        ZaloClient client;
+        client.setAppLanguage(QStringLiteral("en"));
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+
+        QCOMPARE(client.phoneDigits(QStringLiteral("+84 (912) 345-678")), QStringLiteral("+84912345678"));
+        QCOMPARE(client.phoneDigitCount(QStringLiteral("+84 (912) 345-678")), 11);
+        QVERIFY(client.looksLikePhone(QStringLiteral("+84 912-345-678")));
+        QVERIFY(client.looksLikePhone(QStringLiteral("0912345678")));
+        QVERIFY(client.looksLikePhone(QStringLiteral("0912.345.678")));
+        QVERIFY(!client.looksLikePhone(QStringLiteral("12345678")));
+        QVERIFY(!client.looksLikePhone(QStringLiteral("abc 0912345678")));
+        QVERIFY(!client.looksLikePhone(QStringLiteral("+84 912 345 678 901 23")));
+        QCOMPARE(client.normalizeUsernameQuery(QStringLiteral("  @@@alice ")), QStringLiteral("alice"));
+        QCOMPARE(client.normalizeUsernameQuery(QStringLiteral("@")), QString());
+
+        client.setFriendsForTesting({QStringLiteral("u-friend")});
+        client.setUserForTesting(QStringLiteral("u-friend"), QStringLiteral("Alice Nguyễn"), QStringLiteral("a.png"));
+        client.setUserForTesting(QStringLiteral("u-other"), QStringLiteral("Alice Other"), QStringLiteral("o.png"));
+        client.setUserForTesting(QStringLiteral("u-me"), QStringLiteral("Alice Self"), QStringLiteral("self.png"));
+        ConversationItem recent;
+        recent.id = QStringLiteral("u-recent");
+        recent.name = QStringLiteral("Alice Recent");
+        recent.avatarUrl = QStringLiteral("r.png");
+        client.conversationModel()->addConversation(recent);
+
+        QVariantList hits = client.searchLocalPeople(QStringLiteral("alice"));
+        QCOMPARE(hits.size(), 3);
+        QCOMPARE(hits.first().toMap().value("uid").toString(), QStringLiteral("u-friend"));
+        QVERIFY(hits.first().toMap().value("isFriend").toBool());
+        QSet<QString> ids;
+        for (const QVariant& hit : hits) ids.insert(hit.toMap().value("uid").toString());
+        QVERIFY(ids.contains(QStringLiteral("u-recent")));
+        QVERIFY(ids.contains(QStringLiteral("u-other")));
+        QVERIFY(!ids.contains(QStringLiteral("u-me")));
+
+        hits = client.searchLocalPeople(QStringLiteral("nguyen"));
+        QCOMPARE(hits.size(), 1);
+        QCOMPARE(hits.first().toMap().value("uid").toString(), QStringLiteral("u-friend"));
+        QVERIFY(client.searchLocalPeople(QStringLiteral("zzz")).isEmpty());
+
+        client.setHiddenThreadsForTesting({QStringLiteral("u-recent")});
+        hits = client.searchLocalPeople(QStringLiteral("alice"));
+        QCOMPARE(hits.size(), 2);
+        for (const QVariant& hit : hits)
+            QVERIFY(hit.toMap().value("uid").toString() != QStringLiteral("u-recent"));
+    }
+
+    void testLabelFolderSettingsValidationAndPersistence() {
+        ZaloClient client;
+        QSignalSpy settingsSpy(&client, &ZaloClient::settingsChanged);
+
+        client.setLabelFolderStyle(QStringLiteral("squircle"));
+        QCOMPARE(client.labelFolderStyle(), QStringLiteral("squircle"));
+        QCOMPARE(QSettings().value(QStringLiteral("settings/labelFolderStyle")).toString(), QStringLiteral("squircle"));
+        const int afterStyle = settingsSpy.count();
+        client.setLabelFolderStyle(QStringLiteral("squircle"));
+        client.setLabelFolderStyle(QStringLiteral("neon"));
+        QCOMPARE(client.labelFolderStyle(), QStringLiteral("squircle"));
+        QCOMPARE(settingsSpy.count(), afterStyle);
+
+        client.setLabelFolderBadge(QStringLiteral("tag"));
+        QCOMPARE(client.labelFolderBadge(), QStringLiteral("tag"));
+        QCOMPARE(QSettings().value(QStringLiteral("settings/labelFolderBadge")).toString(), QStringLiteral("tag"));
+        client.setLabelFolderBadge(QStringLiteral("none"));
+        QCOMPARE(client.labelFolderBadge(), QStringLiteral("tag"));
+
+        client.setLabelFolderShowCount(true);
+        QCOMPARE(client.labelFolderShowCount(), true);
+        QCOMPARE(QSettings().value(QStringLiteral("settings/labelFolderShowCount")).toBool(), true);
+
+        client.setNotifyFriendRequests(false);
+        QCOMPARE(client.notifyFriendRequests(), false);
+        QCOMPARE(QSettings().value(QStringLiteral("settings/notifyFriendRequests")).toBool(), false);
+
+        client.setLabelFolderStyle(QStringLiteral("classic"));
+        client.setLabelFolderBadge(QStringLiteral("initials"));
+        client.setLabelFolderShowCount(false);
+        client.setNotifyFriendRequests(true);
+    }
+
+    void testVideoThumbCacheStoreAndLookup() {
+        const QString key = QStringLiteral("fixture-video-key");
+        const QString stale = MediaUtils::cachedVideoThumbPath(key);
+        if (!stale.isEmpty()) QFile::remove(stale);
+
+        const QString saved = MediaUtils::saveVideoThumbCache(key, QByteArray("fixture-png-bytes"));
+        QVERIFY(!saved.isEmpty());
+        QVERIFY(QFile::exists(saved));
+        QCOMPARE(MediaUtils::cachedVideoThumbPath(key), saved);
+        QCOMPARE(MediaUtils::cachedVideoThumbPath(QString()), QString());
+        QCOMPARE(MediaUtils::saveVideoThumbCache(QString(), QByteArray("x")), QString());
+        QCOMPARE(MediaUtils::saveVideoThumbCache(key, QByteArray()), QString());
+        QVERIFY(QFile::remove(saved));
+        QCOMPARE(MediaUtils::cachedVideoThumbPath(key), QString());
     }
 
     void testSystemTraySync() {

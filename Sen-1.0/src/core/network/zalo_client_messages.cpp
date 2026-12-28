@@ -1890,20 +1890,30 @@ void ZaloClient::findUserByPhone(const QString& phone) {
         emit userSearchFinished(false, {}, L("Bạn cần đăng nhập trước.", "Please sign in first."));
         return;
     }
-    m_apiClient->session()->findUserByPhone(phone, [this](bool ok, const QJsonValue& data, const QString& error, int code) {
+    const QString cleaned = phone.trimmed();
+    m_apiClient->session()->findUserByPhone(cleaned, [this, cleaned](bool ok, const QJsonValue& data, const QString& error, int code) {
         const QJsonObject obj = data.toObject();
         const QString uid = idOf(obj.value("uid"));
         if (!ok || uid.isEmpty()) {
-            emit userSearchFinished(false, {}, code == 216 || ok
-                ? L("Số điện thoại chưa đăng ký Zalo hoặc không cho phép tìm kiếm.",
-                    "This number isn't on Zalo or doesn't allow search.")
-                : L("Không tìm được: ", "Search failed: ") + friendlyError(error, code));
+            QString msg;
+            if (code == 312 || code == 313) {
+                msg = L("Bạn đã vượt quá giới hạn tìm kiếm theo số điện thoại trong giờ. Vui lòng thử lại sau.",
+                        "Hourly phone search limit reached. Please try again later.");
+            } else if (code == 216 || ok) {
+                msg = L("Số điện thoại chưa đăng ký Zalo hoặc không cho phép tìm kiếm.",
+                        "This number isn't on Zalo or doesn't allow search.");
+            } else {
+                msg = L("Không tìm được: ", "Search failed: ") + friendlyError(error, code);
+            }
+            emit userSearchFinished(false, {}, msg);
             return;
         }
         QVariantMap profile;
         profile["uid"] = uid;
         profile["name"] = pickName(obj);
         profile["avatar"] = obj.value("avatar").toString();
+        profile["isFriend"] = m_friendIds.contains(uid);
+        profile["subtitle"] = cleaned;
         m_users[uid] = {profile["name"].toString(), profile["avatar"].toString(), 0};
         noteAccountFlags(uid, obj);
         emit userSearchFinished(true, profile, QString());
@@ -3010,6 +3020,15 @@ void ZaloClient::onNotificationAction(const QString& key, const QString& action,
         QTimer::singleShot(300, this, [self, convId, msgId]() {
             if (self && self->m_currentConvId == convId) emit self->reactionJumpRequested(msgId);
         });
+        return;
+    }
+    if (key.startsWith(QLatin1String("friend_request:"))) {
+        const QString uid = key.mid(15);
+        if (action == QLatin1String("accept") && !locked && !uid.isEmpty()) {
+            acceptFriendRequest(uid);
+        }
+        openFriendRequests();
+        emit windowActivationRequested(activationToken);
         return;
     }
     if (!key.startsWith(QLatin1String("thread:"))) return;

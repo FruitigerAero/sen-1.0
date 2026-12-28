@@ -13,6 +13,11 @@ public:
 
     static QByteArray generateThumbnailBuffer(const QByteArray& inputBuffer, int width, int height, int quality = 85);
 
+    static QString videoThumbCacheDir();
+    static QString cachedVideoThumbPath(const QString& key);
+    static QString saveVideoThumbCache(const QString& key, const QByteArray& pngBytes);
+    static QString generateCachedThumbnailFs(const QString& inputPath, const QString& cacheKey, int width = 256, int height = 256);
+
     static bool extractVideoThumbnail(const QString& videoPath, const QString& outputPath, qint64 timeOffsetMs = 1000);
     static void extractVideoThumbnailAsync(const QString& videoPath, const QString& outputPath,
                                            qint64 timeOffsetMs, std::function<void(bool ok)> done);

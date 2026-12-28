@@ -110,6 +110,7 @@ public:
     void setUnreadMark(const QString& threadId, bool isGroup, bool unread, Callback cb);
     void deleteConversation(const QString& threadId, bool isGroup, const QJsonObject& lastMsg, Callback cb);
     void setMute(const QString& threadId, bool isGroup, qint64 seconds, Callback cb);
+    static QString normalizePhoneForSearch(const QString& phone);
     void findUserByPhone(const QString& phone, Callback cb);
     void sendFriendRequest(const QString& userId, const QString& message, Callback cb);
     void createGroup(const QString& name, const QStringList& members, Callback cb);

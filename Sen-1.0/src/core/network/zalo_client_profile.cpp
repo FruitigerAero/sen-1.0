@@ -7,6 +7,7 @@
 #include <QCursor>
 #include <QDate>
 #include <QDateTime>
+#include <QSysInfo>
 #include <QTimeZone>
 #include <QUrl>
 
@@ -1114,14 +1115,20 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
     };
 
     if (msgType == "image" || msgType == "file" || msgType == "video") {
+        const QString cleanCaption = msgType == QLatin1String("file")
+            ? QString()
+            : sanitizeMediaCaption(text, {mediaUrl, href});
+        const QString sourceUrl = ((msgType == QLatin1String("file") || msgType == QLatin1String("image")
+                                    || msgType == QLatin1String("video"))
+                                   && href.startsWith(QLatin1String("http")))
+            ? href
+            : mediaUrl;
         if (!mediaUrl.isEmpty() && (QFile::exists(mediaUrl) || mediaUrl.startsWith("file://"))) {
             const QString localPath = mediaUrl.startsWith("file://") ? QUrl(mediaUrl).toLocalFile() : mediaUrl;
-            m_apiClient->session()->sendAttachment(targetThreadId, isGroup, localPath, text,
+            m_apiClient->session()->sendAttachment(targetThreadId, isGroup, localPath, cleanCaption,
                 [finish](bool ok, const QJsonValue& data, const QString& err, int code) { finish(ok, data, err, code); },
                 cliId);
-        } else if (!mediaUrl.isEmpty() && (mediaUrl.startsWith("http://") || mediaUrl.startsWith("https://"))) {
-            const QString href = item.value("href").toString();
-            const QString sourceUrl = msgType == QLatin1String("file") && href.startsWith(QLatin1String("http")) ? href : mediaUrl;
+        } else if (!sourceUrl.isEmpty() && (sourceUrl.startsWith("http://") || sourceUrl.startsWith("https://"))) {
             QString name = msgType == QLatin1String("file") ? QFileInfo(text.trimmed()).fileName() : QString();
             if (name.isEmpty()) name = suggestedMediaFileName(sourceUrl);
             if (QFileInfo(name).suffix().isEmpty()) {
@@ -1133,19 +1140,11 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
                                         .filePath(QStringLiteral("sen_fwd_%1_%2").arg(now).arg(++m_localSeq));
             QDir().mkpath(tempDir);
             const QString tempPath = QDir(tempDir).filePath(name);
-            const QString caption = msgType == QLatin1String("file") ? QString() : text;
             downloadToFile(sourceUrl, tempPath, 512LL * 1024 * 1024,
-                         [this, targetThreadId, isGroup, text, caption, mediaUrl, tempDir, tempPath, cliId, finish, msgType](const QString& err) {
+                         [this, targetThreadId, isGroup, cleanCaption, tempDir, tempPath, cliId, finish, msgType](const QString& err) {
                 if (!err.isEmpty()) {
                     QDir(tempDir).removeRecursively();
-                    const QString forwardContent = text.isEmpty() ? mediaUrl : (text + "\n" + mediaUrl);
-                    if (!m_apiClient || !m_apiClient->session()) {
-                        finish(false, {}, err);
-                        return;
-                    }
-                    m_apiClient->session()->sendText(targetThreadId, isGroup, forwardContent,
-                        [finish](bool ok, const QJsonValue& res, const QString& sErr, int code) { finish(ok, res, sErr, code); },
-                        cliId);
+                    finish(false, {}, err);
                     return;
                 }
                 if (!m_apiClient || !m_apiClient->session()) {
@@ -1155,17 +1154,20 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
                 }
                 const QString readyPath = msgType == QLatin1String("image")
                     ? Sen::Core::Media::MediaUtils::matchPhotoToSuffix(tempPath) : tempPath;
-                m_apiClient->session()->sendAttachment(targetThreadId, isGroup, readyPath, caption,
+                m_apiClient->session()->sendAttachment(targetThreadId, isGroup, readyPath, cleanCaption,
                     [finish, tempDir](bool ok, const QJsonValue& res, const QString& sErr, int code) {
                         QDir(tempDir).removeRecursively();
                         finish(ok, res, sErr, code);
                     },
                     cliId);
             });
-        } else {
-            m_apiClient->session()->sendText(targetThreadId, isGroup, text.isEmpty() ? mediaUrl : text,
+        } else if (msgType == QLatin1String("file") && !text.trimmed().isEmpty()
+                   && !isBareMediaUrl(text.trimmed()) && !isBareLocalMediaPath(text.trimmed())) {
+            m_apiClient->session()->sendText(targetThreadId, isGroup, text.trimmed(),
                 [finish](bool ok, const QJsonValue& data, const QString& err, int code) { finish(ok, data, err, code); },
                 cliId);
+        } else {
+            finish(false, {}, QStringLiteral("media_unavailable"));
         }
         } else {
         const QString href = item.value("href").toString().trimmed();
@@ -1466,6 +1468,51 @@ void ZaloClient::setShowLabelFolders(bool val) {
         saveSession();
         emit settingsChanged();
     }
+}
+
+void ZaloClient::setLabelFolderStyle(const QString& style) {
+    if (style != QLatin1String("classic") && style != QLatin1String("squircle")
+        && style != QLatin1String("outline") && style != QLatin1String("glass")) {
+        return;
+    }
+    if (m_labelFolderStyle != style) {
+        m_labelFolderStyle = style;
+        saveSession();
+        emit settingsChanged();
+    }
+}
+
+void ZaloClient::setLabelFolderBadge(const QString& badge) {
+    if (badge != QLatin1String("initials") && badge != QLatin1String("folder")
+        && badge != QLatin1String("tag")) {
+        return;
+    }
+    if (m_labelFolderBadge != badge) {
+        m_labelFolderBadge = badge;
+        saveSession();
+        emit settingsChanged();
+    }
+}
+
+void ZaloClient::setLabelFolderShowCount(bool val) {
+    if (m_labelFolderShowCount != val) {
+        m_labelFolderShowCount = val;
+        saveSession();
+        emit settingsChanged();
+    }
+}
+
+QString ZaloClient::currentDeviceSummary() const {
+    const QString os = QSysInfo::prettyProductName().trimmed();
+    const QString host = QSysInfo::machineHostName().trimmed();
+    if (!os.isEmpty() && !host.isEmpty()) return os + QStringLiteral(" · ") + host;
+    if (!os.isEmpty()) return os;
+    if (!host.isEmpty()) return host;
+    return QStringLiteral("Linux");
+}
+
+QString ZaloClient::cachedVideoThumbnail(const QString& key) const {
+    return Media::MediaUtils::cachedVideoThumbPath(key);
 }
 
 void ZaloClient::setHardwareAcceleration(bool val) {
