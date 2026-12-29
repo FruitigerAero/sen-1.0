@@ -826,9 +826,15 @@ void setupTray(QGuiApplication& app, Sen::Core::Platform::ThemeManager* themeMan
 
     QObject::connect(trayController, &Sen::Core::Platform::SystemTrayController::antiPeekingToggled,
                      zaloClient, &Sen::Core::Network::ZaloClient::setAntiPeeking);
+    QObject::connect(trayController, &Sen::Core::Platform::SystemTrayController::notificationsToggled,
+                     zaloClient, &Sen::Core::Network::ZaloClient::setNotifyNewMessage);
     QObject::connect(zaloClient, &Sen::Core::Network::ZaloClient::settingsChanged, trayController,
-                     [zaloClient, trayController]() { trayController->setAntiPeeking(zaloClient->antiPeeking()); });
+                     [zaloClient, trayController]() {
+        trayController->setAntiPeeking(zaloClient->antiPeeking());
+        trayController->setNotificationsEnabled(zaloClient->notifyNewMessage());
+    });
     trayController->setAntiPeeking(zaloClient->antiPeeking());
+    trayController->setNotificationsEnabled(zaloClient->notifyNewMessage());
     QObject::connect(zaloClient, &Sen::Core::Network::ZaloClient::appLanguageChanged, trayController,
                      [zaloClient, trayController]() { trayController->setLanguage(zaloClient->appLanguage()); });
     trayController->setLanguage(zaloClient->appLanguage());
@@ -927,6 +933,11 @@ void connectRootObjectCreated(QQmlApplicationEngine& engine, QGuiApplication& ap
             QObject::connect(trayController, &Sen::Core::Platform::SystemTrayController::toggleWindowRequested,
                              obj, [obj]() {
                 QMetaObject::invokeMethod(obj, "toggleVisibility");
+            });
+            QObject::connect(trayController, &Sen::Core::Platform::SystemTrayController::openSettingsRequested,
+                             obj, [obj, zaloClient]() {
+                QMetaObject::invokeMethod(obj, "showAndActivate");
+                zaloClient->openSettings(QStringLiteral("general"));
             });
             QObject::connect(trayController, &Sen::Core::Platform::SystemTrayController::toggleDarkModeRequested,
                              obj, [obj]() {

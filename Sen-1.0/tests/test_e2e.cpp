@@ -2216,6 +2216,26 @@ private slots:
         tray.setUnreadCount(5, true, true);
         const QColor mentionFill = tray.badgeImage().pixelColor(30, 44);
         QVERIFY(mentionFill.red() > 200 && mentionFill.green() < 100);
+
+        auto findByLabel = [&tray](const QString& needle) -> QVariantMap {
+            for (const QVariant& v : tray.menuSnapshot()) {
+                const QVariantMap m = v.toMap();
+                if (m.value(QStringLiteral("label")).toString().contains(needle)) return m;
+            }
+            return {};
+        };
+        tray.setLanguage(QStringLiteral("en"));
+        QSignalSpy settingsSpy(&tray, &SystemTrayController::openSettingsRequested);
+        QSignalSpy notificationsSpy(&tray, &SystemTrayController::notificationsToggled);
+        tray.setNotificationsEnabled(false);
+        const QVariantMap notifications = findByLabel(QStringLiteral("Notifications"));
+        QCOMPARE(notifications.value(QStringLiteral("toggle-state")).toInt(), 0);
+        QVERIFY(tray.triggerMenuItem(notifications.value(QStringLiteral("id")).toInt()));
+        QCOMPARE(notificationsSpy.count(), 1);
+        tray.setNotificationsEnabled(true);
+        const QVariantMap settings = findByLabel(QStringLiteral("Settings"));
+        QVERIFY(tray.triggerMenuItem(settings.value(QStringLiteral("id")).toInt()));
+        QCOMPARE(settingsSpy.count(), 1);
     }
 };
 

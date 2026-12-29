@@ -54,8 +54,35 @@ private slots:
     void qmlAotCoverage();
     void cppInvariants();
     void uiVisualDiff();
+    void v132Contracts();
     void v134Contracts();
 };
+
+void TestQmlGates::v132Contracts() {
+    const QString qmlDir = QStringLiteral(SEN_SOURCE_DIR) + QStringLiteral("/src/qml");
+    QStringList errors;
+    auto fileText = [&](const QString& rel) {
+        return readLines(qmlDir + QLatin1Char('/') + rel).join(QLatin1Char('\n'));
+    };
+    auto require = [&](bool ok, const QString& message) {
+        if (!ok) errors << message;
+    };
+
+    const QString row = fileText(QStringLiteral("chat/ChatMessageRow.qml"));
+    const qsizetype openMouse = row.indexOf(QStringLiteral("id: fileOpenMouse"));
+    const qsizetype cardRow = row.indexOf(QStringLiteral("id: fileCard"));
+    require(openMouse >= 0 && cardRow > openMouse,
+            QStringLiteral("ChatMessageRow.qml: fileOpenMouse must be declared before fileCard so download button receives clicks"));
+
+    require(fileText(QStringLiteral("chat/ChatMessageList.qml"))
+                .contains(QStringLiteral("No messages in this conversation yet.")),
+            QStringLiteral("ChatMessageList.qml: empty-state text must be translated"));
+    require(fileText(QStringLiteral("chat/PollVoteDialog.qml"))
+                .contains(QStringLiteral("root.selected.length === 0 && root.addedTexts.length === 0 && !root.joined")),
+            QStringLiteral("PollVoteDialog.qml: empty vote must not submit"));
+
+    QVERIFY2(errors.isEmpty(), qPrintable(errors.join(QStringLiteral("; "))));
+}
 
 void TestQmlGates::v134Contracts() {
     const QString qmlDir = QStringLiteral(SEN_SOURCE_DIR) + QStringLiteral("/src/qml");

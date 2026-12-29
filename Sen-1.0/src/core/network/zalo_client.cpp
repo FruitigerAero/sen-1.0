@@ -100,7 +100,6 @@ void ZaloClient::wireLoginSignals() {
         if (!m_isLoggedIn) refreshQrCode();
     });
     connect(m_apiClient, &ZaloApiClient::qrFailed, this, [this](const QString& reason) {
-        ErrorCatalog::trace("qr", reason);
         m_qrImageUrl.clear();
         emit qrCodeChanged();
         setLoginStatus(L("Không tải được mã QR. Vui lòng kiểm tra kết nối mạng rồi bấm \"Lấy mã mới\".",
@@ -553,7 +552,6 @@ void ZaloClient::setupMediaAndNotifications() {
             emit notice(L("Thiếu bộ mã hóa AAC trong Qt Multimedia nên chưa ghi âm được.",
                           "Qt Multimedia has no AAC encoder, so recording is unavailable."));
         else {
-            ErrorCatalog::trace("media", QStringLiteral("recording failed reason=%1").arg(reason));
             emit notice(L("Ghi âm thất bại. Vui lòng thử lại.", "Recording failed. Please try again."));
         }
     });
@@ -791,8 +789,6 @@ void ZaloClient::startSessionRestore() {
 
 QString ZaloClient::friendlyError(const QString& error, int code) const {
     const bool en = m_appLanguage == QLatin1String("en");
-    const ErrorCatalog::Message m = ErrorCatalog::describe(code, error);
-    if (m.traceRaw) ErrorCatalog::trace("api", QStringLiteral("code=%1 raw=%2").arg(code).arg(error));
     return ErrorCatalog::render(code, error, en);
 }
 
@@ -1075,7 +1071,6 @@ void ZaloClient::onSessionLoggedIn() {
 }
 
 void ZaloClient::onSessionLoginUnavailable(const QString& reason) {
-    ErrorCatalog::trace("login", QStringLiteral("unavailable reason=%1").arg(reason));
     if (!m_restoringSession) {
         m_isLoggingIn = false;
         emit loginStateChanged();
@@ -1096,14 +1091,13 @@ void ZaloClient::watchConnectivity() {
     m_reconnectProbeTimer->setInterval(2000);
     connect(m_reconnectProbeTimer, &QTimer::timeout, this, [this]() {
         if (!m_isLoggedIn && !m_restoringSession) return;
-        ErrorCatalog::trace("network", QStringLiteral("reconnect probe reason=%1").arg(m_reconnectProbeReason));
         retryFailedImages();
         syncOfflineData();
     });
     if (QNetworkInformation::loadBackendByFeatures(QNetworkInformation::Feature::Reachability)) {
         if (QNetworkInformation* info = QNetworkInformation::instance()) {
             connect(info, &QNetworkInformation::reachabilityChanged, this, [this](QNetworkInformation::Reachability r) {
-                if (r == QNetworkInformation::Reachability::Online) scheduleReconnectProbe(QStringLiteral("network-online"));
+                if (r == QNetworkInformation::Reachability::Online) scheduleReconnectProbe();
             });
         }
     }
@@ -1122,17 +1116,15 @@ void ZaloClient::watchConnectivity() {
 }
 
 void ZaloClient::onPrepareForSleep(bool sleeping) {
-    if (!sleeping) scheduleReconnectProbe(QStringLiteral("resume"));
+    if (!sleeping) scheduleReconnectProbe();
 }
 
-void ZaloClient::scheduleReconnectProbe(const QString& reason) {
+void ZaloClient::scheduleReconnectProbe() {
     if (!m_reconnectProbeTimer || (!m_isLoggedIn && !m_restoringSession)) return;
-    m_reconnectProbeReason = reason;
     m_reconnectProbeTimer->start();
 }
 
 void ZaloClient::onSessionLoginFailed(const QString& reason) {
-    ErrorCatalog::trace("login", QStringLiteral("failed reason=%1").arg(reason));
     m_restoreRetryTimer->stop();
     m_restoreAttempts = 0;
     if (m_isOfflineMode) {
@@ -1989,7 +1981,6 @@ void ZaloClient::watchOpenFailure(const QString& failureFile, const QUrl& url) {
 }
 
 void ZaloClient::reportOpenFailure(const QUrl& url) {
-    ErrorCatalog::trace("open", QStringLiteral("open url failed scheme=%1").arg(url.scheme()));
     copyText(url.toString());
     const QString scheme = url.scheme().toLower();
     if (scheme == QLatin1String("http") || scheme == QLatin1String("https")) {
@@ -2036,7 +2027,6 @@ ZaloClient::LocalFileRisk ZaloClient::localFileRisk(const QString& path) {
 
 bool ZaloClient::openLocalFileNow(const QString& path) {
     if (Fs::FileUtils::openLocalPath(path)) return true;
-    ErrorCatalog::trace("open", QStringLiteral("open local file failed suffix=%1").arg(QFileInfo(path).suffix()));
     emit notice(L("Không có ứng dụng nào mở được tệp này. Tệp vẫn được lưu tại ", "No app could open this file. It is saved at ")
                 + QDir::toNativeSeparators(path));
     return false;
@@ -2106,7 +2096,10 @@ QVariantList ZaloClient::groupsForInvite(const QString& userId) const {
 void ZaloClient::refreshPoll(qint64 pollId, bool force) {
     if (!m_isLoggedIn || pollId <= 0) return;
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    if (!force && now - m_pollFetchedAt.value(pollId) < 30000) return;
+    if (!force && now - m_pollFetchedAt.value(pollId) < 30000) {
+        if (m_pollDetails.contains(pollId)) m_messageModel->setPollData(pollId, pollView(pollId), m_pollGroups.value(pollId));
+        return;
+    }
     if (!m_pollFetchedAt.contains(pollId)) dropOldestIfFull(m_pollFetchedAt);
     m_pollFetchedAt.insert(pollId, now);
     m_apiClient->session()->fetchPollDetail(pollId, [this, pollId](bool ok, const QJsonValue& data, const QString&, int) {

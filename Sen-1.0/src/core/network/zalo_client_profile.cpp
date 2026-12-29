@@ -825,18 +825,35 @@ void ZaloClient::submitPollChoices(qint64 pollId, const QVariantList& selectedId
         emit notice(L("Bình chọn này chỉ cho chọn một phương án.", "This poll allows only one choice."));
         return;
     }
-    auto done = [this, pollId](bool ok, const QJsonValue& data, const QString& err, int code) {
+    const bool wasJoined = detail.value("joined").toBool();
+    if (ids.isEmpty() && added.isEmpty() && !wasJoined) {
+        emit notice(selectedIds.isEmpty()
+                        ? L("Hãy chọn một phương án trước khi bình chọn", "Choose an option before voting")
+                        : L("Không xác định được phương án đã chọn, vui lòng thử lại", "Couldn't identify the selected option, please try again"));
+        return;
+    }
+    auto done = [this, pollId, ids](bool ok, const QJsonValue& data, const QString& err, int code) {
         if (!ok) {
             emit notice(pollErrorText(L("Bình chọn thất bại: ", "Vote failed: "), err, code));
             refreshPoll(pollId, true);
             return;
         }
         const QJsonArray options = data.toObject().value("options").toArray();
-        if (!options.isEmpty() && m_pollDetails.contains(pollId)) {
+        if (m_pollDetails.contains(pollId)) {
             QJsonObject merged = m_pollDetails.value(pollId);
-            merged["options"] = options;
+            if (!options.isEmpty()) {
+                merged["options"] = options;
+            } else {
+                QJsonArray marked;
+                for (const QJsonValue& v : merged.value("options").toArray()) {
+                    QJsonObject o = v.toObject();
+                    o["voted"] = ids.contains(o.value("option_id").toInt());
+                    marked.append(o);
+                }
+                merged["options"] = marked;
+            }
             bool joined = false;
-            for (const QJsonValue& v : options) joined = joined || v.toObject().value("voted").toBool();
+            for (const QJsonValue& v : merged.value("options").toArray()) joined = joined || v.toObject().value("voted").toBool();
             merged["joined"] = joined;
             storePollDetail(pollId, merged);
         }

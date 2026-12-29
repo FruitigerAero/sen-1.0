@@ -371,6 +371,7 @@ void ZaloClient::setWindowVisible(bool visible) {
     m_windowVisible = visible;
     if (!m_presenceTimer) return;
     if (visible && m_isLoggedIn) {
+        if (!m_currentConvId.isEmpty()) sendSeenForCurrent();
         scheduleReadPointSync(1000);
         refreshPresence();
         if (!m_presenceTimer->isActive()) m_presenceTimer->start();

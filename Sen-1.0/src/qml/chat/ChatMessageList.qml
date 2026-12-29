@@ -64,7 +64,8 @@ Item {
 
             Text {
                 Layout.alignment: Qt.AlignHCenter
-                text: "Chưa có tin nhắn nào trong cuộc trò chuyện này."
+                textFormat: Text.PlainText
+                text: I18n.t("Chưa có tin nhắn nào trong cuộc trò chuyện này.", "No messages in this conversation yet.")
                 font.family: Theme.fontFamily
                 font.pixelSize: 12
                 color: Theme.surfaceVariantText

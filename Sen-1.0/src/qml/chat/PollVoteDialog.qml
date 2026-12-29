@@ -168,6 +168,7 @@ Item {
         root.dirty = true;
     }
     function submit(): void {
+        if (root.selected.length === 0 && root.addedTexts.length === 0 && !root.joined) return;
         ZaloClient.submitPollChoices(root.pollId, root.selected, root.addedTexts, root.addedVotes);
         root.dirty = false;
         root.addedTexts = [];

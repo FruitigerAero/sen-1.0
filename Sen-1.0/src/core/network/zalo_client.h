@@ -1089,7 +1089,7 @@ private:
     void onSessionLoginFailed(const QString& reason);
     void onSessionLoginUnavailable(const QString& reason);
     void watchConnectivity();
-    void scheduleReconnectProbe(const QString& reason);
+    void scheduleReconnectProbe();
     void loadAccountData();
     void preloadRecentThreads();
     void preloadRecentThreadsPage(const QStringList& threadIds, const QSet<QString>& groupIds, int page,
@@ -1454,7 +1454,6 @@ private:
     QTimer* m_reconnectProbeTimer{nullptr};
     qint64 m_lastPreconnectMs{0};
     QSet<QString> m_downloadsInFlight;
-    QString m_reconnectProbeReason;
     bool m_loadingHistory{false};
     void resetHistoryLoading();
     bool m_syncing{false};

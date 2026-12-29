@@ -82,7 +82,6 @@ void ZaloClient::fetchBytes(const QString& url, std::function<void(const QByteAr
         }
         QFile f(localPath);
         if (!f.open(QIODevice::ReadOnly)) {
-            ErrorCatalog::trace("file", QStringLiteral("open failed error=%1").arg(f.errorString()));
             done({}, QStringLiteral("local_file_error"));
             return;
         }

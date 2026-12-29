@@ -190,6 +190,7 @@ public:
     void setUnreadCount(int count, bool hasMentions = false, bool mutedOnly = false);
     void setHasMentions(bool hasMentions);
     void setAntiPeeking(bool on);
+    void setNotificationsEnabled(bool on);
     void setBaseIcon(const QImage& image);
     void setLanguage(const QString& lang);
     void setWindowVisible(bool visible);
@@ -226,6 +227,8 @@ signals:
     void quitRequested();
     void toggleDarkModeRequested();
     void antiPeekingToggled(bool on);
+    void notificationsToggled(bool on);
+    void openSettingsRequested();
     void showCallWindowRequested();
     void acceptCallRequested(bool withoutCamera);
     void rejectCallRequested();
@@ -268,6 +271,7 @@ private:
     bool m_hasMentions{false};
     bool m_mutedOnly{false};
     bool m_antiPeeking{false};
+    bool m_notificationsEnabled{true};
     QString m_callPhase;
     QString m_callPeerName;
     bool m_callIsVideo{false};
@@ -287,6 +291,8 @@ private:
     QAction* m_callSeparator{nullptr};
     QAction* m_antiPeekAction{nullptr};
     QAction* m_openAction{nullptr};
+    QAction* m_settingsAction{nullptr};
+    QAction* m_notificationsAction{nullptr};
     QAction* m_themeAction{nullptr};
     QAction* m_separator2{nullptr};
     QAction* m_quitAction{nullptr};

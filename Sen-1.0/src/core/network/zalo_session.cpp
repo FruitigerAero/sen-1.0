@@ -228,7 +228,6 @@ ZaloSession::ZaloSession(QNetworkAccessManager* nam, SessionCookieJar* jar, QObj
     : QObject(parent), m_nam(nam), m_jar(jar) {
     m_pongWatchdog.setSingleShot(true);
     connect(&m_pongWatchdog, &QTimer::timeout, this, [this]() {
-        logRealtime(QStringLiteral("no frame after ping or socket open: reconnecting"));
         QMetaObject::invokeMethod(this, [this, ws = QPointer<QWebSocket>(m_ws)]() {
             if (!ws || ws != m_ws) return;
             const bool wasReady = m_realtimeReady;
@@ -242,7 +241,6 @@ ZaloSession::ZaloSession(QNetworkAccessManager* nam, SessionCookieJar* jar, QObj
             ws->disconnect(this);
             ws->abort();
             ws->deleteLater();
-            logRealtime(QStringLiteral("socket never connected: dropping it and retrying"));
             if (wasReady) emit realtimeStateChanged(false);
             if (m_replacedByOtherClient || m_secretKey.isEmpty()) return;
             const QJsonArray all = m_loginInfo.value("zpw_ws").toArray();
@@ -265,18 +263,6 @@ ZaloSession::ZaloSession(QNetworkAccessManager* nam, SessionCookieJar* jar, QObj
     connect(&m_queueCursorSaveTimer, &QTimer::timeout, this, &ZaloSession::saveQueueCursors);
 }
 
-void ZaloSession::logRealtime(const QString& line) const {
-    const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    QDir().mkpath(appData);
-    QFile::setPermissions(appData, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
-    const QString dir = QDir(appData).filePath("logs");
-    QDir().mkpath(dir);
-    QFile f(QDir(dir).filePath(QStringLiteral("realtime.log")));
-    if (f.size() > 512 * 1024) f.remove();
-    if (!f.open(QIODevice::Append | QIODevice::Text)) return;
-    f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-    f.write((QDateTime::currentDateTime().toString(Qt::ISODateWithMs) + " " + line + "\n").toUtf8());
-}
 
 void ZaloSession::reset() {
     ++m_sessionGen;
@@ -809,7 +795,6 @@ void ZaloSession::sendApi(const QString& service, const QString& path, bool post
         return;
     }
     if (hosts.isEmpty()) {
-        logRealtime(QStringLiteral("no host for service \"%1\" (%2)").arg(service, path));
         cb(false, {}, QStringLiteral("service_unavailable"), -1);
         return;
     }
@@ -2175,18 +2160,15 @@ void ZaloSession::probeRealtime() {
     m_wsReconnectAttempts = 0;
     m_wsReconnectTimer.stop();
     if (!m_ws) {
-        logRealtime(QStringLiteral("probe: no socket, connecting now"));
         connectRealtime();
         return;
     }
     if (!m_realtimeReady) {
-        logRealtime(QStringLiteral("probe: resetting half-open socket after network change or resume"));
         disconnectRealtime();
     m_pendingWsFrames.clear();
         connectRealtime();
         return;
     }
-    logRealtime(QStringLiteral("probe: ping after network change or resume"));
     sendWs(2, 1, QJsonObject{{"eventId", QDateTime::currentMSecsSinceEpoch()}}, QString());
     m_pongWatchdog.start(15000);
 }
@@ -2213,7 +2195,6 @@ void ZaloSession::connectRealtime() {
         }
     }
     if (wsUrl.isEmpty()) {
-        logRealtime(QStringLiteral("no safe realtime url in login info (wss + Zalo host required)"));
         return;
     }
     if (wsUrl.path().isEmpty()) wsUrl.setPath(QStringLiteral("/"));
@@ -2222,18 +2203,9 @@ void ZaloSession::connectRealtime() {
     connect(m_ws, &QWebSocket::binaryMessageReceived, this, &ZaloSession::onWsBinary);
     connect(m_ws, &QWebSocket::textMessageReceived, this, [this](const QString&) { m_pongWatchdog.stop(); });
     connect(m_ws, &QWebSocket::pong, this, [this](quint64, const QByteArray&) { m_pongWatchdog.stop(); });
-#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
-    connect(m_ws, &QWebSocket::errorOccurred, this, [this](QAbstractSocket::SocketError e) {
-#else
-    connect(m_ws, QOverload<QAbstractSocket::SocketError>::of(&QWebSocket::error), this, [this](QAbstractSocket::SocketError e) {
-#endif
-        logRealtime(QStringLiteral("socket error %1: %2 [%3]").arg(int(e)).arg(m_ws ? m_ws->errorString() : QString(), m_wsAttempt));
-    });
     connect(m_ws, &QWebSocket::disconnected, this, [this]() {
         const bool wasReady = m_realtimeReady;
         const auto closeCode = m_ws ? m_ws->closeCode() : QWebSocketProtocol::CloseCodeNormal;
-        logRealtime(QStringLiteral("disconnected: close code %1 %2").arg(int(closeCode))
-                        .arg(m_ws ? m_ws->closeReason() : QString()));
         m_pingTimer.stop();
         m_pongWatchdog.stop();
         m_realtimeReady = false;
@@ -2750,7 +2722,6 @@ void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
     const QJsonArray readPoints = readPointsOf(data);
     const auto flushReadPoints = qScopeGuard([this, &readPoints, cmd, subCmd]() {
         if (readPoints.isEmpty()) return;
-        logRealtime(QStringLiteral("read points via cmd %1/%2: %3").arg(cmd).arg(subCmd).arg(readPoints.size()));
         emit readPointsReceived(readPoints);
     });
     if (userLive || groupLive || userOld || groupOld) {
@@ -2795,10 +2766,6 @@ void ZaloSession::handleRealtimeAuth(const QJsonObject& parsed) {
         if (authOk) {
             const QJsonObject authBody = QJsonDocument::fromJson(body).object();
             m_serverQueues = queuesFromAuth(authBody);
-            QStringList queueNames;
-            for (const auto& q : m_serverQueues)
-                queueNames << QStringLiteral("%1_%2").arg(q.first).arg(q.second);
-            logRealtime(QStringLiteral("server queues: %1").arg(queueNames.join(QLatin1Char(','))));
         }
     }
     const int interval = m_serverSettings.value("features").toObject().value("socket").toObject()
@@ -2817,7 +2784,6 @@ void ZaloSession::handleRealtimeAuth(const QJsonObject& parsed) {
 void ZaloSession::handleRealtimeReplaced() {
     m_replacedByOtherClient = true;
     emit realtimeReplaced();
-    logRealtime(QStringLiteral("cmd 3000: another client took over"));
     QMetaObject::invokeMethod(this, [this]() {
         if (m_ws) m_ws->close(QWebSocketProtocol::CloseCode(3000));
     }, Qt::QueuedConnection);
@@ -2865,11 +2831,7 @@ void ZaloSession::handleRealtimeUnknownCommand(const QJsonObject& parsed, int cm
     const QJsonArray points = decoded
         ? readPointsOf(QJsonDocument::fromJson(raw).object().value("data").toObject()) : QJsonArray();
     if (!points.isEmpty()) {
-        logRealtime(QStringLiteral("read points via cmd %1/%2: %3").arg(cmd).arg(subCmd).arg(points.size()));
         emit readPointsReceived(points);
-    } else if (!m_unhandledCmdsLogged.contains((cmd << 8) | subCmd)) {
-        m_unhandledCmdsLogged.insert((cmd << 8) | subCmd);
-        logRealtime(QStringLiteral("unhandled cmd %1/%2").arg(cmd).arg(subCmd));
     }
     return;
 }
@@ -3023,11 +2985,7 @@ void ZaloSession::handleControls(const QJsonArray& controls, bool replayed) {
             ? QJsonDocument::fromJson(rawContent.toString().toUtf8()).object()
             : rawContent.toObject();
         const QString type = content.value("act_type").toString();
-        if (type.contains(QStringLiteral("sync"), Qt::CaseInsensitive)
-            || type.contains(QStringLiteral("transfer"), Qt::CaseInsensitive)
-            || type.contains(QStringLiteral("backup"), Qt::CaseInsensitive)) {
-            logRealtime(QStringLiteral("control type=%1 act=%2").arg(type, content.value("act").toString()));
-        }
+
         if (type == "file_done" || type == "voice_aac_success") {
             const QString fileId = jsonIdText(content.value("fileId"));
             const QJsonValue raw = content.value("data");

@@ -292,6 +292,7 @@ void SoundEngine::haltExternal() {
         m_externalLoop = false;
         m_externalStopping = true;
         m_process->kill();
+        m_process->waitForFinished(1000);
     }
 }
 

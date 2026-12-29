@@ -174,8 +174,6 @@ public:
     void fetchCategoryStickers(qint64 cateId, Callback cb);
     void searchStickerIds(const QString& keyword, int limit, Callback cb);
 
-    void logDiagnostic(const QString& line) const { logRealtime(line); }
-
     void fetchFriendOnlines(Callback cb);
     void fetchLastOnline(const QString& userId, Callback cb);
     void fetchProfileRank(const QString& userId, Callback cb);
@@ -362,7 +360,6 @@ private:
     void sendApi(const QString& service, const QString& path, bool post, const QJsonObject& params, Callback cb,
                  const QHash<QString, QString>& extraQuery, int hostIndex);
     void pullServerQueues();
-    void logRealtime(const QString& line) const;
     void handleControls(const QJsonArray& controls, bool replayed = false);
     void emitReactionArrays(const QJsonObject& data, bool users, bool groups, bool live);
     void emitMessageBuckets(const QJsonObject& data, bool isOld);
@@ -476,7 +473,6 @@ private:
     QHash<int, QJsonValue> m_queueCursors;
     bool m_queueCursorsLoaded{false};
     QTimer m_queueCursorSaveTimer;
-    QSet<int> m_unhandledCmdsLogged;
     QString m_wsAttempt;
     QHash<QString, int> m_preferredHost;
     QHash<QString, std::function<void(const QJsonObject& fileData)>> m_uploadWaiters;

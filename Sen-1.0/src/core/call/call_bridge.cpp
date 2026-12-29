@@ -352,9 +352,6 @@ bool CallBridge::ensureEngine() {
     acceptOn(m_sendServer, 1);
     acceptOn(m_uiServer, 2);
 
-    const QString logDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/logs";
-    QDir().mkpath(logDir);
-
     m_process = new QProcess(this);
     m_process->setProcessChannelMode(QProcess::ForwardedErrorChannel);
     QProcess* proc = m_process;
@@ -405,7 +402,6 @@ bool CallBridge::ensureEngine() {
                                  "--send", QString::number(m_sendServer->serverPort()),
                                  "--media", "zrtc", "--send-udp", "--group",
                                  "--key-file", m_keyFilePath,
-                                 "--log-dir", logDir,
                                  "--ui-port", QString::number(m_uiServer->serverPort()),
                                  "--ui-token", m_uiToken};
     m_process->start(m_enginePath, engineArgs);
