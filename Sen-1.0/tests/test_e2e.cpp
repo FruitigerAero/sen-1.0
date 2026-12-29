@@ -7,6 +7,7 @@
 #include <QBuffer>
 #include <QImage>
 #include <QTemporaryDir>
+#include <QDir>
 #include <QFile>
 #include <QSettings>
 #include <QTextCursor>
@@ -19,7 +20,9 @@
 #include <QScopeGuard>
 
 #include "core/network/zalo_client.h"
+#include "core/network/zalo_session.h"
 #include "core/network/deep_link.h"
+#include "core/platform/storage_manager.h"
 #include "core/platform/single_instance.h"
 #include "core/network/zalo_client_internal.h"
 #include "core/network/group_admin.h"
@@ -2082,6 +2085,118 @@ private slots:
         QVERIFY(!Sen::Core::Network::UrlPolicy::isLocalReference(QString()));
         QCOMPARE(Sen::Core::Network::UrlPolicy::sanitizeRemoteReference(QStringLiteral("zalo.me/fixture")),
                  QStringLiteral("http://zalo.me/fixture"));
+    }
+
+    void testV134HistoricRevealGifPrepareAndStorageSummary() {
+        using namespace Sen::Core::Network;
+        using namespace Sen::Core::Offline;
+        using namespace Sen::Core::Platform;
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString uid = QStringLiteral("u-v134");
+        const QString conv = QStringLiteral("conv-v134-reveal");
+        {
+            ZaloClient client;
+            QVERIFY(client.offlineStore()->initializeDatabase(tmp.filePath(QStringLiteral("offline.db"))));
+            client.setMyUidForTesting(uid);
+            client.offlineStore()->bindOwner(uid);
+            QCOMPARE(client.offlineStore()->ownerUid(), uid);
+            client.setLoggedInForTesting(false);
+            QVERIFY(client.offlineStore()->beginBatch());
+            auto saveMsg = [&](const QString& id, qint64 ts) {
+                MessageItem m;
+                m.id = id;
+                m.cliMsgId = QStringLiteral("cli-") + id;
+                m.senderId = QStringLiteral("u-peer");
+                m.senderName = QStringLiteral("Fixture");
+                m.messageType = QStringLiteral("text");
+                m.text = QStringLiteral("msg ") + id;
+                m.ts = ts;
+                return client.offlineStore()->saveMessage(conv, m);
+            };
+            QVERIFY(saveMsg(QStringLiteral("old-target"), 100));
+            for (int i = 0; i < 6000; ++i) {
+                const QString id = QString::number(101 + i);
+                QVERIFY(saveMsg(id, 101 + i));
+            }
+            client.offlineStore()->endBatch();
+            ConversationItem convItem;
+            convItem.id = conv;
+            convItem.name = QStringLiteral("Fixture");
+            QVERIFY(client.offlineStore()->saveConversation(convItem));
+            ZaloOfflineStore::CachedProfile group;
+            group.id = QStringLiteral("grp-v134");
+            group.name = QStringLiteral("Fixture Group");
+            group.avatar = QString();
+            group.isGroup = true;
+            group.memberCount = 4;
+            QVERIFY(client.offlineStore()->saveProfile(group));
+            QVERIFY(client.openOfflineCacheForTesting(uid));
+            client.selectConversation(conv, QStringLiteral("Fixture"), QString());
+            QCOMPARE(client.revealMessageResult(QStringLiteral("old-target")), ZaloClient::RevealResult::TooFar);
+            QSignalSpy noticeSpy(&client, &ZaloClient::notice);
+            QVERIFY(!client.revealMessage(QStringLiteral("old-target")));
+            QCOMPARE(noticeSpy.count(), 1);
+            QCOMPARE(noticeSpy.first().first().toString(), client.revealTooFarText());
+
+            const QVariantList groups = client.groupsForInvite(QStringLiteral("u-peer"));
+            bool foundGroup = false;
+            for (const QVariant& v : groups) {
+                const QVariantMap g = v.toMap();
+                if (g.value(QStringLiteral("id")).toString() != QStringLiteral("grp-v134")) continue;
+                foundGroup = true;
+                QCOMPARE(g.value(QStringLiteral("name")).toString(), QStringLiteral("Fixture Group"));
+                QCOMPARE(g.value(QStringLiteral("memberCount")).toInt(), 4);
+            }
+            QVERIFY(foundGroup);
+        }
+
+        {
+            QImage img(3, 2, QImage::Format_ARGB32);
+            img.fill(Qt::red);
+            const QString gifPath = tmp.filePath(QStringLiteral("v134.png"));
+            QVERIFY(img.save(gifPath, "PNG"));
+            QFile file(gifPath);
+            QVERIFY(file.open(QIODevice::ReadOnly));
+            const QByteArray expected = file.readAll();
+            file.close();
+            const ZaloSession::GifUpload prepared = ZaloSession::prepareGifUpload(gifPath);
+            QCOMPARE(prepared.bytes, expected);
+            QCOMPARE(prepared.totalSize, qint64(expected.size()));
+            QCOMPARE(prepared.frameSize, QSize(3, 2));
+            QVERIFY(!prepared.thumb.isEmpty());
+            QCOMPARE(prepared.checksum.size(), 32);
+            QVERIFY(ZaloSession::prepareGifUpload(tmp.filePath(QStringLiteral("missing.gif"))).bytes.isEmpty());
+        }
+
+        {
+            StorageManager storage;
+            QCOMPARE(storage.formatBytes(512), QStringLiteral("512 B"));
+            QCOMPARE(storage.formatBytes(2048), QStringLiteral("2 KB"));
+            QCOMPARE(storage.formatBytes(1048576), QStringLiteral("1.0 MB"));
+            QCOMPARE(storage.formatBytes(1073741824), QStringLiteral("1.0 GB"));
+            QVERIFY(QDir().mkpath(StorageManager::directory(QStringLiteral("avatars"))));
+            const QString fixture = StorageManager::directory(QStringLiteral("avatars"))
+                                    + QStringLiteral("/v134-fixture.bin");
+            QFile fixtureFile(fixture);
+            QVERIFY(fixtureFile.open(QIODevice::WriteOnly));
+            QCOMPARE(fixtureFile.write(QByteArray(2048, 'x')), qint64(2048));
+            fixtureFile.close();
+            QSignalSpy summarySpy(&storage, &StorageManager::usageSummaryChanged);
+            storage.usage();
+            QVERIFY(summarySpy.wait(5000));
+            QVERIFY(storage.cacheTotalBytes() >= 2048);
+            QVERIFY(storage.cacheTotalFiles() >= 1);
+            bool hasAvatars = false;
+            for (const QVariant& v : storage.cacheItems()) {
+                if (v.toMap().value(QStringLiteral("key")).toString() == QLatin1String("avatars")) hasAvatars = true;
+            }
+            QVERIFY(hasAvatars);
+            QSignalSpy changedSpy(&storage, &StorageManager::usageChanged);
+            storage.clearAllCaches();
+            QVERIFY(changedSpy.wait(5000));
+            QVERIFY(!QFile::exists(fixture));
+        }
     }
 
     void testSystemTraySync() {

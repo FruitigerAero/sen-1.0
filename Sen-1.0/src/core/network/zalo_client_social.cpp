@@ -1279,21 +1279,33 @@ QStringList ZaloClient::searchConversationMessages(const QString& query) {
     return ids;
 }
 
-bool ZaloClient::revealMessage(const QString& msgId) {
-    if (msgId.isEmpty()) return false;
-    if (m_messageModel->rowOfMessage(msgId) >= 0) return true;
+ZaloClient::RevealResult ZaloClient::revealMessageResult(const QString& msgId) {
+    if (msgId.isEmpty()) return RevealResult::Missing;
+    if (m_messageModel->rowOfMessage(msgId) >= 0) return RevealResult::Shown;
     const QString convId = m_currentConvId;
-    if (convId.isEmpty() || !cacheUsable()) return false;
+    if (convId.isEmpty() || !cacheUsable()) return RevealResult::Missing;
     QString owner;
     const qint64 ts = m_offlineStore->messageTs(msgId, &owner);
     const qint64 oldest = m_messageModel->oldestTimestamp(convId);
-    if (ts <= 0 || owner != convId || oldest <= 0 || ts >= oldest) return false;
+    if (ts <= 0 || owner != convId || oldest <= 0 || ts >= oldest) return RevealResult::Missing;
     const int between = m_offlineStore->countMessagesBetween(convId, ts, oldest);
+    if (between > kMaxRevealGap) return RevealResult::TooFar;
     QHash<QString, QJsonObject> raws;
     const auto rows = m_offlineStore->loadMessages(convId, &raws, between + 20, oldest,
                                                    oldestCacheRowid(convId, oldest));
     mergeCacheRows(convId, rows, raws);
-    return m_messageModel->rowOfMessage(msgId) >= 0;
+    return m_messageModel->rowOfMessage(msgId) >= 0 ? RevealResult::Shown : RevealResult::Missing;
+}
+
+bool ZaloClient::revealMessage(const QString& msgId) {
+    const RevealResult result = revealMessageResult(msgId);
+    if (result == RevealResult::TooFar) emit notice(revealTooFarText());
+    return result == RevealResult::Shown;
+}
+
+QString ZaloClient::revealTooFarText() const {
+    return L("Tin nhắn này nằm quá xa trong lịch sử. Hãy cuộn lên để xem dần.",
+             "This message is too far back in the history. Scroll up to reach it.");
 }
 
 QString ZaloClient::quoteFallbackId(const QString& replyId, const QString& quoteId) const {
@@ -1325,7 +1337,9 @@ void ZaloClient::openMessageFromSearch(const QString& convId, const QString& msg
         const Models::ConversationItem conv = m_conversationModel->conversation(convId);
         selectConversation(convId, conv.name, conv.avatarUrl);
     }
-    if (revealMessage(msgId)) emit revealRequested(msgId);
+    const RevealResult result = revealMessageResult(msgId);
+    if (result == RevealResult::Shown) emit revealRequested(msgId);
+    else if (result == RevealResult::TooFar) emit notice(revealTooFarText());
     else emit notice(L("Không mở được tin nhắn này trong lịch sử đã lưu", "Couldn't open this message in the stored history"));
 }
 

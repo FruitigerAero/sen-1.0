@@ -132,7 +132,30 @@ void StorageManager::usage() {
         QObject* app = QCoreApplication::instance();
         if (app && self) {
             QMetaObject::invokeMethod(app, [self, result]() {
-                if (self) emit self->usageReady(result);
+                if (!self) return;
+                qint64 dlBytes = 0;
+                int dlFiles = 0;
+                qint64 cBytes = 0;
+                int cFiles = 0;
+                QVariantList cItems;
+                for (const QVariant& entry : result) {
+                    const QVariantMap item = entry.toMap();
+                    if (item.value(QStringLiteral("key")).toString() == QLatin1String("downloads")) {
+                        dlBytes = item.value(QStringLiteral("bytes")).toLongLong();
+                        dlFiles = item.value(QStringLiteral("files")).toInt();
+                    } else if (item.value(QStringLiteral("clearable")).toBool()) {
+                        cBytes += item.value(QStringLiteral("bytes")).toLongLong();
+                        cFiles += item.value(QStringLiteral("files")).toInt();
+                        cItems.append(item);
+                    }
+                }
+                self->m_downloadsBytes = dlBytes;
+                self->m_downloadsFiles = dlFiles;
+                self->m_cacheTotalBytes = cBytes;
+                self->m_cacheTotalFiles = cFiles;
+                self->m_cacheItems = std::move(cItems);
+                emit self->usageSummaryChanged();
+                emit self->usageReady(result);
             }, Qt::QueuedConnection);
         }
     });
@@ -166,6 +189,34 @@ void StorageManager::clear(const QString& key) {
             emit self->usageChanged();
         }, Qt::QueuedConnection);
     });
+}
+
+void StorageManager::clearAllCaches() {
+    qint64 offlineFreed = 0;
+    if (m_offlineCleaner) offlineFreed = m_offlineCleaner();
+    QPointer<StorageManager> self(this);
+    QThreadPool::globalInstance()->start([self, offlineFreed]() {
+        Q_UNUSED(offlineFreed);
+        for (const QString& key : kKeys) {
+            if (key == QLatin1String("downloads") || key == QLatin1String("offline")) continue;
+            clearDirectory(key);
+        }
+        QObject* app = QCoreApplication::instance();
+        if (app && self) {
+            QMetaObject::invokeMethod(app, [self]() {
+                if (!self) return;
+                if (self->m_avatarMemoryCleaner) self->m_avatarMemoryCleaner();
+                emit self->usageChanged();
+            }, Qt::QueuedConnection);
+        }
+    });
+}
+
+QString StorageManager::formatBytes(qint64 bytes) const {
+    if (bytes >= 1073741824LL) return QString::number(double(bytes) / 1073741824.0, 'f', 1) + QStringLiteral(" GB");
+    if (bytes >= 1048576LL) return QString::number(double(bytes) / 1048576.0, 'f', 1) + QStringLiteral(" MB");
+    if (bytes >= 1024LL) return QString::number(qRound(double(bytes) / 1024.0)) + QStringLiteral(" KB");
+    return QString::number(qMax(qint64(0), bytes)) + QStringLiteral(" B");
 }
 
 bool StorageManager::openDownloadsFolder() const {

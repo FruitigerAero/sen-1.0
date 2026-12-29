@@ -2095,7 +2095,7 @@ QVariantList ZaloClient::groupsForInvite(const QString& userId) const {
         if (p.name.isEmpty()) continue;
         const auto roster = m_groupRosters.constFind(id);
         const bool isMember = roster != m_groupRosters.cend() && roster->members.contains(userId);
-        out.append(QVariantMap{{"id", id}, {"name", p.name}, {"avatar", p.avatar}, {"isMember", isMember}});
+        out.append(QVariantMap{{"id", id}, {"name", p.name}, {"avatar", p.avatar}, {"memberCount", p.memberCount}, {"isMember", isMember}});
     }
     std::sort(out.begin(), out.end(), [](const QVariant& a, const QVariant& b) {
         return QString::localeAwareCompare(a.toMap().value("name").toString(), b.toMap().value("name").toString()) < 0;

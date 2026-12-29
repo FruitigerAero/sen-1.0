@@ -5,6 +5,7 @@
 #include <QObject>
 #include <QString>
 #include <QHash>
+#include <QStringList>
 #include <QSet>
 #include <QFuture>
 #include <QJsonObject>
@@ -48,6 +49,7 @@ public:
     Q_INVOKABLE bool initializeDatabase(const QString& customPath = QString());
     void migrateStorage();
     bool isDatabaseOpen() const { return m_db.isOpen(); }
+    QString databasePath() const { return m_dbPath; }
     QString connectionNameForTesting() const { return m_db.connectionName(); }
 
     // cli_msg_id lookups. The redundant "cli_msg_id <> ''" lets SQLite use the partial cli indexes; without
@@ -83,6 +85,7 @@ public:
     QVector<Models::MessageItem> loadMessages(const QString& convId, QHash<QString, QJsonObject>* raws = nullptr,
                                               int limit = 2000, qint64 beforeTs = 0,
                                               qint64 beforeRowid = std::numeric_limits<qint64>::max());
+    QHash<QString, Models::MessageItem> loadLatestMessages(const QStringList& convIds);
     QHash<QString, qint64> latestMessageTimestamps() const;
     QJsonObject rawMessage(const QString& msgId) const;
 

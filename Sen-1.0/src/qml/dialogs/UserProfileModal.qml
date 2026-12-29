@@ -1501,6 +1501,7 @@ Item {
                                     required property string id
                                     required property string name
                                     required property string avatar
+                                    required property int memberCount
                                     width: mutGrpList.width - (mutualGroupsBox.mutualExpanded && mutualGroupsBox.totalCount > 3 ? 8 : 0)
                                     height: 36
                                     radius: Theme.shapeSmall
@@ -1516,6 +1517,8 @@ Item {
                                             avatarUrl: mutGrpRow.avatar || ""
                                             name: mutGrpRow.name || ""
                                             isGroup: true
+                                            memberCount: mutGrpRow.memberCount || 0
+                                            memberAvatars: ZaloClient.groupComposite(mutGrpRow.id || "")
                                         }
                                         Text {
                                             Layout.fillWidth: true
@@ -1895,8 +1898,52 @@ Item {
             }
             ZTextField {
                 id: groupSearch
+                objectName: "groupPickerSearch"
                 Layout.fillWidth: true
                 placeholderText: I18n.t("Tìm nhóm", "Search groups")
+                rightPadding: groupSearchClear.visible ? groupSearchClear.width + 8 : 12
+                Keys.onEscapePressed: event => {
+                    if (groupSearch.text.length > 0) {
+                        groupSearch.text = "";
+                        event.accepted = true;
+                    } else {
+                        event.accepted = false;
+                    }
+                }
+
+                Rectangle {
+                    id: groupSearchClear
+                    objectName: "groupPickerSearchClear"
+                    anchors.right: parent.right
+                    anchors.rightMargin: 4
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 28
+                    height: 28
+                    radius: width / 2
+                    visible: groupSearch.text.length > 0
+                    color: groupClearMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : "transparent"
+
+                    ZIcon {
+                        anchors.centerIn: parent
+                        name: "close"
+                        size: 14
+                        color: Theme.surfaceVariantText
+                    }
+
+                    MouseArea {
+                        id: groupClearMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        ToolTip.visible: containsMouse
+                        ToolTip.delay: 400
+                        ToolTip.text: I18n.t("Xóa tìm kiếm", "Clear search")
+                        onClicked: {
+                            groupSearch.text = "";
+                            groupSearch.forceActiveFocus();
+                        }
+                    }
+                }
             }
             ListView {
                 id: groupList
@@ -1914,6 +1961,7 @@ Item {
                     required property string id
                     required property string name
                     required property string avatar
+                    required property int memberCount
                     required property bool isMember
                     readonly property string groupId: groupRow.id || ""
                     readonly property string groupName: groupRow.name || ""
@@ -1952,11 +2000,12 @@ Item {
                             onToggled: groupRow.flip()
                         }
                         ZAvatar {
-                            Layout.preferredWidth: 32
-                            Layout.preferredHeight: 32
                             size: 32
                             avatarUrl: groupRow.groupAvatar
                             name: groupRow.groupName
+                            isGroup: true
+                            memberCount: groupRow.memberCount || 0
+                            memberAvatars: ZaloClient.groupComposite(groupRow.groupId)
                             showStatusDot: false
                         }
                         Text {

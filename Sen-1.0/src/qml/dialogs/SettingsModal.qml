@@ -1852,6 +1852,63 @@ Item {
                                     }
                                 }
 
+                                Text {
+                                    textFormat: Text.PlainText
+                                    Layout.fillWidth: true
+                                    text: I18n.t("Biểu tượng cảm xúc mặc định", "Default quick emoji")
+                                    font.family: Theme.fontFamily
+                                    font.weight: Font.Medium
+                                    font.pixelSize: 14
+                                    color: Theme.surfaceText
+                                }
+
+                                SectionHint {
+                                    text: I18n.t("Dùng cho nút gửi nhanh cạnh ô nhập và nút thả nhanh trên mỗi tin nhắn",
+                                                 "Used for the composer quick-send button and quick-react button on each message")
+                                }
+
+                                Flow {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+
+                                    Repeater {
+                                        model: ZaloClient.defaultReactionOptions()
+                                        delegate: Rectangle {
+                                            id: reactionOption
+                                            required property var modelData
+                                            readonly property string reactionKey: String(reactionOption.modelData.key || "")
+                                            readonly property string reactionEmoji: String(reactionOption.modelData.emoji || "")
+                                            readonly property bool selected: ZaloClient.defaultReaction === reactionKey
+                                            width: 40
+                                            height: 40
+                                            radius: width / 2
+                                            color: selected ? Theme.primaryContainer
+                                                            : (reactionOptMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover)
+                                                                                              : Theme.surfaceHigh)
+                                            border.width: selected ? 2 : 1
+                                            border.color: selected ? Theme.primary : Theme.outlineVariant
+
+                                            Text {
+                                                objectName: "defaultReactionEmojiText"
+                                                anchors.centerIn: parent
+                                                text: reactionOption.reactionEmoji
+                                                textFormat: Text.PlainText
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: 20
+                                                color: Theme.surfaceText
+                                            }
+
+                                            MouseArea {
+                                                id: reactionOptMouse
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: ZaloClient.defaultReaction = reactionOption.reactionKey
+                                            }
+                                        }
+                                    }
+                                }
+
                                 Rectangle {
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 1

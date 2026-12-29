@@ -344,11 +344,12 @@ Item {
                         readonly property string memberAvatar: avatar || ""
                         readonly property bool selected: root.isMemberSelected(memberRow.memberId)
                         width: memberListView.width
-                        height: 52
+                        height: Math.max(52, memberRowLayout.implicitHeight + 10)
                         radius: Theme.shapeMedium
                         color: itemMouse.containsMouse ? (Theme.stateLayer(Theme.surfaceText, Theme.stateHover)) : ThemeManager.hoverClearColor
 
                         RowLayout {
+                            id: memberRowLayout
                             anchors.fill: parent
                             anchors.leftMargin: 8
                             anchors.rightMargin: 8

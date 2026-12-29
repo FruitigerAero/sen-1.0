@@ -347,6 +347,7 @@ Rectangle {
 
                         TextInput {
                             id: searchInput
+                            objectName: "sidebarSearchInput"
                             ZEditMenu {
                                 id: searchInputEditMenu
                                 target: searchInput
@@ -418,6 +419,37 @@ Rectangle {
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.typeBodyMedium
                                 visible: !searchInput.text && !searchInput.preeditText && !searchInput.activeFocus
+                            }
+                        }
+
+                        Rectangle {
+                            objectName: "sidebarSearchClear"
+                            Layout.preferredWidth: 24
+                            Layout.preferredHeight: 24
+                            radius: width / 2
+                            visible: searchInput.text.length > 0 || searchInput.preeditText.length > 0
+                            color: clearSearchMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : "transparent"
+
+                            ZIcon {
+                                anchors.centerIn: parent
+                                name: "close"
+                                size: 14
+                                color: Theme.surfaceVariantText
+                            }
+
+                            MouseArea {
+                                id: clearSearchMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                ToolTip.visible: containsMouse
+                                ToolTip.delay: 400
+                                ToolTip.text: I18n.t("Xóa tìm kiếm", "Clear search")
+                                onClicked: {
+                                    Qt.inputMethod.reset();
+                                    searchInput.text = "";
+                                    searchInput.focus = false;
+                                }
                             }
                         }
                     }

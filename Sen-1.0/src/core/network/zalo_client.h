@@ -807,6 +807,10 @@ public:
     Q_INVOKABLE void copyText(const QString& text);
     Q_INVOKABLE QStringList searchConversationMessages(const QString& query);
     Q_INVOKABLE bool revealMessage(const QString& msgId);
+    enum class RevealResult { Shown, Missing, TooFar };
+    static constexpr int kMaxRevealGap = 5000;
+    RevealResult revealMessageResult(const QString& msgId);
+    QString revealTooFarText() const;
     Q_INVOKABLE QString quoteFallbackId(const QString& replyId, const QString& quoteId) const;
     Q_INVOKABLE void openMessageFromSearch(const QString& convId, const QString& msgId);
     Q_INVOKABLE void openSearchResult(const QString& id, const QString& name, const QString& avatar, bool isGroup);

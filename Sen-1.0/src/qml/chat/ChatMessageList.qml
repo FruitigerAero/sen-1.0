@@ -72,12 +72,13 @@ Item {
 
             Rectangle {
                 Layout.alignment: Qt.AlignHCenter
-                width: 140
+                width: Math.max(140, helloLabel.implicitWidth + 28)
                 height: 36
                 radius: Theme.shapeControl
                 color: helloBtnMouse.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlue
 
                 Text {
+                    id: helloLabel
                     anchors.centerIn: parent
                     text: I18n.t("Gửi lời chào", "Say hello")
                     font.family: Theme.fontFamily

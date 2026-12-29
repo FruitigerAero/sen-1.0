@@ -38,6 +38,9 @@ Rectangle {
     readonly property bool isPinned: ZaloClient.currentConversationPinned
     readonly property bool isMuted: ZaloClient.currentConversationMuted
     readonly property bool hasConversation: ZaloClient.currentConversationId.length > 0
+    readonly property int quickActionCount: 2 + (ZaloClient.currentConversationIsGroup ? 1 : 0)
+        + (ZaloClient.currentConversationCanShareContact ? 1 : 0) + (ZaloClient.currentConversationCanCreateGroup ? 1 : 0)
+    readonly property int quickActionWidth: Math.max(48, Math.min(84, Math.floor((width - 32 - 6 * (quickActionCount - 1)) / Math.max(1, quickActionCount))))
 
     property var members: []
     property string myRole: ""
@@ -339,16 +342,18 @@ Rectangle {
         property string caption: ""
         property bool active: false
         property bool actionEnabled: true
+        readonly property int circleSize: Math.min(36, Math.max(28, root.quickActionWidth - 6))
         signal triggered()
 
         spacing: 8
-        Layout.preferredWidth: 76
+        Layout.preferredWidth: root.quickActionWidth
         Layout.alignment: Qt.AlignTop
 
         Rectangle {
+            objectName: "quickActionCircle"
             Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: 36
-            Layout.preferredHeight: 36
+            Layout.preferredWidth: qa.circleSize
+            Layout.preferredHeight: qa.circleSize
             radius: Theme.shapeControl
             opacity: qa.actionEnabled ? 1.0 : 0.5
             color: qa.active ? ThemeManager.accentTonalColor
@@ -697,6 +702,7 @@ Rectangle {
                     spacing: 8
 
                     Item {
+                        objectName: "infoAvatarBox"
                         Layout.alignment: Qt.AlignHCenter
                         Layout.preferredWidth: 64
                         Layout.preferredHeight: 64
@@ -863,8 +869,9 @@ Rectangle {
                 }
 
                 RowLayout {
+                    objectName: "infoQuickActions"
                     Layout.alignment: Qt.AlignHCenter
-                    spacing: 8
+                    spacing: 6
 
                     QuickAction {
                         actionEnabled: root.hasConversation
@@ -1212,7 +1219,7 @@ Rectangle {
                             readonly property double remStartTime: startTime || 0
                             readonly property string remId: id || ""
                             Layout.fillWidth: true
-                            implicitHeight: 42
+                            implicitHeight: Math.max(42, remRowLayout.implicitHeight + 8)
                             radius: Theme.shapeSmall
                             color: remRowMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
                             MouseArea { id: remRowMouse; anchors.fill: parent; hoverEnabled: true }
@@ -1220,6 +1227,7 @@ Rectangle {
                             ToolTip.delay: 400
                             ToolTip.text: remRow.remTitle + "\n" + root.dueLabel(remRow.remStartTime)
                             RowLayout {
+                                id: remRowLayout
                                 anchors.fill: parent
                                 anchors.leftMargin: 8
                                 anchors.rightMargin: 4
@@ -1356,6 +1364,7 @@ Rectangle {
                         ScrollBar.vertical: ScrollBar { policy: root.showAllMembers && membersList.contentHeight > membersList.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
                         delegate: Rectangle {
                             id: memberRow
+                            objectName: "infoMemberRow"
                             required property string id
                             required property string name
                             required property string avatar
@@ -1369,19 +1378,19 @@ Rectangle {
                             readonly property bool canManage: !memberRow.memberIsMe
                                 && (root.myRole === "owner" || (root.myRole === "admin" && memberRow.memberRole === "member"))
                             width: membersList.width
-                            height: 44
+                            height: Math.max(44, memberRowLayout.implicitHeight + 8)
                             radius: Theme.shapeSmall
                             color: memberHover.hovered ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
                             HoverHandler { id: memberHover }
 
                             RowLayout {
+                                id: memberRowLayout
                                 anchors.fill: parent
                                 anchors.leftMargin: 4
                                 anchors.rightMargin: 4
                                 spacing: 8
                                 ZAvatar {
-                                    Layout.preferredWidth: 32
-                                    Layout.preferredHeight: 32
+                                    objectName: "infoMemberAvatar"
                                     size: 32
                                     avatarUrl: memberRow.memberAvatar
                                     name: memberRow.memberName

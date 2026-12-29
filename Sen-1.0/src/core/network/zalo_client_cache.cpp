@@ -60,6 +60,10 @@ bool ZaloClient::loadOfflineCache() {
         }
     }
     const auto convs = m_offlineStore->loadConversations();
+    QStringList needPrefix;
+    for (const auto& c : convs)
+        if (c.isGroup && c.senderPrefix.isEmpty() && !c.lastMessage.isEmpty()) needPrefix.append(c.id);
+    const auto latestByConv = m_offlineStore->loadLatestMessages(needPrefix);
     const QString myUid = m_myUid;
     const QSet<QString> mentioned = m_offlineStore->conversationsWithUnreadMatching(
         [&myUid](const QJsonObject& raw) { return mentionsSelfOrAll(raw, myUid); });
@@ -80,9 +84,9 @@ bool ZaloClient::loadOfflineCache() {
         if (item.isMuted) m_mutedIds.insert(item.id);
         if (item.isGroup) m_groupIds.insert(item.id);
         if (item.isGroup && item.senderPrefix.isEmpty() && !item.lastMessage.isEmpty()) {
-            const auto latest = m_offlineStore->loadMessages(item.id, nullptr, 1, 0);
-            if (!latest.isEmpty()) {
-                const auto& last = latest.first();
+            const auto latest = latestByConv.constFind(item.id);
+            if (latest != latestByConv.cend()) {
+                const auto& last = *latest;
                 item.senderPrefix = previewPrefixFor(last, true);
                 if (!last.isMine && last.messageType != QLatin1String("system") && !last.senderId.isEmpty()) {
                     m_lastGroupSender.insert(item.id, {last.senderId, item.lastTs});
@@ -411,7 +415,9 @@ void ZaloClient::releaseFreedMemory() {
         m_trimTimer = new QTimer(this);
         m_trimTimer->setSingleShot(true);
         m_trimTimer->setInterval(2000);
-        connect(m_trimTimer, &QTimer::timeout, this, &returnFreedHeap);
+        connect(m_trimTimer, &QTimer::timeout, this, [this]() {
+            if (!m_windowVisible) returnFreedHeap();
+        });
     }
     m_trimTimer->start();
 }
@@ -420,7 +426,9 @@ void ZaloClient::startIdleMemoryTrim() {
     if (m_idleTrimTimer) return;
     m_idleTrimTimer = new QTimer(this);
     m_idleTrimTimer->setInterval(5 * 60 * 1000);
-    connect(m_idleTrimTimer, &QTimer::timeout, this, &returnFreedHeap);
+    connect(m_idleTrimTimer, &QTimer::timeout, this, [this]() {
+        if (!m_windowVisible) returnFreedHeap();
+    });
     m_idleTrimTimer->start();
 }
 

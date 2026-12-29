@@ -1,6 +1,7 @@
 #include "offline_store.h"
 
 #include "../models/text_fold.h"
+#include "../network/url_policy.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -119,6 +120,7 @@ bool ZaloOfflineStore::initializeDatabase(const QString& customPath) {
     m_db.setDatabaseName(dbPath);
 
     if (!m_db.open()) {
+        m_dbPath.clear();
         m_databaseError = m_db.lastError().text();
         if (m_databaseError.isEmpty()) m_databaseError = QStringLiteral("Cannot open offline database: %1").arg(dbPath);
         qWarning() << "[offline] database open failed:" << m_databaseError;
@@ -1128,6 +1130,61 @@ bool ZaloOfflineStore::isAnimatedImageHref(const QString& msgType, const QString
            || hrefHost.contains(QLatin1String("zgif")) || hrefHost.contains(QLatin1String("zalo-gif"));
 }
 
+namespace {
+
+struct MessageRowReader {
+    QSet<QString> stringPool;
+
+    QString internShared(QString s) {
+        if (s.isEmpty()) return s;
+        auto it = stringPool.constFind(s);
+        if (it != stringPool.cend()) return *it;
+        if (stringPool.size() < 512) stringPool.insert(s);
+        return s;
+    }
+
+    Models::MessageItem read(const QSqlQuery& q, QHash<QString, QJsonObject>* raws) {
+        Models::MessageItem item;
+        item.id = q.value(0).toString();
+        item.senderName = internShared(q.value(1).toString());
+        item.text = q.value(2).toString();
+        item.timeStr = q.value(3).toString();
+        item.isMine = q.value(4).toInt() == 1;
+        item.isE2EE = q.value(5).toInt() == 1;
+        item.reaction = q.value(6).toString();
+        item.messageType = Models::MessageModel::internMessageType(q.value(7).toString());
+        item.mediaUrl = q.value(8).toString();
+        item.ts = q.value(9).toLongLong();
+        if (item.ts < 946684800000LL) item.timeStr.clear();
+        item.senderId = internShared(q.value(10).toString());
+        item.senderAvatar = internShared(q.value(11).toString());
+        item.status = Models::MessageModel::internStatus(q.value(12).toString());
+        item.isRecalled = q.value(13).toInt() == 1;
+        item.cliMsgId = q.value(14).toString();
+        item.quoteMsgId = q.value(15).toString();
+        item.quoteSender = internShared(q.value(16).toString());
+        item.quoteText = q.value(17).toString();
+        item.href = q.value(19).toString();
+        item.fileSize = q.value(20).toLongLong();
+        item.rowid = q.value(21).toLongLong();
+        const QString seenColumn = q.value(22).toString();
+        if (!seenColumn.isEmpty()) item.seenUids = seenColumn.split(QLatin1Char(','), Qt::SkipEmptyParts);
+        const bool needRaw = raws != nullptr
+            || (item.messageType == QLatin1String("image") && !item.href.isEmpty()
+                && !ZaloOfflineStore::isAnimatedImageHref(QString(), item.href));
+        const QJsonObject raw = needRaw ? ZaloOfflineStore::decodeRaw(q.value(18)) : QJsonObject();
+        if (item.messageType == QLatin1String("image")
+            && ZaloOfflineStore::isAnimatedImageHref(raw.value(QLatin1String("msgType")).toString(), item.href)) {
+            item.extra.insert(QStringLiteral("animatedUrl"), item.href);
+        }
+        if (!item.isMine) Network::UrlPolicy::sanitizeRemoteReferences(&item.mediaUrl, &item.href, &item.extra);
+        if (raws && !raw.isEmpty()) raws->insert(item.id, raw);
+        return item;
+    }
+};
+
+}
+
 QVector<Models::MessageItem> ZaloOfflineStore::loadMessages(const QString& convId, QHash<QString, QJsonObject>* raws,
                                                             int limit, qint64 beforeTs, qint64 beforeRowid) {
     QVector<Models::MessageItem> list;
@@ -1155,53 +1212,33 @@ QVector<Models::MessageItem> ZaloOfflineStore::loadMessages(const QString& convI
     q.bindValue(":limit", limit);
     q.bindValue(":now", QDateTime::currentMSecsSinceEpoch());
     if (q.exec()) {
-        QSet<QString> stringPool;
-        auto internShared = [&stringPool](QString s) -> QString {
-            if (s.isEmpty()) return s;
-            auto it = stringPool.constFind(s);
-            if (it != stringPool.cend()) return *it;
-            if (stringPool.size() < 512) stringPool.insert(s);
-            return s;
-        };
-        while (q.next()) {
-            Models::MessageItem item;
-            item.id = q.value(0).toString();
-            item.senderName = internShared(q.value(1).toString());
-            item.text = q.value(2).toString();
-            item.timeStr = q.value(3).toString();
-            item.isMine = q.value(4).toInt() == 1;
-            item.isE2EE = q.value(5).toInt() == 1;
-            item.reaction = q.value(6).toString();
-            item.messageType = Models::MessageModel::internMessageType(q.value(7).toString());
-            item.mediaUrl = q.value(8).toString();
-            item.ts = q.value(9).toLongLong();
-            if (item.ts < 946684800000LL) item.timeStr.clear();
-            item.senderId = internShared(q.value(10).toString());
-            item.senderAvatar = internShared(q.value(11).toString());
-            item.status = Models::MessageModel::internStatus(q.value(12).toString());
-            item.isRecalled = q.value(13).toInt() == 1;
-            item.cliMsgId = q.value(14).toString();
-            item.quoteMsgId = q.value(15).toString();
-            item.quoteSender = internShared(q.value(16).toString());
-            item.quoteText = q.value(17).toString();
-            item.href = q.value(19).toString();
-            item.fileSize = q.value(20).toLongLong();
-            item.rowid = q.value(21).toLongLong();
-            const QString seenColumn = q.value(22).toString();
-            if (!seenColumn.isEmpty()) item.seenUids = seenColumn.split(QLatin1Char(','), Qt::SkipEmptyParts);
-            const bool needRaw = raws != nullptr
-                || (item.messageType == QLatin1String("image") && !item.href.isEmpty()
-                    && !isAnimatedImageHref(QString(), item.href));
-            const QJsonObject raw = needRaw ? decodeRaw(q.value(18)) : QJsonObject();
-            if (item.messageType == QLatin1String("image")
-                && isAnimatedImageHref(raw.value(QLatin1String("msgType")).toString(), item.href)) {
-                item.extra.insert(QStringLiteral("animatedUrl"), item.href);
-            }
-            if (raws && !raw.isEmpty()) raws->insert(item.id, raw);
-            list.append(item);
-        }
+        MessageRowReader reader;
+        while (q.next()) list.append(reader.read(q, raws));
     }
     return list;
+}
+
+QHash<QString, Models::MessageItem> ZaloOfflineStore::loadLatestMessages(const QStringList& convIds) {
+    QHash<QString, Models::MessageItem> out;
+    if (!m_db.isOpen() || convIds.isEmpty()) return out;
+    QSqlQuery q(m_db);
+    q.setForwardOnly(true);
+    if (!q.prepare("SELECT id, sender_name, text, time_str, is_mine, is_e2ee, reaction, message_type, media_url, ts, "
+                   "sender_id, sender_avatar, status, is_recalled, cli_msg_id, quote_msg_id, quote_sender, quote_text, raw, "
+                   "href, file_size, rowid AS r, seen_uids FROM messages WHERE conv_id = :conv_id "
+                   "AND (expire_on = 0 OR expire_on > :now) ORDER BY ts DESC, r DESC LIMIT 1;")) {
+        return out;
+    }
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    MessageRowReader reader;
+    out.reserve(convIds.size());
+    for (const QString& convId : convIds) {
+        q.bindValue(":conv_id", convId);
+        q.bindValue(":now", now);
+        if (q.exec() && q.next()) out.insert(convId, reader.read(q, nullptr));
+        q.finish();
+    }
+    return out;
 }
 
 QHash<QString, qint64> ZaloOfflineStore::latestMessageTimestamps() const {

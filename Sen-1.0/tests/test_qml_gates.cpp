@@ -54,7 +54,51 @@ private slots:
     void qmlAotCoverage();
     void cppInvariants();
     void uiVisualDiff();
+    void v134Contracts();
 };
+
+void TestQmlGates::v134Contracts() {
+    const QString qmlDir = QStringLiteral(SEN_SOURCE_DIR) + QStringLiteral("/src/qml");
+    struct Contract {
+        QString file;
+        QStringList tokens;
+    };
+    const QList<Contract> contracts{
+        {QStringLiteral("widgets/Theme.qml"),
+         {QStringLiteral("function dp("), QStringLiteral("function emojiPx("), QStringLiteral("uiScale: 1.0"),
+          QStringLiteral("fontCaption: 11"), QStringLiteral("fontTitleLarge: 18"), QStringLiteral("borderColor")}},
+        {QStringLiteral("dialogs/SettingsModal.qml"),
+         {QStringLiteral("defaultReactionEmojiText"), QStringLiteral("defaultReactionOptions()"),
+          QStringLiteral("ZaloClient.defaultReaction")}},
+        {QStringLiteral("shell/Sidebar.qml"),
+         {QStringLiteral("sidebarSearchInput"), QStringLiteral("sidebarSearchClear")}},
+        {QStringLiteral("dialogs/UserProfileModal.qml"),
+         {QStringLiteral("groupPickerSearchClear"), QStringLiteral("groupPickerSearch"),
+          QStringLiteral("memberCount: mutGrpRow.memberCount"), QStringLiteral("groupComposite(mutGrpRow.id"),
+          QStringLiteral("isGroup: true"), QStringLiteral("groupComposite(groupRow.groupId)")}},
+        {QStringLiteral("chat/ConversationInfoPanel.qml"),
+         {QStringLiteral("quickActionCount"), QStringLiteral("quickActionWidth"), QStringLiteral("quickActionCircle"),
+          QStringLiteral("infoAvatarBox"), QStringLiteral("infoQuickActions"), QStringLiteral("infoMemberRow"),
+          QStringLiteral("infoMemberAvatar"), QStringLiteral("remRowLayout")}},
+        {QStringLiteral("dialogs/CreateGroupModal.qml"),
+         {QStringLiteral("memberRowLayout"), QStringLiteral("memberRowLayout.implicitHeight")}},
+        {QStringLiteral("chat/ChatMessageList.qml"),
+         {QStringLiteral("helloLabel"), QStringLiteral("helloLabel.implicitWidth")}},
+    };
+    QStringList errors;
+    for (const Contract& contract : contracts) {
+        const QString path = qmlDir + QLatin1Char('/') + contract.file;
+        const QString text = readLines(path).join(QLatin1Char('\n'));
+        if (text.isEmpty()) {
+            errors << QStringLiteral("%1: missing QML file").arg(contract.file);
+            continue;
+        }
+        for (const QString& token : contract.tokens) {
+            if (!text.contains(token)) errors << QStringLiteral("%1: missing \"%2\"").arg(contract.file, token);
+        }
+    }
+    QVERIFY2(errors.isEmpty(), qPrintable(errors.join(QStringLiteral("; "))));
+}
 
 void TestQmlGates::qmlStyle() {
     const QString qmlDir = QStringLiteral(SEN_SOURCE_DIR) + QStringLiteral("/src/qml");

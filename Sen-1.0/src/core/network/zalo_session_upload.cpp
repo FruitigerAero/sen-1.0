@@ -133,42 +133,81 @@ void ZaloSession::sendAttachment(const QString& threadId, bool isGroup, const QS
                  size.width(), size.height(), caption, cb, sendClientId, ttl, 0, QString(), progress, mentions);
 }
 
+ZaloSession::GifUpload ZaloSession::prepareGifUpload(const QString& filePath) {
+    GifUpload out;
+    QFile file(filePath);
+    if (!file.open(QIODevice::ReadOnly) || file.size() <= 0) return out;
+    out.totalSize = file.size();
+    out.bytes = file.readAll();
+    file.close();
+    if (out.bytes.isEmpty()) return out;
+    out.checksum = QString::fromLatin1(QCryptographicHash::hash(out.bytes, QCryptographicHash::Md5).toHex());
+    QBuffer source(&out.bytes);
+    source.open(QIODevice::ReadOnly);
+    QImageReader reader(&source);
+    reader.setAutoTransform(true);
+    const QImage thumbImg = reader.read();
+    if (!thumbImg.isNull()) {
+        out.frameSize = thumbImg.size();
+        QBuffer buf(&out.thumb);
+        buf.open(QIODevice::WriteOnly);
+        thumbImg.save(&buf, "PNG");
+    }
+    if (out.thumb.isEmpty()) out.thumb = out.bytes;
+    return out;
+}
+
 void ZaloSession::sendGif(const QString& threadId, bool isGroup, const QString& filePath, const QString& fileName,
                           int width, int height, const QString& caption, Callback cb,
                           const QString& sendClientId, qint64 ttl, ProgressCallback progress,
                           const QJsonArray& mentions) {
+    if (serviceUrl("file").isEmpty() || m_secretKey.isEmpty()) {
+        cb(false, {}, QStringLiteral("not_logged_in"), -1);
+        return;
+    }
+    const QFileInfo info(filePath);
+    if (!info.exists() || info.size() <= 0) {
+        cb(false, {}, QStringLiteral("file_unreadable"), -1);
+        return;
+    }
+    if (info.size() > kMaxGifBytes) {
+        cb(false, {}, QStringLiteral("file_too_large"), -2);
+        return;
+    }
+    const QPointer<ZaloSession> self(this);
+    const quint64 gen = m_sessionGen;
+    QThreadPool::globalInstance()->start([self, gen, threadId, isGroup, filePath, fileName, width, height, caption, cb,
+                                          sendClientId, ttl, progress, mentions]() {
+        auto prepared = std::make_shared<GifUpload>(prepareGifUpload(filePath));
+        QObject* app = QCoreApplication::instance();
+        if (!app) return;
+        QMetaObject::invokeMethod(app, [self, gen, prepared, threadId, isGroup, fileName, width, height, caption, cb,
+                                        sendClientId, ttl, progress, mentions]() {
+            if (!self || gen != self->m_sessionGen) {
+                cb(false, {}, QStringLiteral("not_logged_in"), -1);
+                return;
+            }
+            self->sendPreparedGif(threadId, isGroup, fileName, width, height, caption, cb, sendClientId, ttl,
+                                  progress, mentions, *prepared);
+        }, Qt::QueuedConnection);
+    });
+}
+
+void ZaloSession::sendPreparedGif(const QString& threadId, bool isGroup, const QString& fileName, int width, int height,
+                                  const QString& caption, Callback cb, const QString& sendClientId, qint64 ttl,
+                                  ProgressCallback progress, const QJsonArray& mentions, const GifUpload& prepared) {
     const QString base = serviceUrl("file");
     if (base.isEmpty() || m_secretKey.isEmpty()) {
         cb(false, {}, QStringLiteral("not_logged_in"), -1);
         return;
     }
-    QFile file(filePath);
-    if (!file.open(QIODevice::ReadOnly) || file.size() <= 0) {
+    if (prepared.bytes.isEmpty()) {
         cb(false, {}, QStringLiteral("file_unreadable"), -1);
         return;
     }
-    const qint64 totalSize = file.size();
-    if (totalSize > kMaxGifBytes) {
-        cb(false, {}, QStringLiteral("file_too_large"), -2);
-        return;
-    }
-    const QByteArray gifBytes = file.readAll();
-    file.close();
-    if (gifBytes.isEmpty()) {
-        cb(false, {}, QStringLiteral("file_unreadable"), -1);
-        return;
-    }
-
-    QByteArray thumbBytes;
-    QImageReader reader(filePath);
-    reader.setAutoTransform(true);
-    const QImage thumbImg = reader.read();
-    if (!thumbImg.isNull()) {
-        QBuffer buf(&thumbBytes);
-        buf.open(QIODevice::WriteOnly);
-        thumbImg.save(&buf, "PNG");
-    }
-    if (thumbBytes.isEmpty()) thumbBytes = gifBytes;
+    const qint64 totalSize = prepared.totalSize;
+    const QByteArray gifBytes = prepared.bytes;
+    const QByteArray thumbBytes = prepared.thumb;
 
     const qint64 clientId = sendClientId.isEmpty() ? QDateTime::currentMSecsSinceEpoch() : sendClientId.toLongLong();
     const quint64 gen = m_sessionGen;
@@ -188,9 +227,9 @@ void ZaloSession::sendGif(const QString& threadId, bool isGroup, const QString& 
     Detail::capReplySize(thumbReply, Detail::kMaxJsonReplyBytes);
     thumbMulti->setParent(thumbReply);
 
-    const QString checksum = QString::fromLatin1(QCryptographicHash::hash(gifBytes, QCryptographicHash::Md5).toHex());
-    const int gifW = width > 0 ? width : (!thumbImg.isNull() ? thumbImg.width() : 320);
-    const int gifH = height > 0 ? height : (!thumbImg.isNull() ? thumbImg.height() : 240);
+    const QString checksum = prepared.checksum;
+    const int gifW = width > 0 ? width : (prepared.frameSize.width() > 0 ? prepared.frameSize.width() : 320);
+    const int gifH = height > 0 ? height : (prepared.frameSize.height() > 0 ? prepared.frameSize.height() : 240);
     connect(thumbReply, &QNetworkReply::finished, this, [=, this]() {
         if (gen != m_sessionGen) {
             thumbReply->deleteLater();

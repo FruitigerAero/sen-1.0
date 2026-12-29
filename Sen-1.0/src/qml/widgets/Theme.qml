@@ -90,10 +90,36 @@ QtObject {
     readonly property color reactionBackground: surfaceHigh
     readonly property color dropOverlay: ThemeManager.dropOverlayColor
     readonly property color downloadedGreen: "#2B974F"
+    readonly property color borderColor: outlineVariant
 
     // ------------------------------------------------------------ typography
     readonly property string fontFamily: ThemeManager.uiFontFamily
     readonly property string displayFamily: fontFamily
+    // Sen applies its interface scale once at startup via QT_SCALE_FACTOR.
+    readonly property real uiScale: 1.0
+
+    function dp(px: int): int {
+        return px <= 0 ? 0 : Math.max(1, Math.round(px * root.uiScale));
+    }
+
+    function emojiPx(px: int): int {
+        return Math.max(12, Math.round(px * root.uiScale));
+    }
+
+    readonly property int fontMicro: 9
+    readonly property int fontTiny: 10
+    readonly property int fontCaption: 11
+    readonly property int fontSmall: 12
+    readonly property int fontBody: 13
+    readonly property int fontBodyLarge: 14
+    readonly property int fontSubtitle: 15
+    readonly property int fontTitle: 16
+    readonly property int fontTitleLarge: 18
+    readonly property int fontHeadline: 20
+    readonly property int fontEmojiPicker: 22
+    readonly property int fontHero: 24
+    readonly property int fontDisplay: 28
+    readonly property int fontEmojiStrike: 36
 
     readonly property int typeDisplayLarge: 28
     readonly property int typeDisplayMedium: 28
