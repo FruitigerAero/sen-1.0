@@ -378,7 +378,7 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
     const Profile sender = m_users.value(item.senderId);
     if (!isSelf) {
         const QString alias = m_aliases.value(item.senderId);
-        const QString dName = msg.value("dName").toString();
+        const QString dName = msg.value("dName").toString().simplified();
         if (!alias.isEmpty()) item.senderName = alias;
         else if (!m_users.contains(item.senderId) || (!dName.isEmpty() && dName != sender.name)) item.senderName = dName.isEmpty() ? sender.name : dName;
         if (!m_users.contains(item.senderId)) item.senderAvatar = sender.avatar;
@@ -1864,10 +1864,11 @@ void ZaloClient::setReplyTarget(const QString& msgId) {
         text = type == "image" ? L("[Hình ảnh]", "[Photo]") : type == "sticker" ? L("[Sticker]", "[Sticker]")
              : type == "file" ? L("[Tệp]", "[File]") : L("[Tin nhắn]", "[Message]");
     }
-    QString sender = msg.value("isMine").toBool() ? L("Bạn", "You") : msg.value("senderName").toString();
-    if (sender.isEmpty()) sender = m_users.value(msg.value("senderId").toString()).name;
+    const QString senderId = msg.value("senderId").toString();
+    QString sender = msg.value("isMine").toBool() ? L("Bạn", "You") : displayNameOf(senderId);
+    if (sender.isEmpty()) sender = msg.value("senderName").toString();
     if (sender.isEmpty() && !currentConversationIsGroup()) sender = m_currentConvName;
-    m_replyTarget = {{"id", msgId}, {"senderName", sender}, {"text", text}};
+    m_replyTarget = {{"id", msgId}, {"senderId", senderId}, {"senderName", sender}, {"text", text}};
     emit replyTargetChanged();
 }
 
@@ -2408,8 +2409,8 @@ QString ZaloClient::fillHighlights(const QString& text, const QJsonArray& highli
 
 QString ZaloClient::displayNameOf(const QString& uid) const {
     if (!uid.isEmpty() && uid == myCloudId()) return L("My Documents", "My Documents");
-    const QString alias = m_aliases.value(uid);
-    return alias.isEmpty() ? m_users.value(uid).name : alias;
+    const QString alias = m_aliases.value(uid).simplified();
+    return alias.isEmpty() ? m_users.value(uid).name.simplified() : alias;
 }
 
 QString ZaloClient::avatarOf(const QString& uid) const {
@@ -2428,7 +2429,7 @@ void ZaloClient::loadAliases(int page, QHash<QString, QString> collected) {
         for (const QJsonValue& v : items) {
             const QJsonObject o = v.toObject();
             const QString uid = idOf(o.value("userId"));
-            const QString alias = o.value("alias").toString().trimmed();
+            const QString alias = o.value("alias").toString().simplified();
             if (!uid.isEmpty() && !alias.isEmpty()) collected.insert(uid, alias);
         }
         if (items.size() >= kPage && page < 50) {
@@ -2457,6 +2458,16 @@ void ZaloClient::applyAliases(const QHash<QString, QString>& complete) {
     if (isGroupThread(m_currentConvId)) emit groupMembersChanged(m_currentConvId);
     m_messageModel->refreshSenders();
     rebuildContacts();
+    if (!m_replyTarget.isEmpty()) {
+        const QString rid = m_replyTarget.value(QStringLiteral("senderId")).toString();
+        if (!rid.isEmpty() && touched.contains(rid)) {
+            const QString name = displayNameOf(rid);
+            if (!name.isEmpty()) {
+                m_replyTarget.insert(QStringLiteral("senderName"), name);
+                emit replyTargetChanged();
+            }
+        }
+    }
 }
 
 void ZaloClient::loadUnreadMarks() {
@@ -2574,7 +2585,8 @@ void ZaloClient::handleGroupControl(const QString& act, const QJsonObject& data)
         const QJsonObject m = v.toObject();
         const QString id = idOf(m.value("id"));
         if (id == m_myUid) meAffected = true;
-        const QString n = id == m_myUid ? L("bạn", "you") : m.value("dName").toString(displayNameOf(id));
+        QString n = id == m_myUid ? L("bạn", "you") : displayNameOf(id);
+        if (n.isEmpty()) n = m.value("dName").toString();
         if (!n.isEmpty()) names << n;
     }
     const qint64 ts = data.value("time").toVariant().toLongLong() > 0 ? data.value("time").toVariant().toLongLong()

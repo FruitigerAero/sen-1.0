@@ -706,6 +706,47 @@ private slots:
         QVERIFY(!styled.contains("Lê Văn A"));
     }
 
+    void testSenderDisplayAliasPrecedenceAndRefresh() {
+        MessageModel model;
+        model.loadConversation("c");
+        QHash<QString, QString> aliases{{"u-a", QStringLiteral("  Alias\t One  ")}};
+        QHash<QString, QString> avatars{{"u-a", QStringLiteral("https://cdn.example/alias.png")}};
+        model.setSenderResolver([&aliases, &avatars](const QString& uid) {
+            return qMakePair(aliases.value(uid), avatars.value(uid));
+        });
+        MessageItem media;
+        media.id = "m1"; media.senderId = "u-a"; media.senderName = "Real Name";
+        media.senderAvatar = "https://cdn.example/old.png"; media.messageType = "image";
+        media.mediaUrl = "https://cdn.example/thumb.png"; media.href = "https://cdn.example/full.png"; media.ts = 10;
+        MessageItem link;
+        link.id = "m2"; link.senderId = "u-a"; link.senderName = "Real Name";
+        link.text = "see https://example.org/x"; link.ts = 11;
+        MessageItem fallback;
+        fallback.id = "m3"; fallback.senderId = "u-b"; fallback.senderName = "Cached Name"; fallback.text = "hello"; fallback.ts = 12;
+        MessageItem sys;
+        sys.id = "m4"; sys.senderId = "system"; sys.senderName = "System Name"; sys.text = "sys"; sys.ts = 13;
+        model.mergeMessages("c", {media, link, fallback, sys});
+
+        const int row = model.rowOfMessage("m1");
+        QVERIFY(row >= 0);
+        QCOMPARE(model.data(model.index(row), MessageModel::SenderNameRole).toString(), QStringLiteral("Alias One"));
+        QCOMPARE(model.data(model.index(row), MessageModel::SenderAvatarRole).toString(), QStringLiteral("https://cdn.example/alias.png"));
+        QCOMPARE(model.mediaItems().value(0).toMap().value("senderName").toString(), QStringLiteral("Alias One"));
+        QCOMPARE(model.sharedItems("media").value(0).toMap().value("senderName").toString(), QStringLiteral("Alias One"));
+        QCOMPARE(model.sharedItems("link").value(0).toMap().value("senderName").toString(), QStringLiteral("Alias One"));
+        QCOMPARE(model.getMessageById("m1").value("senderName").toString(), QStringLiteral("Alias One"));
+        QCOMPARE(model.data(model.index(model.rowOfMessage("m3")), MessageModel::SenderNameRole).toString(), QStringLiteral("Cached Name"));
+        QCOMPARE(model.data(model.index(model.rowOfMessage("m4")), MessageModel::SenderNameRole).toString(), QStringLiteral("System Name"));
+
+        QSignalSpy spy(&model, &QAbstractItemModel::dataChanged);
+        aliases["u-a"] = QStringLiteral("  New \t Alias  ");
+        model.refreshSenders();
+        QVERIFY(spy.count() >= 1);
+        QCOMPARE(model.data(model.index(row), MessageModel::SenderNameRole).toString(), QStringLiteral("New Alias"));
+        QCOMPARE(model.mediaItems().value(0).toMap().value("senderName").toString(), QStringLiteral("New Alias"));
+        QCOMPARE(model.getMessageById("m1").value("senderName").toString(), QStringLiteral("New Alias"));
+    }
+
     void testMediaItemsForViewer() {
         MessageModel model;
         model.loadConversation("t");

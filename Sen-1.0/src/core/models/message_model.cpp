@@ -67,6 +67,24 @@ QString displayText(const MessageItem& item) {
 }
 }
 
+QString MessageModel::senderDisplayName(const MessageItem& item) const {
+    if (!item.isMine && m_senderResolver && !item.senderId.isEmpty()
+        && item.senderId != QLatin1String("system")) {
+        const QString resolved = m_senderResolver(item.senderId).first;
+        if (!resolved.isEmpty()) return resolved.simplified();
+    }
+    return item.senderName;
+}
+
+QString MessageModel::senderDisplayAvatar(const MessageItem& item) const {
+    if (!item.isMine && m_senderResolver && !item.senderId.isEmpty()
+        && item.senderId != QLatin1String("system")) {
+        const QString resolved = m_senderResolver(item.senderId).second;
+        if (!resolved.isEmpty()) return resolved;
+    }
+    return item.senderAvatar;
+}
+
 void MessageModel::refreshSenders() {
     if (m_items.isEmpty()) return;
     invalidateRichText();
@@ -82,11 +100,7 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
     const auto& item = m_items.at(index.row());
     switch (role) {
         case IdRole: return item.id;
-        case SenderNameRole:
-            if (item.senderName.isEmpty() && !item.isMine && m_senderResolver && !item.senderId.isEmpty()
-                && item.senderId != QLatin1String("system"))
-                return m_senderResolver(item.senderId).first;
-            return item.senderName;
+        case SenderNameRole: return senderDisplayName(item);
         case TextRole: return displayText(item);
         case TimeRole: return item.timeStr;
         case IsMineRole: return item.isMine;
@@ -98,11 +112,7 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
         case MediaUrlRole: return item.mediaUrl;
         case TimestampRole: return item.ts;
         case SenderIdRole: return item.senderId;
-        case SenderAvatarRole:
-            if (item.senderAvatar.isEmpty() && !item.isMine && m_senderResolver && !item.senderId.isEmpty()
-                && item.senderId != QLatin1String("system"))
-                return m_senderResolver(item.senderId).second;
-            return item.senderAvatar;
+        case SenderAvatarRole: return senderDisplayAvatar(item);
         case StatusRole: return item.status;
         case IsRecalledRole: return item.isRecalled;
         case PollDataRole: return item.pollData;
@@ -172,7 +182,7 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
                 const auto& t = m_items.at(r);
                 tiles.append(QVariantMap{{"msgId", t.id}, {"messageType", t.messageType}, {"mediaUrl", t.mediaUrl},
                                          {"href", t.href}, {"animatedUrl", t.extra.value("animatedUrl")}, {"sticker", t.extra.value("sticker")},
-                                         {"isMine", t.isMine}, {"senderName", t.senderName}, {"ts", t.ts}});
+                                         {"isMine", t.isMine}, {"senderName", senderDisplayName(t)}, {"ts", t.ts}});
             }
             return tiles;
         }
@@ -1300,11 +1310,11 @@ bool MessageModel::isServerId(const QString& msgId) {
 }
 
 QVariantMap MessageModel::getMessageById(const QString& msgId) const {
-    auto toMap = [](const MessageItem& item) -> QVariantMap {
+    auto toMap = [this](const MessageItem& item) -> QVariantMap {
         const int actions = actionsFor(item);
         return {
             {"id", item.id},
-            {"senderName", item.senderName},
+            {"senderName", senderDisplayName(item)},
             {"text", item.text},
             {"time", item.timeStr},
             {"isMine", item.isMine},
@@ -1808,11 +1818,7 @@ QVariantList MessageModel::mediaItems() const {
         const QString animUrl = m.extra.value(QStringLiteral("animatedUrl")).toString();
         const QString full = !animUrl.isEmpty() ? animUrl : (m.href.isEmpty() ? m.mediaUrl : m.href);
         if (full.isEmpty()) continue;
-        QString sName = m.senderName;
-        if (sName.isEmpty() && !m.isMine && m_senderResolver && !m.senderId.isEmpty()
-            && m.senderId != QLatin1String("0") && m.senderId != QLatin1String("system")) {
-            sName = m_senderResolver(m.senderId).first;
-        }
+        const QString sName = senderDisplayName(m);
         out.append(QVariantMap{{"msgId", m.id}, {"url", full}, {"thumb", isVideoFile ? QString() : m.mediaUrl},
                                {"senderName", sName}, {"isMine", m.isMine}, {"ts", m.ts},
                                {"isVideo", m.messageType == QLatin1String("video") || isVideoFile},
@@ -1837,9 +1843,9 @@ namespace {
 QString mentionLabel(const MessageMention& mention, const QString& original,
                      const MessageModel::MentionResolver& resolve) {
     if (mention.uid == QLatin1String("-1") || !resolve) return original;
-    QString name = resolve(mention.uid).trimmed();
+    QString name = resolve(mention.uid).simplified();
     while (name.startsWith(QLatin1Char('@'))) name.remove(0, 1);
-    name = name.trimmed();
+    name = name.simplified();
     return name.isEmpty() ? original : QLatin1Char('@') + name;
 }
 
@@ -2068,11 +2074,7 @@ QVariantList MessageModel::sharedItems(const QString& kind, int limit) const {
         } else {
             return out;
         }
-        QString sender = m.senderName;
-        if (sender.isEmpty() && !m.isMine && m_senderResolver && !m.senderId.isEmpty()
-            && m.senderId != QLatin1String("system")) {
-            sender = m_senderResolver(m.senderId).first;
-        }
+        const QString sender = senderDisplayName(m);
         e["msgId"] = m.id;
         e["senderName"] = sender;
         e["ts"] = m.ts;

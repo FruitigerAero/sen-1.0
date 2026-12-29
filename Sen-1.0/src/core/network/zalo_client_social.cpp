@@ -1314,7 +1314,8 @@ QString ZaloClient::copyMessages(const QStringList& msgIds) {
         if (!msgIds.contains(m.id) || !(Models::MessageModel::actionsFor(m) & Models::MessageModel::ActionCopy)) continue;
         const QString text = m.text.trimmed();
         if (text.isEmpty()) continue;
-        lines << (currentConversationIsGroup() && !m.senderName.isEmpty() ? m.senderName + QStringLiteral(": ") + text : text);
+        const QString sender = resolvedSenderName(m);
+        lines << (currentConversationIsGroup() && !sender.isEmpty() ? sender + QStringLiteral(": ") + text : text);
     }
     const QString joined = lines.join(QLatin1Char('\n'));
     if (!joined.isEmpty()) copyText(joined);
@@ -1433,8 +1434,8 @@ QVariantList ZaloClient::searchConversationHits(const QString& query) {
     std::stable_sort(hits.begin(), hits.end(), [](const auto& a, const auto& b) { return a.ts < b.ts; });
     out.reserve(hits.size());
     for (const auto& hit : hits) {
-        QString name = hit.isMine ? L("Bạn", "You") : hit.senderName;
-        if (name.isEmpty() && !hit.senderId.isEmpty()) name = displayNameOf(hit.senderId);
+        QString name = hit.isMine ? L("Bạn", "You") : displayNameOf(hit.senderId);
+        if (name.isEmpty()) name = hit.senderName;
         if (name.isEmpty()) name = m_currentConvName;
         QString avatar = hit.isMine ? m_userAvatar : m_users.value(hit.senderId).avatar;
         if (avatar.isEmpty()) avatar = hit.senderAvatar;
@@ -2150,7 +2151,8 @@ void ZaloClient::notifyIncomingFriendRequest(const QString& uid, const QString& 
     }
 
     const bool hide = m_antiPeeking || (m_appLock && m_appLock->locked());
-    const QString sender = name.trimmed().isEmpty() ? displayNameOf(uid) : name.trimmed();
+    QString sender = displayNameOf(uid);
+    if (sender.isEmpty()) sender = name.simplified();
     const QString displaySender = hide ? L("Có lời mời kết bạn mới", "New friend request")
                                        : (sender.isEmpty() ? uid : sender);
     const QString trimmedMsg = message.simplified();

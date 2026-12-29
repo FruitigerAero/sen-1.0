@@ -366,7 +366,7 @@ void ZaloClient::setupStores() {
             return QVariantMap{{"name", m_currentConvName}, {"avatar", m_currentConvAvatar},
                                {"isGroup", currentConversationIsGroup()}};
         };
-        hooks.userName = [this](const QString& uid) { return m_users.value(uid).name; };
+        hooks.userName = [this](const QString& uid) { return displayNameOf(uid); };
         hooks.tr = [this](const QString& vi, const QString& en) { return L(vi, en); };
         hooks.notice = [this](const QString& text) { emit notice(text); };
         hooks.draft = [this](const QString& id) { return m_conversationModel->draft(id); };
@@ -415,7 +415,12 @@ void ZaloClient::setupSearch() {
                 if (m_hiddenThreads.contains(h.convId)) continue;
                 const Models::ConversationItem conv = m_conversationModel->conversation(h.convId);
                 if (conv.id.isEmpty()) continue;
-                out.append({h.msgId, h.convId, conv.name, conv.avatarUrl, conv.isGroup, h.senderName, h.text, h.ts});
+                QString senderName = h.senderName;
+                if (!h.isMine && !h.senderId.isEmpty()) {
+                    const QString resolved = displayNameOf(h.senderId);
+                    if (!resolved.isEmpty()) senderName = resolved;
+                }
+                out.append({h.msgId, h.convId, conv.name, conv.avatarUrl, conv.isGroup, senderName, h.text, h.ts});
                 if (out.size() >= 50) break;
             }
             return out;
@@ -438,7 +443,12 @@ void ZaloClient::setupSearch() {
                             if (m_hiddenThreads.contains(h.convId)) continue;
                             const Models::ConversationItem conv = m_conversationModel->conversation(h.convId);
                             if (conv.id.isEmpty()) continue;
-                            out.append({h.msgId, h.convId, conv.name, conv.avatarUrl, conv.isGroup, h.senderName,
+                            QString senderName = h.senderName;
+                            if (!h.isMine && !h.senderId.isEmpty()) {
+                                const QString resolved = displayNameOf(h.senderId);
+                                if (!resolved.isEmpty()) senderName = resolved;
+                            }
+                            out.append({h.msgId, h.convId, conv.name, conv.avatarUrl, conv.isGroup, senderName,
                                         h.text, h.ts});
                         }
                     }
@@ -1722,7 +1732,7 @@ QVariantList ZaloClient::groupMembers(const QString& groupId) {
     for (const QString& id : roster.members) {
         const bool isMe = !m_myUid.isEmpty() && id == m_myUid;
         const QString name = isMe ? m_userName : displayNameOf(id);
-        const QString realName = isMe ? m_userName : m_users.value(id).name;
+        const QString realName = isMe ? m_userName : m_users.value(id).name.simplified();
         if (realName.isEmpty() && !isMe) missing = true;
         const QString role = id == roster.creator ? QStringLiteral("owner")
                              : roster.admins.contains(id) ? QStringLiteral("admin") : QStringLiteral("member");
@@ -2986,10 +2996,9 @@ void ZaloClient::applyProfileToConversation(const QString& id) {
 
 QString ZaloClient::resolvedSenderName(const Models::MessageItem& item) const {
     if (item.isMine) return m_userName;
-    const QString alias = m_aliases.value(item.senderId);
-    if (!alias.isEmpty()) return alias;
-    if (!item.senderName.isEmpty()) return item.senderName;
-    return displayNameOf(item.senderId);
+    const QString resolved = displayNameOf(item.senderId);
+    if (!resolved.isEmpty()) return resolved;
+    return item.senderName;
 }
 
 QString ZaloClient::previewPrefixFor(const Models::MessageItem& item, bool isGroup) const {

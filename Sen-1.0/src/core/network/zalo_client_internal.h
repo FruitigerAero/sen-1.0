@@ -211,7 +211,7 @@ inline QJsonObject unwrapCloudHistoryPayload(const QJsonValue& raw, QJsonArray* 
 
 inline QString pickName(const QJsonObject& obj) {
     for (const char* key : {"displayName", "display_name", "zaloName", "zalo_name", "name", "username"}) {
-        const QString v = obj.value(key).toString().trimmed();
+        const QString v = obj.value(key).toString().simplified();
         if (!v.isEmpty()) return v;
     }
     return {};

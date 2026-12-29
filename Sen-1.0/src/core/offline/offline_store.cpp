@@ -522,7 +522,7 @@ QVector<ZaloOfflineStore::SearchHit> searchFilesOnDatabase(const QSqlDatabase& d
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     QSqlQuery q(db);
     q.setForwardOnly(true);
-    q.prepare(QStringLiteral("SELECT id, conv_id, sender_name, text, ts, href FROM messages WHERE is_recalled = 0 "
+    q.prepare(QStringLiteral("SELECT id, conv_id, sender_name, text, ts, href, sender_id, is_mine FROM messages WHERE is_recalled = 0 "
                              "AND message_type = 'file' AND (expire_on = 0 OR expire_on > :now) "
                              "ORDER BY ts DESC LIMIT 20000;"));
     q.bindValue(":now", now);
@@ -533,8 +533,15 @@ QVector<ZaloOfflineStore::SearchHit> searchFilesOnDatabase(const QSqlDatabase& d
         if (!Models::containsAllTerms(Models::foldForSearch(text), terms)
             && !Models::containsAllTerms(Models::foldForSearch(hrefName), terms))
             continue;
-        hits.append({q.value(0).toString(), q.value(1).toString(), q.value(2).toString(), text,
-                     q.value(4).toLongLong()});
+        ZaloOfflineStore::SearchHit hit;
+        hit.msgId = q.value(0).toString();
+        hit.convId = q.value(1).toString();
+        hit.senderName = q.value(2).toString();
+        hit.text = text;
+        hit.ts = q.value(4).toLongLong();
+        hit.senderId = q.value(6).toString();
+        hit.isMine = q.value(7).toBool();
+        hits.append(hit);
     }
     return hits;
 }

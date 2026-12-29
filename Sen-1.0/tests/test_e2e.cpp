@@ -1622,6 +1622,35 @@ private slots:
         QCOMPARE(entryA.value("realName").toString(), QStringLiteral("Fixture Alpha"));
     }
 
+    void testAliasPrecedenceInModelReplyAndSearch() {
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setUserForTesting(QStringLiteral("u-peer"), QStringLiteral("Real  Name"), QString());
+        client.applyAliasesForTesting({{QStringLiteral("u-peer"), QStringLiteral("  Bestie  ")}});
+        const QString ts = QString::number(QDateTime::currentMSecsSinceEpoch());
+        emit client.apiClient()->session()->messagesReceived(QJsonArray{QJsonObject{
+            {"msgId", "9101"}, {"cliMsgId", "9101"}, {"uidFrom", "u-peer"}, {"idTo", "u-me"},
+            {"dName", QStringLiteral("Real  Name")}, {"msgType", "webchat"}, {"content", "hello alias"},
+            {"ts", ts}}}, false, false);
+        client.selectConversation(QStringLiteral("u-peer"), QStringLiteral("Real Name"), QString());
+        auto* model = client.messageModel();
+        const int row = model->rowOfMessage(QStringLiteral("9101"));
+        QVERIFY(row >= 0);
+        QCOMPARE(model->data(model->index(row), MessageModel::SenderNameRole).toString(), QStringLiteral("Bestie"));
+        const QVariantList hits = client.searchConversationHits(QStringLiteral("hello alias"));
+        QVERIFY(!hits.isEmpty());
+        QCOMPARE(hits.first().toMap().value("senderName").toString(), QStringLiteral("Bestie"));
+
+        client.setReplyTarget(QStringLiteral("9101"));
+        QCOMPARE(client.replyTarget().value("senderName").toString(), QStringLiteral("Bestie"));
+        QSignalSpy replySpy(&client, &ZaloClient::replyTargetChanged);
+        client.applyAliasesForTesting({{QStringLiteral("u-peer"), QStringLiteral("Sweetie")}});
+        QCOMPARE(client.replyTarget().value("senderName").toString(), QStringLiteral("Sweetie"));
+        QVERIFY(replySpy.count() >= 1);
+        QCOMPARE(model->data(model->index(row), MessageModel::SenderNameRole).toString(), QStringLiteral("Sweetie"));
+    }
+
     void testSendFileCaptionMentionPayloadHelpers() {
         const QString caption = QStringLiteral("  @Lê Văn A hi @All");
         const int lead = Sen::Core::Network::Detail::leadingSpaces(caption);

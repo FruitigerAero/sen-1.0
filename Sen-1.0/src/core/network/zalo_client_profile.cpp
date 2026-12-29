@@ -1056,7 +1056,7 @@ bool ZaloClient::pasteClipboardToDraft() {
 
 void ZaloClient::changeFriendAlias(const QString& friendId, const QString& newAlias) {
     if (friendId.isEmpty() || !m_isLoggedIn) return;
-    const QString clean = newAlias.trimmed();
+    const QString clean = newAlias.simplified();
     if (clean.isEmpty()) {
         if (!m_aliases.contains(friendId)) return;
         m_apiClient->session()->removeFriendAlias(friendId, [this, friendId](bool ok, const QJsonValue&,

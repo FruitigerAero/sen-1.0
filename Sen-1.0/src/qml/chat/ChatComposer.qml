@@ -489,9 +489,12 @@ import Sen
                                     showStatusDot: false
                                 }
                                 ColumnLayout {
+                                    Layout.fillWidth: true
                                     spacing: 0
                                     Text {
-                                        text: chat.suggestMode === "mention" ? "@" + (sugRow.modelData.insertName || sugRow.modelData.name || "")
+                                        Layout.fillWidth: true
+                                        text: chat.suggestMode === "mention"
+                                              ? "@" + String(sugRow.modelData.name || sugRow.modelData.insertName || "").replace(/\s+/g, " ").trim()
                                               : chat.suggestMode === "emoji"
                                                 ? ((sugRow.modelData.glyph || "") + "  " + (sugRow.modelData.code || ""))
                                                 : "/" + sugRow.modelData.keyword
@@ -503,8 +506,10 @@ import Sen
                                         elide: Text.ElideRight
                                     }
                                     Text {
+                                        Layout.fillWidth: true
                                         visible: text.length > 0
-                                        text: chat.suggestMode === "mention" ? ((sugRow.modelData && sugRow.modelData.hint) || "")
+                                        text: chat.suggestMode === "mention"
+                                              ? String((sugRow.modelData && sugRow.modelData.hint) || "").replace(/\s+/g, " ").trim()
                                               : chat.suggestMode === "emoji" ? ((sugRow.modelData && sugRow.modelData.label) || "")
                                               : ((sugRow.modelData && sugRow.modelData.preview) || "")
                                         textFormat: Text.PlainText

@@ -222,6 +222,8 @@ signals:
 
 private:
     QVector<MessageItem>& threadFor(const QString& convId);
+    QString senderDisplayName(const MessageItem& item) const;
+    QString senderDisplayAvatar(const MessageItem& item) const;
     void recomputeLastMineRow();
     void rebuildActiveIndex();
     void reindexActiveRows(int from, int to);
