@@ -84,9 +84,9 @@ QtObject {
     readonly property color activeDisabled: ThemeManager.activeDisabledColor
     readonly property color textOnColor: primaryText
     readonly property color linkColor: lotusPond ? tertiary : primary
-    readonly property color mediaPlaceholder: surfaceHigh
+    readonly property color mediaPlaceholder: ThemeManager.mediaPlaceholderColor
     readonly property color mediaHover: Qt.rgba(0, 0, 0, 0.2)
-    readonly property color timestampPill: dark ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0, 0, 0, 0.2)
+    readonly property color timestampPill: dark ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0, 0, 0, 0.5)
     readonly property color reactionBackground: surfaceHigh
     readonly property color dropOverlay: ThemeManager.dropOverlayColor
     readonly property color downloadedGreen: "#2B974F"

@@ -415,7 +415,7 @@ Rectangle {
                              hint: I18n.t("Báo cho cả nhóm", "Notify everyone") });
             }
             const members = ZaloClient.groupMembers(ZaloClient.currentConversationId);
-            for (let i = 0; i < members.length && items.length < 8; ++i) {
+            for (let i = 0; i < members.length && items.length < 50; ++i) {
                 const m = members[i];
                 // Never fall back to the private alias as the inserted mention
                 // text: the label is sent on the wire and would leak the alias.
@@ -451,7 +451,8 @@ Rectangle {
             const list = ZaloClient.quickMessages;
             const items = [];
             for (let i = 0; i < list.length && items.length < 8; ++i) {
-                if (q.length === 0 || root.foldText(list[i].keyword).startsWith(q)) items.push(list[i]);
+                if (q.length === 0 || root.foldText(list[i].keyword).startsWith(q))
+                    items.push({ keyword: list[i].keyword, text: list[i].text, preview: String(list[i].text).replace(/\s+/g, " ").trim() });
             }
             root.suggestMode = "quick";
             root.suggestStart = 0;
@@ -755,6 +756,7 @@ Rectangle {
                                   + Qt.formatDateTime(new Date(modelData.sendAt), "HH:mm dd/MM") + " — " + modelData.text
                         }
                         Text {
+                            textFormat: Text.PlainText
                             visible: modelData.state === "failed"
                             text: I18n.t("Gửi lại", "Resend")
                             font.family: Theme.fontFamily
@@ -767,6 +769,7 @@ Rectangle {
                             }
                         }
                         Text {
+                            textFormat: Text.PlainText
                             visible: modelData.state !== "sending"
                             text: I18n.t("Huỷ", "Cancel")
                             font.family: Theme.fontFamily
@@ -804,6 +807,7 @@ Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 1
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily

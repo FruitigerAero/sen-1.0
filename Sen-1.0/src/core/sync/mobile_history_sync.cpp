@@ -2076,7 +2076,19 @@ void MobileHistorySync::handleV2Control(const QString& act, const QJsonObject& d
             out.errorKind = V2MessageParseResult::InvalidFraming;
             return out;
         }
+        constexpr qsizetype kMaxFramesPerBatch = 4096;
+        constexpr qsizetype kMaxRowsPerBatch = 500000;
+        if (frames.size() > kMaxFramesPerBatch) {
+            out.errorKind = V2MessageParseResult::InvalidFraming;
+            return out;
+        }
         for (const QByteArrayView frame : frames) {
+            qsizetype rows = 0;
+            for (const auto& c : out.conversations) rows += c.rows.size();
+            if (rows > kMaxRowsPerBatch) {
+                out.errorKind = V2MessageParseResult::ParseFailed;
+                return out;
+            }
             QByteArray compressed;
             const V2::CryptoStatus st = V2::openMessage(session, frame, &compressed);
             if (st != V2::CryptoStatus::Ok) {

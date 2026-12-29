@@ -33,6 +33,7 @@ private:
 
     QString m_serverName;
     QString m_lockPath;
+    QString m_socketPath;
     std::unique_ptr<QLockFile> m_lock;
     QLocalServer* m_server{nullptr};
     bool m_primary{false};

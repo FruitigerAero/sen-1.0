@@ -51,6 +51,7 @@ ZPopup {
             spacing: 12
 
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: I18n.t("Nội dung chỉ mở được trong ứng dụng Zalo", "This content opens only in the Zalo app")
             wrapMode: Text.Wrap
@@ -118,6 +119,7 @@ ZPopup {
         }
 
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             text: I18n.t("Quét bằng Zalo trên điện thoại để xem", "Scan with Zalo on your phone to view")

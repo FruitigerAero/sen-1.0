@@ -67,9 +67,14 @@ Item {
         root.emojiPickerTab = tab !== undefined ? Number(tab) : 0;
         if (root.emojiPickerOpen) {
             if (emojiPickerLoader.item) emojiPickerLoader.item.tab = root.emojiPickerTab;
+            root.preparePickerTab(root.emojiPickerTab);
         } else {
             root.emojiPickerOpen = true;
         }
+    }
+    function preparePickerTab(tab) {
+        if (tab === 1) ZaloClient.stickers.load();
+        else if (tab === 2 && ZaloClient.gifs.results.length === 0) ZaloClient.gifs.loadTrending();
     }
     onEmojiPickerOpenChanged: {
         if (emojiPickerOpen) {
@@ -97,7 +102,10 @@ Item {
             id: emojiPickerLoader
             active: root.emojiPickerOpen
             anchors.fill: parent
-            onLoaded: if (item) item.tab = root.emojiPickerTab
+            onLoaded: {
+                if (item) item.tab = root.emojiPickerTab;
+                root.preparePickerTab(root.emojiPickerTab);
+            }
             source: active ? Qt.resolvedUrl("EmojiPickerPopup.qml") : ""
         }
     }
@@ -213,6 +221,7 @@ Item {
                         }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         visible: (pinDetailPopup.detail.senderName || "").length > 0
                         text: I18n.t("Người gửi: ", "From: ") + (pinDetailPopup.detail.senderName || "")
@@ -459,6 +468,7 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: I18n.t("Cảm xúc", "Reactions")
                     font.family: Theme.fontFamily
@@ -594,6 +604,7 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: I18n.t("Người đã xem (%1)", "Seen by (%1)").arg(root.seenDetailsUids.length)
                     font.family: Theme.fontFamily

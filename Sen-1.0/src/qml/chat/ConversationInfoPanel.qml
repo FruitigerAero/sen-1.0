@@ -42,7 +42,7 @@ Rectangle {
     property var members: []
     property string myRole: ""
     property bool showAllMembers: false
-    readonly property int memberLimit: 30
+    readonly property int memberLimit: 5
     property var sharedMedia: []
     property var sharedFiles: []
     property var sharedLinks: []
@@ -303,6 +303,7 @@ Rectangle {
                 ZTextField { id: remTime; Layout.preferredWidth: 90; placeholderText: "HH:mm" }
             }
             Text {
+                textFormat: Text.PlainText
                 visible: (remDate.text.length > 0 || remTime.text.length > 0) && root.reminderMs() < 0
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
@@ -400,6 +401,7 @@ Rectangle {
                 spacing: 8
 
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: I18n.t("Thông tin hội thoại", "Conversation info")
                     font.family: Theme.fontFamily
@@ -471,6 +473,7 @@ Rectangle {
                         Layout.fillWidth: true
                         spacing: 8
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: I18n.t("Đã chia sẻ", "Shared")
                             font.family: Theme.fontFamily
@@ -511,6 +514,7 @@ Rectangle {
                     spacing: 8
 
                     Text {
+                        textFormat: Text.PlainText
                         objectName: "sharedPhotosLabel"
                         visible: root.sharedMedia.length > 0
                         text: I18n.t("Ảnh", "Photos")
@@ -571,6 +575,7 @@ Rectangle {
                         }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         visible: root.sharedMedia.length === 0
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
@@ -581,6 +586,7 @@ Rectangle {
                     }
 
                     Text {
+                        textFormat: Text.PlainText
                         Layout.topMargin: 8
                         text: I18n.t("Tệp", "Files")
                         font.family: Theme.fontFamily
@@ -621,6 +627,7 @@ Rectangle {
                         }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         visible: root.sharedFiles.length === 0
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
@@ -631,6 +638,7 @@ Rectangle {
                     }
 
                     Text {
+                        textFormat: Text.PlainText
                         Layout.topMargin: 8
                         text: I18n.t("Liên kết", "Links")
                         font.family: Theme.fontFamily
@@ -670,6 +678,7 @@ Rectangle {
                         }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         visible: root.sharedLinks.length === 0
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
@@ -884,7 +893,7 @@ Rectangle {
                     QuickAction {
                         visible: ZaloClient.currentConversationCanShareContact
                         actionEnabled: root.hasConversation
-                        iconName: "contacts"
+                        iconName: "contact_card"
                         caption: I18n.t("Chia sẻ danh thiếp", "Share card")
                         onTriggered: ZaloClient.openShareCard(ZaloClient.currentConversationId, ZaloClient.currentConversationName)
                     }
@@ -912,6 +921,7 @@ Rectangle {
                     }
 
                     Text {
+                        textFormat: Text.PlainText
                         text: I18n.t("Cài đặt nhóm", "Group settings")
                         font.family: Theme.fontFamily
                         font.pixelSize: 13
@@ -931,6 +941,7 @@ Rectangle {
                             spacing: 8
                             ZIcon { name: "settings"; size: 16; color: Theme.surfaceVariantText }
                             Text {
+                                textFormat: Text.PlainText
                                 Layout.fillWidth: true
                                 text: I18n.t("Quản lý nhóm", "Manage group")
                                 elide: Text.ElideRight
@@ -968,6 +979,7 @@ Rectangle {
                             }
 
                             Text {
+                                textFormat: Text.PlainText
                                 Layout.fillWidth: true
                                 text: I18n.t("Rời nhóm", "Leave group")
                                 font.family: Theme.fontFamily
@@ -998,6 +1010,7 @@ Rectangle {
                             spacing: 8
                             ZIcon { name: "trash"; size: 16; color: Theme.badgeRed }
                             Text {
+                                textFormat: Text.PlainText
                                 Layout.fillWidth: true
                                 text: I18n.t("Giải tán nhóm", "Disband group")
                                 font.family: Theme.fontFamily
@@ -1053,6 +1066,7 @@ Rectangle {
                         spacing: 8
                         ZIcon { name: "clock"; size: 16; color: ThemeManager.accentTonalTextColor }
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: I18n.t("Tin nhắn tự xóa", "Disappearing messages")
                             font.family: Theme.fontFamily
@@ -1148,6 +1162,7 @@ Rectangle {
                         spacing: 8
                         ZIcon { name: "reminder"; size: 16; color: Theme.zaloBlue }
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: I18n.t("Nhắc hẹn", "Reminders")
                             font.family: Theme.fontFamily

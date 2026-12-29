@@ -29,6 +29,7 @@ SingleInstance::SingleInstance(const QString& id, const QString& runtimeDir, QOb
     if (dir.isEmpty()) dir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
     if (dir.isEmpty()) dir = QDir::tempPath();
     m_lockPath = dir + QLatin1Char('/') + m_serverName + QStringLiteral(".lock");
+    m_socketPath = dir + QLatin1Char('/') + m_serverName + QStringLiteral(".sock");
 }
 
 SingleInstance::~SingleInstance() { release(); }
@@ -71,7 +72,7 @@ void SingleInstance::release() {
 
 bool SingleInstance::notifyPrimary(const QStringList& openUrls) {
     QLocalSocket socket;
-    socket.connectToServer(m_serverName);
+    socket.connectToServer(m_socketPath);
     if (!socket.waitForConnected(kConnectTimeoutMs)) return false;
     const QByteArray token = qgetenv("XDG_ACTIVATION_TOKEN");
     QByteArray payload = "activate " + token + '\n';
@@ -91,9 +92,9 @@ bool SingleInstance::notifyPrimary(const QStringList& openUrls) {
 void SingleInstance::listen() {
     m_server = new QLocalServer(this);
     m_server->setSocketOptions(QLocalServer::UserAccessOption);
-    if (!m_server->listen(m_serverName)) {
-        QLocalServer::removeServer(m_serverName);
-        m_server->listen(m_serverName);
+    if (!m_server->listen(m_socketPath)) {
+        QLocalServer::removeServer(m_socketPath);
+        m_server->listen(m_socketPath);
     }
     connect(m_server, &QLocalServer::newConnection, this, [this]() {
         while (QLocalSocket* client = m_server->nextPendingConnection()) {

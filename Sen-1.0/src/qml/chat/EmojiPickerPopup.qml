@@ -176,6 +176,7 @@ Rectangle {
                     height: isHeader ? 24 : 40
 
                     Text {
+                        textFormat: Text.PlainText
                         visible: rowDelegate.isHeader
                         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: 2 }
                         text: I18n.t(rowDelegate.nameVi, rowDelegate.nameEn)
@@ -238,6 +239,7 @@ Rectangle {
             }
 
             Text {
+                textFormat: Text.PlainText
                 anchors.centerIn: parent
                 width: parent.width - 24
                 visible: ZaloClient.emojis.sections.length === 0
@@ -452,6 +454,7 @@ Rectangle {
                 z: 2
 
                 Text {
+                    textFormat: Text.PlainText
                     id: klipyCredit
                     anchors.centerIn: parent
                     text: "Powered by KLIPY"

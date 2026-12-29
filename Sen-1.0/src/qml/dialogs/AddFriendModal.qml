@@ -214,6 +214,7 @@ Item {
                     Layout.fillWidth: true
                     spacing: 2
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: I18n.t("Tìm & thêm bạn", "Find & add people")
                         font.family: Theme.fontFamily
@@ -306,6 +307,7 @@ Item {
                                 border.color: modePill.on ? Theme.zaloBlue : Theme.outlineVariant
                                 border.width: 1
                                 Text {
+                                    textFormat: Text.PlainText
                                     anchors.centerIn: parent
                                     text: I18n.t(modePill.modeVi, modePill.modeEn)
                                     font.family: Theme.fontFamily
@@ -342,6 +344,7 @@ Item {
                             border.width: 1
 
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.centerIn: parent
                                 text: "+84"
                                 font.family: Theme.fontFamily
@@ -449,6 +452,7 @@ Item {
                         }
 
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: I18n.t("Đang tìm người dùng...", "Looking up user...")
                             font.family: Theme.fontFamily
@@ -686,6 +690,7 @@ Item {
                                     clip: true
 
                                     Text {
+                                        textFormat: Text.PlainText
                                         anchors.fill: parent
                                         verticalAlignment: Text.AlignVCenter
                                         text: I18n.t("Lời chào", "Greeting message")
@@ -723,6 +728,7 @@ Item {
                                     border.width: 1
 
                                     Text {
+                                        textFormat: Text.PlainText
                                         id: msgLabel
                                         anchors.centerIn: parent
                                         text: I18n.t("Nhắn tin", "Chat")

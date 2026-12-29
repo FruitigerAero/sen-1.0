@@ -508,7 +508,9 @@ bool DbCross::decompressAndDecryptZdb4(
     uint8_t hdr18[18] = {0};
     if (!readPlainBytes(hdr18, 18)) return fail("truncated file table");
     const uint32_t fileCount = read_u32_be(hdr18 + 14);
+    if (fileCount > 100000) return fail("too many files in backup");
     std::vector<FileEntry> files;
+    uint64_t declaredTotal = 0;
     files.reserve(std::min<uint32_t>(fileCount, 4096));
     uint8_t u32buf[4] = {0};
     for (uint32_t i = 0; i < fileCount; i++) {
@@ -522,6 +524,8 @@ bool DbCross::decompressAndDecryptZdb4(
         if (!readPlainBytes(u32buf, 4)) return fail("truncated file table");
         const uint32_t fsize = read_u32_be(u32buf);
         if (name.empty() || name.find("..") != std::string::npos || name.front() == '/') return fail("unsafe file name");
+        declaredTotal += fsize;
+        if (declaredTotal > (uint64_t(32) << 30)) return fail("backup is too large");
         files.push_back({std::move(name), fsize});
     }
 

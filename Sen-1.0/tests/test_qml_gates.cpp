@@ -78,6 +78,7 @@ void TestQmlGates::qmlStyle() {
     const QRegularExpression zaloBlueColor(QStringLiteral(R"re((?<!border\.)color:\s*Theme\.zaloBlue\s*(\}|$))re"));
     const QRegularExpression shortcut(QStringLiteral(R"re(\bsequence:\s*"([^"]+)")re"));
     const QRegularExpression hoverEnd(QStringLiteral(R"re(hoverColor|containsMouse|hovered)re"));
+    const QRegularExpression colorBinding(QStringLiteral(R"re((?<![\w.])color:)re"));
     const QRegularExpression textOpen(QStringLiteral(R"re(^\s*(Text|TextEdit)\s*\{\s*$)re"));
     const QRegularExpression textBinding(QStringLiteral(R"re(^\s*text:\s*(.*)$)re"));
     const QRegularExpression staticText(QStringLiteral(R"re(^(I18n\.t\(.*\)|"[^"]*"|qsTr\(.*\))\s*$)re"));
@@ -130,6 +131,20 @@ void TestQmlGates::qmlStyle() {
 
             if (line.contains(QStringLiteral("\"transparent\"")) && line.contains(QLatin1Char('?')) && hoverEnd.match(line).hasMatch())
                 errors << QStringLiteral("%1: R5 \"transparent\" as a hover end (use ThemeManager.hoverClearColor)").arg(where);
+
+            if (colorBinding.match(line).hasMatch()) {
+                QString expr = line;
+                int last = i;
+                while (last + 1 < lines.size() && last - i < 8) {
+                    const QString prev = lines[last].trimmed();
+                    const QString next = lines[last + 1].trimmed();
+                    if (!prev.endsWith(QLatin1Char('?')) && !next.startsWith(QLatin1Char('?')) && !next.startsWith(QLatin1Char(':')))
+                        break;
+                    expr += QLatin1Char(' ') + lines[++last];
+                }
+                if (last > i && expr.contains(QStringLiteral("\"transparent\"")) && hoverEnd.match(expr).hasMatch())
+                    errors << QStringLiteral("%1: R5 multi-line \"transparent\" as a hover end (use ThemeManager.hoverClearColor)").arg(where);
+            }
 
             if (line.contains(QStringLiteral("Qt.openUrlExternally(")))
                 errors << QStringLiteral("%1: R6 direct Qt.openUrlExternally (use ZaloClient.openExternalUrl)").arg(where);

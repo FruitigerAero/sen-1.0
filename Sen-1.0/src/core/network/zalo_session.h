@@ -1,5 +1,8 @@
 #pragma once
 
+#include <deque>
+#include <memory>
+
 #include <QElapsedTimer>
 #include <QHash>
 #include <QJsonArray>
@@ -366,6 +369,20 @@ private:
     void scheduleWsReconnect();
     void onWsAuthRefused(int code);
     void onWsBinary(const QByteArray& frame);
+    struct WsInboxEntry {
+        QByteArray frame;
+        bool ready{true};
+        bool preDecoded{false};
+        QJsonObject parsed;
+        QByteArray json;
+        bool jsonOk{false};
+        QString key;
+    };
+    void handleWsFrame(const WsInboxEntry& entry);
+    void drainWsInbox();
+    void resetWsInbox();
+    std::deque<std::shared_ptr<WsInboxEntry>> m_wsInbox;
+    quint64 m_wsInboxGen{0};
     void handleRealtimeAuth(const QJsonObject& parsed);
     void handleRealtimeReplaced();
     void handleRealtimeSyncV2(const QJsonObject& parsed, int cmd, int subCmd);

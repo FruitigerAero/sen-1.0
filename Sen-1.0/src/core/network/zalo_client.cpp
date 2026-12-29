@@ -865,10 +865,20 @@ void ZaloClient::loadSession() {
     m_hardwareAcceleration = Platform::RenderGuard::hardwareAccelerationEnabled();
     m_startupHardwareAcceleration = m_hardwareAcceleration;
     m_hardwareAccelerationFailed = !m_hardwareAcceleration && !Platform::RenderGuard::lastFailure().isEmpty();
+    m_renderBackendChoice = Platform::RenderGuard::backendChoice();
+    m_startupRenderBackendChoice = m_renderBackendChoice;
     m_hiddenDismissedAt = settings.value("settings/hiddenUnreadDismissedAt", 0).toLongLong();
     m_startHiddenInTray = settings.value("settings/startHiddenInTray", false).toBool();
     m_closeToTray = settings.value("settings/closeToTray", true).toBool();
     m_antiPeeking = settings.value("settings/antiPeeking", false).toBool();
+    const QString savedReaction = settings.value("settings/defaultReaction", "like").toString();
+    m_defaultReaction = QStringLiteral("like");
+    for (const auto& r : kReactions) {
+        if (savedReaction == QLatin1String(r.key)) {
+            m_defaultReaction = savedReaction;
+            break;
+        }
+    }
 
     m_blockTyping = settings.value("privacy/blockTyping", false).toBool();
     m_blockDelivered = settings.value("privacy/blockDelivered", false).toBool();
@@ -898,6 +908,7 @@ void ZaloClient::saveSession() {
     settings.setValue("sidebar/pinnedCollapsed", m_pinnedSectionCollapsed);
     settings.setValue("sidebar/pinnedExpanded", m_pinnedSectionExpanded);
     settings.setValue("settings/antiPeeking", m_antiPeeking);
+    settings.setValue("settings/defaultReaction", m_defaultReaction);
     settings.setValue("settings/chatBackgroundMode", m_chatBackgroundMode);
     settings.setValue("settings/chatBackgroundOpacity", m_chatBackgroundOpacity);
     settings.remove(QLatin1String("settings/useAvatarAsChatBackground"));

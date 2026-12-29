@@ -78,6 +78,7 @@ Item {
         spacing: 12
         readonly property bool serverValue: ZaloClient.groupAdmin.settings[settingRow.sKey] === true
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t(settingRow.sVi, settingRow.sEn)
@@ -152,6 +153,7 @@ Item {
                 spacing: 8
                 ZIcon { name: "settings"; size: 20; color: Theme.zaloBlue }
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: I18n.t("Quản lý nhóm", "Manage group")
                     elide: Text.ElideRight

@@ -163,6 +163,7 @@ void MessageScheduler::loadStored() {
     m_pendingLegacy = false;
     const QVector<Entry> pending = m_entries;
     m_entries.clear();
+    bool recovered = false;
     const QByteArray json = legacyPlaintext ? stored.toUtf8() : decryptPayload(stored, m_key);
     const QJsonArray arr = QJsonDocument::fromJson(json).array();
     for (const QJsonValue& v : arr) {
@@ -175,7 +176,10 @@ void MessageScheduler::loadStored() {
         e.mentions = o.value("mentions").toArray();
         e.sendAt = o.value("sendAt").toVariant().toLongLong();
         e.state = o.value("state").toString("pending");
-        if (e.state == QLatin1String("sending")) e.sendingSince = QDateTime::currentMSecsSinceEpoch();
+        if (e.state == QLatin1String("sending")) {
+            e.state = QStringLiteral("failed");
+            recovered = true;
+        }
         if (!e.id.isEmpty() && !e.convId.isEmpty() && !e.text.isEmpty()) m_entries.append(e);
     }
     for (const Entry& e : pending) {
@@ -183,7 +187,7 @@ void MessageScheduler::loadStored() {
                                            [&](const Entry& loaded) { return loaded.id == e.id; });
         if (!duplicate) m_entries.append(e);
     }
-    if (legacyPlaintext) save();
+    if (legacyPlaintext || recovered) save();
 }
 
 void MessageScheduler::ensureKey() {

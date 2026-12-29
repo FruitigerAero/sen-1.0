@@ -2197,6 +2197,7 @@ void ZaloSession::connectRealtime() {
     const QJsonArray urls = m_loginInfo.value("zpw_ws").toArray();
     if (urls.isEmpty() || m_ws) return;
 
+    resetWsInbox();
     // The URL comes from login info, i.e. server-supplied: only wss to a
     // Zalo host may receive the session cookies attached below. Skip to
     // the next URL when one is unsafe.
@@ -2294,6 +2295,7 @@ void ZaloSession::disconnectRealtime() {
     m_realtimeReady = false;
     m_cipherKey.clear();
     m_pendingWsFrames.clear();
+    resetWsInbox();
     if (m_ws) {
         QWebSocket* ws = m_ws;
         m_ws = nullptr;
@@ -2587,13 +2589,68 @@ void ZaloSession::sendWs(int cmd, int subCmd, QJsonObject data, const QString& r
     if (cmd == 590) emit syncV2RequestSent();
 }
 
+void ZaloSession::resetWsInbox() {
+    m_wsInbox.clear();
+    ++m_wsInboxGen;
+}
+
+void ZaloSession::drainWsInbox() {
+    while (!m_wsInbox.empty() && m_wsInbox.front()->ready) {
+        const std::shared_ptr<WsInboxEntry> entry = m_wsInbox.front();
+        m_wsInbox.pop_front();
+        handleWsFrame(*entry);
+    }
+}
+
 void ZaloSession::onWsBinary(const QByteArray& frame) {
     m_pongWatchdog.stop();
     if (frame.size() < 4) return;
+    constexpr qsizetype kWsOffloadBytes = 32 * 1024;
+    if (frame.size() <= kWsOffloadBytes) {
+        if (m_wsInbox.empty()) {
+            handleWsFrame(WsInboxEntry{frame});
+            return;
+        }
+        auto entry = std::make_shared<WsInboxEntry>();
+        entry->frame = frame;
+        m_wsInbox.push_back(entry);
+        drainWsInbox();
+        return;
+    }
+    auto entry = std::make_shared<WsInboxEntry>();
+    entry->frame = frame;
+    entry->ready = false;
+    entry->key = m_cipherKey;
+    m_wsInbox.push_back(entry);
+    QPointer<ZaloSession> self(this);
+    const quint64 gen = m_wsInboxGen;
+    QThreadPool::globalInstance()->start([self, entry, frame, key = entry->key, gen]() {
+        const QJsonObject parsed = QJsonDocument::fromJson(frame.mid(4)).object();
+        bool ok = false;
+        QByteArray json;
+        if (!key.isEmpty() && parsed.value("data").isString()) {
+            json = ZaloCrypto::decodeEventData(parsed.value("data").toString(), parsed.value("encrypt").toInt(-1), key, &ok);
+        }
+        ZaloSession* target = self.data();
+        if (!target) return;
+        QMetaObject::invokeMethod(target, [self, entry, parsed, json, ok, gen]() {
+            if (!self || gen != self->m_wsInboxGen) return;
+            entry->parsed = parsed;
+            entry->json = json;
+            entry->jsonOk = ok;
+            entry->preDecoded = true;
+            entry->ready = true;
+            self->drainWsInbox();
+        }, Qt::QueuedConnection);
+    });
+}
+
+void ZaloSession::handleWsFrame(const WsInboxEntry& entry) {
+    const QByteArray& frame = entry.frame;
     const int version = static_cast<quint8>(frame.at(0));
     const int cmd = qFromLittleEndian<quint16>(frame.constData() + 1);
     const int subCmd = static_cast<quint8>(frame.at(3));
-    const QJsonObject parsed = QJsonDocument::fromJson(frame.mid(4)).object();
+    const QJsonObject parsed = entry.preDecoded ? entry.parsed : QJsonDocument::fromJson(frame.mid(4)).object();
     if (parsed.isEmpty() || version != 1) return;
     if (!qEnvironmentVariableIsEmpty("SEN_WS_CAPTURE")) {
         QByteArray decoded;
@@ -2645,9 +2702,11 @@ void ZaloSession::onWsBinary(const QByteArray& frame) {
         handleRealtimeUnknownCommand(parsed, cmd, subCmd);
         return;
     }
-    bool ok = false;
-    const QByteArray json = ZaloCrypto::decodeEventData(parsed.value("data").toString(),
-                                                        parsed.value("encrypt").toInt(-1), m_cipherKey, &ok);
+    const bool reuse = entry.preDecoded && entry.key == m_cipherKey;
+    bool ok = reuse && entry.jsonOk;
+    const QByteArray json = reuse ? entry.json
+                                  : ZaloCrypto::decodeEventData(parsed.value("data").toString(),
+                                                                parsed.value("encrypt").toInt(-1), m_cipherKey, &ok);
     if (!ok) return;
     const QJsonObject data = QJsonDocument::fromJson(json).object().value("data").toObject();
 

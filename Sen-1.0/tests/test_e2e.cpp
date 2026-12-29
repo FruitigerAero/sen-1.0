@@ -30,6 +30,8 @@
 #include "core/platform/secret_store.h"
 #include "core/platform/print_portal.h"
 #include "core/platform/theme_manager.h"
+#include "core/platform/render_profile.h"
+#include "core/network/url_policy.h"
 #include "core/platform/system_tray.h"
 #include "core/crypto/db_cross.h"
 #include "core/media/voice_recorder.h"
@@ -2040,6 +2042,46 @@ private slots:
         QCOMPARE(opened.at(0).first().toString(), QStringLiteral("zalo://conversation?phone=84901234567"));
         QCOMPARE(opened.at(1).first().toString(), QStringLiteral("https://zalo.me/g/abcd"));
         first.release();
+    }
+
+    void testV135DefaultsRenderAndUrlPolicy() {
+        ZaloClient client;
+        const QVariantList options = client.defaultReactionOptions();
+        QCOMPARE(options.size(), 12);
+        client.setDefaultReaction(QStringLiteral("heart"));
+        QCOMPARE(client.defaultReaction(), QStringLiteral("heart"));
+        QCOMPARE(client.defaultReactionEmoji(), QString::fromUtf8("❤️"));
+        client.setDefaultReaction(QStringLiteral("not-a-reaction"));
+        QCOMPARE(client.defaultReaction(), QStringLiteral("heart"));
+
+        using RP = Sen::Core::Platform::RenderProfile;
+        namespace RG = Sen::Core::Platform::RenderGuard;
+        RP::Inputs in;
+        in.hardwareAcceleration = true;
+        in.hasRenderNode = true;
+        in.backendChoice = QStringLiteral("opengl");
+        QCOMPARE(RP::decide(in).backend, RP::Backend::OpenGL);
+        in.backendChoice = QStringLiteral("vulkan");
+        in.vulkanProbeFailed = true;
+        QCOMPARE(RP::decide(in).backend, RP::Backend::Software);
+        in.vulkanProbeFailed = false;
+        in.qtHasVulkan = true;
+        QCOMPARE(RP::decide(in).backend, RP::Backend::Vulkan);
+        in.backendChoice.clear();
+        in.wayland = true;
+        QCOMPARE(RP::decide(in).backend, RP::Backend::Default);
+        QVERIFY(RP::decide(in).reason.contains(QStringLiteral("Wayland")));
+        QCOMPARE(RP::backendFromName(QStringLiteral("vulkan")), RP::Backend::Vulkan);
+        QVERIFY(!RG::crashMarkerPath().isEmpty());
+
+        QCOMPARE(Sen::Core::Network::UrlPolicy::sanitizeRemoteReference(QStringLiteral("  https://example.com/a.png  ")),
+                 QStringLiteral("https://example.com/a.png"));
+        QVERIFY(Sen::Core::Network::UrlPolicy::sanitizeRemoteReference(QStringLiteral("/etc/passwd")).isEmpty());
+        QVERIFY(Sen::Core::Network::UrlPolicy::sanitizeRemoteReference(QStringLiteral("file:///tmp/a")).isEmpty());
+        QVERIFY(Sen::Core::Network::UrlPolicy::isLocalReference(QStringLiteral("/tmp/a.png")));
+        QVERIFY(!Sen::Core::Network::UrlPolicy::isLocalReference(QString()));
+        QCOMPARE(Sen::Core::Network::UrlPolicy::sanitizeRemoteReference(QStringLiteral("zalo.me/fixture")),
+                 QStringLiteral("http://zalo.me/fixture"));
     }
 
     void testSystemTraySync() {

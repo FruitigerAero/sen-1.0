@@ -46,9 +46,11 @@ bool splitFrames(const QByteArray& data, QVector<QByteArrayView>* frames) {
 }
 
 std::optional<QVector<ProtoField>> parseProto(QByteArrayView data) {
+    constexpr qsizetype kMaxProtoFields = 1 << 20;
     QVector<ProtoField> fields;
     int pos = 0;
     while (pos < data.size()) {
+        if (fields.size() >= kMaxProtoFields) return std::nullopt;
         quint64 tag = 0;
         if (!readVarint(data, &pos, &tag)) return std::nullopt;
         ProtoField field;
@@ -96,6 +98,7 @@ ZstdStatus zstdDecompressStreaming(const QByteArray& compressed, unsigned long l
         return ZstdStatus::Error;
     };
     if (!stream) return fail(QByteArrayLiteral("zstd stream allocation failed"));
+    ZSTD_DCtx_setParameter(stream.get(), ZSTD_d_windowLogMax, 26);
     ZSTD_inBuffer in{compressed.constData(), static_cast<size_t>(compressed.size()), 0};
     const unsigned long long initial =
         qMax<unsigned long long>(static_cast<unsigned long long>(compressed.size()) * 4ULL, 64ULL * 1024ULL);
@@ -243,9 +246,13 @@ std::optional<ParsedSyncV2Message> parseMessage(QByteArrayView data) {
                     for (const auto& mf : *metaFields) {
                         if (mf.wireType == 2) {
                             if (mf.number == 1) {
-                                if (const auto att = parseAttach(mf.bytes)) msg.attaches.append(*att);
+                                if (msg.attaches.size() < 64) {
+                                    if (const auto att = parseAttach(mf.bytes)) msg.attaches.append(*att);
+                                }
                             } else if (mf.number == 2) {
-                                if (const auto mention = parseMention(mf.bytes)) msg.mentions.append(*mention);
+                                if (msg.mentions.size() < 64) {
+                                    if (const auto mention = parseMention(mf.bytes)) msg.mentions.append(*mention);
+                                }
                             } else if (mf.number == 4) {
                                 if (const auto quote = parseQuote(mf.bytes)) msg.quote = quote;
                             }

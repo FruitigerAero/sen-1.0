@@ -340,7 +340,8 @@ void ZaloClient::downloadToFile(const QString& url, const QString& path, qint64 
         const QPointer<ZaloClient> self(this);
         QThreadPool::globalInstance()->start([self, localPath, path, done]() {
             QFile::remove(path);
-            const bool copied = QFile::copy(localPath, path);
+            const bool copied = QFile::copy(localPath, path)
+                && QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner);
             QObject* app = QCoreApplication::instance();
             if (!app) return;
             QMetaObject::invokeMethod(app, [self, done, copied]() {

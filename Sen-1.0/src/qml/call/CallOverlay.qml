@@ -586,6 +586,7 @@ Item {
                 radius: Theme.shapeLarge
                 color: "#B2000000"
                 Text {
+                    textFormat: Text.PlainText
                     id: noteText
                     anchors.centerIn: parent
                     text: I18n.t("Người kia đang tắt micro", "The other person is muted")
@@ -603,6 +604,7 @@ Item {
                 radius: Theme.shapeLarge
                 color: "#B2000000"
                 Text {
+                    textFormat: Text.PlainText
                     id: camNoteText
                     anchors.centerIn: parent
                     text: I18n.t("Người kia đã tắt camera", "The other person turned off camera")
@@ -708,6 +710,7 @@ Item {
             color: "#B2000000"
             visible: !root.minimized && !!(ZaloClient.calls && ZaloClient.calls.peerSharing && root.phase === "connected")
             Text {
+                textFormat: Text.PlainText
                 id: peerShareLabel
                 anchors.centerIn: parent
                 text: I18n.t("Người kia đang chia sẻ màn hình", "The other person is sharing their screen")
@@ -923,6 +926,7 @@ Item {
                     spacing: 8
                     ZIcon { name: "mic"; size: 15; color: "#9DB2CE" }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: I18n.t("Micro", "Microphone")
                         color: "#9DB2CE"
@@ -957,6 +961,7 @@ Item {
                     Layout.topMargin: 4
                     spacing: 8
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: I18n.t("Âm lượng micro", "Microphone volume")
                         color: "#CFD3D8"
@@ -1088,6 +1093,7 @@ Item {
                     spacing: 8
                     ZIcon { name: "volume"; size: 15; color: "#9DB2CE" }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: I18n.t("Loa", "Speaker")
                         color: "#9DB2CE"
@@ -1132,6 +1138,7 @@ Item {
                     visible: !!(ZaloClient.calls && ZaloClient.calls.isVideo && !ZaloClient.calls.screenShareOn)
                     ZIcon { name: "camera"; size: 15; color: "#9DB2CE" }
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: I18n.t("Camera", "Camera")
                         color: "#9DB2CE"

@@ -604,6 +604,7 @@ Item {
                 Layout.preferredHeight: 52
 
                 Text {
+                    textFormat: Text.PlainText
                     anchors.left: parent.left
                     anchors.leftMargin: 20
                     anchors.right: closeButton.left
@@ -853,6 +854,7 @@ Item {
                                 }
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: I18n.t("GIF (KLIPY)", "GIF (KLIPY)")
                                     font.family: Theme.fontFamily
@@ -901,6 +903,58 @@ Item {
                                 }
 
                                 Rectangle {
+                                    objectName: "renderBackendRow"
+                                    readonly property bool wantProbe: ZaloClient.hardwareAcceleration
+                                    onWantProbeChanged: if (wantProbe) ZaloClient.probeVulkanSupport()
+                                    Component.onCompleted: if (wantProbe) ZaloClient.probeVulkanSupport()
+                                    visible: ZaloClient.hardwareAcceleration && ZaloClient.vulkanSupport === 1
+                                    Layout.fillWidth: true
+                                    implicitHeight: renderBackendCol.implicitHeight + 24
+                                    radius: Theme.radiusMedium
+                                    color: Theme.surfaceLow
+                                    border.color: Theme.outlineVariant
+                                    border.width: 1
+
+                                    ColumnLayout {
+                                        id: renderBackendCol
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.margins: 12
+                                        spacing: 8
+
+                                        Text {
+                                            Layout.fillWidth: true
+                                            textFormat: Text.PlainText
+                                            text: I18n.t("Cách vẽ giao diện", "Rendering method")
+                                            font.family: Theme.fontFamily
+                                            font.weight: Font.Medium
+                                            font.pixelSize: 13
+                                            color: Theme.surfaceText
+                                            wrapMode: Text.WordWrap
+                                        }
+                                        Text {
+                                            Layout.fillWidth: true
+                                            textFormat: Text.PlainText
+                                            text: I18n.t("Tự động là lựa chọn ổn định nhất. Vulkan có thể mượt hơn trên một số card đồ họa; nếu Sen gặp sự cố khi vẽ bằng Vulkan, lần mở sau sẽ tự quay về OpenGL (cần khởi động lại Sen)",
+                                                         "Automatic is the most stable choice. Vulkan can be smoother on some graphics cards; if Sen runs into a problem drawing with Vulkan, it switches back to OpenGL next time (requires restarting Sen)")
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: 11
+                                            color: Theme.surfaceVariantText
+                                            wrapMode: Text.WordWrap
+                                        }
+                                        ZComboBox {
+                                            id: renderBackendBox
+                                            objectName: "renderBackendBox"
+                                            readonly property list<string> keys: ["auto", "opengl", "vulkan"]
+                                            model: [I18n.t("Tự động", "Automatic"), "OpenGL", "Vulkan"]
+                                            currentIndex: Math.max(0, keys.indexOf(ZaloClient.renderBackendChoice))
+                                            onActivated: (index) => ZaloClient.renderBackendChoice = renderBackendBox.keys[index]
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
                                     visible: ZaloClient.hardwareAccelerationFailed
                                     Layout.fillWidth: true
                                     implicitHeight: gpuFailedText.implicitHeight + 16
@@ -946,8 +1000,8 @@ Item {
                                             Layout.fillWidth: true
                                             wrapMode: Text.WordWrap
                                             textFormat: Text.PlainText
-                                            text: I18n.t("Cần khởi động lại Sen để áp dụng thay đổi tăng tốc phần cứng.",
-                                                         "Restart Sen to apply the hardware acceleration change.")
+                                            text: I18n.t("Cần khởi động lại Sen để áp dụng thay đổi về đồ họa.",
+                                                         "Restart Sen to apply the graphics change.")
                                             font.family: Theme.fontFamily
                                             font.pixelSize: 12
                                             color: Theme.surfaceText
@@ -1372,6 +1426,7 @@ Item {
                                         Layout.fillWidth: true
                                         spacing: 8
                                         Text {
+                                            textFormat: Text.PlainText
                                             Layout.fillWidth: true
                                             text: I18n.t("Tỷ lệ giao diện", "Interface scale")
                                             font.family: Theme.fontFamily
@@ -1549,6 +1604,7 @@ Item {
                                 }
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: I18n.t("Biểu tượng & hình khối", "Icons & shapes")
                                     font.family: Theme.fontFamily
@@ -1588,6 +1644,7 @@ Item {
                                 }
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: I18n.t("Phông chữ", "Font")
                                     font.family: Theme.fontFamily
@@ -1612,6 +1669,7 @@ Item {
                                     spacing: 8
 
                                     Text {
+                                        textFormat: Text.PlainText
                                         Layout.fillWidth: true
                                         text: I18n.t("Phông chữ giao diện", "Interface font")
                                         color: Theme.surfaceText
@@ -1634,6 +1692,7 @@ Item {
                                 }
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: I18n.t("Hình nền trò chuyện", "Chat background")
                                     font.family: Theme.fontFamily
@@ -1684,6 +1743,7 @@ Item {
                                     RowLayout {
                                         Layout.fillWidth: true
                                         Text {
+                                            textFormat: Text.PlainText
                                             text: I18n.t("Độ mờ đục hình nền", "Background opacity")
                                             font.family: Theme.fontFamily
                                             font.pixelSize: 13
@@ -1799,6 +1859,7 @@ Item {
                                 }
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: I18n.t("Thanh điều hướng", "Navigation bar")
                                     font.family: Theme.fontFamily
@@ -1819,6 +1880,7 @@ Item {
                                     spacing: 10
 
                                     Text {
+                                        textFormat: Text.PlainText
                                         Layout.fillWidth: true
                                         text: I18n.t("Giao diện thẻ phân loại", "Label style")
                                         font.family: Theme.fontFamily
@@ -1856,6 +1918,7 @@ Item {
                                     }
 
                                     Text {
+                                        textFormat: Text.PlainText
                                         Layout.fillWidth: true
                                         text: I18n.t("Hiển thị bên trong thẻ", "Inside each label")
                                         font.family: Theme.fontFamily
@@ -1897,6 +1960,7 @@ Item {
                                 }
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     Layout.topMargin: 8
                                     text: I18n.t("Soạn tin nhắn", "Composer")
@@ -2062,6 +2126,7 @@ Item {
                                 }
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: I18n.t("Âm thanh", "Sounds")
                                     font.family: Theme.fontFamily
@@ -2318,6 +2383,7 @@ Item {
                                             visible: ZaloClient.appLock.hasPasscode
                                             spacing: 8
                                             Text {
+                                                textFormat: Text.PlainText
                                                 Layout.fillWidth: true
                                                 text: I18n.t("Tự khóa khi không dùng", "Auto-lock when idle")
                                                 color: Theme.surfaceText
@@ -2484,6 +2550,7 @@ Item {
                                     Layout.fillWidth: true
                                     spacing: 8
                                     Text {
+                                        textFormat: Text.PlainText
                                         Layout.fillWidth: true
                                         text: I18n.t("Giới hạn bộ nhớ đệm ảnh đại diện", "Avatar cache limit")
                                         color: Theme.surfaceText
@@ -2502,6 +2569,7 @@ Item {
                                     Layout.fillWidth: true
                                     spacing: 8
                                     Text {
+                                        textFormat: Text.PlainText
                                         Layout.fillWidth: true
                                         text: I18n.t("Xóa ảnh đại diện không dùng sau", "Remove avatars unused for")
                                         color: Theme.surfaceText
@@ -2707,6 +2775,7 @@ sourceComponent: ColumnLayout {
                                             spacing: 4
 
                                             Text {
+                                                textFormat: Text.PlainText
                                                 text: "Sen 1.0"
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: 16

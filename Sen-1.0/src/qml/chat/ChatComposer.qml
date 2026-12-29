@@ -66,6 +66,7 @@ import Sen
                     color: Theme.badgeRed
                 }
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     readonly property int secs: Math.floor(ZaloClient.voiceRecorder.durationMs / 1000)
                     text: I18n.t("Đang ghi âm ", "Recording ") + Math.floor(secs / 60) + ":" + ("0" + (secs % 60)).slice(-2)
@@ -421,14 +422,18 @@ import Sen
                         id: suggestList
                         anchors.fill: parent
                         clip: true
+                        interactive: true
+                        boundsBehavior: Flickable.StopAtBounds
                         model: chat.suggestItems
                         currentIndex: chat.suggestIndex
+                        onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
                         delegate: Rectangle {
                             id: sugRow
                             required property var modelData
                             required property int index
                             width: suggestList.width
                             height: 44
+                            clip: true
                             radius: Theme.shapeSmall
                             color: sugRow.index === chat.suggestIndex || sugMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
                             RowLayout {
@@ -463,11 +468,13 @@ import Sen
                                         visible: text.length > 0
                                         text: chat.suggestMode === "mention" ? ((sugRow.modelData && sugRow.modelData.hint) || "")
                                               : chat.suggestMode === "emoji" ? ((sugRow.modelData && sugRow.modelData.label) || "")
-                                              : ((sugRow.modelData && sugRow.modelData.text) || "")
+                                              : ((sugRow.modelData && sugRow.modelData.preview) || "")
                                         textFormat: Text.PlainText
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 11
                                         color: Theme.surfaceVariantText
+                                        wrapMode: Text.NoWrap
+                                        maximumLineCount: 1
                                         elide: Text.ElideRight
                                     }
                                 }
@@ -526,6 +533,42 @@ import Sen
                     }
 
                     Rectangle {
+                        objectName: "composerEmojiButton"
+                        width: 28
+                        height: 28
+                        radius: 4
+                        color: "transparent"
+                        scale: tbEmojiMouse.pressed && !Theme.reduceMotion ? 0.96 : 1.0
+                        Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard } }
+
+                        ZIcon {
+                            anchors.centerIn: parent
+                            name: "sticker"
+                            size: 18
+                            color: (chat.emojiPickerOpen && chat.emojiPickerTab === 0) ? Theme.zaloBlue
+                                 : (tbEmojiMouse.pressed ? Theme.zaloBlueHover
+                                 : (tbEmojiMouse.containsMouse ? Theme.zaloBlue : Theme.surfaceVariantText))
+                        }
+
+                        MouseArea {
+                            id: tbEmojiMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            ToolTip.visible: containsMouse
+                            ToolTip.delay: 350
+                            ToolTip.text: I18n.t("Biểu tượng cảm xúc", "Emoji")
+                            onClicked: {
+                                if (chat.emojiPickerOpen && chat.emojiPickerTab === 0)
+                                    chat.emojiPickerOpen = false;
+                                else
+                                    chat.openEmojiPicker(0);
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        objectName: "composerStickerButton"
                         width: 28
                         height: 28
                         radius: 4
@@ -535,9 +578,9 @@ import Sen
 
                         ZIcon {
                             anchors.centerIn: parent
-                            name: "sticker"
+                            name: "sticker_square"
                             size: 18
-                            color: (chat.emojiPickerOpen && chat.emojiPickerTab === 0) ? Theme.zaloBlue
+                            color: (chat.emojiPickerOpen && chat.emojiPickerTab === 1) ? Theme.zaloBlue
                                  : (tbStickerMouse.pressed ? Theme.zaloBlueHover
                                  : (tbStickerMouse.containsMouse ? Theme.zaloBlue : Theme.surfaceVariantText))
                         }
@@ -549,17 +592,18 @@ import Sen
                             cursorShape: Qt.PointingHandCursor
                             ToolTip.visible: containsMouse
                             ToolTip.delay: 350
-                            ToolTip.text: I18n.t("Biểu tượng cảm xúc (Emoji/Stickers)", "Stickers & Emojis")
+                            ToolTip.text: I18n.t("Gửi sticker", "Send a sticker")
                             onClicked: {
-                                if (chat.emojiPickerOpen && chat.emojiPickerTab === 0)
+                                if (chat.emojiPickerOpen && chat.emojiPickerTab === 1)
                                     chat.emojiPickerOpen = false;
                                 else
-                                    chat.openEmojiPicker(0);
+                                    chat.openEmojiPicker(1);
                             }
                         }
                     }
 
                     Rectangle {
+                        objectName: "composerGifButton"
                         width: 28
                         height: 28
                         radius: 4
@@ -719,7 +763,7 @@ import Sen
 
                         ZIcon {
                             anchors.centerIn: parent
-                            name: "contacts"
+                            name: "contact_card"
                             size: 18
                             color: tbCardMouse.pressed ? Theme.zaloBlueHover
                                  : (tbCardMouse.containsMouse ? Theme.zaloBlue : Theme.surfaceVariantText)
@@ -932,6 +976,7 @@ import Sen
                         Behavior on color { ColorAnimation { duration: Theme.motionShort2 } }
 
                         Text {
+                            textFormat: Text.PlainText
                             anchors.centerIn: parent
                             text: I18n.t("Thích", "Like")
                             font.family: Theme.fontFamily
@@ -1092,6 +1137,7 @@ import Sen
                 Layout.topMargin: 2
                 spacing: 8
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: I18n.t("Tin nhắn nhanh", "Quick messages")
                     font.family: Theme.fontFamily
@@ -1363,6 +1409,7 @@ import Sen
                 spacing: 8
 
             Text {
+                textFormat: Text.PlainText
                 text: I18n.t("Hẹn giờ gửi tin nhắn", "Schedule message")
                 font.family: Theme.fontFamily
                 font.pixelSize: 13
@@ -1388,6 +1435,7 @@ import Sen
             }
 
             Text {
+                textFormat: Text.PlainText
                 text: I18n.t("Gửi lúc:", "Send at:")
                 font.family: Theme.fontFamily
                 font.pixelSize: 11

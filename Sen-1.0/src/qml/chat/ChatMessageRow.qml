@@ -552,8 +552,23 @@ Item {
                     Layout.alignment: Qt.AlignLeft
                     sourceComponent: Item {
                         id: mediaBox
-                        readonly property real srcW: mediaImg.implicitImageWidth > 0 ? mediaImg.implicitImageWidth : 240
-                        readonly property real srcH: mediaImg.implicitImageHeight > 0 ? mediaImg.implicitImageHeight : 180
+                        property real imgW: 0
+                        property real imgH: 0
+                        readonly property string sizeKey: msgRow.mediaUrl
+                        onSizeKeyChanged: {
+                            imgW = 0;
+                            imgH = 0;
+                            captureSize();
+                        }
+                        function captureSize(): void {
+                            if (imgW > 0 || mediaImg.status !== Image.Ready) return;
+                            if (mediaImg.implicitImageWidth > 0 && mediaImg.implicitImageHeight > 0) {
+                                imgW = mediaImg.implicitImageWidth;
+                                imgH = mediaImg.implicitImageHeight;
+                            }
+                        }
+                        readonly property real srcW: imgW > 0 ? imgW : 240
+                        readonly property real srcH: imgH > 0 ? imgH : 180
                         readonly property real maxW: Math.max(150, Math.min(msgRow.maxBubble, msgRow.listWidth - 110))
                         readonly property real fit: Math.min(maxW / srcW, 380 / srcH, 1.0)
                         implicitWidth: Math.max(120, Math.round(srcW * fit))
@@ -568,7 +583,9 @@ Item {
                             animatedSource: msgRow.extra.animatedUrl ? msgRow.extra.animatedUrl : ""
                             fillMode: Image.PreserveAspectFit
                             sourceSize.width: 640
-                            sourceSize.height: 1280
+                            sourceSize.height: 480
+                            onStatusChanged: mediaBox.captureSize()
+                            Component.onCompleted: mediaBox.captureSize()
                         }
                         ColumnLayout {
                             objectName: "mediaExpiredHint"
@@ -590,7 +607,7 @@ Item {
                                                                         : I18n.t("Không mở được ảnh", "Couldn't open this photo"))
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 12
-                                color: Theme.surfaceVariantText
+                                color: ThemeManager.textColor
                             }
                         }
                         Rectangle {
@@ -992,6 +1009,7 @@ Item {
                                     z: 2
                                     color: ThemeManager.accentTonalColor
                                     Text {
+                                        textFormat: Text.PlainText
                                         id: fileDownloadLabel
                                         objectName: "fileDownloadLabel"
                                         anchors.centerIn: parent
@@ -1358,6 +1376,7 @@ Item {
                                             color: copyBankMouse.containsMouse ? "#FFFFFF" : Theme.zaloBlueTonalText
                                         }
                                         Text {
+                                            textFormat: Text.PlainText
                                             text: I18n.t("Sao chép số tài khoản", "Copy account number")
                                             font.family: Theme.fontFamily
                                             font.pixelSize: 12
@@ -1510,6 +1529,7 @@ Item {
                                         radius: 4
                                         color: Qt.rgba(0, 0, 0, 0.55)
                                         Text {
+                                            textFormat: Text.PlainText
                                             id: osmAttrText
                                             anchors.centerIn: parent
                                             text: "© OSM"
@@ -1559,6 +1579,7 @@ Item {
                                             color: Theme.surfaceVariantText
                                         }
                                         Text {
+                                            textFormat: Text.PlainText
                                             visible: msgRow.href.length > 0
                                             text: I18n.t("Mở bản đồ", "Open map")
                                             font.family: Theme.fontFamily
@@ -1599,6 +1620,7 @@ Item {
                                     }
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     text: I18n.t("Tin nhắn thoại", "Voice message")
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 14
@@ -1660,6 +1682,7 @@ Item {
                                     radius: Theme.shapeLarge
                                     color: callBackMouse.containsMouse ? Theme.zaloBlueLight : Theme.stateLayer(Theme.surfaceText, Theme.stateHover)
                                     Text {
+                                        textFormat: Text.PlainText
                                         id: callBackText
                                         anchors.centerIn: parent
                                         text: I18n.t("Gọi lại", "Call back")
@@ -1778,6 +1801,49 @@ Item {
                                 ToolTip.visible: reactionPillMouse.containsMouse
                                 ToolTip.delay: 400
                                 ToolTip.text: I18n.t("Xem ai đã thả cảm xúc", "See who reacted")
+                            }
+                        }
+                        Loader {
+                            active: reactionRow.canReact && rowHover.hovered
+                            visible: active
+                            sourceComponent: Rectangle {
+                                objectName: "quickReactPill"
+                                implicitWidth: 22
+                                implicitHeight: 22
+                                radius: 11
+                                color: quickLikeMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : Theme.reactionBackground
+                                border.color: Theme.outlineVariant
+                                border.width: 1
+                                Text {
+                                    objectName: "quickReactEmoji"
+                                    anchors.centerIn: parent
+                                    visible: !quickLikeIcon.visible
+                                    opacity: quickLikeMouse.containsMouse ? 1.0 : 0.45
+                                    text: ZaloClient.defaultReactionEmoji
+                                    textFormat: Text.PlainText
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontCaption
+                                    renderType: Text.NativeRendering
+                                }
+                                ZIcon {
+                                    id: quickLikeIcon
+                                    objectName: "quickReactIdleIcon"
+                                    anchors.centerIn: parent
+                                    visible: ZaloClient.defaultReaction === "like" && !quickLikeMouse.containsMouse
+                                    name: "thumbs_up"
+                                    size: 13
+                                    color: Theme.surfaceVariantText
+                                }
+                                MouseArea {
+                                    id: quickLikeMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: ZaloClient.reactToMessage(msgRow.msgId, ZaloClient.defaultReaction)
+                                }
+                                ToolTip.visible: quickLikeMouse.containsMouse
+                                ToolTip.delay: 400
+                                ToolTip.text: I18n.t("Thả nhanh cảm xúc", "Quick react") + " " + ZaloClient.defaultReactionEmoji
                             }
                         }
                     }
@@ -1925,9 +1991,19 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             visible: actionBtn.modelData.act === "like"
-                            text: "👍"
+                                     && !(ZaloClient.defaultReaction === "like" && !actMouse.containsMouse)
+                            text: ZaloClient.defaultReactionEmoji
+                            textFormat: Text.PlainText
                             font.family: ThemeManager.emojiFontFamily !== "" ? ThemeManager.emojiFontFamily : Theme.fontFamily
                             font.pixelSize: 13
+                        }
+                        ZIcon {
+                            anchors.centerIn: parent
+                            visible: actionBtn.modelData.act === "like"
+                                     && ZaloClient.defaultReaction === "like" && !actMouse.containsMouse
+                            name: "thumbs_up"
+                            size: 13
+                            color: Theme.surfaceVariantText
                         }
                         MouseArea {
                             id: actMouse
@@ -1939,7 +2015,7 @@ Item {
                             ToolTip.text: I18n.t(actionBtn.modelData.vi, actionBtn.modelData.en)
                             onClicked: function(mouse) {
                                 if (actionBtn.modelData.act === "like") {
-                                    ZaloClient.reactToMessage(msgRow.msgId, "like");
+                                    ZaloClient.reactToMessage(msgRow.msgId, ZaloClient.defaultReaction);
                                     quickReactBar.close();
                                 } else if (actionBtn.modelData.act === "reply") {
                                     ZaloClient.setReplyTarget(msgRow.msgId);

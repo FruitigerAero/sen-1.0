@@ -31,6 +31,8 @@ public:
 
     static QProcessEnvironment launchEnvironment(const QProcessEnvironment& env);
 
+    static QString trustedAppImagePath();
+
     static QString urlLauncher();
 
     static bool openUrlDetached(const QString& url, const QString& failureFile);

@@ -398,7 +398,7 @@ Item {
         model: ZaloClient.messageModel
         reuseItems: false
         highlightFollowsCurrentItem: false
-        cacheBuffer: 280
+        cacheBuffer: Math.round(Math.max(Theme.dp(600), height))
         // No list spacing: each row carries its own top/bottom padding
         // so grouped messages can sit tight (see ChatMessageRow height).
         spacing: 0

@@ -64,6 +64,7 @@ signals:
 private:
     void ensureEncodeThread();
     void stopEncodeThread();
+    static size_t sampledImageSignature(const QImage& image);
     QImage grabDesktopOrWindow();
     bool screenCaptureExhausted() const;
     void startWaylandGrab();
@@ -88,6 +89,7 @@ private:
     bool m_grabToolsInitialized{false};
     QImage m_lastCapturedDesktop;
     QImage m_lastScreenImage;
+    size_t m_lastScreenSignature{0};
     QThread* m_encodeThread{nullptr};
     QObject* m_encodeWorker{nullptr};
     std::atomic<bool> m_previewBusy{false};

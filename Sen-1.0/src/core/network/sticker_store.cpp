@@ -90,6 +90,7 @@ void StickerStore::setCacheFile(const QString& path) {
     if (m_saveTimer.isActive()) saveCache();
     m_cacheFile = path;
     m_info.clear();
+    m_infoOrder.clear();
     m_cacheLoaded = false;
 }
 
@@ -104,8 +105,10 @@ void StickerStore::loadCache() const {
     QFile f(m_cacheFile);
     if (!f.open(QIODevice::ReadOnly)) return;
     const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
-    for (auto it = o.begin(); it != o.end() && m_info.size() < kMaxStickerInfo; ++it)
+    for (auto it = o.begin(); it != o.end() && m_info.size() < kMaxStickerInfo; ++it) {
         m_info.insert(it.key(), it.value().toObject().toVariantMap());
+        m_infoOrder.append(it.key());
+    }
 }
 
 void StickerStore::saveCache() {
@@ -125,6 +128,7 @@ void StickerStore::releaseInfo() {
     if (m_info.isEmpty() || m_cacheFile.isEmpty()) return;
     saveCache();
     m_info.clear();
+    m_infoOrder.clear();
     m_cacheLoaded = false;
 }
 
@@ -132,7 +136,10 @@ void StickerStore::remember(const QVariantMap& info) {
     ensureCacheLoaded();
     const QString id = info.value("id").toString();
     if (id.isEmpty() || m_info.value(id) == info) return;
-    if (!m_info.contains(id) && m_info.size() >= kMaxStickerInfo) m_info.erase(m_info.begin());
+    if (!m_info.contains(id)) {
+        if (m_info.size() >= kMaxStickerInfo && !m_infoOrder.isEmpty()) m_info.remove(m_infoOrder.takeFirst());
+        m_infoOrder.append(id);
+    }
     m_info.insert(id, info);
     m_saveTimer.start();
 }

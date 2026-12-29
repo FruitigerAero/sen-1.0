@@ -43,6 +43,7 @@
 #include "core/models/message_model.h"
 #include "core/network/api_config.h"
 #include "core/network/zalo_client.h"
+#include "core/fs/file_utils.h"
 #include "core/network/guarded_network_access_manager.h"
 #include "core/network/deep_link.h"
 #include "core/platform/theme_manager.h"
@@ -53,6 +54,7 @@
 #include "core/platform/shape_image_provider.h"
 #include "core/platform/icon_image_provider.h"
 #include "core/platform/render_profile.h"
+#include "core/platform/vulkan_probe.h"
 #include "core/platform/wheel_boost.h"
 #include "core/platform/middle_autoscroll.h"
 #include "core/platform/dependency_report.h"
@@ -64,6 +66,7 @@
 #ifdef __linux__
 #include <sys/mman.h>
 #include <sys/prctl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #endif
 
@@ -104,6 +107,7 @@ bool hasInputContextPlugin(const QString& key) {
 const QByteArray& sessionBusOwnedNames() {
     static const QByteArray names = [] {
         QProcess proc;
+        proc.setProcessEnvironment(Sen::Core::Fs::FileUtils::launchEnvironment(QProcessEnvironment::systemEnvironment()));
         proc.start("dbus-send", {"--session", "--print-reply", "--dest=org.freedesktop.DBus", "/org/freedesktop/DBus",
                                  "org.freedesktop.DBus.ListNames"});
         if (!proc.waitForFinished(1500) || proc.exitCode() != 0) return QByteArray{};
@@ -442,10 +446,28 @@ Sen::Core::Platform::RenderProfile configureRuntimeEnvironment() {
     }
 
     using Sen::Core::Platform::RenderProfile;
-    const RenderProfile renderProfile = RenderProfile::decide(RenderProfile::probeSystem());
+    const QByteArray userRhiBackend = qgetenv("QSG_RHI_BACKEND");
+    const QByteArray userQuickBackend = qgetenv("QT_QUICK_BACKEND");
+    RenderProfile::Inputs renderInputs = RenderProfile::probeSystem();
+    RenderProfile renderProfile = RenderProfile::decide(renderInputs);
+    if (renderProfile.guarded() && renderProfile.backend == RenderProfile::Backend::Vulkan && userRhiBackend.isEmpty()
+        && userQuickBackend.isEmpty()
+        && !Sen::Core::Platform::VulkanProbe::checkCached(renderInputs.wayland ? QStringLiteral("wayland")
+                                                                                : QStringLiteral("xcb"), 5000)) {
+        renderInputs.vulkanProbeFailed = true;
+        if (renderInputs.backendChoice == QLatin1String("vulkan")) Sen::Core::Platform::RenderGuard::recordVulkanUnavailable();
+        renderProfile = RenderProfile::decide(renderInputs);
+    }
     renderProfile.apply();
     std::cerr << "[sen] renderer: " << RenderProfile::backendName(renderProfile.backend).toStdString()
-              << " (" << renderProfile.reason.toStdString() << ")" << std::endl;
+              << " (" << renderProfile.reason.toStdString() << ")";
+    if (!userQuickBackend.isEmpty()) std::cerr << " [overridden by QT_QUICK_BACKEND=" << userQuickBackend.constData() << "]";
+    else if (!userRhiBackend.isEmpty()) std::cerr << " [overridden by QSG_RHI_BACKEND=" << userRhiBackend.constData() << "]";
+    std::cerr << std::endl;
+    if (renderProfile.guarded() && userRhiBackend.isEmpty() && userQuickBackend.isEmpty()) {
+        Sen::Core::Platform::RenderGuard::armRenderCrashMarker(Sen::Core::Platform::RenderGuard::crashMarkerPath(),
+                                                               renderProfile.backend);
+    }
 
     if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) {
         const auto env = QProcessEnvironment::systemEnvironment();
@@ -1037,11 +1059,19 @@ void wireMainWindow(QQuickWindow* window, QGuiApplication& app, QQmlApplicationE
         *attemptMarked = true;
         Sen::Core::Platform::RenderGuard::markAttempt(renderProfile.backend);
     }
+    QObject::connect(window, &QQuickWindow::sceneGraphInitialized, window,
+                     []() { Sen::Core::Platform::RenderGuard::setRenderThread(); }, Qt::DirectConnection);
     auto firstFrame = std::make_shared<QMetaObject::Connection>();
-    *firstFrame = QObject::connect(window, &QQuickWindow::frameSwapped, window, [firstFrame, firstFrameSwapped]() {
+    *firstFrame = QObject::connect(window, &QQuickWindow::frameSwapped, window, [firstFrame, firstFrameSwapped, window]() {
         *firstFrameSwapped = true;
         Sen::Core::Platform::RenderGuard::markFirstFrame();
         QObject::disconnect(*firstFrame);
+        const auto api = window->rendererInterface() ? window->rendererInterface()->graphicsApi()
+                                                     : QSGRendererInterface::Unknown;
+        const char* name = api == QSGRendererInterface::Vulkan ? "vulkan"
+                         : api == QSGRendererInterface::OpenGL ? "opengl"
+                         : api == QSGRendererInterface::Software ? "software" : "other";
+        std::cerr << "[sen] renderer active: " << name << std::endl;
     });
     auto* bgTrimTimer = new QTimer(window);
     bgTrimTimer->setSingleShot(true);
@@ -1133,7 +1163,8 @@ void wireMainWindowLifecycle(QGuiApplication& app, QQmlApplicationEngine& engine
             zaloClient->calls()->shutdown();
         }
         trayController->shutdown();
-        const QString exe = qEnvironmentVariable("APPIMAGE", QCoreApplication::applicationFilePath());
+        const QString trustedAppImage = Sen::Core::Fs::FileUtils::trustedAppImagePath();
+        const QString exe = trustedAppImage.isEmpty() ? QCoreApplication::applicationFilePath() : trustedAppImage;
         singleInstance.release();
         QProcess relaunch;
         relaunch.setProgram(exe);
@@ -1155,11 +1186,19 @@ void wireMainWindowLifecycle(QGuiApplication& app, QQmlApplicationEngine& engine
 }
 
 int main(int argc, char* argv[]) {
+    ::umask(077);
     const QProcessEnvironment launchEnvironment = QProcessEnvironment::systemEnvironment();
     configureAllocator();
     configureStartup();
     int exitCode = 0;
     if (runCheckDeps(argc, argv, &exitCode)) return exitCode;
+    for (int i = 1; i < argc; ++i) {
+        if (QByteArray(argv[i]) != "--probe-vulkan") continue;
+        return Sen::Core::Platform::VulkanProbe::runCli(i + 1 < argc ? argv[i + 1] : "");
+    }
+    if (qEnvironmentVariableIsEmpty("QT_QUICK_FLICKABLE_WHEEL_DECELERATION")) {
+        qputenv("QT_QUICK_FLICKABLE_WHEEL_DECELERATION", "5000");
+    }
     redirectLogsIfDetached(argc, argv);
 
     const auto renderProfile = configureRuntimeEnvironment();
@@ -1228,6 +1267,11 @@ int main(int argc, char* argv[]) {
 
     wireMainWindowLifecycle(app, engine, zaloClient, trayController, singleInstance,
                             wheelBoost, middleAutoScroll, renderProfile, launchEnvironment);
+
+    const QString vulkanNotice = Sen::Core::Platform::RenderGuard::takeVulkanNotice();
+    if (!vulkanNotice.isEmpty()) {
+        QTimer::singleShot(2000, zaloClient, [zaloClient, vulkanNotice]() { zaloClient->showRendererFallbackNotice(vulkanNotice); });
+    }
 
     if (parser.isSet(options.screenshotOption)) {
         const QString shotPath = parser.value(options.screenshotOption);

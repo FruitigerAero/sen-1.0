@@ -143,6 +143,7 @@ Item {
                 spacing: 8
 
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: I18n.t("Tạo nhóm", "Create group")
                     font.family: Theme.fontFamily
@@ -234,6 +235,7 @@ Item {
                         clip: true
 
                         Text {
+                            textFormat: Text.PlainText
                             anchors.fill: parent
                             verticalAlignment: Text.AlignVCenter
                             text: I18n.t("Đặt tên nhóm", "Group name")
@@ -305,6 +307,7 @@ Item {
                         }
 
                         Text {
+                            textFormat: Text.PlainText
                             anchors.fill: parent
                             verticalAlignment: Text.AlignVCenter
                             text: I18n.t("Tìm bạn bè theo tên", "Search friends by name")
@@ -416,6 +419,7 @@ Item {
                     }
 
                     Text {
+                        textFormat: Text.PlainText
                         visible: root.friendList && root.friendList.length === 0
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
@@ -470,6 +474,7 @@ Item {
                     border.width: 1
 
                     Text {
+                        textFormat: Text.PlainText
                         id: cancelLabel
                         anchors.centerIn: parent
                         text: I18n.t("Hủy", "Cancel")

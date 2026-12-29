@@ -3,6 +3,12 @@
 #include "zalo_session_helpers.h"
 #include "platform/print_portal.h"
 #include "platform/private_temp.h"
+#include "platform/vulkan_probe.h"
+#include "fs/file_utils.h"
+
+#include <QGuiApplication>
+#include <QProcess>
+#include <QTimer>
 
 #include <QCoreApplication>
 #include <QCursor>
@@ -1580,6 +1586,60 @@ void ZaloClient::setHardwareAcceleration(bool val) {
     emit settingsChanged();
 }
 
+void ZaloClient::setRenderBackendChoice(const QString& choice) {
+    const QString normalized = choice == QLatin1String("opengl") || choice == QLatin1String("vulkan") ? choice
+                                                                                                       : QStringLiteral("auto");
+    if (m_renderBackendChoice == normalized) return;
+    m_renderBackendChoice = normalized;
+    Platform::RenderGuard::setBackendChoice(normalized);
+    emit settingsChanged();
+}
+
+void ZaloClient::probeVulkanSupport() {
+    if (m_vulkanProbeStarted) return;
+    m_vulkanProbeStarted = true;
+    auto finish = [this](int state) {
+        if (m_vulkanSupport == state) return;
+        m_vulkanSupport = state;
+        emit vulkanSupportChanged();
+    };
+#if !QT_CONFIG(vulkan)
+    finish(-1);
+#else
+    const QString platform = QGuiApplication::platformName();
+    if (const int cached = Platform::VulkanProbe::cachedVerdict(platform)) {
+        finish(cached);
+        return;
+    }
+    auto* proc = new QProcess(this);
+    proc->setProcessChannelMode(QProcess::MergedChannels);
+    auto* timer = new QTimer(proc);
+    timer->setSingleShot(true);
+    connect(timer, &QTimer::timeout, proc, [proc]() { proc->kill(); });
+    connect(proc, &QProcess::finished, this, [proc, finish, platform](int code, QProcess::ExitStatus status) {
+        const bool ok = status == QProcess::NormalExit && code == 0;
+        Platform::VulkanProbe::storeVerdict(platform, ok);
+        finish(ok ? 1 : -1);
+        proc->deleteLater();
+    });
+    connect(proc, &QProcess::errorOccurred, this, [proc, finish](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart) return;
+        finish(-1);
+        proc->deleteLater();
+    });
+    timer->start(8000);
+    proc->start(QCoreApplication::applicationFilePath(), {QStringLiteral("--probe-vulkan"), platform});
+#endif
+}
+
+void ZaloClient::showRendererFallbackNotice(const QString& kind) {
+    showNotice(kind == QLatin1String("crash")
+                   ? L("Lần trước Sen gặp sự cố khi vẽ bằng card đồ họa nên đã chuyển về chế độ thường (không dùng GPU).",
+                       "Sen ran into a problem drawing with the graphics card last time, so it switched back to normal mode (no GPU).")
+                   : L("Máy này không dùng được Vulkan nên Sen đã chuyển về chế độ thường (không dùng GPU).",
+                       "Vulkan is not available on this machine, so Sen switched back to normal mode (no GPU)."));
+}
+
 void ZaloClient::restartApp() {
     emit restartRequested();
 }
@@ -1695,7 +1755,8 @@ void ZaloClient::setStartWithSystem(bool val) {
     if (!val) {
         QFile::remove(path);
     } else {
-        const QString exe = qEnvironmentVariable("APPIMAGE", QCoreApplication::applicationFilePath());
+        const QString trustedAppImage = Fs::FileUtils::trustedAppImagePath();
+        const QString exe = trustedAppImage.isEmpty() ? QCoreApplication::applicationFilePath() : trustedAppImage;
         QDir().mkpath(QFileInfo(path).absolutePath());
         QFile file(path);
         if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {

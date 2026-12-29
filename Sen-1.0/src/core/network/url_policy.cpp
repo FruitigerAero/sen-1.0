@@ -39,6 +39,51 @@ bool UrlPolicy::isWebUrl(const QUrl& url) {
     return scheme == QLatin1String("http") || scheme == QLatin1String("https");
 }
 
+namespace {
+
+bool startsLikePath(const QString& t) {
+    return t.startsWith(QLatin1Char('/')) || t.startsWith(QLatin1Char('\\')) || t.startsWith(QLatin1Char('~'))
+        || t.startsWith(QLatin1Char('.'));
+}
+
+bool isInternalScheme(const QString& scheme) {
+    return scheme == QLatin1String("file") || scheme == QLatin1String("qrc") || scheme == QLatin1String("image")
+        || scheme.size() == 1;
+}
+
+}
+
+QString UrlPolicy::sanitizeRemoteReference(const QString& value) {
+    const QString t = value.trimmed();
+    if (t.isEmpty()) return {};
+    if (startsLikePath(t)) return {};
+    const QUrl u(t);
+    const QString scheme = u.scheme().toLower();
+    if (scheme.isEmpty()) {
+        const QUrl guessed = QUrl::fromUserInput(t);
+        if (isWebUrl(guessed) && guessed.host().contains(QLatin1Char('.'))) return guessed.toString();
+        return {};
+    }
+    if (!u.isValid() || u.isLocalFile() || isInternalScheme(scheme)) return {};
+    return t;
+}
+
+bool UrlPolicy::isLocalReference(const QString& value) {
+    const QString t = value.trimmed();
+    return !t.isEmpty() && sanitizeRemoteReference(t).isEmpty();
+}
+
+void UrlPolicy::sanitizeRemoteReferences(QString* mediaUrl, QString* href, QVariantMap* extra) {
+    if (mediaUrl) *mediaUrl = sanitizeRemoteReference(*mediaUrl);
+    if (href) *href = sanitizeRemoteReference(*href);
+    if (!extra) return;
+    const QString animatedKey = QStringLiteral("animatedUrl");
+    if (!extra->contains(animatedKey)) return;
+    const QString animated = sanitizeRemoteReference(extra->value(animatedKey).toString());
+    if (animated.isEmpty()) extra->remove(animatedKey);
+    else extra->insert(animatedKey, animated);
+}
+
 bool UrlPolicy::isPublicAddress(const QHostAddress& address) {
     if (address.isNull()) return false;
     if (address.protocol() == QAbstractSocket::IPv4Protocol) return isPublicIPv4Bits(address.toIPv4Address());

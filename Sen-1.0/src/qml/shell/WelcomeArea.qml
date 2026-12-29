@@ -198,6 +198,7 @@ Rectangle {
                         font.weight: Font.DemiBold
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: I18n.t("Trò chuyện chưa đọc", "Unread chats")
                         color: Theme.surfaceVariantText
                         font.family: Theme.fontFamily
@@ -247,6 +248,7 @@ Rectangle {
                         font.weight: Font.DemiBold
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: I18n.t("Trả lời sau", "Reply later")
                         color: Theme.surfaceVariantText
                         font.family: Theme.fontFamily
@@ -292,6 +294,7 @@ Rectangle {
                     spacing: 8
 
                     Text {
+                        textFormat: Text.PlainText
                         text: I18n.t("Đồng bộ điện thoại", "Phone sync")
                         color: Theme.surfaceText
                         font.family: Theme.fontFamily
@@ -357,6 +360,7 @@ Rectangle {
                     spacing: 10
 
                     Text {
+                        textFormat: Text.PlainText
                         text: I18n.t("Người đã ghim", "Pinned people")
                         color: Theme.surfaceVariantText
                         font.family: Theme.fontFamily
@@ -408,6 +412,7 @@ Rectangle {
                         }
 
                         Text {
+                            textFormat: Text.PlainText
                             visible: root.pinnedPeople.length > 4
                             text: I18n.t("+%1 nữa", "+%1 more").arg(root.pinnedPeople.length - 4)
                             color: Theme.surfaceVariantText
@@ -437,6 +442,7 @@ Rectangle {
                     spacing: 2
 
                     Text {
+                        textFormat: Text.PlainText
                         text: I18n.t("Tìm kiếm", "Search")
                         color: Theme.surfaceText
                         font.family: Theme.fontFamily
@@ -478,6 +484,7 @@ Rectangle {
                     spacing: 2
 
                     Text {
+                        textFormat: Text.PlainText
                         text: I18n.t("Trò chuyện mới", "New chat")
                         color: Theme.surfaceText
                         font.family: Theme.fontFamily
@@ -485,6 +492,7 @@ Rectangle {
                         font.weight: Font.Medium
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: I18n.t("Nhắn tin cho ai đó", "Message someone")
                         color: Theme.surfaceVariantText
                         font.family: Theme.fontFamily

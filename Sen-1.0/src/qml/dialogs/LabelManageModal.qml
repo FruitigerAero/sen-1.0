@@ -115,6 +115,7 @@ Item {
                 spacing: 8
                 ZIcon { name: "edit"; size: 20; color: Theme.zaloBlue }
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: I18n.t("Quản lý thẻ phân loại", "Manage labels")
                     font.family: Theme.fontFamily
@@ -188,6 +189,7 @@ Item {
                             color: Theme.surfaceText
                         }
                         Text {
+                            textFormat: Text.PlainText
                             text: I18n.t("%1 hội thoại", "%1 chats").arg(labelRow.labelRowCount)
                             font.family: Theme.fontFamily
                             font.pixelSize: 11
@@ -267,6 +269,7 @@ Item {
             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.outlineVariant }
 
             Text {
+                textFormat: Text.PlainText
                 text: I18n.t("Thêm thẻ phân loại", "Add label")
                       + " (" + root.labelList.length + "/" + ZaloClient.labels.maxLabels + ")"
                 font.family: Theme.fontFamily

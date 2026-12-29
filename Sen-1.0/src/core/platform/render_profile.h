@@ -18,6 +18,9 @@ struct RenderProfile {
         bool qtHasVulkan{false};
         bool vulkanFailedBefore{false};
         bool hardwareAcceleration{false};
+        bool wayland{false};
+        bool vulkanProbeFailed{false};
+        QString backendChoice;
         QString hardwareFailed;
         qint64 memTotalKb{0};
         int cpuCores{0};
@@ -41,6 +44,13 @@ void recordFailure(RenderProfile::Backend backend);
 QString lastFailure();
 bool hardwareAccelerationEnabled();
 void setHardwareAccelerationEnabled(bool enabled);
+QString backendChoice();
+void setBackendChoice(const QString& choice);
+QString crashMarkerPath();
+void armRenderCrashMarker(const QString& markerPath, RenderProfile::Backend backend);
+void setRenderThread();
+void recordVulkanUnavailable();
+QString takeVulkanNotice();
 }
 
 }

@@ -344,6 +344,13 @@ void CameraSender::dispatchScreenImage(const QImage& img) {
     }, Qt::QueuedConnection);
 }
 
+size_t CameraSender::sampledImageSignature(const QImage& img) {
+    size_t seed = qHash(img.width()) ^ (qHash(img.height()) << 1) ^ (qHash(int(img.format())) << 2);
+    const qsizetype rowBytes = img.bytesPerLine();
+    for (int y = 0; y < img.height(); y += 8) seed = qHashBits(img.constScanLine(y), size_t(rowBytes), seed);
+    return seed;
+}
+
 void CameraSender::captureScreenFrame() {
     QImage img = grabDesktopOrWindow();
     if (img.isNull() && screenCaptureExhausted()) {
@@ -355,6 +362,12 @@ void CameraSender::captureScreenFrame() {
         m_lastScreenImage = img;
     } else if (!m_lastScreenImage.isNull()) {
         img = m_lastScreenImage;
+    }
+    if (!img.isNull()) {
+        const size_t signature = sampledImageSignature(img);
+        const bool recent = m_lastFrameMs >= 0 && m_clock.elapsed() - m_lastFrameMs < 600;
+        if (recent && signature == m_lastScreenSignature) return;
+        m_lastScreenSignature = signature;
     }
     dispatchScreenImage(img);
 }

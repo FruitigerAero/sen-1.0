@@ -184,6 +184,7 @@ set(SEN_SOURCES
     src/core/platform/icon_image_provider.h
     src/core/platform/icon_image_provider.cpp
     src/core/platform/render_profile.cpp
+    src/core/platform/vulkan_probe.cpp
     src/core/platform/dependency_report.cpp
     src/core/platform/multimedia_support.cpp
     src/core/platform/file_picker.h
@@ -507,10 +508,12 @@ if(BUILD_TESTING)
     add_executable(test_browser_session
         tests/test_browser_session.cpp
         src/core/platform/browser_session_reader.cpp
+        src/core/fs/file_utils.cpp
     )
     target_include_directories(test_browser_session PRIVATE src src/core)
     target_link_libraries(test_browser_session PRIVATE
         Qt6::Core
+        Qt6::Gui
         Qt6::DBus
         Qt6::Sql
         Qt6::Test

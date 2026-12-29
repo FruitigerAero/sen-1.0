@@ -1,4 +1,5 @@
 #include "sound_engine.h"
+#include "fs/file_utils.h"
 #include "multimedia_support.h"
 
 #include <QDir>
@@ -234,6 +235,7 @@ void SoundEngine::startExternal() {
     const QString tool = externalPlayer();
     if (!m_process) {
         m_process = new QProcess(this);
+        m_process->setProcessEnvironment(Fs::FileUtils::launchEnvironment(QProcessEnvironment::systemEnvironment()));
         m_process->setProcessChannelMode(QProcess::ForwardedErrorChannel);
         m_process->setStandardOutputFile(QProcess::nullDevice());
         connect(m_process, &QProcess::finished, this, [this](int exitCode, QProcess::ExitStatus status) {

@@ -11,6 +11,7 @@ class QJSEngine;
 #include <QColor>
 #include <QPalette>
 #include <QString>
+#include <QStringList>
 #include <QVariant>
 #include <QVariantMap>
 #include <QDBusVariant>
@@ -57,6 +58,10 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor chatBubbleTheir READ chatBubbleTheir NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor hoverColor READ hoverColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor hoverClearColor READ hoverClearColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor controlFillColor READ controlFillColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor controlFillHoverColor READ controlFillHoverColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor controlBorderColor READ controlBorderColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor mediaPlaceholderColor READ mediaPlaceholderColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor railHoverClearColor READ railHoverClearColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor selectedColor READ selectedColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor pinnedColor READ pinnedColor NOTIFY themeColorsChanged FINAL)
@@ -126,6 +131,19 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor m3Scrim READ m3Scrim NOTIFY themeColorsChanged FINAL)
 
 public:
+    struct GtkCssColors {
+        QColor windowBg;
+        QColor windowFg;
+        QColor viewBg;
+        QColor cardBg;
+        QColor headerbarBg;
+        QColor accentBg;
+        bool hasAny() const {
+            return windowBg.isValid() || windowFg.isValid() || viewBg.isValid()
+                   || cardBg.isValid() || headerbarBg.isValid() || accentBg.isValid();
+        }
+    };
+
     static inline ThemeManager* s_instance = nullptr;
     enum ThemeMode {
         ZaloLight = 0,
@@ -226,6 +244,10 @@ public:
     QColor pinnedColor() const;
     QColor inputFillColor() const;
     QColor inputFillHoverColor() const;
+    QColor controlFillColor() const;
+    QColor controlFillHoverColor() const;
+    QColor controlBorderColor() const;
+    QColor mediaPlaceholderColor() const;
     QColor dividerColor() const;
     QColor placeholderColor() const;
     QColor iconColor() const;
@@ -291,6 +313,11 @@ public:
 
     Q_INVOKABLE void toggleTheme();
 
+    static bool isGtkDesktop(const QString& desktopEnv);
+    static GtkCssColors gtkColorsFromCss(const QByteArray& content);
+    static QPalette adwaitaPalette(bool dark);
+    static QPalette buildAdwaitaPalette(bool dark);
+    static QString gtkFontFromSettingsIni(const QByteArray& content);
     static bool kdeDarkFromGlobals(const QByteArray& content, bool* known);
     static QColor kdeAccentFromGlobals(const QByteArray& content);
     static bool gtkDarkFromSettingsIni(const QByteArray& content, bool* known);
@@ -301,6 +328,8 @@ public:
     static QString resolveFontSpecForTesting(const QString& spec);
     void setSystemPaletteForTesting(const QPalette& pal) {
         m_systemPalette = pal;
+        m_hasExplicitSystemPalette = true;
+        m_gtkCssRoles = {};
         m_systemIsDark = paletteIsDark(pal);
         if (m_themeMode == 2) {
             m_isDarkMode = m_systemIsDark;
@@ -309,6 +338,15 @@ public:
         }
         refreshSystemPreview();
     }
+    void setGtkEnvironmentForTesting(bool on) {
+        if (m_isGtkEnv == on) return;
+        m_isGtkEnv = on;
+        if (m_themeMode == 2) {
+            syncApplicationPalette();
+            emit themeColorsChanged();
+        }
+    }
+    void setGtkCssForTesting(const QByteArray& css);
 #endif
 
 signals:
@@ -333,7 +371,10 @@ public slots:
 private:
     void initSystemThemeDetection();
     void detectKdeTheme();
+    void detectGtkTheme();
+    void applyGtkCssColors(const GtkCssColors& colors);
     void watchKdeGlobals();
+    void watchGtkConfigs();
     void detectSystemFont();
     void applyDetectedFont(const QString& family);
     void applySystemAccentColor(const QColor& detectedAccent);
@@ -345,6 +386,15 @@ private:
     QColor systemPaletteColor(QPalette::ColorRole role) const;
     QColor resolveColor(const QString& lightZalo, const QString& darkZalo, const QColor& systemColor = QColor()) const;
     const ZaloPalette* variantPalette() const;
+
+    struct GtkPaletteRoles {
+        QColor window;
+        QColor windowText;
+        QColor base;
+        QColor alternateBase;
+        bool dark{false};
+        bool valid{false};
+    };
 
     QColor seedColor() const;
     const Material::Scheme& m3() const;
@@ -361,12 +411,19 @@ private:
     bool m_materialShapes{true};
     bool m_reduceMotion{false};
     bool m_systemIsDark{false};
+    bool m_isGtkEnv{false};
+    bool m_hasExplicitSystemPalette{false};
+    bool m_accentFromGtkCss{false};
     mutable QVariantMap m_systemPreview;
     QColor m_systemAccentColor;
+    QColor m_gtkCssAccent;
     QPalette m_systemPalette;
+    GtkPaletteRoles m_gtkCssRoles;
     QString m_systemFontFamily;
     QFileSystemWatcher* m_kdeWatcher{nullptr};
     QTimer m_kdeDebounce;
+    QFileSystemWatcher* m_gtkWatcher{nullptr};
+    QTimer m_gtkDebounce;
 };
 
 }

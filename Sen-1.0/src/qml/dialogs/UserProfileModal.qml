@@ -20,6 +20,19 @@ Item {
     property int editGender: ZaloClient.profileGender
     property string avatarShownThumb: ""
     property string avatarShownUser: ""
+    property bool friendRequestPending: false
+    property string friendRequestTarget: ""
+    property string friendRequestSentTo: ""
+
+    Connections {
+        target: ZaloClient
+        function onFriendRequestFinished(ok: bool, message: string): void {
+            if (!root.friendRequestPending) return;
+            root.friendRequestPending = false;
+            if (ok) root.friendRequestSentTo = root.friendRequestTarget;
+            ZaloClient.showNotice(message);
+        }
+    }
 
     function cancelEditing(): bool {
         if (!statusCard.editingStatus) return false;
@@ -479,6 +492,21 @@ Item {
                     spacing: 8
 
                     ZButton {
+                        objectName: "profileEditBtn"
+                        visible: ZaloClient.profileIsSelf
+                        variant: "tonal"
+                        iconName: "edit"
+                        text: I18n.t("Chỉnh sửa thông tin", "Edit profile")
+                        onClicked: {
+                            nameEdit.text = ZaloClient.profileDisplayName
+                            dobEdit.text = ZaloClient.profileDob
+                            bioEdit.text = ZaloClient.profileBio
+                            root.editGender = ZaloClient.profileGender
+                            root.isEditing = true
+                        }
+                    }
+
+                    ZButton {
                         objectName: "profileMessageBtn"
                         variant: "primary"
                         iconName: "chat"
@@ -486,6 +514,25 @@ Item {
                         onClicked: {
                             ZaloClient.openConversationWithContact(ZaloClient.profileUserId, ZaloClient.profileDisplayName, ZaloClient.profileAvatar)
                             ZaloClient.closeUserProfile()
+                        }
+                    }
+
+                    ZButton {
+                        objectName: "profileAddFriend"
+                        visible: ZaloClient.isLoggedIn && ZaloClient.profileUserId.length > 0 && !ZaloClient.profileIsSelf
+                                 && !ZaloClient.profileIsFriend && !ZaloClient.profileIsOfficial
+                                 && ZaloClient.profileUserId !== ZaloClient.myCloudId
+                        variant: "tonal"
+                        iconName: root.friendRequestSentTo === ZaloClient.profileUserId ? "user_check" : "user_add"
+                        enabled: !root.friendRequestPending && root.friendRequestSentTo !== ZaloClient.profileUserId
+                        text: root.friendRequestSentTo === ZaloClient.profileUserId
+                              ? I18n.t("Đã gửi lời mời", "Request sent")
+                              : I18n.t("Kết bạn", "Add friend")
+                        onClicked: {
+                            root.friendRequestTarget = ZaloClient.profileUserId;
+                            root.friendRequestPending = true;
+                            ZaloClient.sendFriendRequest(ZaloClient.profileUserId,
+                                I18n.t("Xin chào, kết bạn với mình nhé!", "Hi, let's connect on Zalo!"));
                         }
                     }
 
@@ -787,6 +834,7 @@ Item {
                             spacing: 10
 
                             Text {
+                                textFormat: Text.PlainText
                                 text: I18n.t("Giới thiệu", "About")
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.typeBodySmall
@@ -799,6 +847,7 @@ Item {
                                 Layout.fillWidth: true
                                 spacing: 12
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: I18n.t("Điện thoại", "Phone")
                                     font.family: Theme.fontFamily
@@ -820,6 +869,7 @@ Item {
                                 Layout.fillWidth: true
                                 spacing: 12
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: I18n.t("Ngày sinh", "Birthday")
                                     font.family: Theme.fontFamily
@@ -842,6 +892,7 @@ Item {
                                 Layout.fillWidth: true
                                 spacing: 12
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: I18n.t("Nhóm chung", "Groups in common")
                                     font.family: Theme.fontFamily
@@ -863,6 +914,7 @@ Item {
                             }
 
                             Text {
+                                textFormat: Text.PlainText
                                 objectName: "profileAboutEmpty"
                                 visible: (ZaloClient.profilePhone || "").length === 0
                                          && (ZaloClient.profileDob || "").length === 0
@@ -897,6 +949,7 @@ Item {
                             spacing: 10
 
                             Text {
+                                textFormat: Text.PlainText
                                 text: I18n.t("Cài đặt trò chuyện", "Chat settings")
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.typeBodySmall
@@ -907,6 +960,7 @@ Item {
                                 Layout.fillWidth: true
                                 spacing: 12
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: I18n.t("Tắt thông báo", "Mute")
                                     font.family: Theme.fontFamily
@@ -924,6 +978,7 @@ Item {
                                 Layout.fillWidth: true
                                 spacing: 12
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.fillWidth: true
                                     text: I18n.t("Ghim lên đầu", "Pin to top")
                                     font.family: Theme.fontFamily
@@ -960,6 +1015,7 @@ Item {
                             spacing: 10
 
                             Text {
+                                textFormat: Text.PlainText
                                 text: I18n.t("Ảnh đã chia sẻ", "Shared photos")
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.typeBodySmall
@@ -1020,6 +1076,7 @@ Item {
                             }
 
                             Text {
+                                textFormat: Text.PlainText
                                 visible: root.sharedMedia.length === 0
                                 Layout.fillWidth: true
                                 wrapMode: Text.Wrap
@@ -1052,6 +1109,7 @@ Item {
                             spacing: 10
 
                             Text {
+                                textFormat: Text.PlainText
                                 text: I18n.t("Tệp", "Files")
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.typeBodySmall
@@ -1105,6 +1163,7 @@ Item {
                                     running: false
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     Layout.alignment: Qt.AlignHCenter
                                     text: I18n.t("Chưa có tệp nào được chia sẻ", "No shared files yet")
                                     font.family: Theme.fontFamily
@@ -1189,6 +1248,7 @@ Item {
                     spacing: 12
 
                     Text {
+                        textFormat: Text.PlainText
                         text: I18n.t("Thông tin cá nhân", "Personal Information")
                         font.family: Theme.fontFamily
                         font.weight: Font.Medium
@@ -1203,6 +1263,7 @@ Item {
                         ZIcon { name: "phone"; size: 16; color: Theme.surfaceVariantText }
 
                         Text {
+                            textFormat: Text.PlainText
                             text: I18n.t("Điện thoại", "Phone")
                             font.family: Theme.fontFamily
                             font.pixelSize: 13
@@ -1233,6 +1294,7 @@ Item {
                         ZIcon { name: "user"; size: 16; color: Theme.surfaceVariantText }
 
                         Text {
+                            textFormat: Text.PlainText
                             text: I18n.t("Giới tính", "Gender")
                             font.family: Theme.fontFamily
                             font.pixelSize: 13
@@ -1263,6 +1325,7 @@ Item {
                         ZIcon { name: "clock"; size: 16; color: Theme.surfaceVariantText }
 
                         Text {
+                            textFormat: Text.PlainText
                             text: I18n.t("Ngày sinh", "Birthday")
                             font.family: Theme.fontFamily
                             font.pixelSize: 13
@@ -1289,46 +1352,13 @@ Item {
                     Item { Layout.preferredHeight: 8 }
 
                     ColumnLayout {
-                        visible: ZaloClient.profileIsSelf
+                        visible: ZaloClient.profileIsSelf && ZaloClient.myAvatarHistory.length > 0
                         Layout.fillWidth: true
                         spacing: 8
 
-                        Rectangle {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 38
-                            radius: Theme.shapeSmall
-                            color: Theme.zaloBlueLight
-                            border.color: Theme.zaloBlue
-                            border.width: 1
-
-                            RowLayout {
-                                anchors.centerIn: parent
-                                spacing: 8
-                                ZIcon { name: "edit"; size: 15; color: Theme.zaloBlueTonalText }
-                                Text {
-                                    text: I18n.t("Chỉnh sửa thông tin", "Edit profile")
-                                    font.family: Theme.fontFamily
-                                    font.weight: Font.Medium
-                                    font.pixelSize: 13
-                                    color: Theme.zaloBlueTonalText
-                                }
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    nameEdit.text = ZaloClient.profileDisplayName
-                                    dobEdit.text = ZaloClient.profileDob
-                                    bioEdit.text = ZaloClient.profileBio
-                                    root.editGender = ZaloClient.profileGender
-                                    root.isEditing = true
-                                }
-                            }
-                        }
-
                         Text {
                             visible: ZaloClient.myAvatarHistory.length > 0
+                            textFormat: Text.PlainText
                             text: I18n.t("Ảnh đại diện trước đây", "Previous avatars")
                             font.family: Theme.fontFamily
                             font.pixelSize: 12
@@ -1397,14 +1427,19 @@ Item {
 
                         ColumnLayout {
                             id: mutualGroupsBox
+                            objectName: "mutualGroupsBox"
                             visible: ZaloClient.profileRelatedGroups.length > 0 && !ZaloClient.profileIsSelf
                             Layout.fillWidth: true
                             spacing: 8
                             property bool mutualExpanded: false
                             readonly property int totalCount: ZaloClient.profileRelatedGroups.length
-                            readonly property var shownGroups: (mutualExpanded || totalCount <= 3)
+                            readonly property int collapsedRows: 3
+                            readonly property int expandedRows: 5
+                            readonly property int rowHeight: Theme.dp(36)
+                            readonly property int rowGap: Theme.dp(4)
+                            readonly property var shownGroups: (mutualExpanded || totalCount <= collapsedRows)
                                                                ? ZaloClient.profileRelatedGroups
-                                                               : ZaloClient.profileRelatedGroups.slice(0, 3)
+                                                               : ZaloClient.profileRelatedGroups.slice(0, collapsedRows)
                             onVisibleChanged: if (!visible) mutualExpanded = false
                             Connections {
                                 target: ZaloClient
@@ -1444,12 +1479,15 @@ Item {
 
                             ListView {
                                 id: mutGrpList
+                                objectName: "mutualGroupsList"
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: mutualGroupsBox.shownGroups.length > 0
-                                                        ? Math.min(mutualGroupsBox.shownGroups.length * 40 - 4, 220)
+                                readonly property int visibleRows: Math.min(mutualGroupsBox.shownGroups.length,
+                                                                            mutualGroupsBox.mutualExpanded ? mutualGroupsBox.expandedRows : mutualGroupsBox.collapsedRows)
+                                Layout.preferredHeight: visibleRows > 0
+                                                        ? visibleRows * mutualGroupsBox.rowHeight + (visibleRows - 1) * mutualGroupsBox.rowGap
                                                         : 0
                                 clip: true
-                                spacing: 4
+                                spacing: mutualGroupsBox.rowGap
                                 boundsBehavior: Flickable.StopAtBounds
                                 interactive: mutualGroupsBox.mutualExpanded && mutualGroupsBox.totalCount > 3
                                 model: mutualGroupsBox.shownGroups
@@ -1459,6 +1497,7 @@ Item {
                                 }
                                 delegate: Rectangle {
                                     id: mutGrpRow
+                                    objectName: "mutualGroupRow"
                                     required property string id
                                     required property string name
                                     required property string avatar
@@ -1504,10 +1543,11 @@ Item {
                         }
 
                         ZButton {
+                            objectName: ZaloClient.profileIsSelf ? "profileSelfShareContact" : "profileShareContact"
                             visible: ZaloClient.isLoggedIn && ZaloClient.profileUserId.length > 0
                             Layout.fillWidth: true
                             variant: "secondary"
-                            iconName: "contacts"
+                            iconName: "contact_card"
                             text: ZaloClient.profileIsSelf ? I18n.t("Chia sẻ danh thiếp của tôi", "Share my contact card")
                                                            : I18n.t("Chia sẻ danh thiếp", "Share contact card")
                             onClicked: {
@@ -1519,6 +1559,7 @@ Item {
                         }
 
                         ZButton {
+                            objectName: "profileAddToGroups"
                             visible: ZaloClient.isLoggedIn && !ZaloClient.profileIsSelf && !ZaloClient.profileIsOfficial
                                      && ZaloClient.profileUserId !== ZaloClient.myCloudId
                             Layout.fillWidth: true
@@ -1529,6 +1570,7 @@ Item {
                         }
 
                         ZButton {
+                            objectName: "profileReportAbuse"
                             visible: ZaloClient.isLoggedIn && !ZaloClient.profileIsSelf && !ZaloClient.profileIsOfficial
                                      && ZaloClient.profileUserId !== ZaloClient.myCloudId
                             Layout.fillWidth: true
@@ -1543,6 +1585,7 @@ Item {
                             spacing: 8
 
                             Rectangle {
+                                objectName: "profileRemoveFriend"
                                 visible: ZaloClient.profileIsFriend
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 32
@@ -1552,6 +1595,7 @@ Item {
                                 border.width: 1
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     anchors.centerIn: parent
                                     text: I18n.t("Xóa bạn", "Remove friend")
                                     font.family: Theme.fontFamily
@@ -1567,6 +1611,7 @@ Item {
                             }
 
                             Rectangle {
+                                objectName: "profileBlockUser"
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 32
                                 radius: Theme.shapeSmall
@@ -1604,6 +1649,7 @@ Item {
                     spacing: 8
 
                     Text {
+                        textFormat: Text.PlainText
                         text: I18n.t("Chỉnh sửa thông tin tài khoản", "Edit Profile")
                         font.family: Theme.fontFamily
                         font.weight: Font.Medium
@@ -1615,6 +1661,7 @@ Item {
                         Layout.fillWidth: true
                         spacing: 4
                         Text {
+                            textFormat: Text.PlainText
                             text: I18n.t("Tên hiển thị", "Display name")
                             font.family: Theme.fontFamily
                             font.pixelSize: 12
@@ -1640,6 +1687,7 @@ Item {
                         Layout.fillWidth: true
                         spacing: 4
                         Text {
+                            textFormat: Text.PlainText
                             text: I18n.t("Giới tính", "Gender")
                             font.family: Theme.fontFamily
                             font.pixelSize: 12
@@ -1658,6 +1706,7 @@ Item {
                                 border.width: 1
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     anchors.centerIn: parent
                                     text: I18n.t("Nam", "Male")
                                     font.family: Theme.fontFamily
@@ -1681,6 +1730,7 @@ Item {
                                 border.width: 1
 
                                 Text {
+                                    textFormat: Text.PlainText
                                     anchors.centerIn: parent
                                     text: I18n.t("Nữ", "Female")
                                     font.family: Theme.fontFamily
@@ -1701,6 +1751,7 @@ Item {
                         Layout.fillWidth: true
                         spacing: 4
                         Text {
+                            textFormat: Text.PlainText
                             text: I18n.t("Ngày sinh (dd/MM/yyyy)", "Birthday (dd/MM/yyyy)")
                             font.family: Theme.fontFamily
                             font.pixelSize: 12
@@ -1727,6 +1778,7 @@ Item {
                         Layout.fillWidth: true
                         spacing: 4
                         Text {
+                            textFormat: Text.PlainText
                             text: I18n.t("Tiểu sử / Giới thiệu", "Bio / Status")
                             font.family: Theme.fontFamily
                             font.pixelSize: 12
@@ -1762,6 +1814,7 @@ Item {
                             color: Theme.stateLayer(Theme.surfaceText, Theme.stateHover)
 
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.centerIn: parent
                                 text: I18n.t("Hủy", "Cancel")
                                 font.family: Theme.fontFamily
@@ -1782,6 +1835,7 @@ Item {
                             color: Theme.zaloBlue
 
                             Text {
+                                textFormat: Text.PlainText
                                 anchors.centerIn: parent
                                 text: I18n.t("Lưu thay đổi", "Save")
                                 font.family: Theme.fontFamily
@@ -1830,6 +1884,7 @@ Item {
         contentItem: ColumnLayout {
             spacing: 8
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: I18n.t("Thêm %1 vào nhóm", "Add %1 to groups").arg(ZaloClient.profileDisplayName)
                 elide: Text.ElideRight
@@ -1914,6 +1969,7 @@ Item {
                             color: Theme.surfaceText
                         }
                         Text {
+                            textFormat: Text.PlainText
                             visible: groupRow.groupIsMember
                             text: I18n.t("Đã tham gia", "Member")
                             font.family: Theme.fontFamily

@@ -1,4 +1,5 @@
 #include "browser_session_reader.h"
+#include "fs/file_utils.h"
 
 #include <QDBusArgument>
 #include <QDBusConnection>
@@ -211,6 +212,7 @@ QByteArray BrowserSessionReader::readSafeStorageKey(const QString& appAttr, cons
     if (const QByteArray viaDbus = secretServiceLookup(appAttr); !viaDbus.isEmpty()) return viaDbus;
     {
         QProcess proc;
+        proc.setProcessEnvironment(Fs::FileUtils::launchEnvironment(QProcessEnvironment::systemEnvironment()));
         proc.start("secret-tool", {"lookup", "application", appAttr});
         if (proc.waitForFinished(1000) && proc.exitCode() == 0) {
             QByteArray out = proc.readAllStandardOutput().trimmed();
@@ -222,6 +224,7 @@ QByteArray BrowserSessionReader::readSafeStorageKey(const QString& appAttr, cons
         return viaDbus;
     {
         QProcess proc;
+        proc.setProcessEnvironment(Fs::FileUtils::launchEnvironment(QProcessEnvironment::systemEnvironment()));
         proc.start("kwallet-query", {"-f", folderName + " Keys", "-r", folderName + " Safe Storage", "kdewallet"});
         if (proc.waitForFinished(1000) && proc.exitCode() == 0) {
             QByteArray out = proc.readAllStandardOutput().trimmed();
@@ -317,7 +320,7 @@ BrowserSessionResult BrowserSessionReader::readSession() {
                     }
                     {
                         QSqlQuery query(db);
-                        if (query.exec("SELECT host_key, name, value, encrypted_value, path, expires_utc FROM cookies WHERE host_key LIKE '%zalo.me'")) {
+                        if (query.exec("SELECT host_key, name, value, encrypted_value, path, expires_utc FROM cookies WHERE host_key IN ('zalo.me', '.zalo.me') OR host_key LIKE '%.zalo.me'")) {
                             while (query.next()) {
                                 rawCookies.push_back({
                                     query.value(0).toString(),

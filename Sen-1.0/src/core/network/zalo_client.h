@@ -193,6 +193,8 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool pinnedSectionCollapsed READ pinnedSectionCollapsed WRITE setPinnedSectionCollapsed NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool pinnedSectionExpanded READ pinnedSectionExpanded WRITE setPinnedSectionExpanded NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool antiPeeking READ antiPeeking WRITE setAntiPeeking NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(QString defaultReaction READ defaultReaction WRITE setDefaultReaction NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(QString defaultReactionEmoji READ defaultReactionEmoji NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString chatBackgroundMode READ chatBackgroundMode WRITE setChatBackgroundMode NOTIFY settingsChanged FINAL)
     Q_PROPERTY(qreal chatBackgroundOpacity READ chatBackgroundOpacity WRITE setChatBackgroundOpacity NOTIFY settingsChanged FINAL)
     Q_PROPERTY(QString chatBackgroundImage READ chatBackgroundImage NOTIFY chatBackgroundImageChanged FINAL)
@@ -205,6 +207,8 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool hardwareAcceleration READ hardwareAcceleration WRITE setHardwareAcceleration NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool hardwareAccelerationRestartRequired READ hardwareAccelerationRestartRequired NOTIFY settingsChanged FINAL)
     Q_PROPERTY(bool hardwareAccelerationFailed READ hardwareAccelerationFailed NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(QString renderBackendChoice READ renderBackendChoice WRITE setRenderBackendChoice NOTIFY settingsChanged FINAL)
+    Q_PROPERTY(int vulkanSupport READ vulkanSupport NOTIFY vulkanSupportChanged FINAL)
     Q_PROPERTY(QString rendererBackend READ rendererBackend NOTIFY appLanguageChanged FINAL)
     Q_PROPERTY(bool multimediaAvailable READ multimediaAvailable CONSTANT FINAL)
     Q_PROPERTY(bool effectsAvailable READ effectsAvailable CONSTANT FINAL)
@@ -554,8 +558,15 @@ public:
     void setConvertEmoticons(bool val);
     bool hardwareAcceleration() const { return m_hardwareAcceleration; }
     void setHardwareAcceleration(bool val);
-    bool hardwareAccelerationRestartRequired() const { return m_hardwareAcceleration != m_startupHardwareAcceleration; }
+    bool hardwareAccelerationRestartRequired() const {
+        return m_hardwareAcceleration != m_startupHardwareAcceleration || m_renderBackendChoice != m_startupRenderBackendChoice;
+    }
     bool hardwareAccelerationFailed() const { return m_hardwareAccelerationFailed; }
+    QString renderBackendChoice() const { return m_renderBackendChoice; }
+    void setRenderBackendChoice(const QString& choice);
+    int vulkanSupport() const { return m_vulkanSupport; }
+    Q_INVOKABLE void probeVulkanSupport();
+    void showRendererFallbackNotice(const QString& kind);
     Q_INVOKABLE void restartApp();
 
     QString rendererBackend() const;
@@ -784,6 +795,10 @@ public:
     Q_INVOKABLE void changeMyAvatar(const QString& fileUrlOrPath);
     Q_INVOKABLE void changeGroupAvatar(const QString& groupId, const QString& fileUrlOrPath);
     Q_INVOKABLE QVariantList reactionList() const;
+    QString defaultReaction() const { return m_defaultReaction; }
+    QString defaultReactionEmoji() const;
+    Q_INVOKABLE void setDefaultReaction(const QString& key);
+    Q_INVOKABLE QVariantList defaultReactionOptions() const;
     Q_INVOKABLE void loadSystemSoundsAsync();
     QVariantList cachedSystemSounds() const { return m_cachedSystemSounds; }
     Q_INVOKABLE bool canRecall(const QString& msgId) const;
@@ -976,6 +991,7 @@ signals:
     void mobileSyncProgressChanged();
     void navigationTabChanged();
     void settingsChanged();
+    void vulkanSupportChanged();
     void restartRequested();
     void memoryTrimRequested();
     void privacySettingsChanged();
@@ -1522,6 +1538,7 @@ private:
     bool m_pinnedSectionCollapsed{false};
     bool m_pinnedSectionExpanded{false};
     bool m_antiPeeking{false};
+    QString m_defaultReaction{QStringLiteral("like")};
     QString m_chatBackgroundMode{QStringLiteral("none")};
     qreal m_chatBackgroundOpacity{0.15};
     QString m_chatBackgroundImage;
@@ -1533,6 +1550,10 @@ private:
     bool m_hardwareAcceleration{false};
     bool m_startupHardwareAcceleration{false};
     bool m_hardwareAccelerationFailed{false};
+    QString m_renderBackendChoice{QStringLiteral("auto")};
+    QString m_startupRenderBackendChoice{QStringLiteral("auto")};
+    int m_vulkanSupport{0};
+    bool m_vulkanProbeStarted{false};
     QVariantList m_groupInvites;
     QVariantList m_friendRecommendations;
     QVariantList m_profileRelatedGroups;

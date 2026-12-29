@@ -1,4 +1,5 @@
 #include "zalo_client_internal.h"
+#include "url_policy.h"
 #include "platform/private_temp.h"
 #include "models/text_fold.h"
 
@@ -809,6 +810,47 @@ QVariantList ZaloClient::reactionList() const {
     for (const auto& r : kReactions)
         out.append(QVariantMap{{"key", QString::fromLatin1(r.key)}, {"emoji", QString::fromUtf8(r.emoji)}});
     return out;
+}
+
+QString ZaloClient::defaultReactionEmoji() const {
+    for (const auto& r : kReactions) {
+        if (m_defaultReaction == QLatin1String(r.key)) return QString::fromUtf8(r.emoji);
+    }
+    return QStringLiteral("👍");
+}
+
+void ZaloClient::setDefaultReaction(const QString& key) {
+    bool valid = false;
+    for (const auto& r : kReactions) {
+        if (key == QLatin1String(r.key)) {
+            valid = true;
+            break;
+        }
+    }
+    if (!valid || m_defaultReaction == key) return;
+    m_defaultReaction = key;
+    saveSession();
+    emit settingsChanged();
+}
+
+QVariantList ZaloClient::defaultReactionOptions() const {
+    static constexpr const char* kCuratedKeys[] = {
+        "like", "heart", "haha", "wow", "cry", "angry",
+        "ok", "thanks", "love", "kiss", "handclap", "peace"
+    };
+    QVariantList list;
+    for (const char* k : kCuratedKeys) {
+        for (const auto& r : kReactions) {
+            if (QLatin1String(r.key) == QLatin1String(k)) {
+                list.append(QVariantMap{
+                    {QStringLiteral("key"), QString::fromLatin1(r.key)},
+                    {QStringLiteral("emoji"), QString::fromUtf8(r.emoji)}
+                });
+                break;
+            }
+        }
+    }
+    return list;
 }
 
 void ZaloClient::reactToMessage(const QString& msgId, const QString& reactionKey) {
@@ -2488,8 +2530,10 @@ void ZaloClient::fetchConversationSharedMedia(const QString& convId) {
                 if (ts <= 0) ts = item.value("sendDttm").toVariant().toLongLong();
                 if (ts > 0 && ts < 10000000000LL) ts *= 1000;
                 const QString sender = ownerId == guard->m_myUid ? guard->m_userName : guard->displayNameOf(ownerId);
-                const QString srcUrl = item.value("src_url").toString(item.value("href").toString(item.value("url").toString()));
-                const QString thumb = item.value("thumb_url").toString(item.value("thumb").toString(item.value("previewThumb").toString()));
+                const QString srcUrl = UrlPolicy::sanitizeRemoteReference(
+                    item.value("src_url").toString(item.value("href").toString(item.value("url").toString())));
+                const QString thumb = UrlPolicy::sanitizeRemoteReference(
+                    item.value("thumb_url").toString(item.value("thumb").toString(item.value("previewThumb").toString())));
                 const QString title = item.value("file_name").toString(item.value("title").toString());
                 const qint64 fileSize = item.value("file_size").toVariant().toLongLong();
                 QVariantMap entry{{"msgId", msgId}, {"senderName", sender}, {"ts", ts}};
