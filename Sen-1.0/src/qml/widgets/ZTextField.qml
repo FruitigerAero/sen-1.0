@@ -14,7 +14,7 @@ TextField {
     selectionColor: Theme.zaloBlue
     selectedTextColor: ThemeManager.selectionTextColor
     font.family: Theme.fontFamily
-    font.pixelSize: 13
+    font.pixelSize: Theme.fontBody
     background: Rectangle {
         radius: Theme.shapeSmall
         color: Theme.surfaceHigh

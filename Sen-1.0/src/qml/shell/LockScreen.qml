@@ -79,5 +79,32 @@ Rectangle {
             enabled: passField.enabled && passField.text.length > 0
             onClicked: root.submit()
         }
+        ZButton {
+            objectName: "forgotPasscodeButton"
+            Layout.alignment: Qt.AlignHCenter
+            variant: "tonal"
+            text: I18n.t("Quên mã khóa?", "Forgot passcode?")
+            onClicked: forgotDialog.open()
+        }
+    }
+
+    ZConfirmDialog {
+        id: forgotDialog
+        objectName: "forgotPasscodeDialog"
+        maxWidth: 360
+        danger: true
+        title: I18n.t("Đăng xuất để đặt lại mã khóa?", "Sign out to reset the passcode?")
+        okText: I18n.t("Đăng xuất", "Sign out")
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            textFormat: Text.PlainText
+            text: I18n.t("Sen sẽ xóa mã khóa, đăng xuất và xóa tin nhắn đã lưu trên máy này. Đăng nhập lại để tải lại tin nhắn.",
+                         "Sen removes the passcode, signs you out and deletes the messages saved on this computer. Sign in again to reload your messages.")
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontBody
+            color: ThemeManager.textColor
+        }
+        onAccepted: ZaloClient.forgetPasscodeAndLogout()
     }
 }

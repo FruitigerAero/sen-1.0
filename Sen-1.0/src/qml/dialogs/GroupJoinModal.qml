@@ -53,6 +53,7 @@ Item {
         MouseArea { anchors.fill: parent }
 
         Flickable {
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
             anchors.fill: parent
             anchors.margins: 20
             contentWidth: width

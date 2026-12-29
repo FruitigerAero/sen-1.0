@@ -126,6 +126,11 @@ class ZaloClient : public QObject {
     Q_PROPERTY(bool currentConversationHasPresence READ currentConversationHasPresence NOTIFY conversationStatusChanged FINAL)
     Q_PROPERTY(QVariantList uploads READ uploads NOTIFY uploadsChanged FINAL)
     Q_PROPERTY(bool isConnected READ isConnected NOTIFY connectionStateChanged FINAL)
+    Q_PROPERTY(QStringList currentMentionIds READ currentMentionIds NOTIFY currentMentionsChanged FINAL)
+    Q_PROPERTY(QString pendingDeleteConversation READ pendingDeleteConversation NOTIFY pendingDeleteChanged FINAL)
+    Q_PROPERTY(int fileStateRevision READ fileStateRevision NOTIFY fileStatesChanged FINAL)
+    Q_PROPERTY(int composerUrgency READ composerUrgency WRITE setComposerUrgency NOTIFY composerUrgencyChanged FINAL)
+    Q_PROPERTY(QString downloadDirectory READ downloadDirectory NOTIFY settingsChanged FINAL)
     Q_PROPERTY(int brokenMediaRevision READ brokenMediaRevision NOTIFY brokenMediaChanged FINAL)
     Q_PROPERTY(int imageRetryRevision READ imageRetryRevision NOTIFY imageRetryRequested FINAL)
     Q_PROPERTY(int stickerRevision READ stickerRevision NOTIFY stickerRevisionChanged FINAL)
@@ -341,6 +346,7 @@ public:
     static QString hiddenPinDigest(const QString& pin);
     static bool isReparsedOnLoad(const QString& msgType);
     static bool isGoneError(const QString& error);
+    static bool storeOnlyIngest(bool resident, bool cacheUsable, bool phoneImport);
     QString myUid() const { return m_myUid; }
     Models::RichComposer* composer() const { return m_composer; }
     bool showSyncPrompt() const { return m_showSyncPrompt; }
@@ -453,7 +459,7 @@ public:
     QString forwardCardUid() const { return m_forwardCardUid; }
     Q_INVOKABLE void openShareCard(const QString& userId, const QString& name);
     Q_INVOKABLE void openSendCardPicker();
-    Q_INVOKABLE QVariantList friendsForCard() const;
+    Q_INVOKABLE QVariantList friendsForCard(const QString& query = QString()) const;
     Q_INVOKABLE QVariantList conversationsForForward(const QString& query = QString()) const;
     Q_INVOKABLE void forwardMessage(const QString& targetThreadId, const QString& msgId);
 
@@ -612,6 +618,9 @@ public:
     Q_INVOKABLE void refreshQrCode();
     Q_INVOKABLE void clearLoginError();
     Q_INVOKABLE void logout();
+    Q_INVOKABLE void forgetPasscodeAndLogout();
+    int applyCorrectedSenders(const QHash<QString, QString>& senders);
+    QJsonArray withoutServerCopies(const QJsonArray& messages, bool isGroup, int* dropped);
 
 #ifdef SEN_TESTING
     void failRestoreForTesting(const QString& reason) {
@@ -674,6 +683,7 @@ public:
     Platform::DesktopNotifications* notificationsForTesting() const { return m_notifications; }
     void reloadDraftsForTesting() { loadDrafts(); }
     void resolveUnknownUsersForTesting() { resolveUnknownUsers(); }
+    Sync::MobileHistorySync* historySyncForTesting() const { return m_historySync; }
     bool openOfflineCacheForTesting(const QString& uid) {
         m_cachedUid = uid;
         return loadOfflineCache();
@@ -692,6 +702,7 @@ public:
         m_contactModel->setOnlineIds(ids);
         emit conversationStatusChanged();
     }
+    void applyServerSettingsForTesting(const QJsonValue& data) { applyServerSettings(data); }
 #endif
 
     Q_INVOKABLE QVariantList groupMembers(const QString& groupId);
@@ -715,7 +726,10 @@ public:
     bool addFriendViaQr() const { return m_serverSettings.value("add_friend_via_qr", 1) != 0; }
     bool addFriendViaGroup() const { return m_serverSettings.value("add_friend_via_group", 1) != 0; }
     bool receiveStrangerMessage() const { return m_serverSettings.value("receive_message", 1) == 1; }
-    bool acceptStrangerCall() const { return m_serverSettings.value("accept_stranger_call", 3) == 3; }
+    bool acceptStrangerCall() const {
+        const int v = m_serverSettings.value("accept_stranger_call", 3);
+        return v != 0 && v != 2;
+    }
     Q_INVOKABLE void loadServerSettings();
     Q_INVOKABLE void setServerSetting(const QString& type, int value);
 
@@ -784,6 +798,17 @@ public:
 
     Q_INVOKABLE void sendFile(const QString& fileUrlOrPath, const QString& caption = QString(),
                               const QVariantList& mentionList = QVariantList());
+    Q_INVOKABLE void sendPhotoAlbum(const QStringList& fileUrls);
+    void sendFileWithAlbum(const QString& fileUrlOrPath, const QString& caption, const QJsonObject& album,
+                           const QVariantList& mentionList = QVariantList());
+    Q_INVOKABLE bool canModerateCurrent() const;
+    Q_INVOKABLE void deleteMessageForEveryone(const QString& msgId);
+    Q_INVOKABLE void deleteMessagesForMe(const QStringList& msgIds);
+    Q_INVOKABLE QString copyMessages(const QStringList& msgIds);
+    Q_INVOKABLE void openForwardModalMulti(const QStringList& msgIds);
+    Q_INVOKABLE void forwardMessagesTo(const QString& targetThreadId);
+    Q_INVOKABLE void setComposerUrgency(int urgency);
+    int composerUrgency() const { return m_composerUrgency; }
     Q_INVOKABLE bool canSendFiles(const QStringList& fileUrls);
     Q_INVOKABLE void sendStickerItem(qint64 stickerId, qint64 cateId, int type);
     Q_INVOKABLE void sendCustomEmoji(const QString& id);
@@ -802,10 +827,12 @@ public:
     Q_INVOKABLE void loadSystemSoundsAsync();
     QVariantList cachedSystemSounds() const { return m_cachedSystemSounds; }
     Q_INVOKABLE bool canRecall(const QString& msgId) const;
+    Q_INVOKABLE static bool isServerMessageId(const QString& msgId);
     Q_INVOKABLE void recallMessage(const QString& msgId);
     Q_INVOKABLE void deleteMessageForMe(const QString& msgId);
     Q_INVOKABLE void copyText(const QString& text);
     Q_INVOKABLE QStringList searchConversationMessages(const QString& query);
+    Q_INVOKABLE QVariantList searchConversationHits(const QString& query);
     Q_INVOKABLE bool revealMessage(const QString& msgId);
     enum class RevealResult { Shown, Missing, TooFar };
     static constexpr int kMaxRevealGap = 5000;
@@ -833,6 +860,7 @@ public:
     Q_INVOKABLE bool openMediaFileExternally(const QString& url);
     Q_INVOKABLE QString linkifyText(const QString& text) const;
     static QUrl externalUrl(const QString& url);
+    static QString forwardableLocalPath(const QString& mediaUrl);
     enum class LocalFileRisk { Safe, Dangerous, Blocked };
     static LocalFileRisk localFileRisk(const QString& path);
     Q_INVOKABLE void confirmOpenLocalFile(const QString& path);
@@ -848,6 +876,15 @@ public:
     Q_INVOKABLE void saveMediaTo(const QString& url, const QString& destinationFileUrl);
     Q_INVOKABLE void copyImage(const QString& url);
     Q_INVOKABLE void openFileMessage(const QString& url, const QString& fileName);
+    Q_INVOKABLE void downloadFileMessage(const QString& url, const QString& fileName);
+    Q_INVOKABLE QVariantMap fileState(const QString& url) const;
+    Q_INVOKABLE void revealFile(const QString& path);
+    Q_INVOKABLE void setDownloadDirectory(const QString& urlOrPath);
+    QString downloadDirectory() const;
+    int fileStateRevision() const { return m_fileStateRevision; }
+    Q_INVOKABLE void setScrollAnchor(const QString& convId, const QString& msgId);
+    Q_INVOKABLE QString scrollAnchor(const QString& convId) const;
+    QVariantMap nextVoiceAfter(const QString& msgId) const;
     Q_INVOKABLE void prepareVideoPlayback(const QString& url);
     // QML MediaPlayer has no videoSink property; attach our CPU-rendered sink
     // from C++ after the player object is created.
@@ -872,8 +909,16 @@ public:
     Q_INVOKABLE bool conversationMuted(const QString& id) const { return m_conversationModel->conversation(id).isMuted; }
     Q_INVOKABLE void muteConversationFor(const QString& id, int seconds);
     Q_INVOKABLE void toggleUnreadMark(const QString& id);
+    Q_INVOKABLE void markConversationRead(const QString& convId);
+    Q_INVOKABLE int markAllConversationsRead();
+    Q_INVOKABLE void consumeMention(const QString& msgId);
+    QStringList currentMentionIds() const { return m_currentMentionIds; }
     Q_INVOKABLE bool isMarkedUnread(const QString& id) const { return m_markedUnread.contains(id); }
     Q_INVOKABLE void deleteConversation(const QString& id);
+    Q_INVOKABLE void deleteConversationWithUndo(const QString& id);
+    Q_INVOKABLE void undoDeleteConversation();
+    Q_INVOKABLE void commitPendingDelete();
+    QString pendingDeleteConversation() const { return m_pendingDeleteId; }
     Q_INVOKABLE void hideConversation(const QString& id, bool hide);
     Q_INVOKABLE bool isConversationHidden(const QString& id) const { return m_hiddenThreads.contains(id); }
     Q_INVOKABLE void archiveConversation(const QString& id, bool archive);
@@ -936,8 +981,13 @@ public:
     static QString bankShortNameForBin(int bin);
 
 signals:
+    void currentMentionsChanged();
+    void pendingDeleteChanged();
+    void fileStatesChanged();
+    void composerUrgencyChanged();
     void windowActivationRequested(const QString& activationToken);
     void hideWindowRequested();
+    void swipeBackRequested();
     void syncPromptChanged();
     void groupMembersChanged(const QString& groupId);
     void quickMessagesChanged();
@@ -1102,9 +1152,14 @@ private:
     void purgeExpiredMessages();
     void migrateCachedParses();
     void noteAccountFlags(const QString& uid, const QJsonObject& profile);
-    void openRemoteFile(const QString& url, const QString& fileName, const QString& goneText);
+    void openRemoteFile(const QString& url, const QString& fileName, const QString& goneText, bool openAfter = true);
     void downloadToFile(const QString& url, const QString& path, qint64 maxBytes,
-                        std::function<void(const QString& error)> done);
+                        std::function<void(const QString& error)> done,
+                        std::function<void(qint64, qint64)> progress = {});
+    void bumpFileStates();
+    void ensureDownloadIndex() const;
+    QString knownDownloadPath(const QString& key) const;
+    void rememberDownload(const QString& key, const QString& path);
     void queueUnknownSenders(int first, int last);
     void scheduleExpiry();
     void loadReadOnlyThreads();
@@ -1129,6 +1184,7 @@ private:
     void loadUnreadMarks();
     void resyncAfterReconnect();
     bool loadOfflineCache();
+    void refreshPhoneImportedThreads();
     void mergeCachedThread(const QString& convId);
     void mergeCacheRows(const QString& convId, QVector<Models::MessageItem> rows, const QHash<QString, QJsonObject>& raws);
     bool loadOlderFromCache(const QString& convId);
@@ -1159,6 +1215,7 @@ private:
     void onNotificationAction(const QString& key, const QString& action, const QString& activationToken);
     void openConversationById(const QString& id);
     void markThreadRead(const QString& convId);
+    void collectCurrentMentions(const QString& convId, int unreadCount);
     void loadDrafts();
     void dropLockedDraft(const QString& convId);
     void sendSeenFor(const QString& convId, bool isGroup);
@@ -1175,12 +1232,14 @@ private:
     Models::MessageItem newLocalOutgoingItem(const QString& convId, qint64 now);
     void loadGroupInfo(const QStringList& groupIds);
     void requestGroupRoster(const QString& groupId);
-    void sendForward(const QString& targetThreadId, const QString& msgId, bool notifySuccess);
+    void sendForward(const QString& targetThreadId, const QString& msgId, bool notifySuccess,
+                     std::function<void(bool ok)> done = {});
     void updateGroupComposite(const QString& groupId);
     void lookupCompositeMembers();
     void resolveUnknownUsers();
     void handleIncomingMessages(const QJsonArray& messages, bool isGroup, bool isOld);
     Models::MessageItem toMessageItem(const QJsonObject& msg, bool isGroup, QString* threadId, QString* preview) const;
+    QString quotePreviewText(const QJsonObject& quote) const;
     void parseTextContent(MessageParseContext& ctx) const;
     void parsePhotoContent(MessageParseContext& ctx) const;
     void parseFileContent(MessageParseContext& ctx) const;
@@ -1335,6 +1394,8 @@ private:
     bool m_phoneImporting{false};
     QString m_cachedUid;
     QSet<QString> m_cacheMerged;
+    QSet<QString> m_phoneImportedResident;
+    QHash<QString, qint64> m_cacheFloor;
     QStringList m_residentThreads;
     QSet<QString> m_recentIds;
     QStringList m_recentIdOrder;
@@ -1371,6 +1432,7 @@ private:
     QString pollErrorText(const QString& prefix, const QString& err, int code) const;
     QVariantList m_quickMessages;
     QHash<QString, int> m_serverSettings;
+    void applyServerSettings(const QJsonValue& data);
     QVariantList m_reminders;
     QString m_remindersConvId;
     bool m_loadingReminders{false};
@@ -1419,6 +1481,22 @@ private:
     QVariantMap m_replyTarget;
     class MessageScheduler* m_scheduler{nullptr};
     Platform::DesktopNotifications* m_notifications{nullptr};
+    QHash<QString, QString> m_notifiedMsgIds;
+    QStringList m_currentMentionIds;
+    QString m_voiceStartedId;
+    bool m_seenBatchOpen{false};
+    int m_composerUrgency{0};
+    QHash<QString, int> m_pendingUrgency;
+    QStringList m_forwardSourceMsgIds;
+    QHash<QString, QString> m_scrollAnchors;
+    QHash<QString, double> m_downloadProgress;
+    mutable QHash<QString, QString> m_downloadIndex;
+    mutable bool m_downloadIndexLoaded{false};
+    int m_fileStateRevision{0};
+    QString m_pendingDeleteId;
+    Models::ConversationItem m_pendingDeleteItem;
+    QHash<QString, Models::ConversationItem> m_deleteRestore;
+    QTimer* m_pendingDeleteTimer{nullptr};
     Media::VoiceRecorder* m_voiceRecorder{nullptr};
     Platform::PrintPortal* m_printPortal{nullptr};
     Platform::ShortcutMap* m_shortcuts{nullptr};

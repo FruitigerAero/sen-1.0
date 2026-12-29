@@ -9,6 +9,7 @@ import "../widgets/MediaSource.js" as MediaSource
 
 Rectangle {
     id: root
+    readonly property bool windowShowing: UiWindow.showing
     objectName: "imageViewerRoot"
     color: "#EB000000"
     focus: true
@@ -364,7 +365,7 @@ Rectangle {
                 cache: false
                 smooth: true
                 fillMode: Image.PreserveAspectFit
-                playing: status === Image.Ready && root.visible && !root.annotating
+                playing: status === Image.Ready && root.visible && !root.annotating && root.windowShowing
                 visible: status === Image.Ready
             }
 
@@ -491,7 +492,7 @@ Rectangle {
         BusyIndicator {
             anchors.centerIn: parent
             visible: (!root.isVideo && photo.status === Image.Loading) || (root.isVideo && root.videoLoading)
-            running: visible && (Window.window ? (Window.window.visible && Window.window.visibility !== Window.Minimized) : true)
+            running: visible && root.windowShowing
         }
         ColumnLayout {
             anchors.centerIn: parent
@@ -875,6 +876,7 @@ Rectangle {
 
     ListView {
         id: strip
+        reuseItems: true
         visible: root.count > 1
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 12
@@ -1094,7 +1096,7 @@ Rectangle {
         property real targetY: 0
         property real targetW: 0
         property real targetH: 0
-        width: 300
+        maxWidth: 300
         title: I18n.t("Nhập ghi chú", "Enter note")
         okText: I18n.t("Thêm", "Add")
         onOpened: annotationField.forceActiveFocus()

@@ -468,6 +468,8 @@ void ZaloSession::uploadChunks(const QString& threadId, bool isGroup, const QStr
                         {"ttl", ttl},
                         {"jcp", "{\"convertible\":\"jxl\"}"},
                     };
+                    const QJsonObject albumProps = m_photoSendExtras.take(QString::number(clientId));
+                    for (auto it = albumProps.constBegin(); it != albumProps.constEnd(); ++it) send.insert(it.key(), it.value());
                     if (isGroup) {
                         send["grid"] = threadId;
                         send["oriUrl"] = res.value("normalUrl");

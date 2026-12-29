@@ -22,20 +22,8 @@ Item {
     readonly property bool canCreate: root.selectedCount >= root.minMembers && !root.creating
 
     function updateFilteredFriends(): void {
-        var all = root.friendList || [];
-        var q = root.filterText.trim().toLowerCase();
-        if (q.length === 0) {
-            root.filteredFriends = all;
-            return;
-        }
-        var res = [];
-        for (var i = 0; i < all.length; ++i) {
-            var item = all[i];
-            if (item && item.name && item.name.toLowerCase().indexOf(q) !== -1) {
-                res.push(item);
-            }
-        }
-        root.filteredFriends = res;
+        var q = root.filterText.trim();
+        root.filteredFriends = q.length === 0 ? (root.friendList || []) : ZaloClient.friendsForCard(q);
     }
 
     function isMemberSelected(id: string): bool {
@@ -399,37 +387,17 @@ Item {
                     }
                 }
 
-                ColumnLayout {
+                ZEmptyState {
+                    objectName: "createGroupEmptyState"
                     visible: memberListView.count === 0
                     anchors.centerIn: parent
                     width: Math.min(parent.width - 32, 320)
-                    spacing: 8
-
-                    Text {
-                        Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignHCenter
-                        textFormat: Text.PlainText
-                        text: (root.friendList && root.friendList.length === 0)
-                              ? I18n.t("Chưa có bạn bè nào", "No friends yet")
-                              : I18n.t("Không tìm thấy bạn bè phù hợp", "No matching friends")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 13
-                        font.weight: Font.Medium
-                        color: Theme.surfaceText
-                        wrapMode: Text.WordWrap
-                    }
-
-                    Text {
-                        textFormat: Text.PlainText
-                        visible: root.friendList && root.friendList.length === 0
-                        Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignHCenter
-                        text: I18n.t("Hãy kết bạn trước khi tạo nhóm.", "Add some friends before creating a group.")
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 11
-                        color: Theme.surfaceVariantText
-                        wrapMode: Text.WordWrap
-                    }
+                    iconName: (root.friendList && root.friendList.length === 0) ? "user_add" : "search"
+                    title: (root.friendList && root.friendList.length === 0)
+                           ? I18n.t("Chưa có bạn bè nào", "No friends yet")
+                           : I18n.t("Không tìm thấy bạn bè phù hợp", "No matching friends")
+                    subtitle: (root.friendList && root.friendList.length === 0)
+                              ? I18n.t("Hãy kết bạn trước khi tạo nhóm.", "Add some friends before creating a group.") : ""
                 }
             }
 

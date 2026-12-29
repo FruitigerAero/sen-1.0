@@ -19,6 +19,9 @@ Item {
     signal openSeenDetailsRequested(var uids)
     signal openViewerRequested(string msgId)
     signal jumpToMessageRequested(string msgId, string cliMsgId)
+    signal selectionToggled(string msgId)
+    property bool selectionMode: false
+    property bool selected: false
 
     function dateLabel(ts: real): string {
         if (!ts || ts < 946684800000) return "";
@@ -162,6 +165,7 @@ Item {
     required property string quoteSender
     required property string reaction
     required property string richText
+    required property int jumboEmojiSize
     required property string senderAvatar
     required property string senderId
     required property string senderName
@@ -173,14 +177,24 @@ Item {
     required property var extra
     required property var pollData
     required property bool pollCard
+    required property bool canReact
+    required property bool canReply
+    required property bool canForward
+    required property bool hasMenu
 
+    property bool reusing: false
+    readonly property bool isLocal: msgRow.msgId.startsWith("local-")
+    ListView.onPooled: msgRow.reusing = true
     ListView.onReused: {
+        msgRow.reusing = false;
         msgText.deselect();
         riseAnim.stop();
         _risePlayed = false;
         riseTranslate.y = 0;
         msgRow.opacity = 1;
         msgRow.quickReactBarOpen = false;
+        flashRect.opacity = 0;
+        if (flashRect.flashing) flashBlink.restart();
     }
 
     readonly property bool mine: isMine
@@ -203,9 +217,10 @@ Item {
     // is picker noise, not a message — hide it; real captions stay.
     readonly property bool captionIsDevicePath: isPhoto && /^\/storage\/emulated\/\S+$/.test(text.trim())
     readonly property bool isSingleEmoji: !hasCard && !isPhoto && !isSticker && !isRecalled && isSingleEmojiText(text)
-    readonly property bool bubbleless: (isPhoto && (text.length === 0 || captionIsDevicePath) && quoteText.length === 0) || isSticker || isSingleEmoji
+    readonly property bool isJumboEmoji: jumboEmojiSize > 0 && !hasCard && !isRecalled && quoteMsgId.length === 0 && quoteText.length === 0
+    readonly property bool bubbleless: (isPhoto && (text.length === 0 || captionIsDevicePath) && quoteText.length === 0) || isSticker || isSingleEmoji || isJumboEmoji
     readonly property bool bareText: !hasCard
-    readonly property real maxBubble: Math.min(msgRow.listWidth * 0.7, 560)
+    readonly property real maxBubble: Math.min(560, Math.max(msgRow.listWidth * 0.7, Math.min(msgRow.listWidth - 112, 420)))
     readonly property bool isSearchHit: msgRow.searchFocusId.length > 0 && msgId === msgRow.searchFocusId
     readonly property var menuInfo: ({ id: msgRow.msgId, text: msgRow.text, isMine: msgRow.isMine,
                                        messageType: msgRow.messageType,
@@ -217,9 +232,48 @@ Item {
         anchors.fill: parent
         z: -1
         radius: Theme.shapeSmall
+        visible: msgRow.selectionMode && msgRow.selected
+        color: ThemeManager.selectedColor
+    }
+
+    MouseArea {
+        objectName: "selectionOverlay"
+        anchors.fill: parent
+        z: 50
+        visible: msgRow.selectionMode && msgRow.hasMenu && !msgRow.isLocal
+        cursorShape: Qt.PointingHandCursor
+        onClicked: msgRow.selectionToggled(msgRow.msgId)
+        Rectangle {
+            anchors.right: parent.right
+            anchors.rightMargin: 4
+            anchors.verticalCenter: parent.verticalCenter
+            width: 18
+            height: 18
+            radius: 9
+            color: msgRow.selected ? Theme.zaloBlue : ThemeManager.surfaceColor
+            border.color: msgRow.selected ? Theme.zaloBlue : ThemeManager.borderColor
+            border.width: 1
+            ZIcon { anchors.centerIn: parent; visible: msgRow.selected; name: "check"; size: 12; color: "#FFFFFF" }
+        }
+    }
+
+    Rectangle {
+        id: flashRect
+        objectName: "messageFlash"
+        readonly property bool flashing: msgRow.flashMsgId.length > 0 && msgRow.msgId === msgRow.flashMsgId
+        anchors.fill: parent
+        z: -1
+        radius: Theme.shapeSmall
         color: Theme.zaloBlueLight
-        opacity: msgRow.flashMsgId.length > 0 && msgRow.msgId === msgRow.flashMsgId ? 0.7 : 0
-        Behavior on opacity { NumberAnimation { duration: 300 } }
+        opacity: 0
+        onFlashingChanged: if (flashRect.flashing && !msgRow.reusing) flashBlink.restart()
+        Component.onCompleted: if (flashRect.flashing) flashBlink.restart()
+        SequentialAnimation {
+            id: flashBlink
+            NumberAnimation { target: flashRect; property: "opacity"; to: 0.75; duration: 180; easing.type: Easing.OutQuad }
+            PauseAnimation { duration: 180 }
+            NumberAnimation { target: flashRect; property: "opacity"; to: 0; duration: 420; easing.type: Easing.InQuad }
+        }
     }
 
     ColumnLayout {
@@ -475,6 +529,27 @@ Item {
                 }
                 spacing: 0
 
+                Rectangle {
+                    objectName: "urgencyLabel"
+                    readonly property int urgency: msgRow.extra.urgency ? msgRow.extra.urgency : 0
+                    visible: urgency > 0
+                    Layout.alignment: msgRow.mine ? Qt.AlignRight : Qt.AlignLeft
+                    Layout.bottomMargin: 4
+                    implicitWidth: urgencyText.implicitWidth + 12
+                    implicitHeight: 18
+                    radius: 9
+                    color: urgency === 2 ? Theme.badgeRed : "#F59E0B"
+                    Text {
+                        id: urgencyText
+                        anchors.centerIn: parent
+                        text: parent.urgency === 2 ? I18n.t("Khẩn cấp", "Urgent") : I18n.t("Quan trọng", "Important")
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                        color: "#FFFFFF"
+                    }
+                }
+
                 RowLayout {
                     id: senderNameText
                     visible: msgRow.firstInGroup
@@ -534,7 +609,7 @@ Item {
                         text: msgRow.text.trim()
                         textFormat: Text.PlainText
                         font.family: Theme.fontFamily
-                        font.pixelSize: 44
+                        font.pixelSize: msgRow.jumboEmojiSize > 0 ? msgRow.jumboEmojiSize : 44
                         MouseArea {
                             anchors.fill: parent
                             acceptedButtons: Qt.RightButton
@@ -567,8 +642,12 @@ Item {
                                 imgH = mediaImg.implicitImageHeight;
                             }
                         }
-                        readonly property real srcW: imgW > 0 ? imgW : 240
-                        readonly property real srcH: imgH > 0 ? imgH : 180
+                        readonly property real declW: msgRow.extra.mediaW ? msgRow.extra.mediaW : 0
+                        readonly property real declH: msgRow.extra.mediaH ? msgRow.extra.mediaH : 0
+                        readonly property bool useDeclared: declW > 0 && declH > 0
+                            && (imgW <= 0 || imgH <= 0 || Math.abs(declW / declH - imgW / imgH) <= 0.03 * (imgW / imgH))
+                        readonly property real srcW: useDeclared ? declW : (imgW > 0 ? imgW : 240)
+                        readonly property real srcH: useDeclared ? declH : (imgH > 0 ? imgH : 180)
                         readonly property real maxW: Math.max(150, Math.min(msgRow.maxBubble, msgRow.listWidth - 110))
                         readonly property real fit: Math.min(maxW / srcW, 380 / srcH, 1.0)
                         implicitWidth: Math.max(120, Math.round(srcW * fit))
@@ -942,6 +1021,7 @@ Item {
                                 implicitWidth: Math.min(352, bubbleRect.innerMax)
                                 implicitHeight: fileCard.implicitHeight
                                 readonly property string fileUrl: msgRow.href.length > 0 ? msgRow.href : msgRow.mediaUrl
+                                readonly property var fileState: (ZaloClient.fileStateRevision, ZaloClient.fileState(fileUrl))
                                 readonly property bool isVideoFile: fileCard.ext === "mp4" || fileCard.ext === "mov" || fileCard.ext === "webm" || fileCard.ext === "mkv" || fileCard.ext === "m4v"
                                 MouseArea {
                                     id: fileOpenMouse
@@ -1005,10 +1085,47 @@ Item {
                                     Text {
                                         Layout.fillWidth: true
                                         textFormat: Text.PlainText
-                                        text: msgRow.fileSizeText(msgRow.fileSize)
+                                        text: fileCardBox.fileState.downloading
+                                              ? I18n.t("Đang tải %1%", "Downloading %1%").arg(Math.round((fileCardBox.fileState.progress || 0) * 100))
+                                              : (fileCardBox.fileState.path ? msgRow.fileSizeText(msgRow.fileSize) + I18n.t(" · Đã tải", " · Downloaded")
+                                                                     : msgRow.fileSizeText(msgRow.fileSize))
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 12
                                         color: Theme.surfaceVariantText
+                                    }
+                                    Rectangle {
+                                        objectName: "fileProgressBar"
+                                        visible: fileCardBox.fileState.downloading === true
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 3
+                                        radius: 1.5
+                                        color: ThemeManager.dividerColor
+                                        Rectangle {
+                                            width: parent.width * (fileCardBox.fileState.progress || 0)
+                                            height: parent.height
+                                            radius: 1.5
+                                            color: Theme.zaloBlue
+                                        }
+                                    }
+                                }
+                                Rectangle {
+                                    objectName: "fileRevealButton"
+                                    visible: !!fileCardBox.fileState.path
+                                    Layout.preferredWidth: 32
+                                    Layout.preferredHeight: 32
+                                    radius: 4
+                                    z: 2
+                                    color: fileRevealMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
+                                    ZIcon { anchors.centerIn: parent; name: "open_external"; size: 18; color: ThemeManager.secondaryTextColor }
+                                    MouseArea {
+                                        id: fileRevealMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        ToolTip.visible: containsMouse
+                                        ToolTip.delay: 500
+                                        ToolTip.text: I18n.t("Mở thư mục chứa tệp", "Show in folder")
+                                        onClicked: ZaloClient.revealFile(fileCardBox.fileState.path)
                                     }
                                 }
                                 Rectangle {
@@ -1619,21 +1736,72 @@ Item {
                                         onClicked: ZaloClient.toggleVoice(msgRow.msgId, msgRow.href)
                                     }
                                 }
-                                Text {
-                                    textFormat: Text.PlainText
-                                    text: I18n.t("Tin nhắn thoại", "Voice message")
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: 14
-                                    color: Theme.surfaceText
+                                Item {
+                                    objectName: "voiceSeekBar"
+                                    Layout.preferredWidth: 140
+                                    Layout.preferredHeight: 24
+                                    readonly property real progress: voiceRow.playing && ZaloClient.voiceDuration > 0
+                                        ? Math.min(1, ZaloClient.voicePosition / ZaloClient.voiceDuration) : 0
+                                    Rectangle {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: parent.width
+                                        height: 4
+                                        radius: 2
+                                        color: ThemeManager.dividerColor
+                                        Rectangle {
+                                            width: parent.width * parent.parent.progress
+                                            height: parent.height
+                                            radius: 2
+                                            color: Theme.zaloBlue
+                                        }
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        enabled: voiceRow.playing && ZaloClient.voiceDuration > 0
+                                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                        onClicked: (mouse) => ZaloClient.seekVoice(Math.round(mouse.x / width * ZaloClient.voiceDuration))
+                                    }
                                 }
                                 Text {
-                                    readonly property int secs: msgRow.isVoice ? Math.round((msgRow.extra.durationMs || 0) / 1000) : 0
-                                    visible: secs > 0
+                                    readonly property int secs: voiceRow.playing && ZaloClient.voiceDuration > 0
+                                        ? Math.round(ZaloClient.voicePosition / 1000)
+                                        : (msgRow.isVoice ? Math.round((msgRow.extra.durationMs || 0) / 1000) : 0)
+                                    visible: secs > 0 || voiceRow.playing
                                     textFormat: Text.PlainText
                                     text: Math.floor(secs / 60) + ":" + ("0" + (secs % 60)).slice(-2)
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 12
                                     color: Theme.surfaceVariantText
+                                }
+                                Rectangle {
+                                    objectName: "voiceSpeedChip"
+                                    visible: voiceRow.playing
+                                    Layout.preferredHeight: 20
+                                    Layout.preferredWidth: speedLabel.implicitWidth + 14
+                                    radius: 10
+                                    color: speedMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.inputFillColor
+                                    Text {
+                                        id: speedLabel
+                                        anchors.centerIn: parent
+                                        text: ZaloClient.voicePlaybackRate + "×"
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: 11
+                                        font.weight: Font.DemiBold
+                                        color: ThemeManager.textColor
+                                    }
+                                    MouseArea {
+                                        id: speedMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        ToolTip.visible: containsMouse
+                                        ToolTip.delay: 500
+                                        ToolTip.text: I18n.t("Đổi tốc độ phát", "Change playback speed")
+                                        onClicked: {
+                                            const r = ZaloClient.voicePlaybackRate;
+                                            ZaloClient.setVoicePlaybackRate(r < 1.25 ? 1.5 : (r < 1.75 ? 2 : 1));
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1714,7 +1882,7 @@ Item {
                             persistentSelection: false
                             textFormat: TextEdit.RichText
                             wrapMode: TextEdit.Wrap
-                            text: "<style>a{color:" + Theme.linkColor + ";text-decoration:none}</style>" + msgRow.richText
+                            text: Theme.linkStyle + msgRow.richText
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.typeBodyLarge
                             color: Theme.surfaceText
@@ -1748,8 +1916,7 @@ Item {
 
                 Item {
                     id: reactionRow
-                    readonly property bool canReact: !msgRow.isRecalled && !msgRow.isSystem && !msgRow.isEcard && !msgRow.isPoll
-                                                     && !msgRow.msgId.startsWith("local-") && ZaloClient.isLoggedIn
+                    readonly property bool canReact: msgRow.canReact && ZaloClient.isLoggedIn
                     readonly property real contentEdge: Math.max(
                         bubbleRect.visible ? bubbleRect.x + bubbleRect.width : 0,
                         mediaLoader.visible ? mediaLoader.x + mediaLoader.width : 0,
@@ -1957,7 +2124,7 @@ Item {
 
     Loader {
         objectName: "messageActions"
-        active: (rowHover.hovered || msgRow.quickReactBarOpen) && !msgRow.isRecalled && !msgRow.isSystem && !msgRow.isEcard && !msgRow.isPoll && !msgRow.msgId.startsWith("local-")
+        active: (rowHover.hovered || msgRow.quickReactBarOpen) && msgRow.hasMenu && !msgRow.isLocal
         y: bubbleRow.y + (senderNameText.visible ? (senderNameText.height + 4) : 0) + 2
         x: Math.max(8, Math.min(msgRow.width - width - 8,
                                 contentCol.x + Math.max(reactionRow.contentEdge, 0) + 8))
@@ -1982,7 +2149,8 @@ Item {
                     Rectangle {
                         id: actionBtn
                         required property var modelData
-                        visible: modelData.act !== "like" || reactionRow.canReact
+                        visible: (modelData.act !== "like" || reactionRow.canReact)
+                                 && (modelData.act !== "reply" || msgRow.canReply)
                         width: 26
                         height: 24
                         radius: 4

@@ -15,6 +15,8 @@ Rectangle {
     border.width: 1
     clip: true
 
+    readonly property bool windowShowing: UiWindow.showing
+
     signal emojiSelected(string emoji)
     signal stickerSelected(var sticker)
     signal gifSelected()
@@ -339,7 +341,7 @@ Rectangle {
             BusyIndicator {
                 anchors.centerIn: parent
                 visible: ZaloClient.stickers.loading && ZaloClient.stickers.stickers.length === 0
-                running: visible
+                running: visible && root.windowShowing
             }
             Text {
                 anchors.centerIn: parent
@@ -437,7 +439,7 @@ Rectangle {
             BusyIndicator {
                 anchors.centerIn: parent
                 visible: ZaloClient.gifs.loading && ZaloClient.gifs.results.length === 0
-                running: visible
+                running: visible && root.windowShowing
             }
 
             Rectangle {

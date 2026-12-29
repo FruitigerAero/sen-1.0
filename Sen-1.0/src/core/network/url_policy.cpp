@@ -148,4 +148,12 @@ void UrlPolicy::verifyRemoteHost(const QUrl& url, std::function<void(bool allowe
     });
 }
 
+QUrl UrlPolicy::upgradeToHttps(const QUrl& url) {
+    if (url.scheme().compare(QLatin1String("http"), Qt::CaseInsensitive) != 0) return url;
+    QUrl out(url);
+    out.setScheme(QStringLiteral("https"));
+    if (out.port() == 80) out.setPort(-1);
+    return out;
+}
+
 }

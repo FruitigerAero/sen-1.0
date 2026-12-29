@@ -73,6 +73,8 @@ ZPopup {
                 source: root.thumb
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
+                smooth: true
+                mipmap: true
                 sourceSize.width: 128
                 sourceSize.height: 128
             }

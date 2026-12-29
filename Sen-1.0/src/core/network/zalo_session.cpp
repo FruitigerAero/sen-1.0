@@ -2,6 +2,7 @@
 #include "zalo_session_helpers.h"
 #include "zalo_session.h"
 #include "error_catalog.h"
+#include "url_policy.h"
 #include "zalo_crypto.h"
 #include "core/media/media_utils.h"
 #include "core/platform/secret_store.h"
@@ -1083,11 +1084,13 @@ void ZaloSession::sendQuote(const QString& threadId, bool isGroup, const QString
         params["qmsgAttach"] = compactJson(attach);
         if (const QString info = mentionInfoJson(mentions, text.size()); !info.isEmpty()) params["mentionInfo"] = info;
         if (const QString props = textPropertiesJson(styles); !props.isEmpty()) params["textProperties"] = props;
+        applyUrgency(params);
         apiPost("group", apiRoute("group.quote"), params, cb);
     } else {
         params["toid"] = threadId;
         params["imei"] = m_imei;
         if (const QString props = textPropertiesJson(styles); !props.isEmpty()) params["textProperties"] = props;
+        applyUrgency(params);
         apiPost("chat", apiRoute("message.quote"), params, cb);
     }
 }
@@ -1153,6 +1156,7 @@ void ZaloSession::sendText(const QString& threadId, bool isGroup, const QString&
     QJsonObject params{{"message", text}, {"clientId", clientId}, {"ttl", ttl}};
     const QString props = textPropertiesJson(styles);
     if (!props.isEmpty()) params.insert("textProperties", props);
+    applyUrgency(params);
     if (isGroup) {
         params.insert("visibility", 0);
         params.insert("grid", threadId);
@@ -1553,15 +1557,21 @@ static bool isSessionCookieHost(const QString& rawHost) {
         || Detail::hostMatchesDomain(host, QLatin1String("zaloapp.com"));
 }
 
-static bool sendsSessionCookies(const QUrl& url) {
+bool ZaloSession::sendsSessionCookies(const QUrl& url) {
     return url.scheme() == QLatin1String("https") && isSessionCookieHost(url.host());
+}
+
+void ZaloSession::applyUrgency(QJsonObject& params) {
+    if (m_nextUrgency == 1 || m_nextUrgency == 2) params.insert("metaData", QJsonObject{{"urgency", m_nextUrgency}});
+    m_nextUrgency = 0;
 }
 
 bool ZaloSession::isSafeRealtimeUrl(const QUrl& url) {
     return url.scheme() == QLatin1String("wss") && isZaloHost(url.host());
 }
 
-QNetworkReply* ZaloSession::getWithCookies(const QUrl& url, bool manualRedirects) {
+QNetworkReply* ZaloSession::getWithCookies(const QUrl& requested, bool manualRedirects) {
+    const QUrl url = isZaloHost(requested.host()) ? UrlPolicy::upgradeToHttps(requested) : requested;
     QNetworkRequest req(url);
     req.setHeader(QNetworkRequest::UserAgentHeader, m_userAgent.isEmpty() ? defaultUserAgent() : m_userAgent);
     req.setRawHeader("Accept", "*/*");
@@ -1670,6 +1680,7 @@ void ZaloSession::sendMention(const QString& groupId, const QString& text, const
                        {"mentionInfo", mentionInfo},
                        {"visibility", 0}, {"ttl", ttl}, {"grid", groupId}};
     if (const QString props = textPropertiesJson(styles); !props.isEmpty()) params.insert("textProperties", props);
+    applyUrgency(params);
     apiPost("group", apiRoute("group.mention"), params, cb, {{"nretry", "0"}});
 }
 
@@ -1722,11 +1733,11 @@ void ZaloSession::deleteQuickMessage(qint64 itemId, Callback cb) {
 }
 
 void ZaloSession::getSettings(Callback cb) {
-    apiGet("chat", apiRoute("setting.me"), {}, cb, true);
+    apiGet("settings", apiRoute("setting.me"), {}, cb, true);
 }
 
 void ZaloSession::updateSetting(const QString& type, int value, Callback cb) {
-    apiGet("chat", apiRoute("setting.update"), {{type, value}}, cb);
+    apiGet("settings", apiRoute("setting.update"), {{type, value}}, cb);
 }
 
 void ZaloSession::fetchHiddenConversations(Callback cb) {

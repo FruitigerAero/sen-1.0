@@ -121,7 +121,11 @@ QString StorageManager::directory(const QString& key) {
     if (key == "sounds") return cache + "/sounds";
     if (key == "qmlcache") return cache + "/qmlcache";
     if (key == "videos") return cache + "/videos";
-    if (key == "downloads") return QDir(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)).filePath("Sen");
+    if (key == "downloads") {
+        const QString chosen = QSettings().value(QStringLiteral("settings/downloadDir")).toString();
+        if (!chosen.isEmpty() && QFileInfo(chosen).isDir()) return chosen;
+        return QDir(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)).filePath("Sen");
+    }
     return {};
 }
 

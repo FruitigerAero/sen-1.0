@@ -8,7 +8,9 @@ import "../widgets/MediaSource.js" as MediaSource
 
 Rectangle {
     id: root
-    readonly property bool windowShowing: Window.window ? (Window.window.visible && Window.window.visibility !== Window.Minimized) : true
+    readonly property bool compactWindow: (Window.window ? Window.window.width : 1000) < 720
+    readonly property bool shortWindow: (Window.window ? Window.window.height : 800) < 600
+    readonly property bool windowShowing: UiWindow.showing
     objectName: "chatArea"
     color: Theme.panel
     radius: Theme.shapeExtraLarge
@@ -53,15 +55,19 @@ Rectangle {
         if (bytes < 1073741824) return (bytes / 1048576).toFixed(1) + " MB";
         return (bytes / 1073741824).toFixed(2) + " GB";
     }
-    readonly property int infoPanelWidth: Math.min(280, width)
+    readonly property int infoPanelWidth: root.compactWindow ? width : Math.min(280, width)
     // The info/Shared panel docks only on wide chat areas; below this it
     // overlays the chat instead of squeezing the message list.
-    readonly property bool infoOverlay: ZaloClient.showConversationInfo && width < 760
+    readonly property bool infoOverlay: ZaloClient.showConversationInfo && (root.compactWindow || width < 620)
+    readonly property bool headerOverflow: root.compactWindow
+    readonly property bool headerSearchOverflow: width < 420
+    readonly property bool composerOverflow: width < 480
     readonly property int composerLineHeight: Math.ceil(composerMetrics.height)
-    readonly property real composerMinTextHeight: composerLineHeight * 3 + 16
-    readonly property real composerMaxTextHeight: composerLineHeight * 8 + 16
+    readonly property real composerMinTextHeight: composerLineHeight * (root.shortWindow ? 1 : 3) + 16
+    readonly property real composerMaxTextHeight: composerLineHeight * (root.shortWindow ? 4 : 8) + 16
     FontMetrics { id: composerMetrics; font.family: Theme.fontFamily; font.pixelSize: 14 }
     property list<string> searchHits: []
+    property var searchHitDetails: []
     property int searchCursor: -1
     readonly property string searchFocusId: root.searchCursor >= 0 && root.searchCursor < root.searchHits.length
                                             ? root.searchHits[root.searchCursor] : ""
@@ -71,6 +77,7 @@ Rectangle {
         if (id.length === 0 || !ZaloClient.revealMessage(id)) return;
         chatMessageList.list.stickToBottom = false;
         root.revealMessageAtRow(ZaloClient.messageModel.rowOfMessage(id));
+        root.flashMessage(id);
     }
 
     function runSearch(): void {
@@ -79,8 +86,28 @@ Rectangle {
         const q = (pre && pre.length > 0)
                   ? chatHeader.searchInput.text.substring(0, pos) + pre + chatHeader.searchInput.text.substring(pos)
                   : chatHeader.searchInput.text;
-        root.searchHits = ZaloClient.searchConversationMessages(q);
+        const details = ZaloClient.searchConversationHits(q);
+        const ids = [];
+        for (let i = 0; i < details.length; ++i) ids.push(details[i].msgId);
+        root.searchHitDetails = details;
+        root.searchHits = ids;
         root.searchCursor = root.searchHits.length > 0 ? root.searchHits.length - 1 : -1;
+        if (root.searchHits.length === 0) chatHeader.closeSearchResults();
+        root.showSearchHit();
+    }
+
+    function searchHitDate(ts: real): string {
+        if (ts < 946684800000) return "";
+        const when = new Date(ts);
+        return when.toDateString() === new Date().toDateString() ? Qt.formatTime(when, "HH:mm")
+                                                                 : Qt.formatDate(when, "dd/MM/yy");
+    }
+
+    function openSearchHitAt(listIndex: int): void {
+        const cursor = root.searchHits.length - 1 - listIndex;
+        if (cursor < 0 || cursor >= root.searchHits.length) return;
+        root.searchCursor = cursor;
+        chatHeader.closeSearchResults();
         root.showSearchHit();
     }
 
@@ -91,23 +118,40 @@ Rectangle {
     }
 
     function openSearch(): void {
+        root.foundMsgId = "";
         root.showInChatSearch = true;
         chatHeader.searchInput.forceActiveFocus();
         chatHeader.searchInput.selectAll();
     }
 
     function closeSearch(): void {
+        chatHeader.closeSearchResults();
         chatHeader.searchInput.text = "";
+        root.searchHitDetails = [];
         root.searchHits = [];
         root.searchCursor = -1;
         root.showInChatSearch = false;
     }
 
     function handleEscape(): bool {
+        if (root.selectionMode) { root.exitSelection(); return true; }
+        if (chatHeader.searchPopupOpen) { chatHeader.closeSearchResults(); return true; }
         if (root.showInChatSearch) { root.closeSearch(); return true; }
         if (ZaloClient.replyTarget.id !== undefined) { ZaloClient.clearReplyTarget(); return true; }
         return false;
     }
+
+    function compactBack(): bool {
+        if (!mainWindow.isChatFocused || mainWindow.anyModalOpen || ZaloClient.appLock.locked || ImageViewerState.open) return false;
+        if (ZaloClient.showConversationInfo) {
+            ZaloClient.showConversationInfo = false;
+            return true;
+        }
+        ZaloClient.openWelcomeScreen();
+        return true;
+    }
+
+    Keys.onEscapePressed: (event) => { event.accepted = root.compactBack(); }
 
     function openEmojiPicker(tab) {
         chatOverlays.openEmojiPicker(tab);
@@ -119,6 +163,13 @@ Rectangle {
         chatOverlays.openSeenDetails(uids);
     }
     function openMessageMenu(item: Item, msg: var, mx: real, my: real): void {
+        const info = ZaloClient.messageModel.getMessageById(msg.id || "");
+        if (info.hasMenu !== true) return;
+        chatOverlays.menuCanReact = info.canReact === true;
+        chatOverlays.menuCanReply = info.canReply === true;
+        chatOverlays.menuCanForward = info.canForward === true;
+        chatOverlays.menuCanCopy = info.canCopy === true;
+        chatOverlays.menuCanModerate = ZaloClient.canModerateCurrent();
         chatOverlays.openMessageMenu(item, msg, mx, my);
     }
     function openPinDetail(topicId: string): void {
@@ -139,6 +190,46 @@ Rectangle {
 
 
     property string draftConvId: ""
+    property double convSwitchAt: 0
+    property bool selectionMode: false
+    property list<string> selectedIds: []
+
+    function enterSelection(msgId: string): void {
+        root.selectedIds = msgId.length > 0 ? [msgId] : [];
+        root.selectionMode = true;
+    }
+    function exitSelection(): void {
+        root.selectionMode = false;
+        root.selectedIds = [];
+    }
+    function toggleSelected(msgId: string): void {
+        const next = root.selectedIds.slice();
+        const at = next.indexOf(msgId);
+        if (at >= 0) next.splice(at, 1);
+        else if (next.length < 100) next.push(msgId);
+        root.selectedIds = next;
+    }
+
+    Timer {
+        id: scrollAnchorTimer
+        interval: 400
+        onTriggered: {
+            const convId = ZaloClient.currentConversationId;
+            if (convId.length === 0 || Date.now() - root.convSwitchAt < 1000) return;
+            const ml = chatMessageList.list;
+            if (ml.stickToBottom || ml.distanceToEnd < 48) {
+                ZaloClient.setScrollAnchor(convId, "");
+                return;
+            }
+            const idx = ml.indexAt(20, ml.contentY + ml.topMargin + 4);
+            const item = idx >= 0 ? ml.itemAtIndex(idx) : null;
+            if (item && item.msgId) ZaloClient.setScrollAnchor(convId, item.msgId);
+        }
+    }
+    Connections {
+        target: chatMessageList.list
+        function onContentYChanged(): void { scrollAnchorTimer.restart(); }
+    }
     property bool loadingDraft: false
     property int newBelow: 0
 
@@ -214,11 +305,19 @@ Rectangle {
         root.pendingJumpMsgId = "";
         chatMessageList.list.stickToBottom = false;
         root.revealMessageAtRow(row);
-        root.flashMsgId = ZaloClient.messageModel.data(ZaloClient.messageModel.index(row, 0), 257) || msgId;
-        flashTimer.restart();
+        root.flashMessage(ZaloClient.messageModel.messageIdAt(row) || msgId);
         return true;
     }
-    Timer { id: flashTimer; interval: 1600; onTriggered: root.flashMsgId = "" }
+    function flashMessage(msgId: string): void {
+        root.flashMsgId = "";
+        root.flashMsgId = msgId;
+        flashTimer.restart();
+    }
+    Timer { id: flashTimer; interval: 900; onTriggered: root.flashMsgId = "" }
+    property string foundMsgId: ""
+    function revealSearchResult(msgId: string): void {
+        if (root.jumpToMessage(msgId, "")) root.foundMsgId = ZaloClient.messageModel.messageIdAt(ZaloClient.messageModel.rowOfMessage(msgId)) || msgId;
+    }
 
     function revealMessageAtRow(row: int): void {
         root.revealMessageAttempt(row, 0);
@@ -249,14 +348,19 @@ Rectangle {
         if (row < 0) return false;
         chatMessageList.list.stickToBottom = false;
         root.revealMessageAtRow(row);
-        root.flashMsgId = msgId;
-        flashTimer.restart();
+        root.flashMessage(msgId);
         return true;
     }
     function goToNextUnreadReaction(): void {
         for (let attempt = 0; attempt < 20; ++attempt) {
             const id = ZaloClient.nextUnreadReactionMsgId();
             if (id.length === 0 || root.revealReactionTarget(id)) return;
+        }
+    }
+    Connections {
+        target: ZaloClient.messageSearch
+        function onCountChanged(): void {
+            if (ZaloClient.messageSearch.count === 0) root.foundMsgId = "";
         }
     }
     Connections {
@@ -355,9 +459,9 @@ Rectangle {
                 if (hasText) {
                     ZaloClient.sendComposedMessage(text, mentions, ZaloClient.composer.styles());
                 }
-                for (let i = 0; i < attCount; ++i) {
-                    ZaloClient.sendFile(draftAttachmentsModel.get(i).url, "");
-                }
+                const urls = [];
+                for (let i = 0; i < attCount; ++i) urls.push(draftAttachmentsModel.get(i).url);
+                ZaloClient.sendPhotoAlbum(urls);
             }
             draftAttachmentsModel.clear();
         } else {
@@ -391,6 +495,7 @@ Rectangle {
     }
 
     function closeSuggestions(): void {
+        if (root.suggestMode === "" && root.suggestItems.length === 0 && root.suggestStart < 0) return;
         root.suggestMode = "";
         root.suggestItems = [];
         root.suggestStart = -1;
@@ -598,12 +703,13 @@ Rectangle {
     Shortcut {
         sequence: "Esc"
         enabled: root.visible && !mainWindow.anyModalOpen && !ImageViewerState.open
-                 && (root.showInChatSearch || ZaloClient.replyTarget.id !== undefined)
+                 && (root.selectionMode || root.showInChatSearch || ZaloClient.replyTarget.id !== undefined)
         onActivated: root.handleEscape()
     }
     Connections {
         target: ZaloClient
-        function onRevealRequested(msgId: string): void { Qt.callLater(() => root.jumpToMessage(msgId, "")); }
+        function onRevealRequested(msgId: string): void { Qt.callLater(root.revealSearchResult, msgId); }
+        function onSwipeBackRequested(): void { root.compactBack(); }
         function onMessageFetchFinished(msgId: string, ok: bool): void {
             if (msgId !== root.pendingJumpMsgId) return;
             root.pendingJumpMsgId = "";
@@ -613,15 +719,24 @@ Rectangle {
         }
         function onCurrentConversationChanged(): void {
             root.refreshHeaderMembers();
+            root.foundMsgId = "";
             if (ZaloClient.currentConversationId.length > 0 && ZaloClient.currentConversationId === root.draftConvId) return;
             root.closeSearch();
+            root.exitSelection();
             root.closeSuggestions();
             root.swapDraft();
             root.newBelow = 0;
             chatMessageList.pinBarItem.expanded = false;
-            chatMessageList.list.stickToBottom = true;
-            chatMessageList.list.endReached = false;
-            Qt.callLater(root.followEnd);
+            root.convSwitchAt = Date.now();
+            const markerRow = ZaloClient.messageModel.unreadMarkerRow();
+            const anchorId = markerRow < 0 ? ZaloClient.scrollAnchor(ZaloClient.currentConversationId) : "";
+            const anchorRow = anchorId.length > 0 ? ZaloClient.messageModel.rowOfMessage(anchorId) : -1;
+            const ml = chatMessageList.list;
+            ml.stickToBottom = markerRow < 0 && anchorRow < 0;
+            ml.endReached = false;
+            if (markerRow >= 0) Qt.callLater(() => ml.positionViewAtIndex(markerRow, ListView.Beginning));
+            else if (anchorRow >= 0) Qt.callLater(() => ml.positionViewAtIndex(anchorRow, ListView.Beginning));
+            else Qt.callLater(root.followEnd);
         }
         function onNavigationTabChanged(): void {
             if (ZaloClient.currentNavigationTab !== "messages" || root.draftConvId.length === 0) return;
@@ -1025,7 +1140,66 @@ Rectangle {
                     visible: ZaloClient.composerLockDeletable
                     variant: "danger"
                     text: I18n.t("Xoá trò chuyện", "Delete conversation")
-                    onClicked: ZaloClient.deleteConversation(ZaloClient.currentConversationId)
+                    onClicked: ZaloClient.deleteConversationWithUndo(ZaloClient.currentConversationId)
+                }
+            }
+        }
+
+        Rectangle {
+            id: selectionBar
+            objectName: "selectionBar"
+            visible: root.selectionMode
+            Layout.fillWidth: true
+            Layout.preferredHeight: 56
+            color: ThemeManager.surfaceColor
+            Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; height: 1; color: ThemeManager.dividerColor }
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 12
+                anchors.rightMargin: 12
+                spacing: 8
+                ZIconButton {
+                    iconName: "close"
+                    iconSize: 16
+                    tooltip: I18n.t("Thoát chế độ chọn", "Exit selection")
+                    onClicked: root.exitSelection()
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: I18n.t("Đã chọn %1", "%1 selected").arg(root.selectedIds.length)
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontBodyLarge
+                    font.weight: Font.DemiBold
+                    color: ThemeManager.textColor
+                }
+                ZIconButton {
+                    objectName: "selectionCopyButton"
+                    enabled: root.selectedIds.length > 0
+                    iconName: "copy"
+                    tooltip: I18n.t("Sao chép", "Copy")
+                    onClicked: {
+                        if (ZaloClient.copyMessages(root.selectedIds).length > 0) ZaloClient.showNotice(I18n.t("Đã sao chép", "Copied"));
+                        root.exitSelection();
+                    }
+                }
+                ZIconButton {
+                    objectName: "selectionForwardButton"
+                    enabled: root.selectedIds.length > 0
+                    iconName: "forward"
+                    tooltip: I18n.t("Chuyển tiếp", "Forward")
+                    onClicked: {
+                        ZaloClient.openForwardModalMulti(root.selectedIds);
+                        root.exitSelection();
+                    }
+                }
+                ZIconButton {
+                    objectName: "selectionDeleteButton"
+                    enabled: root.selectedIds.length > 0
+                    iconName: "trash"
+                    tooltip: I18n.t("Xóa ở phía tôi", "Delete for me")
+                    onClicked: deleteSelectedDialog.open()
                 }
             }
         }
@@ -1033,6 +1207,7 @@ Rectangle {
         ChatComposer {
             id: chatComposer
             chat: root
+            visible: !root.selectionMode
         }
     }
 
@@ -1050,4 +1225,31 @@ Rectangle {
         chat: root
     }
 
+    ZConfirmDialog {
+        id: deleteSelectedDialog
+        objectName: "deleteSelectedDialog"
+        danger: true
+        title: I18n.t("Xóa %1 tin nhắn ở phía bạn?", "Delete %1 messages for you?").arg(root.selectedIds.length)
+        okText: I18n.t("Xóa", "Delete")
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: I18n.t("Người khác vẫn thấy các tin nhắn này.", "Other people still see these messages.")
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontBody
+            color: ThemeManager.textColor
+        }
+        onAccepted: {
+            ZaloClient.deleteMessagesForMe(root.selectedIds);
+            root.exitSelection();
+        }
+    }
+
+    MouseArea {
+        objectName: "compactBackArea"
+        anchors.fill: parent
+        z: 100
+        acceptedButtons: Qt.BackButton
+        onClicked: root.compactBack()
+    }
 }

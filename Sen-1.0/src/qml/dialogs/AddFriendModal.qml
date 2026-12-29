@@ -10,6 +10,7 @@ Item {
     anchors.fill: parent
     z: 200
 
+    readonly property bool windowShowing: UiWindow.showing
     property bool searching: false
     property string searchMode: "auto"
     property bool hasResult: false
@@ -448,7 +449,7 @@ Item {
                         BusyIndicator {
                             Layout.preferredWidth: 22
                             Layout.preferredHeight: 22
-                            running: root.searching
+                            running: root.searching && root.windowShowing
                         }
 
                         Text {

@@ -186,7 +186,11 @@ void ZaloClient::copyImage(const QString& url) {
 }
 
 void ZaloClient::openFileMessage(const QString& url, const QString& fileName) {
-    openRemoteFile(url, fileName, L("File không còn tồn tại trên hệ thống", "The file no longer exists on the server"));
+    openRemoteFile(url, fileName, L("File không còn tồn tại trên hệ thống", "The file no longer exists on the server"), true);
+}
+
+void ZaloClient::downloadFileMessage(const QString& url, const QString& fileName) {
+    openRemoteFile(url, fileName, L("File không còn tồn tại trên hệ thống", "The file no longer exists on the server"), false);
 }
 
 void ZaloClient::attachVideoSink(QObject* player, QObject* sink) {
@@ -264,31 +268,36 @@ bool ZaloClient::isGoneError(const QString& error) {
     return error == QLatin1String("HTTP 403") || error == QLatin1String("HTTP 404") || error == QLatin1String("HTTP 410");
 }
 
-void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, const QString& goneText) {
+void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, const QString& goneText, bool openAfter) {
     if (url.isEmpty()) {
         emit notice(L("Tệp này không còn đường dẫn tải.", "This file has no download link."));
         return;
     }
     const QString key = QStringLiteral("downloadIndex/")
                         + QString::fromLatin1(QCryptographicHash::hash(url.toUtf8(), QCryptographicHash::Md5).toHex());
-    const QString known = QSettings().value(key).toString();
+    const QString known = knownDownloadPath(key);
     if (!known.isEmpty() && QFileInfo::exists(known)) {
-        openLocalFile(known);
+        if (openAfter) openLocalFile(known);
+        else emit notice(L("Đã tải về ", "Downloaded to ") + known);
         return;
     }
     if (m_downloadsInFlight.contains(key)) {
         emit notice(L("Tệp đang được tải, vui lòng chờ...", "The file is still downloading..."));
         return;
     }
-    const QString dir = QDir(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)).filePath("Sen");
+    const QString dir = downloadDirectory();
     QDir().mkpath(dir);
     QString safe = QFileInfo(fileName).fileName();
     if (safe.isEmpty()) safe = suggestedMediaFileName(url);
     const QString path = uniqueFilePath(dir, safe);
     m_downloadsInFlight.insert(key);
+    m_downloadProgress.insert(url, 0.0);
+    bumpFileStates();
     emit notice(L("Đang tải ", "Downloading ") + QFileInfo(path).fileName() + "...");
-    downloadToFile(url, path, 1024LL * 1024 * 1024, [this, path, key, goneText](const QString& error) {
+    downloadToFile(url, path, 1024LL * 1024 * 1024, [this, url, path, key, goneText, openAfter](const QString& error) {
         m_downloadsInFlight.remove(key);
+        m_downloadProgress.remove(url);
+        bumpFileStates();
         if (isGoneError(error)) {
             emit notice(goneText);
             return;
@@ -298,9 +307,91 @@ void ZaloClient::openRemoteFile(const QString& url, const QString& fileName, con
             return;
         }
         const QString saved = Media::MediaUtils::matchPhotoToSuffix(path);
-        QSettings().setValue(key, saved);
+        rememberDownload(key, saved);
+        bumpFileStates();
         emit notice(L("Đã tải về ", "Downloaded to ") + saved);
-        openLocalFile(saved);
+        if (openAfter) openLocalFile(saved);
+    }, [this, url](qint64 received, qint64 total) {
+        if (total <= 0) return;
+        const double ratio = qBound(0.0, double(received) / double(total), 1.0);
+        if (int(ratio * 100) == int(m_downloadProgress.value(url, -1.0) * 100)) return;
+        m_downloadProgress.insert(url, ratio);
+        bumpFileStates();
+    });
+}
+
+void ZaloClient::bumpFileStates() {
+    ++m_fileStateRevision;
+    emit fileStatesChanged();
+}
+
+QVariantMap ZaloClient::fileState(const QString& url) const {
+    QVariantMap out;
+    if (url.isEmpty()) return out;
+    const auto progress = m_downloadProgress.constFind(url);
+    out.insert(QStringLiteral("downloading"), progress != m_downloadProgress.constEnd());
+    out.insert(QStringLiteral("progress"), progress != m_downloadProgress.constEnd() ? *progress : 0.0);
+    const QString key = QStringLiteral("downloadIndex/")
+                        + QString::fromLatin1(QCryptographicHash::hash(url.toUtf8(), QCryptographicHash::Md5).toHex());
+    const QString known = knownDownloadPath(key);
+    out.insert(QStringLiteral("path"), !known.isEmpty() && QFileInfo::exists(known) ? known : QString());
+    return out;
+}
+
+void ZaloClient::ensureDownloadIndex() const {
+    if (m_downloadIndexLoaded) return;
+    m_downloadIndexLoaded = true;
+    QSettings settings;
+    settings.beginGroup(QStringLiteral("downloadIndex"));
+    for (const QString& name : settings.childKeys()) {
+        const QString path = settings.value(name).toString();
+        if (!path.isEmpty() && QFileInfo::exists(path)) m_downloadIndex.insert(QStringLiteral("downloadIndex/") + name, path);
+        else settings.remove(name);
+    }
+}
+
+QString ZaloClient::knownDownloadPath(const QString& key) const {
+    ensureDownloadIndex();
+    return m_downloadIndex.value(key);
+}
+
+void ZaloClient::rememberDownload(const QString& key, const QString& path) {
+    ensureDownloadIndex();
+    m_downloadIndex.insert(key, path);
+    QSettings().setValue(key, path);
+}
+
+QString ZaloClient::downloadDirectory() const {
+    const QString chosen = QSettings().value(QStringLiteral("settings/downloadDir")).toString();
+    if (!chosen.isEmpty() && QFileInfo(chosen).isDir()) return chosen;
+    return QDir(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation)).filePath("Sen");
+}
+
+void ZaloClient::setDownloadDirectory(const QString& urlOrPath) {
+    const QUrl u(urlOrPath);
+    const QString path = u.isLocalFile() ? u.toLocalFile() : urlOrPath;
+    QSettings settings;
+    if (path.isEmpty()) settings.remove(QStringLiteral("settings/downloadDir"));
+    else if (QFileInfo(path).isDir()) settings.setValue(QStringLiteral("settings/downloadDir"), path);
+    else return;
+    emit settingsChanged();
+}
+
+void ZaloClient::revealFile(const QString& path) {
+    if (path.isEmpty() || !QFileInfo::exists(path)) {
+        emit notice(L("Không tìm thấy tệp trên máy.", "The file wasn't found on this computer."));
+        return;
+    }
+    QDBusMessage msg = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.FileManager1"),
+                                                      QStringLiteral("/org/freedesktop/FileManager1"),
+                                                      QStringLiteral("org.freedesktop.FileManager1"),
+                                                      QStringLiteral("ShowItems"));
+    msg << QStringList{QUrl::fromLocalFile(path).toString()} << QString();
+    const QString dir = QFileInfo(path).absolutePath();
+    auto* watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg, 3000), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, dir]() {
+        watcher->deleteLater();
+        if (QDBusPendingReply<>(*watcher).isError()) openLocalFile(dir);
     });
 }
 
@@ -319,7 +410,8 @@ QString ZaloClient::uniqueFilePath(const QString& dir, const QString& fileName) 
 }
 
 void ZaloClient::downloadToFile(const QString& url, const QString& path, qint64 maxBytes,
-                                std::function<void(const QString& error)> done) {
+                                std::function<void(const QString& error)> done,
+                                std::function<void(qint64, qint64)> progress) {
     const QUrl u(url);
     if (u.isLocalFile()) {
         const QString localPath = u.toLocalFile();
@@ -362,7 +454,10 @@ void ZaloClient::downloadToFile(const QString& url, const QString& path, qint64 
     auto tooLarge = std::make_shared<bool>(false);
     auto received = std::make_shared<qint64>(0);
     QPointer<ZaloClient> guard(this);
-    auto onReply = [guard, out, writeFailed, tooLarge, received, maxBytes, done](QNetworkReply* reply) {
+    auto onReply = [guard, out, writeFailed, tooLarge, received, maxBytes, done, progress](QNetworkReply* reply) {
+        if (progress) connect(reply, &QNetworkReply::downloadProgress, reply, [progress](qint64 got, qint64 total) {
+            progress(got, total);
+        });
         connect(reply, &QNetworkReply::downloadProgress, reply, [reply, tooLarge, maxBytes](qint64 got, qint64 total) {
             if (*tooLarge) return;
             if (got > maxBytes || (total > 0 && total > maxBytes)) {

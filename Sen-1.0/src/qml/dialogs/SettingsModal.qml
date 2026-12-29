@@ -5,6 +5,8 @@ import Sen
 
 Item {
     id: root
+    readonly property bool compactWindow: (Window.window ? Window.window.width : 1000) < 720
+    readonly property bool shortWindow: (Window.window ? Window.window.height : 800) < 600
     anchors.fill: parent
     visible: ZaloClient.showSettingsModal
     z: 998
@@ -576,17 +578,18 @@ Item {
     Rectangle {
         id: dialogCard
         anchors.centerIn: parent
-        width: Math.max(0, Math.min(parent.width - 32, 820))
-        height: Math.max(0, Math.min(parent.height - 32,
+        readonly property bool fullWindow: root.compactWindow || root.shortWindow
+        width: fullWindow ? parent.width : Math.max(0, Math.min(parent.width - 32, 820))
+        height: fullWindow ? parent.height : Math.max(0, Math.min(parent.height - 32,
                                      Math.max(520, 53 + contentContainer.implicitHeight + 8)))
         scale: root.visible ? 1.0 : 0.96
         opacity: root.visible ? 1.0 : 0.0
         Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.motionStandard; easing.type: Theme.easingStandard } }
         Behavior on opacity { NumberAnimation { duration: 150; easing.type: Theme.easingExpressive } }
-        radius: Theme.shapeLarge
+        radius: fullWindow ? 0 : Theme.shapeLarge
         color: Theme.surface
         border.color: Theme.outlineVariant
-        border.width: 1
+        border.width: fullWindow ? 0 : 1
         clip: true
 
         MouseArea {
@@ -773,6 +776,8 @@ Item {
 
                 ScrollView {
                     id: settingsScroll
+                    objectName: "settingsScroll"
+                    ScrollBar.vertical.objectName: "settingsScrollBar"
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true
@@ -2533,6 +2538,55 @@ Item {
                                 }
 
                                 SectionTitle { text: I18n.t("Dữ liệu & bộ nhớ", "Data & storage") }
+                                Rectangle {
+                                    objectName: "downloadFolderRow"
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 54
+                                    radius: Theme.shapeMedium
+                                    color: Theme.surfaceLow
+                                    border.color: Theme.outlineVariant
+                                    border.width: 1
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 14
+                                        anchors.rightMargin: 12
+                                        spacing: 8
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 0
+                                            Text {
+                                                Layout.fillWidth: true
+                                                textFormat: Text.PlainText
+                                                text: I18n.t("Thư mục lưu tệp tải về", "Folder for downloaded files")
+                                                color: Theme.surfaceText
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: 13
+                                            }
+                                            Text {
+                                                Layout.fillWidth: true
+                                                textFormat: Text.PlainText
+                                                elide: Text.ElideMiddle
+                                                text: ZaloClient.downloadDirectory
+                                                color: Theme.surfaceVariantText
+                                                font.family: Theme.fontFamily
+                                                font.pixelSize: 11
+                                            }
+                                        }
+                                        ZButton {
+                                            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                            variant: "secondary"
+                                            text: I18n.t("Đổi…", "Change…")
+                                            onClicked: downloadFolderPicker.open()
+                                        }
+                                    }
+                                }
+                                ZFilePicker {
+                                    id: downloadFolderPicker
+                                    title: I18n.t("Chọn thư mục lưu tệp", "Choose a folder for downloads")
+                                    fileMode: ZFilePicker.SelectFolder
+                                    currentFile: "file://" + ZaloClient.downloadDirectory
+                                    onAccepted: ZaloClient.setDownloadDirectory(selectedFile.toString())
+                                }
                                 SectionHint {
                                     text: I18n.t("Dung lượng Sen dùng trên máy. Xóa bộ nhớ đệm không xóa tin nhắn; tin nhắn ngoại tuyến có thể xóa riêng và có thể cần đồng bộ lại từ điện thoại. File đã tải là của bạn, Sen không tự xóa.",
                                                  "Space Sen uses on this computer. Clearing caches never deletes messages; offline messages can be cleared separately and may need a phone sync to return. Downloaded files are yours and are never deleted by Sen.")

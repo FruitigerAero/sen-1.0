@@ -84,6 +84,7 @@ QtObject {
     readonly property color activeDisabled: ThemeManager.activeDisabledColor
     readonly property color textOnColor: primaryText
     readonly property color linkColor: lotusPond ? tertiary : primary
+    readonly property string linkStyle: "<style>a{color:" + ThemeManager.uiLinkColor + ";text-decoration:none}</style>"
     readonly property color mediaPlaceholder: ThemeManager.mediaPlaceholderColor
     readonly property color mediaHover: Qt.rgba(0, 0, 0, 0.2)
     readonly property color timestampPill: dark ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0, 0, 0, 0.5)

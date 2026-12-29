@@ -11,6 +11,11 @@ Item {
 
     property var menuMessage: ({})
     property string pendingReportText: ""
+    property bool menuCanReact: false
+    property bool menuCanReply: false
+    property bool menuCanForward: false
+    property bool menuCanCopy: false
+    property bool menuCanModerate: false
 
     property string reactionMsgId: ""
     property var reactionInfo: ({ total: 0, known: false, groups: [], people: [] })
@@ -695,14 +700,19 @@ Item {
         }
 
         readonly property string msgId: root.menuMessage.id || ""
-        readonly property bool isServerMessage: msgId.length > 0 && !msgId.startsWith("local-")
+        readonly property bool isServerMessage: ZaloClient.isServerMessageId(msgId)
         readonly property bool inMyDocs: ZaloClient.currentConversationId === ZaloClient.myCloudId
+        readonly property bool canReact: root.menuCanReact
+        readonly property bool canReply: root.menuCanReply
+        readonly property bool canForward: root.menuCanForward
+        readonly property bool canCopy: root.menuCanCopy
+        readonly property bool canModerate: root.menuCanModerate
 
         contentItem: ColumnLayout {
             spacing: 2
 
             RowLayout {
-                visible: messageMenu.isServerMessage
+                visible: messageMenu.isServerMessage && messageMenu.canReact
                 Layout.fillWidth: true
                 Layout.bottomMargin: 4
                 spacing: 0
@@ -814,19 +824,36 @@ Item {
                 onTriggered: { saveImageDialog.open(); messageMenu.close(); }
             }
             ZMenuRow {
+                objectName: "selectMessagesRow"
                 visible: messageMenu.isServerMessage
+                icon: "check"
+                label: I18n.t("Chọn nhiều tin nhắn", "Select messages")
+                onTriggered: { chat.enterSelection(messageMenu.msgId); messageMenu.close(); }
+            }
+            ZMenuRow {
+                objectName: "saveFileAsRow"
+                visible: (root.menuMessage.messageType === "file" || root.menuMessage.messageType === "video")
+                         && (root.menuMessage.url || "").length > 0
+                icon: "download"
+                label: I18n.t("Lưu thành…", "Save as…")
+                onTriggered: { saveFileDialog.open(); messageMenu.close(); }
+            }
+            ZMenuRow {
+                objectName: "menuReplyRow"
+                visible: messageMenu.canReply
                 icon: "reply"
                 label: I18n.t("Trả lời", "Reply")
                 onTriggered: { ZaloClient.setReplyTarget(messageMenu.msgId); messageMenu.close(); chat.focusComposer(); }
             }
             ZMenuRow {
-                visible: (root.menuMessage.text || "").length > 0
+                visible: messageMenu.canCopy && (root.menuMessage.text || "").length > 0
                 icon: "copy"
                 label: I18n.t("Sao chép", "Copy")
                 onTriggered: { ZaloClient.copyText(root.menuMessage.text); messageMenu.close(); }
             }
             ZMenuRow {
-                visible: messageMenu.isServerMessage
+                objectName: "menuForwardRow"
+                visible: messageMenu.canForward
                 icon: "forward"
                 label: I18n.t("Chuyển tiếp", "Forward")
                 onTriggered: { ZaloClient.openForwardModal(messageMenu.msgId, root.menuMessage.text || ""); messageMenu.close(); }
@@ -834,7 +861,7 @@ Item {
             ZMenuRow {
                 id: pinMenuRow
                 readonly property bool pinned: ZaloClient.pins.pins.length >= 0 && ZaloClient.pins.isPinned(messageMenu.msgId)
-                visible: messageMenu.isServerMessage
+                visible: messageMenu.canReply || pinMenuRow.pinned
                 icon: "pin"
                 label: pinMenuRow.pinned ? I18n.t("Bỏ ghim tin nhắn", "Unpin message") : I18n.t("Ghim tin nhắn", "Pin message")
                 onTriggered: {
@@ -871,6 +898,14 @@ Item {
                 }
             }
             ZMenuRow {
+                objectName: "deleteForEveryoneRow"
+                visible: messageMenu.isServerMessage && messageMenu.canModerate && root.menuMessage.isMine !== true
+                icon: "trash"
+                danger: true
+                label: I18n.t("Xóa với mọi người", "Delete for everyone")
+                onTriggered: { deleteEveryoneDialog.msgId = messageMenu.msgId; messageMenu.close(); deleteEveryoneDialog.open(); }
+            }
+            ZMenuRow {
                 visible: messageMenu.isServerMessage
                 icon: "trash"
                 danger: true
@@ -889,11 +924,39 @@ Item {
         onAccepted: ZaloClient.reportAbuse(ZaloClient.currentConversationId, ZaloClient.currentConversationIsGroup, 0, root.pendingReportText)
     }
 
+    ZConfirmDialog {
+        id: deleteEveryoneDialog
+        objectName: "deleteEveryoneDialog"
+        property string msgId: ""
+        danger: true
+        title: I18n.t("Xóa tin nhắn với mọi người?", "Delete for everyone?")
+        okText: I18n.t("Xóa", "Delete")
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: I18n.t("Tin nhắn sẽ bị xóa khỏi nhóm với tất cả thành viên.", "The message is removed from the group for every member.")
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontBody
+            color: ThemeManager.textColor
+        }
+        onAccepted: ZaloClient.deleteMessageForEveryone(deleteEveryoneDialog.msgId)
+    }
+
     ZFilePicker {
         id: saveImageDialog
         title: I18n.t("Lưu ảnh", "Save picture")
         fileMode: ZFilePicker.SaveFile
         currentFile: ZaloClient.suggestedMediaSaveUrl(root.menuMessage.url || "")
+        onAccepted: ZaloClient.saveMediaTo(root.menuMessage.url, selectedFile.toString())
+    }
+
+    ZFilePicker {
+        id: saveFileDialog
+        title: I18n.t("Lưu tệp", "Save file")
+        fileMode: ZFilePicker.SaveFile
+        currentFile: root.menuMessage.messageType === "file" && (root.menuMessage.text || "").length > 0
+                     ? "file://" + ZaloClient.downloadDirectory + "/" + root.menuMessage.text
+                     : ZaloClient.suggestedMediaSaveUrl(root.menuMessage.url || "")
         onAccepted: ZaloClient.saveMediaTo(root.menuMessage.url, selectedFile.toString())
     }
 

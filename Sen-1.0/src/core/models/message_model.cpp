@@ -50,6 +50,10 @@ const QVector<MessageItem>& MessageModel::threadOf(const QString& convId) const 
 namespace {
 constexpr qint64 kGroupBreakMs = 30 * 60 * 1000;
 
+int itemJumboEmojiSize(const MessageItem& item);
+QString emoticonHtml(const QString& text, int emojiPx, int pacmanPx);
+int pacmanPxForJumbo(int emojiPx);
+
 qint64 localDay(const MessageItem& m) {
     if (m.dayCache < 0)
         m.dayCache = QDateTime::fromMSecsSinceEpoch(m.ts).date().toJulianDay();
@@ -128,22 +132,34 @@ QVariant MessageModel::data(const QModelIndex& index, int role) const {
             return item.isMine && index.row() == m_lastMineRow;
         case RichTextRole: {
             const QString text = displayText(item);
+            const int jumboPx = itemJumboEmojiSize(item);
             const QString key = item.id + QLatin1Char(':') + QString::number(m_richTextRev) + QLatin1Char(':')
-                              + QString::number(text.size());
+                              + QString::number(text.size()) + QLatin1Char(':') + QString::number(jumboPx);
             if (const QString* cached = m_richTextLru.object(key)) {
                 return *cached;
             }
-            const QVariantList styles = item.extra.value("styles").toList();
-            MentionResolver resolveMention;
-            if (m_senderResolver) {
-                resolveMention = [this](const QString& uid) { return m_senderResolver(uid).first; };
+            QString html;
+            if (jumboPx > 0) {
+                html = emoticonHtml(text, jumboPx, pacmanPxForJumbo(jumboPx));
+            } else {
+                const QVariantList styles = item.extra.value("styles").toList();
+                MentionResolver resolveMention;
+                if (m_senderResolver) {
+                    resolveMention = [this](const QString& uid) { return m_senderResolver(uid).first; };
+                }
+                html = !styles.isEmpty()
+                    ? styledHtml(text, item.mentions, styles, resolveMention)
+                    : (item.mentions.isEmpty() ? linkify(text) : linkify(text, item.mentions, resolveMention));
             }
-            const QString html = !styles.isEmpty()
-                ? styledHtml(text, item.mentions, styles, resolveMention)
-                : (item.mentions.isEmpty() ? linkify(text) : linkify(text, item.mentions, resolveMention));
             m_richTextLru.insert(key, new QString(html));
             return html;
         }
+        case JumboEmojiSizeRole: return itemJumboEmojiSize(item);
+        case CanReactRole: return (actionsFor(item) & ActionReact) != 0;
+        case CanReplyRole: return (actionsFor(item) & ActionReply) != 0;
+        case CanForwardRole: return (actionsFor(item) & ActionForward) != 0;
+        case CanCopyRole: return (actionsFor(item) & ActionCopy) != 0;
+        case HasMenuRole: return (actionsFor(item) & ActionMenu) != 0;
         case ExtraRole: return item.extra;
         case SeenUidsRole: return item.seenUids;
         case InMediaRunRole: return joinsPrevious(index.row());
@@ -197,8 +213,14 @@ QHash<int, QByteArray> MessageModel::roleNames() const {
         {RichTextRole, "richText"},
         {ExtraRole, "extra"},
         {SeenUidsRole, "seenUids"},
+        {JumboEmojiSizeRole, "jumboEmojiSize"},
         {MediaRunRole, "mediaRun"},
-        {InMediaRunRole, "inMediaRun"}
+        {InMediaRunRole, "inMediaRun"},
+        {CanReactRole, "canReact"},
+        {CanReplyRole, "canReply"},
+        {CanForwardRole, "canForward"},
+        {CanCopyRole, "canCopy"},
+        {HasMenuRole, "hasMenu"}
     };
 }
 
@@ -215,6 +237,9 @@ bool MessageModel::runPairsWithPrevious(int idx) const {
     if (idx <= 0 || idx >= m_items.size() || !isRunTile(idx) || !isRunTile(idx - 1)) return false;
     const auto& a = m_items.at(idx - 1);
     const auto& b = m_items.at(idx);
+    const QString layoutA = a.extra.value(QStringLiteral("groupLayoutId")).toString();
+    const QString layoutB = b.extra.value(QStringLiteral("groupLayoutId")).toString();
+    if (!layoutA.isEmpty() && !layoutB.isEmpty()) return layoutA == layoutB && a.senderId == b.senderId;
     return a.senderId == b.senderId && a.isMine == b.isMine && b.ts - a.ts <= kMediaRunGapMs && b.ts >= a.ts
            && localDay(a) == localDay(b);
 }
@@ -850,7 +875,8 @@ void MessageModel::confirmMessage(const QString& convId, const QString& localId,
         m_items[row].id = serverId;
         m_activeRowById.remove(localId);
         m_activeRowById.insert(serverId, row);
-        emit dataChanged(index(row), index(row), {IdRole});
+        emit dataChanged(index(row), index(row),
+                         {IdRole, CanReactRole, CanReplyRole, CanForwardRole, CanCopyRole, HasMenuRole});
         refreshRunsAround(row);
     }
 }
@@ -899,13 +925,18 @@ void updateItem(QHash<QString, QVector<MessageItem>>& store, QVector<MessageItem
         auto it = store.find(convId);
         if (it == store.end()) return;
         for (auto& m : *it) {
-            if (m.id == msgId) { fn(m); break; }
+            if (m.id == msgId) {
+                fn(m);
+                m.jumboCache = -1;
+                break;
+            }
         }
         return;
     }
     const int row = activeRowById.value(msgId, -1);
     if (row >= 0 && row < visible.size()) {
         fn(visible[row]);
+        visible[row].jumboCache = -1;
         if (roles.contains(MessageModel::TextRole) || roles.contains(MessageModel::MessageTypeRole)
             || roles.contains(MessageModel::MediaUrlRole) || roles.contains(MessageModel::HrefRole)
             || roles.contains(MessageModel::IsRecalledRole) || roles.contains(MessageModel::ExtraRole))
@@ -936,7 +967,8 @@ void MessageModel::markRecalled(const QString& convId, const QString& msgId, con
         m.mediaUrl.clear();
         m.reaction.clear();
         m.extra.insert(QStringLiteral("recall"), kind.isEmpty() ? QStringLiteral("undo") : kind);
-    }, this, {IsRecalledRole, TextRole, RichTextRole, MessageTypeRole, MediaUrlRole, ReactionRole, ExtraRole});
+    }, this, {IsRecalledRole, TextRole, RichTextRole, JumboEmojiSizeRole, MessageTypeRole, MediaUrlRole, ReactionRole,
+              ExtraRole, CanReactRole, CanReplyRole, CanForwardRole, CanCopyRole, HasMenuRole});
 }
 
 void MessageModel::setMedia(const QString& convId, const QString& msgId, const QString& mediaUrl) {
@@ -962,12 +994,41 @@ void MessageModel::setMessageExtra(const QString& convId, const QString& msgId, 
         for (auto it = extra.cbegin(); it != extra.cend(); ++it) {
             m.extra.insert(it.key(), it.value());
         }
-    }, this, {TextRole, RichTextRole, ExtraRole});
+    }, this, {TextRole, RichTextRole, JumboEmojiSizeRole, ExtraRole});
 }
 
 void MessageModel::setStatus(const QString& convId, const QString& msgId, const QString& status) {
     updateItem(m_store, m_items, m_activeRowById, m_currentConvId, convId, msgId,
                [&](MessageItem& m) { m.status = status; }, this, {StatusRole});
+}
+
+void MessageModel::setSender(const QString& convId, const QString& msgId, const QString& senderId) {
+    auto apply = [&](MessageItem& m) {
+        m.senderId = senderId;
+        m.senderName.clear();
+        m.senderAvatar.clear();
+    };
+    if (convId != m_currentConvId) {
+        auto it = m_store.find(convId);
+        if (it == m_store.end()) return;
+        for (auto& m : *it) {
+            if (m.id == msgId) {
+                apply(m);
+                break;
+            }
+        }
+        return;
+    }
+    const int row = activeRowOf(msgId);
+    if (row < 0 || row >= m_items.size()) return;
+    int oldStart = row;
+    while (oldStart > 0 && runPairsWithPrevious(oldStart)) --oldStart;
+    apply(m_items[row]);
+    const int last = int(m_items.size()) - 1;
+    emit dataChanged(index(qMax(0, qMin(oldStart, row - 1))), index(qMin(last, row + 1)),
+                     {SenderIdRole, SenderNameRole, SenderAvatarRole, FirstInGroupRole, LastInGroupRole,
+                      MediaRunRole, InMediaRunRole});
+    refreshRunsAround(row);
 }
 
 void MessageModel::markSeenUpTo(const QString& convId, const QString& msgId) {
@@ -1210,8 +1271,37 @@ void MessageModel::loadConversation(const QString& conversationId) {
     endResetModel();
 }
 
+QString MessageModel::messageIdAt(int row) const {
+    return data(index(row, 0), IdRole).toString();
+}
+
+int MessageModel::actionsFor(const MessageItem& item) {
+    if (item.isRecalled) return 0;
+    const QString& type = item.messageType;
+    int actions = 0;
+    if (type == QLatin1String("text") || type == QLatin1String("image") || type == QLatin1String("video")) {
+        actions = ActionReact | ActionReply | ActionForward | ActionCopy | ActionMenu;
+    } else if (type == QLatin1String("link")) {
+        if (!item.extra.value(QStringLiteral("template")).toBool())
+            actions = ActionReact | ActionReply | ActionForward | ActionCopy | ActionMenu;
+    } else if (type == QLatin1String("file")) {
+        actions = ActionReact | ActionReply | ActionForward | ActionMenu;
+    } else if (type == QLatin1String("location")) {
+        actions = ActionReply | ActionForward | ActionMenu;
+    } else if (type == QLatin1String("sticker") || type == QLatin1String("voice") || type == QLatin1String("card")) {
+        actions = ActionReply | ActionMenu;
+    }
+    if (!isServerId(item.id)) actions &= ActionCopy | ActionMenu;
+    return actions;
+}
+
+bool MessageModel::isServerId(const QString& msgId) {
+    return !msgId.isEmpty() && !msgId.startsWith(QLatin1String("local-")) && !msgId.contains(QLatin1Char('_'));
+}
+
 QVariantMap MessageModel::getMessageById(const QString& msgId) const {
     auto toMap = [](const MessageItem& item) -> QVariantMap {
+        const int actions = actionsFor(item);
         return {
             {"id", item.id},
             {"senderName", item.senderName},
@@ -1223,7 +1313,13 @@ QVariantMap MessageModel::getMessageById(const QString& msgId) const {
             {"href", item.href},
             {"ts", item.ts},
             {"senderId", item.senderId},
-            {"isRecalled", item.isRecalled}
+            {"isRecalled", item.isRecalled},
+            {"actions", actions},
+            {"canReact", (actions & ActionReact) != 0},
+            {"canReply", (actions & ActionReply) != 0},
+            {"canForward", (actions & ActionForward) != 0},
+            {"canCopy", (actions & ActionCopy) != 0},
+            {"hasMenu", (actions & ActionMenu) != 0}
         };
     };
     const int activeRow = m_activeRowById.value(msgId, -1);
@@ -1241,7 +1337,18 @@ QVariantMap MessageModel::getMessageById(const QString& msgId) const {
 namespace {
 bool s_emoticonsEnabled = true;
 
+constexpr int kSmallEmojiPx = 16;
+constexpr int kSmallPacmanPx = 14;
 constexpr int kNormalEmojiPx = 19;
+constexpr int kNormalPacmanPx = 17;
+constexpr int kLargeEmojiPx = 23;
+constexpr int kLargePacmanPx = 20;
+
+int pacmanPxForJumbo(int emojiPx) {
+    if (emojiPx == 44) return 40;
+    if (emojiPx == 36) return 33;
+    return 29;
+}
 
 bool isEmoticonStartBoundary(QChar c) { return c.isSpace(); }
 
@@ -1475,7 +1582,7 @@ const ZaloIconEmoticon* iconEmoticonAt(QStringView view, int i) {
     return slot >= 0 && slot < kZaloIconEmoticonCount ? &kZaloIconEmoticons[slot] : nullptr;
 }
 
-QString emoticonHtml(const QString& text, int emojiPx = kNormalEmojiPx) {
+QString emoticonHtml(const QString& text, int emojiPx = kNormalEmojiPx, int pacmanPx = kNormalPacmanPx) {
     if (!s_emoticonsEnabled) {
         QString out = text.toHtmlEscaped();
         out.replace(QLatin1Char('\n'), QStringLiteral("<br>"));
@@ -1489,10 +1596,11 @@ QString emoticonHtml(const QString& text, int emojiPx = kNormalEmojiPx) {
     int i = 0;
     while (i < n) {
         if (const ZaloIconEmoticon* icon = iconEmoticonAt(view, i)) {
+            const int px = icon->icon == QLatin1StringView("pacman") ? pacmanPx : emojiPx;
             out += QStringLiteral("<img src=\"image://icon/%1/%2\" width=\"%2\" height=\"%2\" align=\"top\"/>"
                                   "<span style=\"font-family:'Twemoji Mozilla';font-size:%2px;\">&#65039;</span>")
                        .arg(QString(icon->icon))
-                       .arg(emojiPx);
+                       .arg(px);
             ++i;
             continue;
         }
@@ -1520,6 +1628,50 @@ QString emoticonHtml(const QString& text, int emojiPx = kNormalEmojiPx) {
     }
     return out;
 }
+
+int computeJumboEmojiSize(const MessageItem& item);
+
+int itemJumboEmojiSize(const MessageItem& item) {
+    if (item.jumboCache < 0) item.jumboCache = qint16(computeJumboEmojiSize(item));
+    return item.jumboCache;
+}
+
+int computeJumboEmojiSize(const MessageItem& item) {
+    if (item.messageType != QLatin1String("text") || item.isRecalled
+        || !item.quoteMsgId.isEmpty() || !item.quoteText.isEmpty()
+        || !item.mentions.isEmpty()
+        || !item.extra.value(QStringLiteral("styles")).toList().isEmpty()) {
+        return 0;
+    }
+    return MessageModel::jumboEmojiSizeFor(item.text);
+}
+}
+
+int MessageModel::jumboEmojiSizeFor(const QString& text) {
+    if (text.isEmpty() || !s_emoticonsEnabled) return 0;
+    const QString converted = convertEmoticons(text);
+    const QStringView view(converted);
+    const int n = converted.size();
+    int count = 0;
+    int i = 0;
+    while (i < n) {
+        if (converted.at(i).isSpace()) { ++i; continue; }
+        if (iconEmoticonAt(view, i)) {
+            ++count;
+            ++i;
+        } else {
+            int nextPos = 0;
+            if (!isEmojiClusterAt(converted, i, &nextPos)) return 0;
+            ++count;
+            i = nextPos;
+        }
+        if (count > 3) return 0;
+        while (i < n && converted.at(i).isSpace()) ++i;
+    }
+    if (count == 1) return 44;
+    if (count == 2) return 36;
+    if (count == 3) return 32;
+    return 0;
 }
 
 void MessageModel::setEmoticonsEnabled(bool enabled) { s_emoticonsEnabled = enabled; }
@@ -1786,6 +1938,11 @@ QString MessageModel::styledHtml(const QString& text, const QVector<MessageMenti
             }
         }
         const QString piece = text.mid(from, to - from);
+        const QString size = active(from, QStringLiteral("f_"));
+        const int pieceEmojiPx = size == QLatin1String("f_13") ? kSmallEmojiPx
+                               : (size == QLatin1String("f_18") ? kLargeEmojiPx : kNormalEmojiPx);
+        const int piecePacmanPx = size == QLatin1String("f_13") ? kSmallPacmanPx
+                                : (size == QLatin1String("f_18") ? kLargePacmanPx : kNormalPacmanPx);
         QString html;
         if (mention) {
             html = QStringLiteral("<a href=\"sen-mention:%1\"><b>%2</b></a>")
@@ -1797,7 +1954,7 @@ QString MessageModel::styledHtml(const QString& text, const QVector<MessageMenti
             for (const LinkSpan& span : links) {
                 if (from >= span.start && to <= span.start + span.length) { link = &span; break; }
             }
-            html = link ? anchorHtml(link->href, piece) : emoticonHtml(piece);
+            html = link ? anchorHtml(link->href, piece) : emoticonHtml(piece, pieceEmojiPx, piecePacmanPx);
         }
         QString open, close;
         QString css;
@@ -1810,7 +1967,6 @@ QString MessageModel::styledHtml(const QString& text, const QVector<MessageMenti
             });
             if (validHex) css += QStringLiteral("color:#%1;").arg(hex);
         }
-        const QString size = active(from, QStringLiteral("f_"));
         if (size == QLatin1String("f_13")) css += QStringLiteral("font-size:12px;");
         else if (size == QLatin1String("f_18")) css += QStringLiteral("font-size:18px;");
         if (!css.isEmpty()) { open += QStringLiteral("<span style=\"%1\">").arg(css); close.prepend(QStringLiteral("</span>")); }

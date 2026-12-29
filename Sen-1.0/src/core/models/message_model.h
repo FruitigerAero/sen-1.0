@@ -54,6 +54,7 @@ struct MessageItem {
     bool isForwarded{false};
     bool isRecalled{false};
     bool pollCard{true};
+    mutable qint16 jumboCache{-1};
     TsOrigin tsOrigin{TsOrigin::Stored};
     void adoptTime(qint64 newTs, const QString& newTimeStr) {
         ts = newTs;
@@ -100,8 +101,23 @@ public:
         UnreadMarkerRole,
         MediaRunRole,
         InMediaRunRole,
-        SeenUidsRole
+        SeenUidsRole,
+        JumboEmojiSizeRole,
+        CanReactRole,
+        CanReplyRole,
+        CanForwardRole,
+        CanCopyRole,
+        HasMenuRole
     };
+    enum Action {
+        ActionReact = 0x1,
+        ActionReply = 0x2,
+        ActionForward = 0x4,
+        ActionCopy = 0x8,
+        ActionMenu = 0x10
+    };
+    static int actionsFor(const MessageItem& item);
+    static bool isServerId(const QString& msgId);
     static constexpr qint64 kMediaRunGapMs = 5 * 60 * 1000;
 
     explicit MessageModel(QObject* parent = nullptr);
@@ -130,6 +146,7 @@ public:
     void setSticker(const QString& convId, const QString& msgId, const QVariantMap& info);
     void setMessageExtra(const QString& convId, const QString& msgId, const QString& text, const QVariantMap& extra);
     void setStatus(const QString& convId, const QString& msgId, const QString& status);
+    void setSender(const QString& convId, const QString& msgId, const QString& senderId);
     void markSeenUpTo(const QString& convId, const QString& msgId);
     void recordGroupSeen(const QString& convId, const QString& msgId, const QString& userId);
     void markDeliveredUpTo(const QString& convId, const QString& msgId);
@@ -162,6 +179,7 @@ public:
     void setUnreadMarker(const QString& convId, int unreadCount);
     void clearUnreadMarker();
     Q_INVOKABLE int unreadMarkerRow() const;
+    Q_INVOKABLE QString messageIdAt(int row) const;
     void clearAll();
     QString currentConversationId() const { return m_currentConvId; }
 
@@ -189,6 +207,7 @@ public:
                            MentionResolver resolveMention = {});
     static QString styledHtml(const QString& text, const QVector<MessageMention>& mentions, const QVariantList& styles,
                               MentionResolver resolveMention = {});
+    static int jumboEmojiSizeFor(const QString& text);
     static QString internMessageType(QStringView type);
     static QString internStatus(QStringView status);
     void setPollData(qint64 pollId, const QVariantMap& data, const QString& convId = QString());

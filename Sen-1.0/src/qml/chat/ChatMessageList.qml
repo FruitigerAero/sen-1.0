@@ -23,6 +23,41 @@ Item {
         const parts = p.split("/");
         return parts.length > 0 ? parts[parts.length - 1] : p;
     }
+
+    function dayLabel(ts: real): string {
+        if (!ts || ts < 946684800000) return "";
+        const d = new Date(ts);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const day = new Date(d);
+        day.setHours(0, 0, 0, 0);
+        const diff = Math.round((today - day) / 86400000);
+        if (diff === 0) return I18n.t("Hôm nay", "Today");
+        if (diff === 1) return I18n.t("Hôm qua", "Yesterday");
+        return Qt.formatDate(d, "dd/MM/yyyy");
+    }
+
+    property real floatingDateTs: -1
+    function updateFloatingDate(distance: real): void {
+        if (distance <= 48 || messageList.count === 0) {
+            floatingDatePill.shown = false;
+            return;
+        }
+        const viewTop = messageList.contentY + floatingDatePill.anchors.topMargin;
+        const row = messageList.itemAt(messageList.width / 2, viewTop + floatingDatePill.height + 4);
+        if (!row) return;
+        const ts = row.ts || 0;
+        if (ts !== listRoot.floatingDateTs) {
+            const label = listRoot.dayLabel(ts);
+            if (label.length === 0) return;
+            listRoot.floatingDateTs = ts;
+            floatingDatePill.label = label;
+        }
+        const separatorAtTop = row.dateSeparator && row.y >= viewTop - 8;
+        floatingDatePill.shown = !separatorAtTop;
+        floatingDateTimer.restart();
+    }
+    readonly property string rootSearchFocus: chat.searchFocusId.length > 0 ? chat.searchFocusId : ""
     Layout.fillWidth: true
     Layout.fillHeight: true
     clip: true
@@ -106,11 +141,16 @@ Item {
         id: dropArea
         anchors.fill: parent
         z: 50
-        keys: ["text/uri-list"]
+        keys: ["text/uri-list", "text/plain"]
         onDropped: function(drop) {
-            const urls = [];
-            for (let i = 0; i < drop.urls.length; ++i) urls.push(drop.urls[i].toString());
-            listRoot.stageDroppedFiles(urls);
+            if (drop.hasUrls && drop.urls.length > 0) {
+                const urls = [];
+                for (let i = 0; i < drop.urls.length; ++i) urls.push(drop.urls[i].toString());
+                listRoot.stageDroppedFiles(urls);
+            } else if (drop.hasText && drop.text.length > 0) {
+                chat.msgInput.insert(chat.msgInput.cursorPosition, drop.text);
+                chat.focusComposer();
+            }
             drop.acceptProposedAction();
         }
         Rectangle {
@@ -124,7 +164,7 @@ Item {
             border.color: Theme.zaloBlue
             Text {
                 anchors.centerIn: parent
-                text: I18n.t("Thả tệp vào đây để xem lại trước khi gửi", "Drop files here to review before sending")
+                text: I18n.t("Thả tệp, ảnh hoặc chữ vào đây để thêm vào tin nhắn", "Drop files, photos or text here to add them to your message")
                 font.family: Theme.fontFamily
                 font.pixelSize: 16
                 font.weight: Font.Medium
@@ -213,6 +253,63 @@ Item {
         emoji: ZaloClient.currentUnreadReactionIcon
         shown: messageList.count > 0 && ZaloClient.currentUnreadReactionCount > 0
         onClicked: chat.goToNextUnreadReaction()
+    }
+
+    ChatReactionJumpButton {
+        id: mentionJumpButton
+        objectName: "mentionJumpButton"
+        parent: messageList.parent
+        z: 10
+        anchors.right: messageList.right
+        anchors.bottom: messageList.bottom
+        anchors.rightMargin: 16
+        anchors.bottomMargin: (jumpDownButton.shown ? 14 + jumpDownButton.height + 18 : 14)
+                              + (reactionJumpButton.shown ? reactionJumpButton.height + 12 : 0)
+        count: ZaloClient.currentMentionIds.length
+        emoji: "@"
+        shown: messageList.count > 0 && ZaloClient.currentMentionIds.length > 0
+        tipText: I18n.t("Tới tin nhắn có nhắc đến bạn", "Go to mentions of you")
+        onClicked: {
+            const id = ZaloClient.currentMentionIds[0];
+            chat.jumpToMessage(id, "");
+            ZaloClient.consumeMention(id);
+        }
+    }
+
+    Rectangle {
+        id: floatingDatePill
+        objectName: "floatingDatePill"
+        property string label: ""
+        property bool shown: false
+        parent: messageList.parent
+        z: 5
+        anchors.top: messageList.top
+        anchors.topMargin: pinBar.visible ? 56 + 8 : 8
+        anchors.horizontalCenter: messageList.horizontalCenter
+        width: floatingDateText.implicitWidth + 20
+        height: 22
+        radius: 10
+        color: Theme.timestampPill
+        opacity: shown ? 1 : 0
+        visible: opacity > 0 && label.length > 0
+        Behavior on opacity { NumberAnimation { duration: 180 } }
+
+        Text {
+            id: floatingDateText
+            anchors.centerIn: parent
+            text: floatingDatePill.label
+            textFormat: Text.PlainText
+            color: "#FFFFFF"
+            font.family: Theme.fontFamily
+            font.pixelSize: 11
+            font.weight: Font.Medium
+        }
+
+        Timer {
+            id: floatingDateTimer
+            interval: 1200
+            onTriggered: floatingDatePill.shown = false
+        }
     }
 
     Rectangle {
@@ -373,6 +470,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true
+                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                     boundsBehavior: Flickable.StopAtBounds
                     model: ZaloClient.pins.pins
                     delegate: PinTopicRow {
@@ -447,6 +545,7 @@ Item {
             lastContentY = contentY;
             if (autoScrolling || resetting || count === 0) return;
             const distance = Math.max(0, originY + contentHeight + bottomMargin - height - contentY);
+            listRoot.updateFloatingDate(distance);
             if (distance <= 2) endReached = true;
             if (contentY < previous - 0.5 && distance > 2 && endReached) stickToBottom = false;
             else if (distance <= 2 || (contentY > previous + 0.5 && distance < 48)) stickToBottom = true;
@@ -528,9 +627,12 @@ Item {
 
         delegate: ChatMessageRow {
             listWidth: messageList.width
-            searchFocusId: chat.searchFocusId
+            searchFocusId: rootSearchFocus.length > 0 ? rootSearchFocus : chat.foundMsgId
             flashMsgId: chat.flashMsgId
             fresh: messageList.freshRevision > 0 && messageList.isFreshRow(index)
+            selectionMode: chat.selectionMode
+            selected: chat.selectionMode && chat.selectedIds.indexOf(msgId) >= 0
+            onSelectionToggled: (id) => chat.toggleSelected(id)
             onFocusComposerRequested: chat.focusComposer()
             onOpenMessageMenuRequested: (item, msg, mx, my) => chat.openMessageMenu(item, msg, mx, my)
             onOpenReactionDetailsRequested: (msgId, anchor) => chat.openReactionDetails(msgId, anchor)

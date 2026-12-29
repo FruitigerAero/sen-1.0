@@ -7,6 +7,7 @@ import Sen
 
 Item {
     id: root
+    readonly property bool windowShowing: UiWindow.showing
     objectName: "callOverlayRoot"
     property bool minimized: false
     property bool splitView: false
@@ -21,6 +22,8 @@ Item {
     readonly property bool hasLocalVideo: !!(ZaloClient.calls && (ZaloClient.calls.cameraOn || ZaloClient.calls.screenShareOn))
     readonly property bool hasAnyVideo: root.peerVideoShown || root.hasLocalVideo
     readonly property bool isSplitActive: !root.minimized && root.splitView && root.peerVideoShown && root.hasLocalVideo
+    readonly property bool splitStacked: root.height > root.width
+    readonly property int selfViewWidth: Math.min(200, Math.round(root.width * 0.4))
     readonly property ZVideoView peerVideoView: peerVideo.item as ZVideoView
     readonly property ZVideoView localVideoView: selfVideo.item as ZVideoView
     visible: phase.length > 0
@@ -40,7 +43,8 @@ Item {
     Timer {
         interval: 1000
         repeat: true
-        running: root.phase === "connected"
+        running: root.phase === "connected" && root.windowShowing
+        triggeredOnStart: true
         onTriggered: root.now = Date.now()
     }
 
@@ -426,8 +430,8 @@ Item {
                 id: peerVideo
                 x: 0
                 y: 0
-                width: root.isSplitActive ? stage.width / 2 : stage.width
-                height: stage.height
+                width: root.isSplitActive && !root.splitStacked ? stage.width / 2 : stage.width
+                height: root.isSplitActive && root.splitStacked ? stage.height / 2 : stage.height
                 visible: root.peerVideoShown
                 active: ZaloClient.multimediaAvailable
                 source: active ? "../chat/ZVideoView.qml" : ""
@@ -668,17 +672,17 @@ Item {
         Rectangle {
             id: selfView
             x: root.isSplitActive
-               ? stage.width / 2
+               ? (root.splitStacked ? 0 : stage.width / 2)
                : (parent.width - width - (root.minimized ? (root.peerVideoShown ? 6 : 0) : 16))
             y: root.isSplitActive
-               ? 0
+               ? (root.splitStacked ? stage.height / 2 : 0)
                : (parent.height - height - (root.minimized ? (root.peerVideoShown ? 6 : 0) : 96))
             width: root.isSplitActive
-                   ? stage.width / 2
-                   : (root.minimized ? (root.peerVideoShown ? 84 : stage.width) : 200)
+                   ? (root.splitStacked ? stage.width : stage.width / 2)
+                   : (root.minimized ? (root.peerVideoShown ? 84 : stage.width) : root.selfViewWidth)
             height: root.isSplitActive
-                    ? stage.height
-                    : (root.minimized ? (root.peerVideoShown ? 48 : stage.height) : 112)
+                    ? (root.splitStacked ? stage.height / 2 : stage.height)
+                    : (root.minimized ? (root.peerVideoShown ? 48 : stage.height) : Math.round(root.selfViewWidth * 0.56))
             radius: (root.isSplitActive || (root.minimized && !root.peerVideoShown)) ? 0 : 8
             color: "#000000"
             border.width: (root.isSplitActive || (root.minimized && !root.peerVideoShown)) ? 0 : 1
@@ -911,6 +915,7 @@ Item {
 
         Flickable {
             id: devFlick
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
             anchors.fill: parent
             anchors.margins: 12
             contentHeight: devCol.implicitHeight

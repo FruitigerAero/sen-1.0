@@ -149,6 +149,7 @@ Item {
 
             ListView {
                 id: list
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -313,7 +314,7 @@ Item {
 
     ZConfirmDialog {
         id: deleteDialog
-        width: 340
+        maxWidth: 340
         danger: true
         title: I18n.t("Xóa thẻ phân loại?", "Delete label?")
         okText: I18n.t("Xóa", "Delete")

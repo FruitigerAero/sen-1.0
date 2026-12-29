@@ -39,6 +39,10 @@ AppLock::AppLock(QObject* parent) : QObject(parent) {
 
     m_idle.setSingleShot(true);
     connect(&m_idle, &QTimer::timeout, this, [this]() {
+        if (m_callActive) {
+            restartIdle();
+            return;
+        }
         if (hasPasscode()) lock();
     });
     m_retryTick.setInterval(1000);
@@ -125,6 +129,14 @@ bool AppLock::setPasscode(const QString& current, const QString& passcode) {
 
 bool AppLock::removePasscode(const QString& current) {
     if (!hasPasscode() || !verifyWithLockout(current)) return false;
+    forgetPasscode();
+    return true;
+}
+
+void AppLock::forgetPasscode() {
+    m_failures = 0;
+    m_blockedUntil = 0;
+    m_retryTick.stop();
     m_salt.clear();
     m_hash.clear();
     m_iterations = kIterations;
@@ -140,8 +152,18 @@ bool AppLock::removePasscode(const QString& current) {
     }
     m_idle.stop();
     syncEventFilter();
+    emit retryChanged();
     emit passcodeChanged();
-    return true;
+}
+
+void AppLock::lockForSleep() {
+    if (hasPasscode() && m_autoLockMinutes > 0) lock();
+}
+
+void AppLock::setCallActive(bool active) {
+    if (m_callActive == active) return;
+    m_callActive = active;
+    if (!active) restartIdle();
 }
 
 void AppLock::lock() {

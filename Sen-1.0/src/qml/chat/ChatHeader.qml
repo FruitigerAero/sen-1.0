@@ -7,6 +7,8 @@ ColumnLayout {
     id: chatHeader
     property var chat: null
     property alias searchInput: inChatSearchInput
+    readonly property bool searchPopupOpen: searchResultsPopup.visible
+    function closeSearchResults(): void { searchResultsPopup.close(); }
     Layout.fillWidth: true
     spacing: 0
 
@@ -44,7 +46,13 @@ ColumnLayout {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: ZaloClient.openWelcomeScreen()
+                    onClicked: {
+                        if (chat && chat.compactBack) {
+                            if (!chat.compactBack()) ZaloClient.openWelcomeScreen();
+                        } else {
+                            ZaloClient.openWelcomeScreen();
+                        }
+                    }
                     ToolTip.visible: containsMouse
                     ToolTip.text: I18n.t("Quay lại danh sách hội thoại", "Back to conversations")
                 }
@@ -207,7 +215,7 @@ ColumnLayout {
                 spacing: 4
 
                 Rectangle {
-                    visible: ZaloClient.currentConversationCanCreateGroup
+                    visible: ZaloClient.currentConversationCanCreateGroup && !chat.headerOverflow
                     width: 32
                     height: 32
                     radius: Theme.shapeLarge
@@ -238,6 +246,7 @@ ColumnLayout {
                 }
 
                 Rectangle {
+                    visible: !chat.headerSearchOverflow
                     width: 32
                     height: 32
                     radius: Theme.shapeLarge
@@ -333,6 +342,7 @@ ColumnLayout {
                 }
 
                 Rectangle {
+                    visible: !chat.headerOverflow
                     width: 32
                     height: 32
                     radius: Theme.shapeLarge
@@ -356,6 +366,19 @@ ColumnLayout {
                         ToolTip.delay: 350
                         ToolTip.text: I18n.t("Thông tin hội thoại", "Conversation info")
                         onClicked: ZaloClient.toggleConversationInfo()
+                    }
+                }
+
+                ZIconButton {
+                    id: headerMoreButton
+                    objectName: "headerMoreButton"
+                    visible: chat.headerOverflow
+                    iconName: "more_horiz"
+                    tooltip: I18n.t("Thêm", "More")
+                    onClicked: {
+                        headerMoreMenu.x = Math.max(8, chatHeader.width - headerMoreMenu.width - 8);
+                        headerMoreMenu.y = Theme.dp(56);
+                        headerMoreMenu.open();
                     }
                 }
             }
@@ -405,7 +428,10 @@ ColumnLayout {
                     Qt.inputMethod.commit();
                     chat.stepSearch((event.modifiers & Qt.ShiftModifier) ? 1 : -1);
                 }
-                Keys.onEscapePressed: chat.closeSearch()
+                Keys.onEscapePressed: {
+                    if (searchResultsPopup.visible) searchResultsPopup.close();
+                    else chat.closeSearch();
+                }
                 Timer { id: searchDebounce; interval: 200; onTriggered: chat.runSearch() }
 
                 Text {
@@ -456,6 +482,27 @@ ColumnLayout {
                 }
             }
 
+            ZIconButton {
+                objectName: "searchResultsButton"
+                visible: chat.searchHits.length > 0
+                width: 24
+                height: 24
+                radius: 12
+                iconName: "eye"
+                iconSize: 16
+                tooltip: searchResultsPopup.visible ? I18n.t("Ẩn danh sách kết quả", "Hide result list")
+                                                    : I18n.t("Xem danh sách kết quả", "Show result list")
+                onClicked: {
+                    if (searchResultsPopup.visible) searchResultsPopup.close();
+                    else {
+                        searchResultsPopup.x = 0;
+                        searchResultsPopup.y = chatHeader.width > 0 ? inChatSearchBar.y + inChatSearchBar.height : 0;
+                        searchResultsPopup.width = chatHeader.width;
+                        searchResultsPopup.open();
+                    }
+                }
+            }
+
             Rectangle {
                 width: 24
                 height: 24
@@ -480,6 +527,122 @@ ColumnLayout {
                     onClicked: chat.closeSearch()
                 }
             }
+        }
+    }
+
+    Popup {
+        id: searchResultsPopup
+        objectName: "searchResultsPopup"
+        parent: chatHeader
+        width: chatHeader.width
+        height: Math.min(resultsHeader.implicitHeight + searchResultsList.contentHeight + 12,
+                         Math.max(160, chat.height * 0.55))
+        padding: 0
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+        background: Rectangle {
+            color: ThemeManager.surfaceColor
+            border.color: ThemeManager.borderColor
+            border.width: 1
+        }
+        onOpened: searchResultsList.positionViewAtIndex(Math.max(0, chat.searchHits.length - 1 - chat.searchCursor),
+                                                        ListView.Contain)
+
+        contentItem: ColumnLayout {
+            spacing: 0
+
+            Text {
+                id: resultsHeader
+                Layout.fillWidth: true
+                Layout.leftMargin: 16
+                Layout.rightMargin: 16
+                Layout.topMargin: 8
+                Layout.bottomMargin: 4
+                text: I18n.t("%1 kết quả trong cuộc trò chuyện", "%1 results in this conversation").arg(chat.searchHits.length)
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSmall
+                font.weight: Font.DemiBold
+                color: ThemeManager.secondaryTextColor
+            }
+
+            ListView {
+                id: searchResultsList
+                objectName: "searchResultsList"
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                model: searchResultsPopup.visible ? chat.searchHitDetails.length : 0
+                delegate: Rectangle {
+                    id: resultRow
+                    required property int index
+                    readonly property var hit: chat.searchHitDetails[chat.searchHitDetails.length - 1 - resultRow.index] || ({})
+                    readonly property bool current: chat.searchHits.length - 1 - chat.searchCursor === resultRow.index
+                    width: ListView.view.width
+                    height: 60
+                    color: resultRow.current ? ThemeManager.selectedColor
+                           : (resultHover.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor)
+                    HoverHandler { id: resultHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: chat.openSearchHitAt(resultRow.index) }
+                    SearchHitRow {
+                        anchors.fill: parent
+                        avatarUrl: resultRow.hit.avatar || ""
+                        title: resultRow.hit.senderName || ""
+                        subtitle: resultRow.hit.text || ""
+                        dateText: chat.searchHitDate(resultRow.hit.ts || 0)
+                    }
+                }
+            }
+        }
+    }
+
+    Popup {
+        id: headerMoreMenu
+        objectName: "headerMoreMenu"
+        parent: chatHeader
+        width: 220
+        padding: 6
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle { color: ThemeManager.surfaceColor; radius: 8; border.color: ThemeManager.borderColor }
+        contentItem: ColumnLayout {
+            spacing: 2
+            ZMenuRow {
+                visible: chat.headerSearchOverflow
+                icon: "search"
+                label: I18n.t("Tìm kiếm trong tin nhắn", "Search messages")
+                onTriggered: {
+                    headerMoreMenu.close();
+                    chat.openSearch();
+                }
+            }
+            ZMenuRow {
+                visible: ZaloClient.currentConversationCanCreateGroup
+                icon: "user_add"
+                label: ZaloClient.currentConversationIsGroup
+                    ? I18n.t("Thêm thành viên vào nhóm", "Add member to group")
+                    : I18n.t("Tạo nhóm với người này", "Create group with this person")
+                onTriggered: {
+                    headerMoreMenu.close();
+                    if (ZaloClient.currentConversationIsGroup) ZaloClient.groupAdmin.openManage(ZaloClient.currentConversationId);
+                    else ZaloClient.openCreateGroup();
+                }
+            }
+            ZMenuRow {
+                icon: "sidebar_panel"
+                label: I18n.t("Thông tin hội thoại", "Conversation info")
+                onTriggered: {
+                    headerMoreMenu.close();
+                    ZaloClient.toggleConversationInfo();
+                }
+            }
+        }
+    }
+
+    Connections {
+        target: chat
+        ignoreUnknownSignals: true
+        function onShowInChatSearchChanged(): void {
+            if (chat && !chat.showInChatSearch) searchResultsPopup.close();
         }
     }
 

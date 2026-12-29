@@ -63,6 +63,8 @@ public:
         "SELECT id FROM messages WHERE cli_msg_id = :cli AND cli_msg_id <> '' LIMIT 1;";
     static constexpr const char* kSqlIdByConvAndCliId =
         "SELECT id FROM messages WHERE conv_id = :c AND cli_msg_id = :cli AND cli_msg_id <> '' LIMIT 1;";
+    static constexpr const char* kSqlNextExpiry =
+        "SELECT MIN(expire_on) FROM messages WHERE expire_on > 0 AND expire_on > :now;";
     QString ownerUid() const;
     bool bindOwner(const QString& uid);
     void clearCache();
@@ -95,6 +97,9 @@ public:
         QString senderName;
         QString text;
         qint64 ts{0};
+        QString senderId;
+        QString senderAvatar;
+        bool isMine{false};
     };
     QVector<SearchHit> searchMessages(const QString& query, const QString& convId = QString(), int limit = 200) const;
     QVector<SearchHit> searchFiles(const QString& query, int limit = 30) const;
@@ -165,6 +170,8 @@ public:
     QString resolveMessageIdByCliId(const QString& convId, const QString& cliMsgId) const;
     QString messageText(const QString& msgId) const;
     QHash<QString, QString> savedMessageSenders(const QStringList& ids) const;
+    int correctMessageSenders(const QHash<QString, QString>& senders);
+    QString serverCopyOf(const QString& convId, const QString& cliMsgId, const QString& senderId, bool mine);
     bool setMessageReaction(const QString& msgId, const QString& summary);
     QVector<CachedProfile> loadProfiles();
     bool beginBatch();
@@ -200,7 +207,7 @@ private:
     bool m_ftsAvailable{false};
     int m_batchDepth{0};
     void resetCachedQueries();
-    void indexMessage(const QString& msgId, const Models::MessageItem& item);
+    void indexMessage(const QString& msgId, const Models::MessageItem& item, qint64 newRowid = -1);
     void scrubRecalled(const QString& msgId);
 };
 

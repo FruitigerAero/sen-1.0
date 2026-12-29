@@ -8,6 +8,8 @@ import "../widgets/MediaSource.js" as MediaSource
 
 Rectangle {
     id: root
+    readonly property bool compactWindow: (Window.window ? Window.window.width : 1000) < 720
+    readonly property bool shortWindow: (Window.window ? Window.window.height : 800) < 600
     clip: true
     color: Theme.surface
     border.color: Theme.outlineVariant
@@ -40,7 +42,7 @@ Rectangle {
     readonly property bool hasConversation: ZaloClient.currentConversationId.length > 0
     readonly property int quickActionCount: 2 + (ZaloClient.currentConversationIsGroup ? 1 : 0)
         + (ZaloClient.currentConversationCanShareContact ? 1 : 0) + (ZaloClient.currentConversationCanCreateGroup ? 1 : 0)
-    readonly property int quickActionWidth: Math.max(48, Math.min(84, Math.floor((width - 32 - 6 * (quickActionCount - 1)) / Math.max(1, quickActionCount))))
+    readonly property int quickActionWidth: Math.max(48, Math.min(76, Math.floor((width - 24 - 4 * Math.max(0, quickActionCount - 1)) / Math.max(1, quickActionCount))))
 
     property var members: []
     property string myRole: ""
@@ -204,7 +206,7 @@ Rectangle {
 
     ZConfirmDialog {
         id: confirmDialog
-        width: 340
+        maxWidth: 340
         danger: root.confirmAction !== "owner"
         okText: root.confirmAction === "disperse" ? I18n.t("Giải tán", "Disband")
               : root.confirmAction === "owner" ? I18n.t("Chuyển quyền", "Transfer")
@@ -278,7 +280,7 @@ Rectangle {
 
     ZConfirmDialog {
         id: reminderDialog
-        width: 320
+        maxWidth: 320
         title: I18n.t("Thêm nhắc hẹn", "Add reminder")
         okEnabled: remTitle.text.trim().length > 0 && root.reminderMs() > 0
         okText: I18n.t("Thêm", "Add")
@@ -348,6 +350,9 @@ Rectangle {
         spacing: 8
         Layout.preferredWidth: root.quickActionWidth
         Layout.alignment: Qt.AlignTop
+        Accessible.role: Accessible.Button
+        Accessible.name: qa.caption
+        Accessible.onPressAction: if (qa.actionEnabled) qa.triggered()
 
         Rectangle {
             objectName: "quickActionCircle"
@@ -387,6 +392,8 @@ Rectangle {
             wrapMode: Text.WordWrap
             maximumLineCount: 2
             elide: Text.ElideRight
+            Layout.preferredHeight: Math.ceil(font.pixelSize * 2.8)
+            verticalAlignment: Text.AlignTop
         }
     }
 
@@ -401,9 +408,18 @@ Rectangle {
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 16
+                anchors.leftMargin: root.compactWindow ? 8 : 16
                 anchors.rightMargin: 12
                 spacing: 8
+
+                ZIconButton {
+                    objectName: "infoBackButton"
+                    visible: root.compactWindow
+                    iconName: "arrow_left"
+                    iconSize: 16
+                    tooltip: I18n.t("Quay lại cuộc trò chuyện", "Back to the chat")
+                    onClicked: ZaloClient.toggleConversationInfo()
+                }
 
                 Text {
                     textFormat: Text.PlainText
@@ -417,6 +433,7 @@ Rectangle {
                 }
 
                 Rectangle {
+                    visible: !root.compactWindow
                     Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                     Layout.preferredWidth: 28
                     Layout.preferredHeight: 28
@@ -454,6 +471,8 @@ Rectangle {
 
         ScrollView {
             id: bodyScroll
+            objectName: "infoScroll"
+            ScrollBar.vertical.objectName: "infoScrollBar"
             Layout.fillWidth: true
             Layout.fillHeight: true
             leftPadding: 8
@@ -871,7 +890,7 @@ Rectangle {
                 RowLayout {
                     objectName: "infoQuickActions"
                     Layout.alignment: Qt.AlignHCenter
-                    spacing: 6
+                    spacing: 4
 
                     QuickAction {
                         actionEnabled: root.hasConversation

@@ -9,14 +9,19 @@ ApplicationWindow {
     visible: !ZaloClient.launchHidden
     width: 1040
     height: 680
-    minimumWidth: 480
-    minimumHeight: 440
+    minimumWidth: 360
+    minimumHeight: 420
     title: "Sen"
     color: Theme.appBackground
     font.family: Theme.fontFamily
 
     readonly property bool isCompactMode: width < 720
-    readonly property bool anyModalOpen: ZaloClient.showUserProfileModal
+    readonly property bool isShortMode: height < 600
+    readonly property bool isChatFocused: isCompactMode && ZaloClient.currentNavigationTab === "messages"
+                                          && ZaloClient.currentConversationId !== ""
+    property bool shortcutsHelpOpen: false
+    readonly property bool anyModalOpen: mainWindow.shortcutsHelpOpen
+                                      || ZaloClient.showUserProfileModal
                                       || ZaloClient.pollDialogId > 0
                                       || ZaloClient.showSettingsModal
                                       || ZaloClient.showAddFriendModal
@@ -26,6 +31,7 @@ ApplicationWindow {
                                       || ZaloClient.groupAdmin.manageOpen
                                       || ZaloClient.groupAdmin.joinOpen
                                       || ZaloClient.labels.manageOpen
+    readonly property real callBarInset: callOverlayLoader.item && !callOverlayLoader.item.minimized ? callOverlayLoader.item.controlBarHeight : 0
     readonly property bool wheelZoomSuppressed: ImageViewerState.open || ZaloClient.appLock.locked
     function showScaleNotice(pct: int): void {
         noticeText.text = I18n.t("Tỉ lệ giao diện: %1% (khởi động lại để áp dụng)",
@@ -41,7 +47,8 @@ ApplicationWindow {
         mainWindow.showScaleNotice(ThemeManager.uiScale);
     }
     function closeTopModal(): void {
-        if (ZaloClient.showUserProfileModal) {
+        if (mainWindow.shortcutsHelpOpen) mainWindow.shortcutsHelpOpen = false;
+        else if (ZaloClient.showUserProfileModal) {
             if (!(profileOverlay.loader.item && profileOverlay.loader.item.cancelEditing())) ZaloClient.closeUserProfile();
         }
         else if (ZaloClient.pollDialogId > 0) {
@@ -66,6 +73,7 @@ ApplicationWindow {
     flags: Qt.Window
 
     Component.onCompleted: {
+        UiWindow.window = mainWindow
         I18n.setLanguage(ZaloClient.appLanguage)
         var geom = ZaloClient.windowGeometry()
         if (geom.width && geom.width >= minimumWidth) mainWindow.width = geom.width
@@ -310,6 +318,9 @@ ApplicationWindow {
 
         NavigationRail {
             id: navigationRail
+            objectName: "navigationRail"
+            onShortcutsRequested: mainWindow.shortcutsHelpOpen = true
+            visible: !mainWindow.isChatFocused
             Layout.preferredWidth: Theme.railWidth
             z: 10
             Layout.minimumWidth: Theme.railWidth
@@ -476,6 +487,11 @@ ApplicationWindow {
         onActivated: ZaloClient.requestScreenshot(false)
     }
     Shortcut {
+        sequences: ZaloClient.shortcuts.keySequences("app.shortcuts")
+        enabled: !ZaloClient.appLock.locked && (mainWindow.shortcutsLive || mainWindow.shortcutsHelpOpen)
+        onActivated: mainWindow.shortcutsHelpOpen = !mainWindow.shortcutsHelpOpen
+    }
+    Shortcut {
         sequences: ZaloClient.shortcuts.keySequences("app.quit")
         onActivated: {
             mainWindow.forceQuit = true;
@@ -609,6 +625,43 @@ ApplicationWindow {
     }
 
     Rectangle {
+        id: undoDeleteBar
+        objectName: "undoDeleteBar"
+        visible: ZaloClient.pendingDeleteConversation.length > 0
+        z: 2501
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 24 + mainWindow.callBarInset + (noticeBox.visible ? noticeBox.height + 8 : 0)
+        width: Math.min(parent.width - 32, undoRow.implicitWidth + 24)
+        height: 44
+        radius: Theme.shapeMedium
+        color: Theme.inverseSurface
+
+        RowLayout {
+            id: undoRow
+            anchors.fill: parent
+            anchors.leftMargin: 16
+            anchors.rightMargin: 8
+            spacing: 12
+            Text {
+                Layout.fillWidth: true
+                textFormat: Text.PlainText
+                text: I18n.t("Đã xóa hội thoại", "Conversation deleted")
+                elide: Text.ElideRight
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontBody
+                color: Theme.inverseSurfaceText
+            }
+            ZButton {
+                objectName: "undoDeleteButton"
+                variant: "tonal"
+                text: I18n.t("Hoàn tác", "Undo")
+                onClicked: ZaloClient.undoDeleteConversation()
+            }
+        }
+    }
+
+    Rectangle {
         id: noticeBox
         visible: false
         z: 2500
@@ -667,6 +720,21 @@ ApplicationWindow {
     LazyOverlay { active: ZaloClient.groupAdmin.manageOpen; sourceComponent: GroupManageModal {} }
     LazyOverlay { active: ZaloClient.groupAdmin.joinOpen; sourceComponent: GroupJoinModal {} }
     LazyOverlay { active: ZaloClient.labels.manageOpen; sourceComponent: LabelManageModal {} }
+    LazyOverlay {
+        id: shortcutsHelpLoader
+        z: 930
+        active: mainWindow.shortcutsHelpOpen
+        sourceComponent: ShortcutsDialog {}
+    }
+    Connections {
+        target: UiWindow
+        function onShortcutsRequested(): void { mainWindow.shortcutsHelpOpen = true; }
+    }
+    Connections {
+        target: shortcutsHelpLoader.item
+        ignoreUnknownSignals: true
+        function onCloseRequested(): void { mainWindow.shortcutsHelpOpen = false; }
+    }
 
     Loader {
         id: appLinkPopupLoader

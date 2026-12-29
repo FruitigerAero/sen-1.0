@@ -394,8 +394,18 @@ void ZaloOfflineStore::maintenance() {
     q.exec("PRAGMA incremental_vacuum;");
 }
 
-void ZaloOfflineStore::indexMessage(const QString& msgId, const Models::MessageItem& item) {
+void ZaloOfflineStore::indexMessage(const QString& msgId, const Models::MessageItem& item, qint64 newRowid) {
     if (!m_ftsAvailable) return;
+    if (newRowid > 0) {
+        if (item.isRecalled || item.text.trimmed().isEmpty() || item.messageType == QLatin1String("system")) return;
+        if (!m_ftsInsertQuery) {
+            m_ftsInsertQuery = std::make_unique<QSqlQuery>(m_db);
+            m_ftsInsertQuery->prepare("INSERT INTO messages_fts (rowid, body) VALUES (:rowid, :body);");
+        }
+        m_ftsInsertQuery->bindValue(":rowid", newRowid);
+        m_ftsInsertQuery->bindValue(":body", Models::foldForSearch(item.text));
+        if (m_ftsInsertQuery->exec()) return;
+    }
     if (!m_ftsRowidQuery) {
         m_ftsRowidQuery = std::make_unique<QSqlQuery>(m_db);
         m_ftsRowidQuery->prepare("SELECT rowid, is_recalled FROM messages WHERE id = :id;");
@@ -469,7 +479,7 @@ QVector<ZaloOfflineStore::SearchHit> ZaloOfflineStore::searchMessages(const QStr
         const QStringList terms = Models::foldTerms(query);
         QSqlQuery s(m_db);
         s.setForwardOnly(true);
-        s.prepare(QStringLiteral("SELECT id, conv_id, sender_name, text, ts FROM messages WHERE is_recalled = 0 "
+        s.prepare(QStringLiteral("SELECT id, conv_id, sender_name, text, ts, sender_id, sender_avatar, is_mine FROM messages WHERE is_recalled = 0 "
                                  "AND message_type <> 'system' AND length(text) > 0 "
                                  "AND (expire_on = 0 OR expire_on > :now) %1 ORDER BY ts DESC LIMIT 20000;")
                       .arg(convId.isEmpty() ? QString() : QStringLiteral("AND conv_id = :conv")));
@@ -480,13 +490,13 @@ QVector<ZaloOfflineStore::SearchHit> ZaloOfflineStore::searchMessages(const QStr
             const QString text = s.value(3).toString();
             if (!Models::containsAllTerms(Models::foldForSearch(text), terms)) continue;
             hits.append({s.value(0).toString(), s.value(1).toString(), s.value(2).toString(), text,
-                         s.value(4).toLongLong()});
+                         s.value(4).toLongLong(), s.value(5).toString(), s.value(6).toString(), s.value(7).toBool()});
         }
         return hits;
     }
     QSqlQuery q(m_db);
     q.setForwardOnly(true);
-    q.prepare(QStringLiteral("SELECT m.id, m.conv_id, m.sender_name, m.text, m.ts FROM messages_fts f "
+    q.prepare(QStringLiteral("SELECT m.id, m.conv_id, m.sender_name, m.text, m.ts, m.sender_id, m.sender_avatar, m.is_mine FROM messages_fts f "
                              "CROSS JOIN messages m ON m.rowid = f.rowid WHERE messages_fts MATCH :match "
                              "AND (m.expire_on = 0 OR m.expire_on > :now) %1 "
                              "ORDER BY m.ts DESC LIMIT :limit;")
@@ -498,7 +508,7 @@ QVector<ZaloOfflineStore::SearchHit> ZaloOfflineStore::searchMessages(const QStr
     if (!q.exec()) return hits;
     while (q.next()) {
         hits.append({q.value(0).toString(), q.value(1).toString(), q.value(2).toString(), q.value(3).toString(),
-                     q.value(4).toLongLong()});
+                     q.value(4).toLongLong(), q.value(5).toString(), q.value(6).toString(), q.value(7).toBool()});
     }
     return hits;
 }
@@ -770,6 +780,50 @@ QHash<QString, QString> ZaloOfflineStore::savedMessageSenders(const QStringList&
         while (q.next()) out.insert(q.value(0).toString(), q.value(1).toString());
     }
     return out;
+}
+
+int ZaloOfflineStore::correctMessageSenders(const QHash<QString, QString>& senders) {
+    if (!m_db.isOpen() || senders.isEmpty()) return 0;
+    int changed = 0;
+    beginBatch();
+    QSqlQuery q(m_db);
+    q.prepare("UPDATE messages SET sender_id = :sender WHERE id = :id AND is_mine = 0 AND (sender_id IS NULL OR sender_id <> :sender);");
+    QSqlQuery read(m_db);
+    read.prepare("SELECT raw FROM messages WHERE id = :id;");
+    QSqlQuery write(m_db);
+    write.prepare("UPDATE messages SET raw = :raw WHERE id = :id;");
+    for (auto it = senders.cbegin(); it != senders.cend(); ++it) {
+        if (it.value().isEmpty()) continue;
+        q.bindValue(":sender", it.value());
+        q.bindValue(":id", it.key());
+        if (!q.exec() || q.numRowsAffected() <= 0) continue;
+        ++changed;
+        read.bindValue(":id", it.key());
+        if (!read.exec() || !read.next()) continue;
+        QJsonObject raw = decodeRaw(read.value(0));
+        read.finish();
+        if (!raw.contains(QLatin1String("uidFrom"))) continue;
+        raw.insert(QStringLiteral("uidFrom"), it.value());
+        write.bindValue(":raw", encodeRaw(raw));
+        write.bindValue(":id", it.key());
+        write.exec();
+    }
+    endBatch();
+    return changed;
+}
+
+QString ZaloOfflineStore::serverCopyOf(const QString& convId, const QString& cliMsgId, const QString& senderId,
+                                       bool mine) {
+    if (!m_db.isOpen() || convId.isEmpty() || cliMsgId.isEmpty()) return {};
+    QSqlQuery q(m_db);
+    q.prepare("SELECT id FROM messages WHERE conv_id = :conv AND cli_msg_id = :cli AND cli_msg_id <> '' "
+              "AND instr(id, '_') = 0 AND ((:mine = 1 AND is_mine = 1) OR (:mine = 0 AND is_mine = 0 AND sender_id = :sender)) "
+              "LIMIT 1;");
+    q.bindValue(":conv", convId);
+    q.bindValue(":cli", cliMsgId);
+    q.bindValue(":mine", mine ? 1 : 0);
+    q.bindValue(":sender", senderId);
+    return q.exec() && q.next() ? q.value(0).toString() : QString();
 }
 
 QSet<QString> ZaloOfflineStore::reactedMessageIds() const {
@@ -1067,7 +1121,7 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
     if (existed) ++m_saveStats.updated;
     else ++m_saveStats.inserted;
     if (recalled) scrubRecalled(item.id);
-    indexMessage(item.id, item);
+    indexMessage(item.id, item, existed ? -1 : q.lastInsertId().toLongLong());
     return true;
 }
 
@@ -1426,7 +1480,7 @@ QVector<QPair<QString, QString>> ZaloOfflineStore::purgeExpired(qint64 now) {
 qint64 ZaloOfflineStore::nextExpiry(qint64 now) const {
     if (!m_db.isOpen()) return 0;
     QSqlQuery q(m_db);
-    q.prepare("SELECT MIN(expire_on) FROM messages WHERE expire_on > :now;");
+    q.prepare(kSqlNextExpiry);
     q.bindValue(":now", now);
     return (q.exec() && q.next()) ? q.value(0).toLongLong() : 0;
 }

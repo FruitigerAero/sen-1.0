@@ -23,6 +23,10 @@ Rectangle {
         NumberAnimation { duration: Theme.motionPress; easing.type: Theme.easingStandard }
     }
 
+    Accessible.role: Accessible.MenuItem
+    Accessible.name: row.label
+    Accessible.onPressAction: row.triggered()
+
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: 12
@@ -41,7 +45,7 @@ Rectangle {
             text: row.label
             elide: Text.ElideRight
             font.family: Theme.fontFamily
-            font.pixelSize: 13
+            font.pixelSize: Theme.fontBody
             color: row.danger ? Theme.badgeRed : Theme.surfaceText
         }
         Text {

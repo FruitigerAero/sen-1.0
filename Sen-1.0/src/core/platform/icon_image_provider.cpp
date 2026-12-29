@@ -42,6 +42,30 @@ QByteArray IconImageProvider::svgFor(bool filled, const QColor& color, const QSt
 }
 
 QImage IconImageProvider::requestImage(const QString& id, QSize* size, const QSize& requestedSize) {
+    if (id.startsWith(QLatin1String("dot/"))) {
+        const QStringList parts = id.split(QLatin1Char('/'));
+        const QColor ring = parts.size() > 1 ? QColor(QUrl::fromPercentEncoding(parts[1].toUtf8())) : QColor(Qt::transparent);
+        const QColor fill = parts.size() > 2 ? QColor(QUrl::fromPercentEncoding(parts[2].toUtf8())) : QColor(Qt::green);
+        const int ratioPermille = parts.size() > 3 ? qBound(300, parts[3].toInt(), 1000) : 1000;
+        const qreal ratio = ratioPermille / 1000.0;
+        const QSize target = requestedSize.isValid() && !requestedSize.isEmpty() ? requestedSize : QSize(14, 14);
+        if (size) *size = target;
+        QImage image(target, QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        QPainter painter(&image);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.setPen(Qt::NoPen);
+        const QPointF center(target.width() / 2.0, target.height() / 2.0);
+        const qreal outerR = (qMin(target.width(), target.height()) - 1.0) / 2.0;
+        if (ring.isValid() && ring.alpha() > 0 && ratio < 0.999) {
+            painter.setBrush(ring);
+            painter.drawEllipse(center, outerR, outerR);
+        }
+        painter.setBrush(fill.isValid() ? fill : QColor(Qt::green));
+        const qreal innerR = outerR * ratio;
+        painter.drawEllipse(center, innerR, innerR);
+        return image;
+    }
     const qsizetype nameEnd = id.indexOf(QLatin1Char('/'));
     if (nameEnd > 1) {
         const QString name = id.left(nameEnd);

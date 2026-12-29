@@ -294,6 +294,7 @@ Rectangle {
 
             ListView {
                 id: cloudList
+                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                 anchors.fill: parent
                 anchors.leftMargin: 20
                 anchors.rightMargin: 20

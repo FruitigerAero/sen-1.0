@@ -808,6 +808,14 @@ Rectangle {
                                 checked: typeFilterButton.currentType === "stranger"
                                 onTriggered: { ZaloClient.conversationModel.setTypeFilter("stranger"); typeFilterMenu.close(); }
                             }
+                            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; Layout.topMargin: 3; Layout.bottomMargin: 3; color: ThemeManager.borderColor }
+                            ZMenuRow {
+                                objectName: "markAllReadRow"
+                                enabled: ZaloClient.conversationModel.totalUnreadCount > 0
+                                icon: "check"
+                                label: I18n.t("Đánh dấu tất cả đã đọc", "Mark all as read")
+                                onTriggered: { typeFilterMenu.close(); markAllReadDialog.open(); }
+                            }
                         }
                     }
                 }
@@ -1155,6 +1163,7 @@ Rectangle {
         ListView {
             id: hiddenHitList
             objectName: "hiddenHitList"
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
             visible: root.searching && ZaloClient.hiddenSearch.count > 0
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -1238,6 +1247,7 @@ Rectangle {
 
         ListView {
             id: convList
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
             visible: convList.count > 0
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -1393,6 +1403,7 @@ Rectangle {
                 required property int memberCount
                 required property var memberAvatars
                 required property int unreadCount
+                required property bool hasUnreadMention
                 required property bool isPinned
                 required property bool isMuted
                 required property bool isHidden
@@ -1613,6 +1624,23 @@ Rectangle {
                             }
 
                             Rectangle {
+                                objectName: "mentionBadge"
+                                width: 20
+                                height: 20
+                                radius: 10
+                                color: Theme.zaloBlue
+                                visible: itemDelegate.hasUnreadMention && itemDelegate.unreadCount > 0
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "@"
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 12
+                                    font.weight: Font.DemiBold
+                                    color: "#FFFFFF"
+                                }
+                            }
+
+                            Rectangle {
                                 width: Math.max(unreadBadgeText.implicitWidth + 10, 20)
                                 height: 20
                                 radius: Theme.shapeMedium
@@ -1676,6 +1704,7 @@ Rectangle {
         }
         ListView {
             id: peopleHitList
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
             visible: root.searching && ZaloClient.peopleSearch.count > 0
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -1758,6 +1787,7 @@ Rectangle {
         }
         ListView {
             id: messageHitList
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
             visible: ZaloClient.messageSearch.count > 0
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -1848,6 +1878,7 @@ Rectangle {
         }
         ListView {
             id: fileHitList
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
             visible: ZaloClient.fileSearch.count > 0
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -1976,59 +2007,27 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
-            ColumnLayout {
+            ZEmptyState {
+                objectName: "conversationsEmptyState"
                 anchors.centerIn: parent
-                spacing: 8
                 width: Math.min(parent.width - 32, 260)
-
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: "💬"
-                    font.pixelSize: 32
-                    visible: !ZaloClient.isSyncing
-                }
-
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    textFormat: Text.PlainText
-                    text: ZaloClient.conversationModel.searchQuery.length > 0 ? I18n.t("Không tìm thấy kết quả phù hợp", "No matching results")
-                          : ZaloClient.conversationModel.viewMode === "archived" ? I18n.t("Không có hội thoại trong mục khác", "No conversations in other")
-                          : ZaloClient.conversationModel.viewMode === "direct" ? I18n.t("Không có tin nhắn trực tiếp", "No direct messages")
-                          : ZaloClient.conversationModel.activeCategory === "unread" ? I18n.t("Không có tin nhắn chưa đọc", "No unread messages")
-                          : I18n.tr("no_conversations")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 13
-                    font.weight: Font.Medium
-                    color: Theme.surfaceText
-                }
-
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    textFormat: Text.PlainText
-                    text: ZaloClient.isSyncing ? I18n.t("Đang tải danh sách trò chuyện...", "Loading your conversations...")
-                                               : (ZaloClient.conversationModel.searchQuery.length > 0
-                                                  ? (root.lookupEligible
-                                                     ? ""
-                                                     : I18n.t("Nhập số điện thoại hoặc @username để tìm người mới trên Zalo.",
-                                                              "Enter a phone number or @username to find new people on Zalo."))
-                                                  : I18n.t("Bấm biểu tượng thêm bạn ở trên để bắt đầu trò chuyện", "Use the add-friend button above to start chatting"))
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 11
-                    color: Theme.surfaceVariantText
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.Wrap
-                    Layout.fillWidth: true
-                    visible: text.length > 0
-                }
-
-                ZButton {
-                    visible: root.searching && !root.lookupEligible && ZaloClient.isLoggedIn
-                    Layout.alignment: Qt.AlignHCenter
-                    variant: "tonal"
-                    iconName: "user_add"
-                    text: I18n.t("Tìm & thêm bạn", "Find & add people")
-                    onClicked: ZaloClient.openAddFriend()
-                }
+                busy: ZaloClient.isSyncing
+                iconName: ZaloClient.conversationModel.searchQuery.length > 0 ? "search" : "chat"
+                title: ZaloClient.conversationModel.searchQuery.length > 0 ? I18n.t("Không tìm thấy kết quả phù hợp", "No matching results")
+                       : ZaloClient.conversationModel.viewMode === "archived" ? I18n.t("Không có hội thoại trong mục khác", "No conversations in other")
+                       : ZaloClient.conversationModel.viewMode === "direct" ? I18n.t("Không có tin nhắn trực tiếp", "No direct messages")
+                       : ZaloClient.conversationModel.activeCategory === "unread" ? I18n.t("Không có tin nhắn chưa đọc", "No unread messages")
+                       : I18n.tr("no_conversations")
+                subtitle: ZaloClient.isSyncing ? I18n.t("Đang tải danh sách trò chuyện...", "Loading your conversations...")
+                          : (ZaloClient.conversationModel.searchQuery.length > 0
+                             ? (root.lookupEligible
+                                ? ""
+                                : I18n.t("Nhập số điện thoại hoặc @username để tìm người mới trên Zalo.",
+                                         "Enter a phone number or @username to find new people on Zalo."))
+                             : I18n.t("Bấm biểu tượng thêm bạn ở trên để bắt đầu trò chuyện", "Use the add-friend button above to start chatting"))
+                actionText: (root.searching && !root.lookupEligible && ZaloClient.isLoggedIn)
+                            ? I18n.t("Tìm & thêm bạn", "Find & add people") : ""
+                onActionTriggered: ZaloClient.openAddFriend()
             }
         }
     }
@@ -2263,7 +2262,7 @@ Rectangle {
 
     ZConfirmDialog {
         id: deleteConfirm
-        width: 340
+        maxWidth: 340
         danger: true
         title: I18n.t("Xoá hội thoại", "Delete conversation")
         okText: I18n.t("Xoá", "Delete")
@@ -2277,6 +2276,24 @@ Rectangle {
             font.pixelSize: 13
             color: Theme.surfaceText
         }
-        onAccepted: ZaloClient.deleteConversation(root.menuConv.id)
+        onAccepted: ZaloClient.deleteConversationWithUndo(root.menuConv.id)
+    }
+
+    ZConfirmDialog {
+        id: markAllReadDialog
+        objectName: "markAllReadDialog"
+        title: I18n.t("Đánh dấu tất cả đã đọc?", "Mark all as read?")
+        okText: I18n.t("Đánh dấu", "Mark")
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            textFormat: Text.PlainText
+            text: I18n.t("Mọi tin nhắn trong danh sách đang hiển thị sẽ được đánh dấu là đã đọc.",
+                         "All messages in the conversations shown will be marked as read.")
+            font.family: Theme.fontFamily
+            font.pixelSize: 13
+            color: Theme.surfaceText
+        }
+        onAccepted: ZaloClient.markAllConversationsRead()
     }
 }

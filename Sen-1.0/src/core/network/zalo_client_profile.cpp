@@ -648,11 +648,13 @@ void ZaloClient::openSendCardPicker() {
     emit forwardModalChanged();
 }
 
-QVariantList ZaloClient::friendsForCard() const {
+QVariantList ZaloClient::friendsForCard(const QString& query) const {
+    const QStringList terms = Models::foldTerms(query.trimmed());
     QVariantList out;
     for (const QString& id : m_friendIds) {
         const QString name = displayNameOf(id);
         if (name.isEmpty()) continue;
+        if (!terms.isEmpty() && !Models::containsAllTerms(Models::foldForSearch(name), terms)) continue;
         out.append(QVariantMap{{"id", id}, {"name", name}, {"avatar", m_users.value(id).avatar}});
     }
     std::sort(out.begin(), out.end(), [](const QVariant& a, const QVariant& b) {
@@ -697,6 +699,10 @@ QVariantList ZaloClient::conversationsForForward(const QString& query) const {
 }
 
 void ZaloClient::openForwardModal(const QString& msgId, const QString& previewText) {
+    if (!(m_messageModel->getMessageById(msgId).value(QStringLiteral("actions")).toInt() & Models::MessageModel::ActionForward)) {
+        emit notice(L("Không thể chuyển tiếp tin nhắn này", "This message can't be forwarded"));
+        return;
+    }
     m_forwardMode = QStringLiteral("message");
     m_forwardCardUid.clear();
     m_forwardSourceMsgId = msgId;
@@ -707,6 +713,7 @@ void ZaloClient::openForwardModal(const QString& msgId, const QString& previewTe
 
 void ZaloClient::closeForwardModal() {
     m_showForwardModal = false;
+    m_forwardSourceMsgIds.clear();
     m_forwardSourceMsgId.clear();
     m_forwardSourcePreview.clear();
     m_forwardCardUid.clear();
@@ -1124,11 +1131,21 @@ void ZaloClient::forwardMessage(const QString& targetThreadId, const QString& ms
     sendForward(targetThreadId, msgId, true);
 }
 
-void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId, bool notifySuccess) {
-    if (targetThreadId.isEmpty() || msgId.isEmpty()) return;
+void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId, bool notifySuccess,
+                             std::function<void(bool ok)> done) {
+    if (targetThreadId.isEmpty() || msgId.isEmpty()) {
+        if (done) done(false);
+        return;
+    }
     const QVariantMap item = m_messageModel->getMessageById(msgId);
     if (item.isEmpty()) {
         emit notice(L("Không tìm thấy tin nhắn cần chuyển tiếp", "Message to forward not found"));
+        if (done) done(false);
+        return;
+    }
+    if (!(item.value(QStringLiteral("actions")).toInt() & Models::MessageModel::ActionForward)) {
+        emit notice(L("Không thể chuyển tiếp tin nhắn này", "This message can't be forwarded"));
+        if (done) done(false);
         return;
     }
 
@@ -1156,12 +1173,13 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
     if (!m_isLoggedIn || !m_apiClient->session()) {
         m_messageModel->setStatus(targetThreadId, local.id, QStringLiteral("failed"));
         emit notice(L("Không chuyển tiếp được tin nhắn: chưa đăng nhập", "Couldn't forward message: not logged in"));
+        if (done) done(false);
         return;
     }
 
     const QString localId = local.id;
     QPointer<ZaloClient> guard(this);
-    auto finish = [guard, targetThreadId, localId, notifySuccess, msgType](bool ok, const QJsonValue& res, const QString& err, int code = 0) {
+    auto finish = [guard, targetThreadId, localId, notifySuccess, msgType, done](bool ok, const QJsonValue& res, const QString& err, int code = 0) {
         if (!guard) return;
         guard->m_messageModel->setStatus(targetThreadId, localId, ok ? QStringLiteral("sent") : QStringLiteral("failed"));
         if (ok) {
@@ -1190,6 +1208,7 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
         } else {
             emit guard->notice(guard->L("Không chuyển tiếp được tin nhắn: ", "Couldn't forward message: ") + guard->friendlyError(err, code));
         }
+        if (done) done(ok);
     };
 
     if (msgType == "image" || msgType == "file" || msgType == "video") {
@@ -1201,8 +1220,8 @@ void ZaloClient::sendForward(const QString& targetThreadId, const QString& msgId
                                    && href.startsWith(QLatin1String("http")))
             ? href
             : mediaUrl;
-        if (!mediaUrl.isEmpty() && (QFile::exists(mediaUrl) || mediaUrl.startsWith("file://"))) {
-            const QString localPath = mediaUrl.startsWith("file://") ? QUrl(mediaUrl).toLocalFile() : mediaUrl;
+        const QString localPath = item.value(QStringLiteral("isMine")).toBool() ? forwardableLocalPath(mediaUrl) : QString();
+        if (!localPath.isEmpty()) {
             m_apiClient->session()->sendAttachment(targetThreadId, isGroup, localPath, cleanCaption,
                 [finish](bool ok, const QJsonValue& data, const QString& err, int code) { finish(ok, data, err, code); },
                 cliId);
@@ -2038,6 +2057,7 @@ void ZaloClient::onScreenshotResponse(uint response, const QVariantMap& results)
                                              SLOT(onScreenshotResponse(uint,QVariantMap)));
     m_screenshotRequest.clear();
     emit requestRestoreAfterScreenshot();
+    if (response == 1) return;
     // User cancelled the portal dialog or portal failed - do NOT send full screenshot
     // to prevent accidentally sending sensitive screen contents.
     if (response != 0) {

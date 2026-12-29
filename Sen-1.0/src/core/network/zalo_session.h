@@ -73,6 +73,8 @@ public:
     static std::optional<ApiBuild> parseApiBuild(const QString& script, const QString& bundleName);
     static QStringList chatBundleUrls(const QString& html);
     static QString defaultUserAgent();
+    void setNextUrgency(int urgency) { m_nextUrgency = urgency; }
+    void setPhotoSendExtras(const QString& clientId, const QJsonObject& extras) { m_photoSendExtras.insert(clientId, extras); }
     int apiType() const { return m_apiType; }
     int apiVersion() const { return m_apiVersion; }
 
@@ -201,6 +203,7 @@ public:
     void fetchUnreadMarks(Callback cb);
     void fetchNoisedIds(const QStringList& userIds, const QStringList& groupIds, Callback cb);
     QNetworkReply* getWithCookies(const QUrl& url, bool manualRedirects = false);
+    static bool sendsSessionCookies(const QUrl& url);
 
     void createPoll(const QString& groupId, const QString& question, const QStringList& options,
                     const QVariantMap& settings, Callback cb);
@@ -373,6 +376,7 @@ private:
                          const std::function<void()>& done);
     void useStoredApiBuild();
     void requestServerInfo(int retryCount = 0, bool signAll = false);
+    void applyUrgency(QJsonObject& params);
     void sendWs(int cmd, int subCmd, QJsonObject data, const QString& reqIdKey = QStringLiteral("req_id"));
     void enqueuePendingWsFrame(int cmd, int subCmd, QJsonObject data, const QString& reqIdKey);
     void scheduleWsReconnect();
@@ -445,6 +449,8 @@ private:
     QString m_uid;
     QJsonObject m_loginInfo;
     QJsonObject m_serverSettings;
+    int m_nextUrgency{0};
+    QHash<QString, QJsonObject> m_photoSendExtras;
     QJsonObject m_extraVer;
     int m_drSupportMaintenance = 0;
     int m_drBucketId = 0;

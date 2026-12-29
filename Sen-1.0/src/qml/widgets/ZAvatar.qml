@@ -163,9 +163,10 @@ Item {
         asynchronous: true
         cache: true
         smooth: true
+        mipmap: true
         fillMode: Image.PreserveAspectFit
-        sourceSize.width: Math.max(1, Math.ceil(root.size))
-        sourceSize.height: Math.max(1, Math.ceil(root.size))
+        sourceSize.width: root.size
+        sourceSize.height: root.size
         source: root.reloading ? ""
                 : (root.avatarUrl.length > 0 ? root.avatarSource(root.avatarUrl) : "")
         visible: root.hasImage
@@ -315,8 +316,9 @@ Item {
                     asynchronous: true
                     cache: true
                     smooth: true
-                    sourceSize.width: Math.max(1, Math.ceil(compositeBox.cell))
-                    sourceSize.height: Math.max(1, Math.ceil(compositeBox.cell))
+                    mipmap: true
+                    sourceSize.width: compositeBox.cell
+                    sourceSize.height: compositeBox.cell
                     source: (memberCell.avatar || "").length > 0 && !(memberCell.failed && root.reloading)
                             ? root.avatarSource(memberCell.avatar)
                             : ""

@@ -1,5 +1,6 @@
 #include "pin_board.h"
 
+#include "url_policy.h"
 #include "zalo_session.h"
 
 #include <QJsonDocument>
@@ -54,8 +55,8 @@ QVariantMap PinBoard::normalizeTopic(const QJsonValue& raw) {
             {"msgId", idString(p.value("global_msg_id"))},
             {"cliMsgId", idString(p.value("client_msg_id"))},
             {"msgType", p.value("msg_type").toVariant().toInt()},
-            {"thumb", p.value("thumb").toString()},
-            {"href", p.value("href").toString()}};
+            {"thumb", UrlPolicy::sanitizeRemoteReference(p.value("thumb").toString())},
+            {"href", UrlPolicy::sanitizeRemoteReference(p.value("href").toString())}};
 }
 
 QVariantMap PinBoard::detail(const QString& topicId) const {
@@ -79,6 +80,7 @@ QVariantMap PinBoard::detail(const QString& topicId) const {
         }
     }
     const QStringList images = mediaCandidates(out, raw, true);
+    href = UrlPolicy::sanitizeRemoteReference(href);
     out.insert("text", text);
     out.insert("image", images.value(0));
     out.insert("images", images);
@@ -103,7 +105,7 @@ QStringList PinBoard::mediaCandidates(const QVariantMap& topic, const QJsonObjec
     QStringList out;
     const auto add = [&out](const QString& url) {
         const QString u = url.trimmed();
-        if ((u.startsWith(QLatin1String("http")) || u.startsWith(QLatin1String("file:"))) && !out.contains(u)) out.append(u);
+        if (UrlPolicy::isWebUrl(u) && !out.contains(u)) out.append(u);
     };
     const int type = topic.value("msgType").toInt();
     const bool picture = type == 32 || type == 37 || type == 49;
@@ -183,6 +185,7 @@ void PinBoard::setCurrent(const QString& convId) {
 }
 
 void PinBoard::reset() {
+    ++m_generation;
     m_boards.clear();
     m_current.clear();
     emit pinsChanged();
@@ -200,8 +203,9 @@ void PinBoard::load(const QString& convId, const std::function<void(bool)>& afte
     }
     const bool group = isGroup(convId);
     QPointer<PinBoard> self(this);
-    auto done = [self, convId, group, after](bool ok, const QJsonValue& data, const QString&, int) {
-        if (!self) return;
+    const quint64 gen = m_generation;
+    auto done = [self, convId, group, after, gen](bool ok, const QJsonValue& data, const QString&, int) {
+        if (!self || gen != self->m_generation) return;
         const QJsonObject obj = data.toObject();
         if (ok && (!group || !parseList(obj, true, nullptr, nullptr).isEmpty())) {
             self->applyList(convId, obj, group);
@@ -219,8 +223,8 @@ void PinBoard::load(const QString& convId, const std::function<void(bool)>& afte
             return;
         }
         fallbackSession->fetchGroupBoardList(
-            convId, [self, convId, ok, obj, after](bool boardOk, const QJsonValue& boardData, const QString&, int) {
-                if (!self) return;
+            convId, [self, convId, ok, obj, after, gen](bool boardOk, const QJsonValue& boardData, const QString&, int) {
+                if (!self || gen != self->m_generation) return;
                 if (boardOk) self->applyList(convId, boardData.toObject(), true);
                 else if (ok) self->applyList(convId, obj, true);
                 if (after) after(boardOk || ok);

@@ -98,6 +98,8 @@ set(SEN_SOURCES
     src/core/platform/media_controls.cpp
     src/core/platform/wheel_boost.h
     src/core/platform/wheel_boost.cpp
+    src/core/platform/swipe_back.h
+    src/core/platform/swipe_back.cpp
     src/core/platform/middle_autoscroll.h
     src/core/platform/middle_autoscroll.cpp
     src/core/platform/app_lock.h
@@ -126,6 +128,7 @@ set(SEN_SOURCES
     src/core/network/pin_board.h
     src/core/network/draft_and_reply_later_store.h
     src/core/network/draft_and_reply_later_store.cpp
+    src/core/models/list_diff.h
     src/core/models/message_search_model.h
     src/core/network/pin_board.cpp
     src/core/models/message_search_model.cpp
@@ -278,6 +281,10 @@ qt_add_qml_module(sen
         src/qml/chat/EmojiPickerPopup.qml
         src/qml/views/ContactsView.qml
         src/qml/widgets/ZIcon.qml
+        src/qml/widgets/ZIconButton.qml
+        src/qml/widgets/ZEmptyState.qml
+        src/qml/widgets/SearchHitRow.qml
+        src/qml/dialogs/ShortcutsDialog.qml
         src/qml/widgets/LotusBloom.qml
         src/qml/widgets/ZAvatar.qml
         src/qml/widgets/ZDelayedLoading.qml

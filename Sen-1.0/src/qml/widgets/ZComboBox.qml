@@ -28,7 +28,7 @@ ComboBox {
     implicitWidth: Math.max(chromeMinimumWidth, Math.ceil(longestLabelWidth) + Theme.dp(10 + 26 + 8))
     Layout.minimumWidth: implicitWidth
     font.family: Theme.fontFamily
-    font.pixelSize: 13
+    font.pixelSize: Theme.fontBody
 
     function labelOf(item: var): string {
         return control.textRole.length > 0 && typeof item === "object" && item !== null

@@ -31,7 +31,7 @@ import Sen
             : Math.max(chat.composerMinTextHeight, Math.min(chat.composerMaxTextHeight, textInput.implicitHeight + 16))
         readonly property var activeUploads: ZaloClient.uploads.filter(function(u) { return u.convId === ZaloClient.currentConversationId; })
         readonly property real trayHeight: activeUploads.length > 0 ? activeUploads.length * 36 + 16 : 0
-        readonly property real calculatedHeight: 44 + (chat.isFormattingActive ? 34 : 0) + textAreaHeight + trayHeight
+        readonly property real calculatedHeight: 44 + (chat.isFormattingActive ? 34 : 0) + (ZaloClient.composerUrgency > 0 ? 26 : 0) + textAreaHeight + trayHeight
         height: calculatedHeight
         implicitHeight: calculatedHeight
 
@@ -168,6 +168,44 @@ import Sen
                             }
                         }
                     }
+                }
+            }
+
+            Rectangle {
+                objectName: "urgencyChip"
+                visible: ZaloClient.composerUrgency > 0
+                Layout.fillWidth: true
+                Layout.preferredHeight: visible ? 26 : 0
+                color: "transparent"
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 14
+                    anchors.rightMargin: 12
+                    spacing: 6
+                    Rectangle {
+                        implicitWidth: urgencyChipText.implicitWidth + 12
+                        implicitHeight: 20
+                        radius: 10
+                        color: ZaloClient.composerUrgency === 2 ? Theme.badgeRed : "#F59E0B"
+                        Text {
+                            id: urgencyChipText
+                            anchors.centerIn: parent
+                            textFormat: Text.PlainText
+                            text: ZaloClient.composerUrgency === 2 ? I18n.t("Tin nhắn Khẩn cấp", "Urgent message")
+                                                                   : I18n.t("Tin nhắn Quan trọng", "Important message")
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontCaption
+                            font.weight: Font.DemiBold
+                            color: "#FFFFFF"
+                        }
+                    }
+                    ZIconButton {
+                        iconName: "close"
+                        iconSize: 12
+                        tooltip: I18n.t("Bỏ đánh dấu", "Remove mark")
+                        onClicked: ZaloClient.setComposerUrgency(0)
+                    }
+                    Item { Layout.fillWidth: true }
                 }
             }
 
@@ -694,7 +732,7 @@ import Sen
                     }
 
                     Rectangle {
-                        visible: chat.composerExtrasOpen
+                        visible: chat.composerExtrasOpen && !chat.composerOverflow
                         width: 28
                         height: 28
                         radius: 4
@@ -724,7 +762,7 @@ import Sen
                     }
 
                     Rectangle {
-                        visible: ZaloClient.currentConversationIsGroup && chat.composerExtrasOpen
+                        visible: ZaloClient.currentConversationIsGroup && chat.composerExtrasOpen && !chat.composerOverflow
                         width: 28
                         height: 28
                         radius: 4
@@ -753,7 +791,7 @@ import Sen
                     }
 
                     Rectangle {
-                        visible: ZaloClient.currentConversationId.length > 0 && chat.composerExtrasOpen
+                        visible: ZaloClient.currentConversationId.length > 0 && chat.composerExtrasOpen && !chat.composerOverflow
                         width: 28
                         height: 28
                         radius: 4
@@ -782,7 +820,7 @@ import Sen
                     }
 
                     Rectangle {
-                        visible: ZaloClient.currentConversationIsGroup && chat.composerExtrasOpen
+                        visible: ZaloClient.currentConversationIsGroup && chat.composerExtrasOpen && !chat.composerOverflow
                         width: 28
                         height: 28
                         radius: 4
@@ -811,7 +849,7 @@ import Sen
                     }
 
                     Rectangle {
-                        visible: chat.composerExtrasOpen
+                        visible: chat.composerExtrasOpen && !chat.composerOverflow
                         width: 28
                         height: 28
                         radius: 4
@@ -840,7 +878,7 @@ import Sen
                     }
 
                     Rectangle {
-                        visible: chat.composerExtrasOpen
+                        visible: chat.composerExtrasOpen && !chat.composerOverflow
                         width: 28
                         height: 28
                         radius: 4
@@ -904,7 +942,7 @@ import Sen
                     }
 
                     Rectangle {
-                        visible: chat.composerExtrasOpen
+                        visible: chat.composerExtrasOpen && !chat.composerOverflow
                         width: 28
                         height: 28
                         radius: 4
@@ -933,9 +971,43 @@ import Sen
                         }
                     }
 
+                    ZIconButton {
+                        objectName: "urgencyButton"
+                        visible: !chat.composerOverflow
+                        width: 28
+                        height: 28
+                        radius: 4
+                        pressTint: false
+                        iconName: "bell"
+                        iconColor: ZaloClient.composerUrgency === 2 ? Theme.badgeRed
+                                 : ZaloClient.composerUrgency === 1 ? "#F59E0B"
+                                 : (hovered ? Theme.zaloBlue : Theme.surfaceVariantText)
+                        tooltip: I18n.t("Đánh dấu tin Quan trọng / Khẩn cấp", "Mark as Important / Urgent")
+                        onClicked: ZaloClient.setComposerUrgency((ZaloClient.composerUrgency + 1) % 3)
+                    }
+
+                    ZIconButton {
+                        objectName: "composerMoreButton"
+                        visible: chat.composerOverflow
+                        width: 28
+                        height: 28
+                        radius: 4
+                        pressTint: false
+                        iconName: "more_horiz"
+                        iconColor: composerMoreMenu.opened ? Theme.zaloBlue : (hovered ? Theme.zaloBlue : Theme.surfaceVariantText)
+                        tooltip: I18n.t("Thêm công cụ", "More tools")
+                        onClicked: {
+                            const p = composerSlot.mapFromItem(composerMoreButton, 0, 0);
+                            composerMoreMenu.x = Math.max(8, Math.min(p.x, chat.width - composerMoreMenu.width - 8));
+                            composerMoreMenu.y = Math.max(8, composerSlot.y + p.y - composerMoreMenu.height - 4);
+                            composerMoreMenu.open();
+                        }
+                    }
+
                     Item { Layout.fillWidth: true }
 
                     Rectangle {
+                        visible: !chat.composerOverflow
                         width: 28
                         height: 28
                         radius: 4
@@ -1498,6 +1570,99 @@ import Sen
                 font.pixelSize: 11
                 color: Theme.surfaceVariantText
             }
+            }
+        }
+    }
+
+    Popup {
+        id: composerMoreMenu
+        objectName: "composerMoreMenu"
+        parent: chat
+        width: 240
+        padding: 6
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle { color: ThemeManager.surfaceColor; radius: 8; border.color: ThemeManager.borderColor }
+        contentItem: ColumnLayout {
+            spacing: 2
+            ZMenuRow {
+                icon: "snip"
+                label: I18n.t("Chụp ảnh màn hình", "Capture screenshot")
+                onTriggered: {
+                    composerMoreMenu.close();
+                    ZaloClient.requestScreenshot();
+                }
+            }
+            ZMenuRow {
+                visible: ZaloClient.currentConversationIsGroup
+                icon: "mention"
+                label: I18n.t("Nhắc tên thành viên (@)", "Mention a member (@)")
+                onTriggered: {
+                    composerMoreMenu.close();
+                    textInput.forceActiveFocus();
+                    textInput.insert(textInput.cursorPosition, "@");
+                }
+            }
+            ZMenuRow {
+                visible: ZaloClient.currentConversationId.length > 0
+                icon: "contacts"
+                label: I18n.t("Gửi danh thiếp", "Send a contact card")
+                onTriggered: {
+                    composerMoreMenu.close();
+                    ZaloClient.openSendCardPicker();
+                }
+            }
+            ZMenuRow {
+                visible: ZaloClient.currentConversationIsGroup
+                icon: "poll"
+                label: I18n.t("Tạo cuộc bình chọn", "Create poll")
+                onTriggered: {
+                    composerMoreMenu.close();
+                    ZaloClient.openCreatePollModal();
+                }
+            }
+            ZMenuRow {
+                icon: "bell"
+                label: ZaloClient.composerUrgency === 0 ? I18n.t("Đánh dấu tin Quan trọng", "Mark as Important")
+                     : ZaloClient.composerUrgency === 1 ? I18n.t("Đánh dấu tin Khẩn cấp", "Mark as Urgent")
+                     : I18n.t("Bỏ đánh dấu Khẩn cấp", "Remove Urgent mark")
+                onTriggered: {
+                    composerMoreMenu.close();
+                    ZaloClient.setComposerUrgency((ZaloClient.composerUrgency + 1) % 3);
+                }
+            }
+            ZMenuRow {
+                icon: "reminder"
+                label: I18n.t("Hẹn giờ gửi tin nhắn", "Schedule message")
+                onTriggered: {
+                    composerMoreMenu.close();
+                    reminderPopup.open();
+                }
+            }
+            ZMenuRow {
+                icon: "quick_message"
+                label: I18n.t("Tin nhắn nhanh", "Quick message")
+                onTriggered: {
+                    composerMoreMenu.close();
+                    quickMsgPopup.open();
+                }
+            }
+            ZMenuRow {
+                icon: "format_text"
+                label: chat.isFormattingActive ? I18n.t("Tắt định dạng tin nhắn", "Hide message formatting")
+                                               : I18n.t("Định dạng tin nhắn", "Format message")
+                onTriggered: {
+                    composerMoreMenu.close();
+                    chat.isFormattingActive = !chat.isFormattingActive;
+                }
+            }
+            ZMenuRow {
+                icon: chat.isEditorExpanded ? "collapse" : "expand"
+                label: chat.isEditorExpanded ? I18n.t("Thu gọn ô soạn thảo", "Collapse editor")
+                                             : I18n.t("Mở rộng ô soạn thảo", "Expand editor")
+                onTriggered: {
+                    composerMoreMenu.close();
+                    chat.isEditorExpanded = !chat.isEditorExpanded;
+                }
             }
         }
     }

@@ -2,6 +2,7 @@
 
 #include "zalo_client.h"
 #include <QJSEngine>
+#include <QJsonDocument>
 #include <QCryptographicHash>
 #include "crypto/db_cross.h"
 #include "sync/mobile_history_sync.h"
@@ -13,6 +14,7 @@
 #include "network/zalo_api_client.h"
 #include "network/zalo_session.h"
 #include "network/error_catalog.h"
+#include "network/url_policy.h"
 #include "network/media_caption.h"
 #include "network/message_scheduler.h"
 #include "platform/desktop_notifications.h"
@@ -287,6 +289,25 @@ inline MuteWindow muteWindowFor(qint64 duration, qint64 muteMode, qint64 startTi
     return MuteWindow{true, until * 1000};
 }
 
+inline QString normalizeMuteId(QString id) {
+    id = id.trimmed();
+    if (id.startsWith(QLatin1String("group_"))) return id.mid(6);
+    if (id.size() > 1 && QStringLiteral("gGuU").contains(id.at(0))) {
+        bool digits = true;
+        for (qsizetype i = 1; i < id.size() && digits; ++i) digits = id.at(i).isDigit();
+        if (digits) return id.mid(1);
+    }
+    return id;
+}
+
+inline QString muteEntryId(const QJsonObject& e) {
+    for (const char* key : {"id", "toId", "toid", "grid", "groupId"}) {
+        const QString id = normalizeMuteId(idOf(e.value(QLatin1String(key))));
+        if (!id.isEmpty()) return id;
+    }
+    return {};
+}
+
 inline MuteSnapshot parseMuteSnapshot(const QJsonValue& value, qint64 localNowSec) {
     const QJsonObject obj = value.isString() ? QJsonDocument::fromJson(value.toString().toUtf8()).object()
                                              : value.toObject();
@@ -298,7 +319,7 @@ inline MuteSnapshot parseMuteSnapshot(const QJsonValue& value, qint64 localNowSe
     for (const char* key : {"chatEntries", "groupChatEntries"}) {
         for (const QJsonValue& v : obj.value(key).toArray()) {
             const QJsonObject e = v.toObject();
-            const QString id = idOf(e.value("id"));
+            const QString id = muteEntryId(e);
             if (id.isEmpty()) continue;
             const qint64 entrySystem = jsonLong(e.value("systemTime"));
             const qint64 entryCurrent = jsonLong(e.value("currentTime"));

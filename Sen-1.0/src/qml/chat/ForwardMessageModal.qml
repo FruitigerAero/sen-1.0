@@ -13,7 +13,6 @@ Item {
     property string filterText: ""
     readonly property string mode: ZaloClient.forwardMode
     property var sentIds: ({})
-    property var friends: []
 
     Timer {
         id: filterTimer
@@ -26,14 +25,11 @@ Item {
         filterInput.text = ""
     }
 
-    function matches(name: string): bool {
-        return root.filterText.length === 0 || (name || "").toLowerCase().indexOf(root.filterText) !== -1;
-    }
-
     function sendTo(id: string, name: string): void {
         if (id.length === 0 || root.sentIds[id]) return;
         if (root.mode === "card") ZaloClient.sendContactCard(id, ZaloClient.forwardCardUid, "");
         else if (root.mode === "pickContact") ZaloClient.sendContactCard(ZaloClient.currentConversationId, id, name);
+        else if (root.mode === "messages") ZaloClient.forwardMessagesTo(id);
         else ZaloClient.forwardMessage(id, ZaloClient.forwardSourceMsgId);
         const next = Object.assign({}, root.sentIds);
         next[id] = true;
@@ -48,7 +44,6 @@ Item {
             filterInput.text = ""
             root.filterText = ""
             root.sentIds = ({})
-            root.friends = root.mode === "pickContact" ? ZaloClient.friendsForCard() : []
             filterInput.forceActiveFocus()
         } else {
             filterTimer.stop()
@@ -293,7 +288,7 @@ Item {
                 readonly property bool sent: root.sentIds[rowItem.rowId] === true
                 radius: Theme.shapeMedium
                 color: rowHover.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
-                visible: !rowItem.rowHidden && root.matches(rowItem.rowName)
+                visible: !rowItem.rowHidden
                 height: visible ? 52 : 0
 
                 RowLayout {
@@ -382,16 +377,12 @@ Item {
                     }
                 }
 
-                Text {
+                ZEmptyState {
                     anchors.centerIn: parent
                     visible: root.mode !== "pickContact" && targetList.count === 0
                     width: parent.width - 32
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.Wrap
-                    text: I18n.t("Không tìm thấy hội thoại phù hợp", "No matching conversations")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 12
-                    color: Theme.surfaceVariantText
+                    iconName: "search"
+                    title: I18n.t("Không tìm thấy hội thoại phù hợp", "No matching conversations")
                 }
 
                 ListView {
@@ -399,7 +390,7 @@ Item {
                     visible: root.mode === "pickContact"
                     anchors.fill: parent
                     clip: true
-                    model: root.friends
+                    model: (root.visible && root.mode === "pickContact") ? ZaloClient.friendsForCard(root.filterText) : []
                     spacing: 4
                     ScrollBar.vertical: ScrollBar { active: true; width: 6 }
                     delegate: TargetRow {
@@ -413,16 +404,13 @@ Item {
                     }
                 }
 
-                Text {
+                ZEmptyState {
                     anchors.centerIn: parent
                     visible: root.mode === "pickContact" && friendList.count === 0
                     width: parent.width - 32
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.Wrap
-                    text: I18n.t("Chưa có bạn bè nào", "No friends yet")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 12
-                    color: Theme.surfaceVariantText
+                    iconName: "user_add"
+                    title: root.filterText.length > 0 ? I18n.t("Không tìm thấy bạn bè phù hợp", "No matching friends")
+                                                      : I18n.t("Chưa có bạn bè nào", "No friends yet")
                 }
             }
 

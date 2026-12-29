@@ -56,6 +56,7 @@
 #include "core/platform/render_profile.h"
 #include "core/platform/vulkan_probe.h"
 #include "core/platform/wheel_boost.h"
+#include "core/platform/swipe_back.h"
 #include "core/platform/middle_autoscroll.h"
 #include "core/platform/dependency_report.h"
 #include "core/platform/single_instance.h"
@@ -844,6 +845,23 @@ void setupTray(QGuiApplication& app, Sen::Core::Platform::ThemeManager* themeMan
     trayController->setUnreadCount(zaloClient->conversationModel()->totalUnreadCount(),
                                    zaloClient->conversationModel()->hasAnyUnreadMention(),
                                    zaloClient->conversationModel()->allUnreadMuted());
+    QObject::connect(trayController, &Sen::Core::Platform::SystemTrayController::markAllReadRequested,
+                     zaloClient, [zaloClient]() {
+        if (!zaloClient->isLoggedIn()) return;
+        if (zaloClient->appLock() && zaloClient->appLock()->locked()) return;
+        zaloClient->markAllConversationsRead();
+    });
+    if (zaloClient->appLock()) {
+        QObject::connect(zaloClient->appLock(), &Sen::Core::Platform::AppLock::lockedChanged, trayController,
+                         [zaloClient, trayController]() { trayController->setLocked(zaloClient->appLock()->locked()); });
+        trayController->setLocked(zaloClient->appLock()->locked());
+    }
+    auto syncTrayOffline = [zaloClient, trayController]() {
+        trayController->setOffline(zaloClient->isLoggedIn() && !zaloClient->isConnected());
+    };
+    QObject::connect(zaloClient, &Sen::Core::Network::ZaloClient::connectionStateChanged, trayController, syncTrayOffline);
+    QObject::connect(zaloClient, &Sen::Core::Network::ZaloClient::loginStateChanged, trayController, syncTrayOffline);
+    syncTrayOffline();
 }
 
 void wireComposerColors(Sen::Core::Network::ZaloClient* zaloClient, Sen::Core::Platform::ThemeManager* themeManager) {
@@ -1103,6 +1121,10 @@ void wireMainWindow(QQuickWindow* window, QGuiApplication& app, QQmlApplicationE
 #endif
         markColdAnonymousMappings();
     });
+    auto* swipeBack = new Sen::Core::Platform::SwipeBack(window);
+    QObject::connect(swipeBack, &Sen::Core::Platform::SwipeBack::swipeBack, zaloClient,
+                     &Sen::Core::Network::ZaloClient::swipeBackRequested);
+    window->installEventFilter(swipeBack);
     zaloClient->setWindowVisible(window->isVisible());
     const auto updateViewing = [window, zaloClient]() {
         zaloClient->setWindowViewing(window->isVisible() && window->isActive()

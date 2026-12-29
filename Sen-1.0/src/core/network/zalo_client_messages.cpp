@@ -3,6 +3,8 @@
 #include "models/text_fold.h"
 #include "zalo_client_internal.h"
 
+#include <QScopeGuard>
+
 namespace Sen::Core::Network {
 
 namespace Detail {
@@ -132,6 +134,156 @@ QJsonObject parseNestedJsonObject(const QJsonValue& raw) {
     return QJsonDocument::fromJson(s.toUtf8()).object();
 }
 
+void storeDeclaredMediaSize(Models::MessageItem* item, const QJsonObject& params, const char* wKey, const char* hKey) {
+    const qint64 w = params.value(QLatin1String(wKey)).toVariant().toLongLong();
+    const qint64 h = params.value(QLatin1String(hKey)).toVariant().toLongLong();
+    if (w <= 0 || h <= 0 || w > 20000 || h > 20000) return;
+    item->extra.insert(QStringLiteral("mediaW"), int(w));
+    item->extra.insert(QStringLiteral("mediaH"), int(h));
+}
+
+QString quoteTypeOf(const QJsonObject& quote) {
+    for (const char* key : {"cliMsgType", "msgType", "type"}) {
+        const QJsonValue v = quote.value(QLatin1String(key));
+        bool numeric = v.isDouble();
+        qint64 code = numeric ? qint64(v.toDouble()) : 0;
+        if (v.isString()) code = v.toString().trimmed().toLongLong(&numeric);
+        if (numeric) {
+            switch (code) {
+            case 1: return QStringLiteral("chat.text");
+            case 2: case 11: case 32: return QStringLiteral("chat.photo");
+            case 3: case 31: return QStringLiteral("chat.voice");
+            case 4: case 13: case 36: case 401: case 402: case 403: case 404: return QStringLiteral("chat.sticker");
+            case 5: case 37: return QStringLiteral("chat.doodle");
+            case 6: case 38: return QStringLiteral("chat.contact");
+            case 7: case 23: case 49: return QStringLiteral("chat.gif");
+            case 17: case 24: case 43: return QStringLiteral("chat.location");
+            case 18: case 44: return QStringLiteral("chat.video");
+            case 19: case 46: return QStringLiteral("chat.file");
+            case 20: case 45: return QStringLiteral("chat.undo");
+            case 40: return QStringLiteral("chat.link");
+            default: break;
+            }
+        } else if (v.isString() && !v.toString().trimmed().isEmpty()) {
+            return v.toString().trimmed().toLower();
+        }
+    }
+    return {};
+}
+
+bool isJsonLiteral(const QString& s) {
+    const QString t = s.trimmed();
+    if (!((t.startsWith(QLatin1Char('{')) && t.endsWith(QLatin1Char('}')))
+          || (t.startsWith(QLatin1Char('[')) && t.endsWith(QLatin1Char(']'))))) return false;
+    QJsonParseError err;
+    QJsonDocument::fromJson(t.toUtf8(), &err);
+    return err.error == QJsonParseError::NoError;
+}
+
+bool isWebUrl(const QString& s) {
+    return s.startsWith(QLatin1String("http://"), Qt::CaseInsensitive) || s.startsWith(QLatin1String("https://"), Qt::CaseInsensitive);
+}
+
+bool isVideoUrl(const QString& s) {
+    if (!isWebUrl(s)) return false;
+    const QString l = s.trimmed().toLower();
+    for (const char* ext : {".mp4", ".mov", ".webm", ".mkv", ".avi"}) if (l.endsWith(QLatin1String(ext))) return true;
+    return l.contains(QLatin1String("/video/")) || l.contains(QLatin1String("videomedia")) || l.contains(QLatin1String(".dlmd.me"));
+}
+
+bool isImageUrlOrName(const QString& s) {
+    const QString l = s.trimmed().toLower();
+    QString path = l;
+    if (isWebUrl(l)) {
+        path = QUrl(l).path();
+        if (l.contains(QLatin1String("zdn.vn")) || l.contains(QLatin1String("zadn.vn"))) return !isVideoUrl(l);
+    }
+    for (const char* ext : {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".jfif", ".heic", ".avif"})
+        if (path.endsWith(QLatin1String(ext))) return true;
+    return false;
+}
+
+QString cleanQuoteText(const QString& raw) {
+    const QString t = raw.trimmed();
+    if (t.isEmpty() || t == QLatin1String("sendBubbleMessage") || isJsonLiteral(t)) return {};
+    return t;
+}
+
+QString quoteCaption(const QString& raw) {
+    const QString t = cleanQuoteText(raw);
+    if (t.isEmpty() || isWebUrl(t) || isImageUrlOrName(t)) return {};
+    if (t.size() > 20 && !t.contains(QLatin1Char(' ')) && !t.contains(QLatin1Char('.'))) return {};
+    return t;
+}
+
+QString firstNonEmpty(std::initializer_list<QString> values) {
+    for (const QString& v : values) if (!v.trimmed().isEmpty()) return v.trimmed();
+    return {};
+}
+
+}
+
+QString ZaloClient::quotePreviewText(const QJsonObject& quote) const {
+    const QString type = quoteTypeOf(quote);
+    const QJsonValue msgVal = quote.value(QLatin1String("msg"));
+    const QString msgRaw = msgVal.isString() ? msgVal.toString().trimmed() : QString();
+    QJsonObject meta = parseNestedJsonObject(quote.value(QLatin1String("attach")));
+    if (meta.isEmpty()) meta = msgVal.isObject() ? msgVal.toObject() : parseNestedJsonObject(msgVal);
+    const QJsonObject params = parseNestedJsonObject(meta.value(QLatin1String("params")));
+    const QString msgText = cleanQuoteText(msgRaw);
+    const QString action = meta.value(QLatin1String("action")).toString().toLower();
+    const QString href = pickString(meta, {"href", "hdUrl", "oriUrl", "normalUrl", "url"});
+    const QString title = pickString(meta, {"fileName", "name", "title"});
+    const QString desc = pickString(meta, {"description", "caption", "desc"});
+    auto withDetail = [](const QString& label, const QString& detail) {
+        return detail.isEmpty() ? label : label + QLatin1Char(' ') + detail;
+    };
+
+    if ((type == QLatin1String("chat.text") || type == QLatin1String("webchat")) && !msgText.isEmpty()) return msgText;
+    if (type == QLatin1String("chat.undo") || type == QLatin1String("undo")) return L("[Tin nhắn đã thu hồi]", "[Recalled message]");
+    if (type == QLatin1String("chat.sticker") || type == QLatin1String("sticker") || action == QLatin1String("recommened.stickerset")
+        || (meta.contains(QLatin1String("catId")) && meta.contains(QLatin1String("id")) && !meta.contains(QLatin1String("href"))))
+        return L("[Nhãn dán]", "[Sticker]");
+    if (type == QLatin1String("chat.voice") || type == QLatin1String("voice") || params.contains(QLatin1String("m4a"))
+        || params.contains(QLatin1String("waveform")))
+        return L("[Tin nhắn thoại]", "[Voice message]");
+    if (type == QLatin1String("chat.video") || type == QLatin1String("chat.video.msg") || type == QLatin1String("video")
+        || params.contains(QLatin1String("video_width")) || meta.contains(QLatin1String("videoUrl"))
+        || isVideoUrl(href) || isVideoUrl(msgRaw))
+        return withDetail(L("[Video]", "[Video]"), firstNonEmpty({quoteCaption(msgRaw), quoteCaption(desc)}));
+    if (type == QLatin1String("chat.contact") || type == QLatin1String("contact")) {
+        if (action == QLatin1String("recommened.misscall")) return L("[Cuộc gọi nhỡ]", "[Missed call]");
+        if (action.startsWith(QLatin1String("recommened.calling")) || action.startsWith(QLatin1String("recommened.receivecall"))
+            || action.startsWith(QLatin1String("recommened.calltime")))
+            return L("[Cuộc gọi]", "[Call]");
+        if (action == QLatin1String("recommened.link"))
+            return firstNonEmpty({msgText, cleanQuoteText(title), cleanQuoteText(desc)}).isEmpty()
+                       ? L("[Liên kết]", "[Link]") : firstNonEmpty({msgText, cleanQuoteText(title), cleanQuoteText(desc)});
+        return withDetail(L("[Danh thiếp]", "[Contact card]"), firstNonEmpty({quoteCaption(msgRaw), quoteCaption(title)}));
+    }
+    if (type.startsWith(QLatin1String("chat.location")) || type == QLatin1String("location"))
+        return withDetail(L("[Vị trí]", "[Location]"), firstNonEmpty({quoteCaption(msgRaw), quoteCaption(title), quoteCaption(desc)}));
+    const bool photoType = type == QLatin1String("chat.photo") || type == QLatin1String("photo") || type == QLatin1String("chat.doodle")
+                           || type == QLatin1String("chat.gif") || type == QLatin1String("gif");
+    const bool fileMeta = meta.contains(QLatin1String("fileName")) || meta.contains(QLatin1String("fileExt"))
+                          || meta.contains(QLatin1String("fileSize")) || params.contains(QLatin1String("fileName"))
+                          || params.contains(QLatin1String("fileExt")) || params.contains(QLatin1String("fileSize"));
+    if (type == QLatin1String("chat.file") || type == QLatin1String("file") || type == QLatin1String("share.file") || (!photoType && fileMeta)) {
+        if (msgText.startsWith(L("[Tập tin]", "[File]"))) return msgText;
+        const QString name = firstNonEmpty({meta.value(QLatin1String("fileName")).toString(), params.value(QLatin1String("fileName")).toString(),
+                                            meta.value(QLatin1String("title")).toString(), params.value(QLatin1String("mediaTitle")).toString()});
+        return withDetail(L("[Tập tin]", "[File]"), isWebUrl(name) ? QString() : name);
+    }
+    if (photoType || isImageUrlOrName(msgRaw) || (msgText.isEmpty() && isImageUrlOrName(href)))
+        return withDetail(L("[Hình ảnh]", "[Photo]"), firstNonEmpty({quoteCaption(msgRaw), quoteCaption(desc)}));
+    if (type == QLatin1String("chat.link") || type == QLatin1String("chat.recommended")) {
+        const QString text = firstNonEmpty({msgText, cleanQuoteText(title), cleanQuoteText(href)});
+        return text.isEmpty() ? L("[Liên kết]", "[Link]") : text;
+    }
+    if (!msgText.isEmpty()) return msgText;
+    if (!cleanQuoteText(title).isEmpty()) return cleanQuoteText(title);
+    return meta.isEmpty() && quote.value(QLatin1String("attach")).toString().isEmpty() ? L("[Tin nhắn]", "[Message]")
+                                                                                     : L("[Tệp đính kèm]", "[Attachment]");
 }
 
 void ZaloClient::callLogItem(const QJsonObject& obj, bool missed, Models::MessageItem* item, QString* label) const {
@@ -198,29 +350,25 @@ Models::MessageItem ZaloClient::toMessageItem(const QJsonObject& msg, bool isGro
             if (qSender.isEmpty()) qSender = quote.value("fromD").toString();
         }
         item.quoteSender = qSender;
-        const QJsonValue attachVal = quote.value("attach");
-        const QJsonObject attachObj = parseNestedJsonObject(attachVal);
-        QStringList mediaUrls;
-        for (const char* key : {"href", "thumb", "thumbUrl", "hd", "hdUrl", "oriUrl", "normalUrl", "url"}) {
-            const QString u = attachObj.value(QLatin1String(key)).toString().trimmed();
-            if (!u.isEmpty()) mediaUrls.append(u);
+        item.quoteText = quotePreviewText(quote);
+        if ((item.quoteText == L("[Tin nhắn]", "[Message]") || item.quoteText == L("[Tệp đính kèm]", "[Attachment]"))
+            && !item.quoteMsgId.isEmpty()) {
+            const Models::MessageItem original = m_messageModel->message(*threadId, item.quoteMsgId);
+            if (!original.id.isEmpty() && !original.isRecalled) {
+                if (original.messageType == QLatin1String("image")) item.quoteText = L("[Hình ảnh]", "[Photo]");
+                else if (original.messageType == QLatin1String("video")) item.quoteText = L("[Video]", "[Video]");
+                else if (original.messageType == QLatin1String("voice")) item.quoteText = L("[Tin nhắn thoại]", "[Voice message]");
+                else if (original.messageType == QLatin1String("sticker")) item.quoteText = L("[Nhãn dán]", "[Sticker]");
+                else if (original.messageType == QLatin1String("file")) item.quoteText = L("[Tập tin] ", "[File] ") + original.text;
+                else if (!original.text.trimmed().isEmpty()) item.quoteText = original.text.trimmed();
+            }
         }
-        QString quoteText = sanitizeMediaCaption(quote.value("msg").toString(), mediaUrls);
-        for (const char* key : {"title", "description", "caption"}) {
-            if (!quoteText.isEmpty()) break;
-            quoteText = sanitizeMediaCaption(attachObj.value(QLatin1String(key)).toString(), mediaUrls);
-        }
-        item.quoteText = quoteText;
-        if (item.quoteText.isEmpty()) {
-            const bool hasAttach = attachVal.isObject() ? !attachObj.isEmpty()
-                                                        : !attachVal.toString().trimmed().isEmpty();
-            const int quoteType = quote.value("cliMsgType").toVariant().toInt();
-            if (quoteType == 2 || quoteType == 23 || attachObj.contains("href") || attachObj.contains("thumb")
-                || attachObj.contains("hd") || attachObj.contains("oriUrl"))
-                item.quoteText = L("[Hình ảnh]", "[Photo]");
-            else
-                item.quoteText = hasAttach ? L("[Tệp đính kèm]", "[Attachment]") : L("[Tin nhắn]", "[Message]");
-        }
+    }
+    {
+        int urgency = msg.value("urgency").toVariant().toInt();
+        if (urgency == 0) urgency = parseNestedJsonObject(msg.value("metaData")).value("urgency").toVariant().toInt();
+        if (urgency == 0) urgency = parseNestedJsonObject(msg.value("propertyExt")).value("urgency").toVariant().toInt();
+        if (urgency == 1 || urgency == 2) item.extra.insert(QStringLiteral("urgency"), urgency);
     }
     item.ts = msg.value("ts").toVariant().toLongLong();
     item.timeStr = item.ts >= kMinPlausibleEpochMs ? QDateTime::fromMSecsSinceEpoch(item.ts).toString("HH:mm") : QString();
@@ -372,6 +520,9 @@ void ZaloClient::parsePhotoContent(MessageParseContext& ctx) const {
         if (item.mediaUrl.isEmpty()) item.mediaUrl = item.href;
         if (item.href.isEmpty()) item.href = item.mediaUrl;
         item.text = captionOf(obj);
+        storeDeclaredMediaSize(&item, ctx.objParams, "width", "height");
+        if (const QString layout = ctx.objParams.value("group_layout_id").toVariant().toString(); !layout.isEmpty() && layout != QLatin1String("0"))
+            item.extra.insert(QStringLiteral("groupLayoutId"), layout);
         if (Offline::ZaloOfflineStore::isAnimatedImageHref(type, item.href))
             item.extra.insert("animatedUrl", item.href);
         label = L("[Hình ảnh]", "[Photo]");
@@ -455,6 +606,7 @@ void ZaloClient::parseVideoContent(MessageParseContext& ctx) const {
     item.href = obj.value("href").toString();
     item.text = captionOf(obj);
     item.fileSize = objParams.value("fileSize").toVariant().toLongLong();
+    storeDeclaredMediaSize(&item, objParams, "video_width", "video_height");
     label = L("[Video]", "[Video]");
 }
 
@@ -548,7 +700,7 @@ void ZaloClient::parseListActionContent(MessageParseContext& ctx) const {
             item.messageType = QStringLiteral("link");
             item.text = !title.isEmpty() ? title : desc;
             item.mediaUrl = first.value("thumb").toString();
-            item.extra = {{"desc", desc == item.text ? QString() : desc}, {"domain", QString()}};
+            item.extra = {{"desc", desc == item.text ? QString() : desc}, {"domain", QString()}, {"template", true}};
         }
         if (item.text.isEmpty())
             item.text = L("Tin nhắn chưa hỗ trợ hiển thị trên phiên bản hiện tại", "This message isn't supported in the current version");
@@ -563,7 +715,7 @@ void ZaloClient::parseListActionContent(MessageParseContext& ctx) const {
         item.mediaUrl = first.value("thumb").toString();
         item.text = title.isEmpty() ? href : title;
         const QString desc = first.value("description").toString();
-        item.extra = {{"desc", desc == title ? QString() : desc}, {"domain", QUrl(href).host()}};
+        item.extra = {{"desc", desc == title ? QString() : desc}, {"domain", QUrl(href).host()}, {"template", true}};
         label = L("[Liên kết] ", "[Link] ") + item.text;
     }
 }
@@ -641,7 +793,8 @@ void ZaloClient::parseWebcontentContent(MessageParseContext& ctx) const {
         item.href = buttonUrl;
         item.extra = {{"desc", cut > 0 ? body.mid(cut + 1).trimmed() : QString()},
                       {"domain", buttonUrl.isEmpty() ? QString() : QUrl(buttonUrl).host()},
-                      {"actionLabel", buttonLabel}};
+                      {"actionLabel", buttonLabel},
+                      {"template", true}};
         label = item.text;
     } else if (!localized.isEmpty()) {
         item.messageType = QStringLiteral("system");
@@ -660,7 +813,7 @@ void ZaloClient::parseWebcontentContent(MessageParseContext& ctx) const {
         item.mediaUrl = obj.value("thumb").toString();
         item.text = title.isEmpty() ? L("Nội dung web của Zalo", "Zalo web content") : title;
         const QString desc = obj.value("description").toString();
-        item.extra = {{"desc", desc == title ? QString() : desc}, {"domain", QUrl(href).host()}};
+        item.extra = {{"desc", desc == title ? QString() : desc}, {"domain", QUrl(href).host()}, {"template", true}};
         label = L("[Liên kết] ", "[Link] ") + item.text;
     } else if (!isGroup && webType != 6 && webType != 16 && webType != 19 && !isFriendSystemNoticeText(title)) {
         item.messageType = QStringLiteral("link");
@@ -671,7 +824,7 @@ void ZaloClient::parseWebcontentContent(MessageParseContext& ctx) const {
                   : (!desc.isEmpty() ? desc
                                      : L("Tin nhắn chưa hỗ trợ hiển thị trên phiên bản hiện tại",
                                          "This message isn't supported in the current version"));
-        item.extra = {{"desc", desc == item.text ? QString() : desc}, {"domain", QString()}};
+        item.extra = {{"desc", desc == item.text ? QString() : desc}, {"domain", QString()}, {"template", true}};
         label = item.text;
     } else {
         item.messageType = QStringLiteral("system");
@@ -750,7 +903,8 @@ void ZaloClient::parseRecommendedContent(MessageParseContext& ctx) const {
         const QString cardTitle = mediaTitle.isEmpty() ? item.text : mediaTitle;
         const QString desc = obj.value("description").toString();
         item.extra = {{"desc", desc == cardTitle ? QString() : desc},
-                      {"domain", src.isEmpty() || src.contains('/') ? QUrl(href).host() : src}};
+                      {"domain", src.isEmpty() || src.contains('/') ? QUrl(href).host() : src},
+                      {"template", true}};
         if (cardTitle != item.text) item.extra.insert("linkTitle", cardTitle);
         label = L("[Liên kết] ", "[Link] ") + cardTitle;
     }
@@ -920,6 +1074,8 @@ void ZaloClient::finishMessageItem(const QJsonObject& msg, const QString& type, 
     }
     if (!item.seenUids.isEmpty() && item.isMine && item.status.isEmpty()) item.status = QStringLiteral("seen");
 
+    if (!item.isMine) UrlPolicy::sanitizeRemoteReferences(&item.mediaUrl, &item.href, &item.extra);
+
     if (!qEnvironmentVariableIsEmpty("SEN_PRESENCE_DEBUG")
         && (!item.mediaUrl.isEmpty() || !item.href.isEmpty()
             || item.messageType == QLatin1String("image") || item.messageType == QLatin1String("video")
@@ -954,6 +1110,13 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         QString kind;
     };
     QHash<QString, RecallEntry> recalls;
+    struct PendingNotice {
+        QString title;
+        QString body;
+        QString msgId;
+    };
+    QHash<QString, PendingNotice> pendingNotices;
+    bool pendingSound = false;
     if (m_offlineStore) m_offlineStore->beginBatch();
     for (const QJsonValue& v : messages) {
         const QJsonObject msg = v.toObject();
@@ -1021,7 +1184,7 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         }
         const bool alreadySeen = m_messageThread.contains(item.id) || m_recentIds.contains(item.id);
         rememberMessageId(item.id);
-        if (!isThreadResident(threadId) && cacheUsable()) {
+        if (storeOnlyIngest(isThreadResident(threadId), cacheUsable(), m_phoneImporting)) {
             coldThreads[threadId].append(qMakePair(item, msg));
         } else {
             byThread[threadId].append(item);
@@ -1093,19 +1256,25 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
             const bool callRinging = m_calls
                 && (m_calls->phase() == QLatin1String("incoming") || m_calls->phase() == QLatin1String("outgoing"));
             if (threadId != m_currentConvId || !focused) {
-                if (m_notifySound && !callRinging) m_sound->play("notification", m_selectedNotiSound);
+                if (m_notifySound && !callRinging) pendingSound = true;
                 if (m_notifyNewMessage && !focused) {
                     const QString title = isGroup ? m_groups.value(threadId).name : senderDisplay;
                     const QString body = (isGroup && item.messageType != QLatin1String("system") && !senderDisplay.isEmpty())
                                              ? (senderDisplay + QStringLiteral(": ") + preview)
                                              : preview;
-                    showMessageNotification(threadId, title, body);
+                    pendingNotices.insert(threadId, PendingNotice{title, body, item.id});
                 }
             }
         }
     }
+    if (pendingSound) m_sound->play("notification", m_selectedNotiSound);
+    for (auto it = pendingNotices.cbegin(); it != pendingNotices.cend(); ++it) {
+        showMessageNotification(it.key(), it->title, it->body);
+        m_notifiedMsgIds.insert(it.key(), it->msgId);
+    }
 
     for (auto it = coldThreads.cbegin(); it != coldThreads.cend(); ++it) {
+        if (m_phoneImporting && isThreadResident(it.key())) m_phoneImportedResident.insert(it.key());
         QVector<Models::MessageItem> rows;
         QHash<QString, QJsonObject> raws;
         for (const auto& [item, raw] : it.value()) {
@@ -1149,6 +1318,10 @@ void ZaloClient::handleIncomingMessages(const QJsonArray& messages, bool isGroup
         const QString sender = rawSender == QLatin1String("0") ? m_myUid : rawSender;
         if (sender.isEmpty() || sender != it->actor) continue;
         m_messageModel->markRecalled(thread, msgId, it->placeholder, it->kind);
+        if (m_notifiedMsgIds.value(thread) == msgId) {
+            m_notifiedMsgIds.remove(thread);
+            m_notifications->close(QStringLiteral("thread:") + thread);
+        }
         forgetRecalledContent(msgId);
         if (isThreadResident(thread) && !m_messageModel->message(thread, msgId).id.isEmpty()) persistMessage(thread, msgId);
         else if (m_offlineStore) m_offlineStore->markRecalled(thread, msgId, it->placeholder);
@@ -1178,6 +1351,7 @@ void ZaloClient::openWelcomeScreen() {
     m_currentConvName.clear();
     m_currentConvAvatar.clear();
     m_messageModel->loadConversation(QString());
+    collectCurrentMentions(QString(), 0);
     emit currentConversationChanged();
 }
 
@@ -1199,6 +1373,8 @@ void ZaloClient::selectConversation(const QString& id, const QString& name, cons
     trimMessageCaches();
     m_messageModel->loadConversation(id);
     m_messageModel->setUnreadMarker(id, m_conversationModel->conversation(id).unreadCount);
+    collectCurrentMentions(id, m_conversationModel->conversation(id).hasUnreadMention
+                                   ? m_conversationModel->conversation(id).unreadCount : 0);
     qulonglong newestRead = 0;
     for (const auto& m : m_messageModel->threadOf(id)) {
         bool ok = false;
@@ -1577,6 +1753,11 @@ void ZaloClient::sendTextTo(const QString& convId, bool isGroup, const QString& 
     local.senderAvatar = m_userAvatar;
     if (isGroup) local.mentions = localMentions;
     if (!styles.isEmpty()) local.extra.insert("styles", styles.toVariantList());
+    if (m_composerUrgency > 0) {
+        local.extra.insert(QStringLiteral("urgency"), m_composerUrgency);
+        m_pendingUrgency.insert(local.cliMsgId, m_composerUrgency);
+        setComposerUrgency(0);
+    }
     if (!quoted.isEmpty()) {
         local.quoteMsgId = m_replyTarget.value("id").toString();
         local.quoteSender = m_replyTarget.value("senderName").toString();
@@ -1626,17 +1807,21 @@ void ZaloClient::sendTextNow(const QString& convId, bool isGroup, const QString&
     };
     ZaloSession* session = m_apiClient->session();
     const qint64 ttl = m_autoDeleteTtl.value(convId, 0);
+    const int urgency = m_pendingUrgency.take(cliMsgId);
     if (!quoted.isEmpty()) {
+        session->setNextUrgency(urgency);
         session->sendQuote(convId, isGroup, wireText, quoted, done, cliMsgId, styles, mentions, ttl);
         return;
     }
     if (!mentions.isEmpty()) {
+        session->setNextUrgency(urgency);
         session->sendMention(convId, wireText, mentions, done, cliMsgId, styles, ttl);
         return;
     }
     static const QRegularExpression urlRe(QStringLiteral(R"(https?://[^\s<>"']+)"));
     const QRegularExpressionMatch url = urlRe.match(wireText);
-    if (!url.hasMatch() || !styles.isEmpty()) {
+    if (!url.hasMatch() || !styles.isEmpty() || urgency > 0) {
+        session->setNextUrgency(urgency);
         session->sendText(convId, isGroup, wireText, done, cliMsgId, styles, ttl);
         return;
     }
@@ -1666,7 +1851,8 @@ void ZaloClient::sendTextNow(const QString& convId, bool isGroup, const QString&
 
 void ZaloClient::setReplyTarget(const QString& msgId) {
     const QVariantMap msg = m_messageModel->getMessageById(msgId);
-    if (msg.isEmpty() || rawMessage(msgId).isEmpty()) {
+    if (msg.isEmpty() || rawMessage(msgId).isEmpty()
+        || !(msg.value("actions").toInt() & Models::MessageModel::ActionReply)) {
         clearReplyTarget();
         return;
     }
@@ -2063,27 +2249,36 @@ void ZaloClient::deleteConversation(const QString& id) {
         emit notice(L("Đã xoá hội thoại.", "Conversation deleted."));
         return;
     }
-    if (!m_isLoggedIn) return;
+    auto restore = [this, id]() {
+        if (m_deleteRestore.contains(id)) m_conversationModel->upsertConversation(m_deleteRestore.take(id));
+    };
+    if (!m_isLoggedIn) {
+        restore();
+        return;
+    }
     const QString lastId = m_messageModel->latestMessageId(id);
     const QJsonObject last = rawMessage(lastId);
     if (last.isEmpty()) {
+        restore();
         emit notice(L("Chưa tải được tin nhắn mới nhất của hội thoại nên chưa thể xoá. Hãy mở hội thoại rồi thử lại.",
                       "The latest message of this chat isn't loaded yet. Open the chat and try again."));
         return;
     }
     m_apiClient->session()->deleteConversation(id, isGroupThread(id), last,
-        [this, id, lastId](bool ok, const QJsonValue&, const QString& error, int code) {
+        [this, id, lastId, restore](bool ok, const QJsonValue&, const QString& error, int code) {
             if (!ok) {
+                restore();
                 emit notice(L("Không thể xoá hội thoại: ", "Couldn't delete the conversation: ") + friendlyError(error, code));
                 return;
             }
+            const bool undoFlow = m_deleteRestore.remove(id) > 0;
             m_messageModel->removeMessagesUpTo(id, lastId);
             bool localOk = !m_offlineStore || m_offlineStore->deleteMessagesUpTo(id, lastId);
             if (m_messageModel->threadSize(id) > 0) {
                 if (!localOk) {
                     emit notice(L("Đã xoá trên Zalo nhưng chưa xoá được lịch sử trên máy.",
                                   "Deleted on Zalo, but its local history couldn't be cleared."));
-                } else {
+                } else if (!undoFlow) {
                     emit notice(L("Đã xoá hội thoại.", "Conversation deleted."));
                 }
                 return;
@@ -2099,10 +2294,41 @@ void ZaloClient::deleteConversation(const QString& id) {
             if (!localOk) {
                 emit notice(L("Đã xoá trên Zalo nhưng chưa xoá được lịch sử trên máy.",
                               "Deleted on Zalo, but its local history couldn't be cleared."));
-            } else {
+            } else if (!undoFlow) {
                 emit notice(L("Đã xoá hội thoại.", "Conversation deleted."));
             }
         });
+}
+
+void ZaloClient::deleteConversationWithUndo(const QString& id) {
+    if (id.isEmpty() || !m_conversationModel->contains(id)) return;
+    commitPendingDelete();
+    m_pendingDeleteItem = m_conversationModel->conversation(id);
+    m_pendingDeleteId = id;
+    if (id == m_currentConvId) openWelcomeScreen();
+    m_conversationModel->removeConversation(id);
+    m_pendingDeleteTimer->start();
+    emit pendingDeleteChanged();
+}
+
+void ZaloClient::undoDeleteConversation() {
+    if (m_pendingDeleteId.isEmpty()) return;
+    m_pendingDeleteTimer->stop();
+    m_conversationModel->upsertConversation(m_pendingDeleteItem);
+    m_pendingDeleteId.clear();
+    m_pendingDeleteItem = {};
+    emit pendingDeleteChanged();
+}
+
+void ZaloClient::commitPendingDelete() {
+    if (m_pendingDeleteId.isEmpty()) return;
+    m_pendingDeleteTimer->stop();
+    const QString id = m_pendingDeleteId;
+    m_deleteRestore.insert(id, m_pendingDeleteItem);
+    m_pendingDeleteId.clear();
+    m_pendingDeleteItem = {};
+    emit pendingDeleteChanged();
+    deleteConversation(id);
 }
 
 QString ZaloClient::undoTargetOf(const QJsonObject& msg) {
@@ -2662,11 +2888,11 @@ void ZaloClient::handleSyncControl(const QString& actType, const QString& act, c
             requestMuteSnapshot();
             return;
         }
-        QString id = idOf(obj.value("toId"));
-        if (id.isEmpty()) id = idOf(obj.value("id"));
+        QString id = normalizeMuteId(idOf(obj.value("toId")));
+        if (id.isEmpty()) id = muteEntryId(obj);
         if (id.isEmpty()) return;
-        const int muteMode = obj.value("muteMode").toInt(0);
-        const qint64 duration = obj.value("duration").toVariant().toLongLong();
+        const qint64 muteMode = jsonLong(obj.value("muteMode"));
+        const qint64 duration = jsonLong(obj.value("duration"));
         ++m_muteSyncEpoch;
         const bool clears = act != "set" || (duration == 0 && muteMode != 2 && muteMode != 3);
         if (clears) {
@@ -2872,6 +3098,12 @@ void ZaloClient::maybeOfferGapSync() {
 }
 
 void ZaloClient::applyReadPoints(const QJsonArray& clearUnreads) {
+    m_conversationModel->beginBatch();
+    if (m_offlineStore) m_offlineStore->beginBatch();
+    const auto batch = qScopeGuard([this]() {
+        if (m_offlineStore) m_offlineStore->endBatch();
+        m_conversationModel->endBatch();
+    });
     for (const QJsonValue& v : clearUnreads) {
         const QJsonObject e = v.toObject();
         if (e.value("type").toInt() == 2 && e.contains("sct")) continue;
@@ -3158,6 +3390,54 @@ void ZaloClient::openConversationById(const QString& id) {
     const QString name = !conv.name.isEmpty() ? conv.name : p.name;
     const QString avatar = !conv.avatarUrl.isEmpty() ? conv.avatarUrl : p.avatar;
     selectConversation(id, name, avatar);
+}
+
+void ZaloClient::markConversationRead(const QString& convId) {
+    if (convId.isEmpty()) return;
+    mergeCachedThread(convId);
+    markThreadRead(convId);
+    m_notifications->close(QStringLiteral("thread:") + convId);
+}
+
+int ZaloClient::markAllConversationsRead() {
+    const QStringList ids = m_conversationModel->visibleUnreadIds();
+    m_conversationModel->beginBatch();
+    if (m_offlineStore) m_offlineStore->beginBatch();
+    const auto batch = qScopeGuard([this]() {
+        if (m_offlineStore) m_offlineStore->endBatch();
+        m_conversationModel->endBatch();
+    });
+    for (const QString& id : ids) {
+        markThreadRead(id);
+        m_notifications->close(QStringLiteral("thread:") + id);
+    }
+    return int(ids.size());
+}
+
+void ZaloClient::consumeMention(const QString& msgId) {
+    if (m_currentMentionIds.removeAll(msgId) > 0) emit currentMentionsChanged();
+}
+
+void ZaloClient::collectCurrentMentions(const QString& convId, int unreadCount) {
+    QStringList ids;
+    if (unreadCount > 0 && !m_myUid.isEmpty()) {
+        const auto& thread = m_messageModel->threadOf(convId);
+        int seen = 0;
+        for (auto it = thread.crbegin(); it != thread.crend() && seen < unreadCount; ++it) {
+            if (it->isMine) continue;
+            ++seen;
+            for (const auto& men : it->mentions) {
+                if (men.uid == m_myUid || men.uid == QLatin1String("-1")) {
+                    ids.prepend(it->id);
+                    break;
+                }
+            }
+        }
+    }
+    if (ids != m_currentMentionIds) {
+        m_currentMentionIds = ids;
+        emit currentMentionsChanged();
+    }
 }
 
 void ZaloClient::markThreadRead(const QString& convId) {
