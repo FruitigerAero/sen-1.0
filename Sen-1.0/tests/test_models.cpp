@@ -181,6 +181,36 @@ private slots:
         QCOMPARE(model.data(model.index(0), MessageModel::TextRole).toString(), QString("custom note"));
     }
 
+    void testBankCardEchoWithoutAccountMergesWithLocal() {
+        MessageModel model;
+        model.loadConversation("c-bank-echo");
+        MessageItem local;
+        local.id = "local-bank-2";
+        local.cliMsgId = "9101";
+        local.ts = 1700000000000;
+        local.isMine = true;
+        local.senderId = "u-me";
+        local.status = "sending";
+        local.messageType = "bankcard";
+        local.text = "ACB · 19176667";
+        local.extra = {{"accountNumber", "19176667"}, {"bankName", "ACB"}, {"binBank", 970416}, {"accountHolder", "FIXTURE HOLDER"}};
+        model.mergeMessages("c-bank-echo", {local});
+
+        MessageItem echo;
+        echo.id = "srv-bank-echo";
+        echo.cliMsgId = "7777";
+        echo.ts = 1700000002000;
+        echo.isMine = true;
+        echo.senderId = "u-me";
+        echo.messageType = "bankcard";
+        echo.text = "Thông tin chuyển khoản";
+        echo.extra = {{"desc", "Open Zalo on your phone"}};
+        model.mergeMessages("c-bank-echo", {echo});
+        QCOMPARE(model.rowCount(), 1);
+        QCOMPARE(model.data(model.index(0), MessageModel::IdRole).toString(), QStringLiteral("srv-bank-echo"));
+        QCOMPARE(model.data(model.index(0), MessageModel::ExtraRole).toMap().value("accountNumber").toString(), QStringLiteral("19176667"));
+    }
+
     void testSameBatchCliMsgIdDuplicatesInOpenThread() {
         MessageModel model;
         model.loadConversation("t");

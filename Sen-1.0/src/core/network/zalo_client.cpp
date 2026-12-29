@@ -993,7 +993,6 @@ void ZaloClient::onSessionLoggedIn() {
     m_restoringSession = false;
     emit restoringSessionChanged();
     m_myUid = session->uid();
-    loadDrafts();
     m_stickerStore->pumpQueue();
     if (m_offlineStore && m_offlineStore->bindOwner(m_myUid)) {
         m_conversationModel->clearAll();
@@ -1004,6 +1003,7 @@ void ZaloClient::onSessionLoggedIn() {
         m_labelManager->reset();
         resetReadPoints();
     }
+    loadDrafts();
     // Always re-merge threads from the offline DB on a fresh session so
     // messages that arrived while the app was closed become visible.
     m_cacheMerged.clear();
@@ -1118,6 +1118,7 @@ void ZaloClient::onSessionLoginFailed(const QString& reason) {
         m_messageThread.clear();
         m_cacheMerged.clear();
         resetReadPoints();
+        loadDrafts();
         openWelcomeScreen();
         emit offlineModeChanged();
     }

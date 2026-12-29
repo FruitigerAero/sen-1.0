@@ -1354,6 +1354,7 @@ void ZaloClient::fetchCloudHistoryPage(const QString& convId, bool isGroup, bool
                         d.value("msgs").toArray().size(), d.value("groupMsgs").toArray().size(),
                         qPrintable(d.keys().join(QLatin1Char(','))));
             }
+            const bool current = convId == m_currentConvId;
             if (!ok) {
                 if (m_gapFillTarget.contains(convId)) {
                     recordGapUnresolved(convId);
@@ -1383,9 +1384,16 @@ void ZaloClient::fetchCloudHistoryPage(const QString& convId, bool isGroup, bool
                         });
                     return;
                 }
+                if (initialOpen) {
+                    m_loadingHistory = false;
+                    emit historyLoadingChanged();
+                    return;
+                }
+                m_cloudPageState[convId].cloudFailed = true;
                 m_loadingHistory = false;
                 emit historyLoadingChanged();
-                if (!initialOpen && session->isRealtimeConnected()) {
+                if (!current || loadOlderFromCache(convId)) return;
+                if (session->isRealtimeConnected()) {
                     session->requestOldMessages(isGroup, m_messageModel->oldestMessageId(convId));
                 }
                 return;
@@ -1494,13 +1502,13 @@ void ZaloClient::loadOlderMessages() {
     const bool isGroup = currentConversationIsGroup();
     const bool isMyCloud = convId == myCloudId();
     const CloudPageState st = m_cloudPageState.value(convId);
-    if (!m_isLoggedIn || (!isGroup && !isMyCloud) || st.initialized) {
+    if (!m_isLoggedIn || (!isGroup && !isMyCloud) || st.initialized || st.cloudFailed) {
         if (loadOlderFromCache(convId)) return;
     }
     if (!m_isLoggedIn) return;
     ZaloSession* session = m_apiClient->session();
-    if (!isGroup && !isMyCloud) {
-        if (session->isRealtimeConnected()) session->requestOldMessages(false, m_messageModel->oldestMessageId(convId));
+    if ((!isGroup && !isMyCloud) || st.cloudFailed) {
+        if (session->isRealtimeConnected()) session->requestOldMessages(isGroup, m_messageModel->oldestMessageId(convId));
         return;
     }
     if (m_historyExhausted.contains(convId)) return;
