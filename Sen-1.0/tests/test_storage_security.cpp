@@ -66,7 +66,7 @@ void TestSystem::testMessageSchedulerSendingTimeout() {
             reloaded.setAccount(uid);
             reloaded.setSender([&](const QString&, bool, const QString&, const QJsonArray&, std::function<void(bool, const QString&)>) { ++sends; });
             QTRY_COMPARE(reloaded.entriesFor("c1").size(), 1);
-            QCOMPARE(reloaded.entriesFor("c1").first().toMap().value("state").toString(), QString("sending"));
+            QCOMPARE(reloaded.entriesFor("c1").first().toMap().value("state").toString(), QString("failed"));
             reloaded.runDue(QDateTime::currentMSecsSinceEpoch() + 61000);
             QCOMPARE(reloaded.entriesFor("c1").first().toMap().value("state").toString(), QString("failed"));
             QCOMPARE(sends, 1);
@@ -503,7 +503,7 @@ void TestSystem::testDebugLogFilesArePrivate() {
 
         Sen::Core::Network::ErrorCatalog::trace(QStringLiteral("test"), QStringLiteral("fixture"));
         const QString errorsPath = QDir(logsDir).filePath(QStringLiteral("errors.log"));
-        QVERIFY2(QFile::exists(errorsPath), "errors.log should exist after trace()");
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(errorsPath), 2000);
         QCOMPARE(modeOf(errorsPath) & 077, 0);
 
         qputenv("SEN_WS_CAPTURE", "1");

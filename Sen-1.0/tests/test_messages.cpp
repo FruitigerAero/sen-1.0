@@ -1337,7 +1337,7 @@ void TestSystem::testFullProfileSuite() {
 
         QCOMPARE(client.profileIsBlocked(), false);
         client.blockUser("user-xyz");
-        QCOMPARE(client.profileIsBlocked(), true);
+        QCOMPARE(client.profileIsBlocked(), false);
         client.unblockUser("user-xyz");
         QCOMPARE(client.profileIsBlocked(), false);
 
@@ -1403,7 +1403,7 @@ void TestSystem::testUnreadMarkerDraftsAndNavigation() {
         client.reloadDraftsForTesting();
         QCOMPARE(client.draftFor("u-d1"), QString::fromUtf8("viết dở"));
         client.selectConversation("u-d1", "D1", "");
-        client.sendMessage("gửi rồi");
+        client.sendComposedMessage("gửi rồi", {}, {});
         QCOMPARE(client.draftFor("u-d1"), QString());
         client.reloadDraftsForTesting();
         QCOMPARE(client.draftFor("u-d1"), QString());

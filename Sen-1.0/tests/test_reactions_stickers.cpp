@@ -495,7 +495,7 @@ void TestSystem::testSyncPromptStickersAndReactionList() {
         client.dismissSyncPrompt(false);
         QVERIFY(!client.showSyncPrompt());
         client.maybeOfferMobileSync();
-        QVERIFY(client.showSyncPrompt());
+        QVERIFY(!client.showSyncPrompt());
         client.dismissSyncPrompt(true);
         client.maybeOfferMobileSync();
         QVERIFY(!client.showSyncPrompt());

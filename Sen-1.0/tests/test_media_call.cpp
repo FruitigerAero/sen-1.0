@@ -698,7 +698,11 @@ void TestSystem::testVideoCallAndMobileSync() {
         QCOMPARE(calls->isVideo(), true);
 
         client.selectConversation("conv-1", "Conv 1", "");
-        client.sendMessage("Tin nhắn gốc");
+        auto* session = client.apiClient()->session();
+        const QString ts = QString::number(QDateTime::currentMSecsSinceEpoch());
+        emit session->messagesReceived(QJsonArray{QJsonObject{{"msgId", "7001"}, {"uidFrom", "conv-1"}, {"idTo", "0"},
+            {"msgType", "webchat"}, {"content", "Tin nhắn gốc"}, {"ts", ts}}}, false, false);
+        QCOMPARE(client.messageModel()->threadSize("conv-1"), 1);
         QString msgId = client.messageModel()->data(client.messageModel()->index(0), MessageModel::IdRole).toString();
 
         client.openForwardModal(msgId, "Tin nhắn gốc");
@@ -709,7 +713,6 @@ void TestSystem::testVideoCallAndMobileSync() {
         QCOMPARE(client.showForwardModal(), false);
         QCOMPARE(client.messageModel()->threadSize("conv-2"), 1);
 
-        auto* session = client.apiClient()->session();
         QCOMPARE(client.mobileSyncState(), 0);
 
         QJsonObject confirmCtrl{

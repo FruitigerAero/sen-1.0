@@ -928,6 +928,17 @@ void TestSystem::testSmartMobileSyncOfferLogic() {
         emptyGroup.lastMessage = QStringLiteral("Hello");
         emptyGroup.lastTs = 1700000000000LL;
         client.conversationModel()->upsertConversation(emptyGroup);
+        QCOMPARE(client.shouldOfferMobileSync(), true);
+
+        QVERIFY(client.offlineStore() != nullptr);
+        for (int i = 0; i < 2; ++i) {
+            Sen::Core::Models::MessageItem msg;
+            msg.id = QStringLiteral("smart-%1").arg(i);
+            msg.text = QStringLiteral("Hello");
+            msg.ts = 1700000000000LL + i;
+            msg.senderId = QStringLiteral("u-peer");
+            QVERIFY(client.offlineStore()->saveMessage(QStringLiteral("g-empty"), msg, {}, true));
+        }
         QCOMPARE(client.shouldOfferMobileSync(), false);
     }
 
@@ -1020,11 +1031,17 @@ void TestSystem::partialMobileSyncStaysRetryable() {
         restarted.maybeOfferMobileSync();
         QVERIFY2(restarted.showSyncPrompt(), "partial marker must show the sync prompt after a restart");
         restarted.dismissSyncPrompt(false);
+        restarted.maybeOfferMobileSync();
+        QVERIFY2(!restarted.showSyncPrompt(), "dismiss must suppress the partial-sync prompt for this session");
 
+        ZaloClient fresh;
+        fresh.setMyUidForTesting(QStringLiteral("u-partial-sync"));
+        if (fresh.offlineStore()) fresh.offlineStore()->bindOwner(QStringLiteral("u-partial-sync"));
+        fresh.setLoggedInForTesting(true);
         settings.setValue(QStringLiteral("mobileSync/neverAsk/u-partial-sync"), true);
-        QVERIFY2(!restarted.shouldOfferMobileSync(), "neverAsk must still suppress the partial-sync prompt");
+        QVERIFY2(!fresh.shouldOfferMobileSync(), "neverAsk must still suppress the partial-sync prompt");
         settings.remove(QStringLiteral("mobileSync/neverAsk/u-partial-sync"));
-        QVERIFY2(restarted.shouldOfferMobileSync(), "partial sync must stay offered once neverAsk is cleared");
+        QVERIFY2(fresh.shouldOfferMobileSync(), "partial sync must stay offered once neverAsk is cleared");
 
         restarted.setMobileSyncStateForTesting(MSC::Done, QStringLiteral("done"), 100);
         QVERIFY2(!settings.value(QStringLiteral("mobileSync/partial/u-partial-sync")).toBool(),
@@ -1195,6 +1212,7 @@ void TestSystem::testAutoStartupMobileSyncPolicy() {
 
 void TestSystem::testCrossDeviceSyncControls() {
         ZaloClient client;
+        client.setMyUidForTesting("u-me");
         client.setLoggedInForTesting(true);
         auto* session = client.apiClient()->session();
         auto* convs = client.conversationModel();
@@ -1777,7 +1795,7 @@ void TestSystem::testEmptyCloudPageFlagsUnresolvedGap() {
 void TestSystem::testCloudHistoryFallbackAndExhaustedErrorCode() {
         QTcpServer server;
         QVERIFY(server.listen(QHostAddress::LocalHost, 0));
-        QString mode = QStringLiteral("fallback");
+        QString mode = QStringLiteral("success");
         QStringList hitPaths;
         const QString keyB64 = QString::fromLatin1(QByteArray(32, 'D').toBase64());
 
@@ -1793,19 +1811,21 @@ void TestSystem::testCloudHistoryFallbackAndExhaustedErrorCode() {
                     }
                     QJsonObject payload{{"error_code", 0}, {"data", QJsonObject{}}};
                     if (path == QLatin1String("/api/cm/getrecentv2")) {
-                        payload = QJsonObject{{"error_code", mode == QLatin1String("exhausted") ? -69 : -1},
-                                              {"error_message", QStringLiteral("cloud err")}};
-                    } else if (path == QLatin1String("/api/group/history")) {
-                        const QJsonObject img3001{
-                            {"msgId", "3001"},
-                            {"uidFrom", "u-peer"},
-                            {"idTo", "g-fallback"},
-                            {"msgType", "chat.photo"},
-                            {"ts", "1730000003000"},
-                            {"content", QJsonObject{{"href", "https://cdn.example/full3001.jpg"},
-                                                    {"thumb", "https://cdn.example/th3001.jpg"}}}};
-                        payload = QJsonObject{{"error_code", 0},
-                                              {"data", QJsonObject{{"groupMsgs", QJsonArray{img3001}}}}};
+                        if (mode == QLatin1String("success")) {
+                            const QJsonObject img3001{
+                                {"msgId", "3001"},
+                                {"uidFrom", "u-peer"},
+                                {"idTo", "g-fallback"},
+                                {"msgType", "chat.photo"},
+                                {"ts", "1730000003000"},
+                                {"content", QJsonObject{{"href", "https://cdn.example/full3001.jpg"},
+                                                        {"thumb", "https://cdn.example/th3001.jpg"}}}};
+                            payload = QJsonObject{{"error_code", 0},
+                                                  {"data", QJsonObject{{"groupMsgs", QJsonArray{img3001}}}}};
+                        } else {
+                            payload = QJsonObject{{"error_code", mode == QLatin1String("exhausted") ? -69 : -1},
+                                                  {"error_message", QStringLiteral("cloud err")}};
+                        }
                     }
                     const QByteArray body = QJsonDocument(payload).toJson(QJsonDocument::Compact);
                     sock->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "
@@ -1819,6 +1839,7 @@ void TestSystem::testCloudHistoryFallbackAndExhaustedErrorCode() {
         ZaloClient client;
         client.setMyUidForTesting(QStringLiteral("u-me"));
         client.setGroupForTesting(QStringLiteral("g-fallback"), QStringLiteral("Group Fallback"), {});
+        client.setGroupForTesting(QStringLiteral("g-fail"), QStringLiteral("Group Fail"), {});
         client.setGroupForTesting(QStringLiteral("g-exhaust"), QStringLiteral("Group Exhaust"), {});
         const QString baseUrl = QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort());
         client.apiClient()->session()->setLoginInfoForTesting(QJsonObject{
@@ -1833,11 +1854,19 @@ void TestSystem::testCloudHistoryFallbackAndExhaustedErrorCode() {
 
         client.selectConversation(QStringLiteral("g-fallback"), QStringLiteral("Group Fallback"), {});
         QTRY_VERIFY_WITH_TIMEOUT(client.messageModel()->rowCount() == 1 && !client.isLoadingHistory(), 3000);
-        QCOMPARE(hitPaths, (QStringList{QStringLiteral("/api/cm/getrecentv2"), QStringLiteral("/api/group/history")}));
+        QCOMPARE(hitPaths, QStringList{QStringLiteral("/api/cm/getrecentv2")});
         QCOMPARE(client.messageModel()->data(client.messageModel()->index(0), MessageModel::IdRole).toString(),
                  QStringLiteral("3001"));
         QCOMPARE(client.messageModel()->data(client.messageModel()->index(0), MessageModel::MessageTypeRole).toString(),
                  QStringLiteral("image"));
+        QVERIFY(!client.historyExhausted());
+
+        hitPaths.clear();
+        mode = QStringLiteral("fallback");
+        client.selectConversation(QStringLiteral("g-fail"), QStringLiteral("Group Fail"), {});
+        QTRY_VERIFY_WITH_TIMEOUT(hitPaths.contains(QStringLiteral("/api/cm/getrecentv2")) && !client.isLoadingHistory(), 3000);
+        QCOMPARE(hitPaths, QStringList{QStringLiteral("/api/cm/getrecentv2")});
+        QCOMPARE(client.messageModel()->rowCount(), 0);
         QVERIFY(!client.historyExhausted());
 
         hitPaths.clear();

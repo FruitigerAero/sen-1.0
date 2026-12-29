@@ -445,60 +445,74 @@ void ZaloClient::updateMyStatus(const QString& status) {
 
 void ZaloClient::blockUser(const QString& userId) {
     if (userId.isEmpty() || userId == m_myUid) return;
+    const bool wasBlocked = m_blockedIds.contains(userId)
+        || (m_activeProfile.userId == userId && m_activeProfile.isBlocked);
+    auto restore = [this, userId, wasBlocked]() {
+        if (wasBlocked) {
+            m_blockedIds.insert(userId);
+            if (m_activeProfile.userId == userId) m_activeProfile.isBlocked = true;
+        } else {
+            m_blockedIds.remove(userId);
+            if (m_activeProfile.userId == userId) m_activeProfile.isBlocked = false;
+        }
+        emit currentProfileChanged();
+        emit composerStateChanged();
+    };
     if (m_activeProfile.userId == userId) m_activeProfile.isBlocked = true;
     m_blockedIds.insert(userId);
     emit currentProfileChanged();
     emit composerStateChanged();
     if (!m_isLoggedIn || !m_apiClient->session()) {
-        m_blockedIds.remove(userId);
-        if (m_activeProfile.userId == userId) m_activeProfile.isBlocked = false;
-        emit currentProfileChanged();
-        emit composerStateChanged();
+        restore();
         emit notice(L("Không thể chặn: ", "Failed to block: ") + friendlyError(QStringLiteral("not_logged_in")));
         return;
     }
     const quint64 gen = m_accountLoadGen;
-    m_apiClient->session()->blockUser(userId, [this, userId, gen](bool ok, const QJsonValue&, const QString& err, int code) {
+    m_apiClient->session()->blockUser(userId, [this, userId, gen, restore](bool ok, const QJsonValue&, const QString& err, int code) {
         if (gen != m_accountLoadGen) return;
         if (ok) {
             refreshBlockedUsers();
             emit notice(L("Bạn đã chặn tin nhắn và cuộc gọi từ người này", "You blocked messages and calls from this person"));
             return;
         }
-        m_blockedIds.remove(userId);
-        if (m_activeProfile.userId == userId) m_activeProfile.isBlocked = false;
-        emit currentProfileChanged();
-        emit composerStateChanged();
+        restore();
         emit notice(L("Không thể chặn: ", "Failed to block: ") + friendlyError(err, code));
     });
 }
 
 void ZaloClient::unblockUser(const QString& userId) {
     if (userId.isEmpty() || userId == m_myUid) return;
+    const bool wasBlocked = m_blockedIds.contains(userId)
+        || (m_activeProfile.userId == userId && m_activeProfile.isBlocked);
+    auto restore = [this, userId, wasBlocked]() {
+        if (wasBlocked) {
+            m_blockedIds.insert(userId);
+            if (m_activeProfile.userId == userId) m_activeProfile.isBlocked = true;
+        } else {
+            m_blockedIds.remove(userId);
+            if (m_activeProfile.userId == userId) m_activeProfile.isBlocked = false;
+        }
+        emit currentProfileChanged();
+        emit composerStateChanged();
+    };
     if (m_activeProfile.userId == userId) m_activeProfile.isBlocked = false;
     m_blockedIds.remove(userId);
     emit currentProfileChanged();
     emit composerStateChanged();
     if (!m_isLoggedIn || !m_apiClient->session()) {
-        m_blockedIds.insert(userId);
-        if (m_activeProfile.userId == userId) m_activeProfile.isBlocked = true;
-        emit currentProfileChanged();
-        emit composerStateChanged();
+        restore();
         emit notice(L("Không thể bỏ chặn: ", "Failed to unblock: ") + friendlyError(QStringLiteral("not_logged_in")));
         return;
     }
     const quint64 gen = m_accountLoadGen;
-    m_apiClient->session()->unblockUser(userId, [this, userId, gen](bool ok, const QJsonValue&, const QString& err, int code) {
+    m_apiClient->session()->unblockUser(userId, [this, userId, gen, restore](bool ok, const QJsonValue&, const QString& err, int code) {
         if (gen != m_accountLoadGen) return;
         if (ok) {
             refreshBlockedUsers();
             emit notice(L("Đã bỏ chặn người dùng này", "User unblocked"));
             return;
         }
-        m_blockedIds.insert(userId);
-        if (m_activeProfile.userId == userId) m_activeProfile.isBlocked = true;
-        emit currentProfileChanged();
-        emit composerStateChanged();
+        restore();
         emit notice(L("Không thể bỏ chặn: ", "Failed to unblock: ") + friendlyError(err, code));
     });
 }

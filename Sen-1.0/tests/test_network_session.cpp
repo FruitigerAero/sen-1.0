@@ -585,8 +585,23 @@ void TestSystem::credentialsSaveNeverDowngrades() {
             f.write(encryptedBody);
         }
 
+        const QString sessionKeyPath = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+                                           .filePath(QStringLiteral("session.key"));
+        QFile existingKey(sessionKeyPath);
+        const bool hadKey = existingKey.exists() && existingKey.open(QIODevice::ReadOnly);
+        const QByteArray savedKey = hadKey ? existingKey.readAll() : QByteArray();
+        existingKey.close();
+        QFile::remove(sessionKeyPath);
         SecretStore::clearCacheForTesting();
-        auto cleanup = qScopeGuard([] {
+        auto cleanup = qScopeGuard([sessionKeyPath, hadKey, savedKey] {
+            QFile::remove(sessionKeyPath);
+            if (hadKey && !savedKey.isEmpty()) {
+                QFile restore(sessionKeyPath);
+                if (restore.open(QIODevice::WriteOnly)) {
+                    restore.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+                    restore.write(savedKey);
+                }
+            }
             SecretStore::setBackendForTesting({}, {});
             SecretStore::clearCacheForTesting();
         });
@@ -614,11 +629,13 @@ void TestSystem::credentialsSaveNeverDowngrades() {
         auto waitSave = [&]() { return QTest::qWaitFor([&]() { return saveDone; }, 5000); };
         startSave(encryptedPath);
         QVERIFY(waitSave());
-        QVERIFY(!saveOk);
+        QVERIFY(saveOk);
         {
             QFile existing(encryptedPath);
             QVERIFY(existing.open(QIODevice::ReadOnly));
-            QCOMPARE(existing.readAll(), encryptedBody);
+            const QByteArray body = existing.readAll();
+            QVERIFY(body.startsWith("enc:v1:"));
+            QVERIFY(body != encryptedBody);
         }
         QCOMPARE(writes, 0);
 
@@ -629,8 +646,13 @@ void TestSystem::credentialsSaveNeverDowngrades() {
         QFile plainFile(plainPath);
         QVERIFY(plainFile.open(QIODevice::ReadOnly));
         const QByteArray plainBody = plainFile.readAll();
-        QVERIFY(!plainBody.startsWith("enc:v1:"));
-        QCOMPARE(QJsonDocument::fromJson(plainBody).object().value("imei").toString(), QString("fixture-imei"));
+        QVERIFY(plainBody.startsWith("enc:v1:"));
+        QFile keyFile(sessionKeyPath);
+        QVERIFY(keyFile.open(QIODevice::ReadOnly));
+        QCOMPARE(keyFile.size(), qint64(32));
+        const auto groupOther = QFileDevice::ReadGroup | QFileDevice::WriteGroup
+                                | QFileDevice::ReadOther | QFileDevice::WriteOther;
+        QCOMPARE(keyFile.permissions() & groupOther, QFileDevice::Permissions());
     }
 
 void TestSystem::testNetworkChaosAndMalformedJsonFuzzing() {
