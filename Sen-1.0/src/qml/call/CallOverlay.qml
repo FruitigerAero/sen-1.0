@@ -245,6 +245,7 @@ Item {
             spacing: 8
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: devRow.labelText
                 elide: Text.ElideRight
                 color: "#FFFFFF"
@@ -441,6 +442,7 @@ Item {
                 width: Math.min(parent.width - 48, 420)
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
+                textFormat: Text.PlainText
                 text: I18n.t("Máy thiếu thành phần hiển thị video (Qt Multimedia) nên chỉ nghe được tiếng.",
                              "This system lacks the video display components (Qt Multimedia), so the call is audio-only.")
                 font.family: Theme.fontFamily
@@ -454,6 +456,7 @@ Item {
                 anchors.leftMargin: 16
                 anchors.topMargin: 8
                 visible: !root.minimized && root.phase === "connected"
+                textFormat: Text.PlainText
                 text: root.durationText()
                 color: "#42D58C"
                 font.family: Theme.fontFamily
@@ -477,6 +480,7 @@ Item {
                     spacing: 2
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: ZaloClient.calls ? ZaloClient.calls.peerName : ""
                         elide: Text.ElideRight
                         color: "#FFFFFF"
@@ -486,6 +490,7 @@ Item {
                     }
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: root.phase === "connected" ? root.durationText() : root.phaseText()
                         elide: Text.ElideRight
                         color: root.phase === "connected" ? "#42D58C" : "#CFD3D8"
@@ -527,6 +532,7 @@ Item {
             Text {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
+                textFormat: Text.PlainText
                 text: ZaloClient.calls ? ZaloClient.calls.peerName : ""
                 elide: Text.ElideRight
                 color: "#FFFFFF"
@@ -539,6 +545,7 @@ Item {
                 visible: text.length > 0
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
+                textFormat: Text.PlainText
                 text: root.phaseText()
                 color: "#CFD3D8"
                 font.family: Theme.fontFamily
@@ -561,6 +568,7 @@ Item {
                     anchors.margins: 8
                     anchors.leftMargin: 12
                     anchors.rightMargin: 12
+                    textFormat: Text.PlainText
                     text: noticeStrip.label
                     wrapMode: Text.Wrap
                     horizontalAlignment: Text.AlignHCenter
@@ -642,6 +650,7 @@ Item {
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
+                            textFormat: Text.PlainText
                             text: (partCol.name || "").split(" ").slice(-1)[0]
                             font.pixelSize: 11
                             color: "#FFFFFF"
@@ -763,6 +772,7 @@ Item {
                 width: parent.width - 20
                 wrapMode: Text.Wrap
                 horizontalAlignment: Text.AlignHCenter
+                textFormat: Text.PlainText
                 text: {
                     const c = ZaloClient.calls;
                     if (!c) return "";
@@ -974,6 +984,7 @@ Item {
                                 color: micModeToggle.autoGain ? "#4CD964" : "#9DB2CE"
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 text: micModeToggle.autoGain
                                       ? I18n.t("Tự động", "Auto")
                                       : I18n.t("Thủ công", "Manual")
@@ -990,6 +1001,7 @@ Item {
                         }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: String(ZaloClient.calls ? ZaloClient.calls.micVolume : 100) + "%"
                         color: "#FFFFFF"
                         font.family: Theme.fontFamily

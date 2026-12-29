@@ -225,6 +225,7 @@ Rectangle {
                 color: Theme.surfaceText
                 font.family: Theme.fontFamily
                 font.pixelSize: 13
+                textFormat: Text.PlainText
                 text: root.confirmAction === "disperse"
                       ? I18n.t("Tất cả thành viên sẽ bị xóa khỏi nhóm và tin nhắn nhóm sẽ không còn. Không thể hoàn tác.",
                                "Everyone is removed and the group's messages are gone. This cannot be undone.")
@@ -372,6 +373,7 @@ Rectangle {
         Text {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
+            textFormat: Text.PlainText
             text: qa.caption
             font.family: Theme.fontFamily
             font.pixelSize: 11
@@ -1109,6 +1111,7 @@ Rectangle {
                         ZIcon { name: "eye_off"; size: 16; color: Theme.surfaceVariantText }
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: hideRow.hiddenNow ? I18n.t("Bỏ ẩn trò chuyện", "Unhide conversation")
                                                     : I18n.t("Ẩn trò chuyện", "Hide conversation")
                             font.family: Theme.fontFamily
@@ -1173,6 +1176,7 @@ Rectangle {
                     Text {
                         visible: ZaloClient.reminders.length === 0
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: ZaloClient.isLoadingReminders ? I18n.t("Đang tải…", "Loading…")
                                                             : I18n.t("Chưa có nhắc hẹn nào", "No reminders yet")
                         font.family: Theme.fontFamily
@@ -1203,6 +1207,7 @@ Rectangle {
                                 anchors.rightMargin: 4
                                 spacing: 8
                                 Text {
+                                    textFormat: Text.PlainText
                                     text: remRow.remEmoji.length > 0 ? remRow.remEmoji : "⏰"
                                     font.pixelSize: 16
                                 }
@@ -1225,6 +1230,7 @@ Rectangle {
                                     Text {
                                         Layout.fillWidth: true
                                         visible: text.length > 0
+                                        textFormat: Text.PlainText
                                         text: root.dueLabel(remRow.remStartTime)
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 11
@@ -1272,6 +1278,7 @@ Rectangle {
                         ZIcon { name: "contacts"; size: 16; color: Theme.zaloBlue }
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: {
                                 let label = I18n.t("Thành viên", "Members") + " ("
                                             + Math.max(ZaloClient.currentConversationMemberCount, root.members.length) + ")";
@@ -1287,6 +1294,7 @@ Rectangle {
                         }
                         Text {
                             visible: root.members.length > root.memberLimit
+                            textFormat: Text.PlainText
                             text: root.showAllMembers ? I18n.t("Thu gọn", "Collapse") : I18n.t("Xem tất cả", "Show all")
                             font.family: Theme.fontFamily
                             font.pixelSize: 12
@@ -1309,6 +1317,7 @@ Rectangle {
                         visible: root.members.length === 0 && (!ZaloClient.isLoggedIn || membersLoader.slow)
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
                         text: ZaloClient.isLoggedIn ? I18n.t("Đang tải danh sách thành viên…", "Loading members…")
                                                     : I18n.t("Cần kết nối để xem thành viên", "Connect to see members")
                         font.family: Theme.fontFamily
@@ -1378,6 +1387,7 @@ Rectangle {
                                     }
                                     Text {
                                         visible: memberRow.memberRole !== "member"
+                                        textFormat: Text.PlainText
                                         text: memberRow.memberRole === "owner" ? I18n.t("Trưởng nhóm", "Owner") : I18n.t("Phó nhóm", "Deputy")
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 11

@@ -54,6 +54,7 @@ Item {
 
             Text {
                 Layout.alignment: Qt.AlignHCenter
+                textFormat: Text.PlainText
                 text: ZaloClient.currentConversationName
                 font.family: Theme.fontFamily
                 font.weight: Font.Medium
@@ -151,6 +152,7 @@ Item {
             Text {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
+                textFormat: Text.PlainText
                 text: I18n.t("Các tệp sau sẽ được gửi trong cuộc trò chuyện này.",
                              "These files will be sent in this conversation.")
                 font.family: Theme.fontFamily
@@ -594,6 +596,7 @@ Item {
             }
 
             Text {
+                textFormat: Text.PlainText
                 text: ZaloClient.currentConversationStatus.length > 0 ? ZaloClient.currentConversationStatus : I18n.t("Đang soạn tin...", "Typing...")
                 font.family: Theme.fontFamily
                 font.pixelSize: 11

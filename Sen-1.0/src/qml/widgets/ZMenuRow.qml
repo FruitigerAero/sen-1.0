@@ -36,6 +36,7 @@ Rectangle {
         }
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: row.label
             elide: Text.ElideRight
             font.family: Theme.fontFamily

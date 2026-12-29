@@ -78,6 +78,7 @@ ZPopup {
 
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: root.title
                 wrapMode: Text.Wrap
                 maximumLineCount: 3
@@ -130,6 +131,7 @@ ZPopup {
             Layout.fillWidth: true
             readOnly: true
             selectByMouse: true
+            textFormat: TextEdit.PlainText
             text: root.url
             wrapMode: TextEdit.WrapAnywhere
             font.family: Theme.fontFamily

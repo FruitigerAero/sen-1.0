@@ -64,6 +64,7 @@ Rectangle {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             visible: text.length > 0
+            textFormat: Text.PlainText
             text: ZaloClient.appLock.retryAfterSeconds > 0
                   ? I18n.t("Sai quá nhiều lần. Thử lại sau ", "Too many attempts. Try again in ")
                     + ZaloClient.appLock.retryAfterSeconds + I18n.t(" giây", " seconds")

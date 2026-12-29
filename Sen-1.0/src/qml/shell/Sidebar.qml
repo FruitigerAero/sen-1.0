@@ -175,6 +175,7 @@ Rectangle {
             }
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: lrow.labelText
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
@@ -204,6 +205,7 @@ Rectangle {
         Text {
             id: ctabLabel
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: ctab.title
             font.family: Theme.fontFamily
             font.weight: ctab.selected ? Font.Medium : Font.Normal
@@ -237,6 +239,7 @@ Rectangle {
             Text {
                 id: vtabLabel
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: vtab.title
                 font.family: Theme.fontFamily
                 font.weight: vtab.selected ? Font.Medium : Font.Normal
@@ -308,6 +311,14 @@ Rectangle {
                     color: searchInput.activeFocus ? Theme.surfaceHighest : Theme.surfaceHigh
                     border.color: searchInput.activeFocus ? Theme.primary : "transparent"
                     border.width: searchInput.activeFocus ? 2 : 0
+
+                    MouseArea {
+                        objectName: "sidebarSearchBox"
+                        anchors.fill: parent
+                        cursorShape: Qt.IBeamCursor
+                        acceptedButtons: Qt.LeftButton
+                        onPressed: searchInput.forceActiveFocus()
+                    }
 
                     RowLayout {
                         anchors.fill: parent
@@ -407,6 +418,7 @@ Rectangle {
                         anchors.right: parent.right
                         anchors.rightMargin: 14
                         anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
                         text: ((ZaloClient.shortcuts.keys("chat.search")[0] || "Ctrl+K").replace("+", " "))
                         color: Theme.surfaceVariantText
                         font.family: Theme.fontFamily
@@ -771,6 +783,7 @@ Rectangle {
                 width: parent.width - 24
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
+                textFormat: Text.PlainText
                 text: ZaloClient.isOfflineMode
                       ? I18n.t("Ngoại tuyến · đang xem tin đã lưu trên máy", "Offline · showing messages saved on this computer")
                       : ZaloClient.isConnected ? I18n.t("Đang đồng bộ tin nhắn...", "Syncing messages...")
@@ -1143,6 +1156,7 @@ Rectangle {
                         spacing: 2
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: hiddenRow.convName
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
@@ -1259,6 +1273,7 @@ Rectangle {
                         color: Theme.surfaceVariantText
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: root.pinnedCount
                         font.family: Theme.fontFamily
                         font.pixelSize: 12
@@ -1492,6 +1507,7 @@ Rectangle {
 
                             Text {
                                 visible: text.length > 0
+                                textFormat: Text.PlainText
                                 text: convList.relativeTime(itemDelegate.lastTs, itemDelegate.timestamp)
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 13
@@ -1514,7 +1530,7 @@ Rectangle {
                                     if (itemDelegate.isHidden) return I18n.t("Trò chuyện ẩn", "Hidden conversation");
                                     if (itemDelegate.isTyping) return I18n.t("đang soạn tin...", "typing...");
                                     if (itemDelegate.draft.length > 0 && itemDelegate.id !== ZaloClient.currentConversationId) {
-                                        return I18n.t("[Bản nháp] ", "[Draft] ") + itemDelegate.draft.replace(/\n/g, " ");
+                                        return I18n.t("[Bản nháp] ", "[Draft] ") + itemDelegate.draft.replace(/[\r\n\u2028\u2029]+/g, " ");
                                     }
                                     if (itemDelegate.lastMessage && itemDelegate.lastMessage.length > 0) {
                                         return I18n.localizeNotice((itemDelegate.senderPrefix ? itemDelegate.senderPrefix : "") + itemDelegate.lastMessage)
@@ -1540,6 +1556,8 @@ Rectangle {
                                      : (itemDelegate.unreadCount > 0 ? Theme.surfaceText : Theme.surfaceVariantText)
                                 font.weight: Font.Normal
                                 elide: Text.ElideRight
+                                wrapMode: Text.NoWrap
+                                maximumLineCount: 1
                                 Layout.fillWidth: true
                             }
 
@@ -1562,6 +1580,7 @@ Rectangle {
                                 Text {
                                     id: unreadBadgeText
                                     anchors.centerIn: parent
+                                    textFormat: Text.PlainText
                                     text: itemDelegate.unreadCount > 99 ? "99+" : itemDelegate.unreadCount
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 11
@@ -1660,6 +1679,7 @@ Rectangle {
                         spacing: 2
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: personRow.convName
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
@@ -1669,6 +1689,7 @@ Rectangle {
                         }
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: personRow.text
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
@@ -1733,6 +1754,7 @@ Rectangle {
                             Layout.fillWidth: true
                             Text {
                                 Layout.fillWidth: true
+                                textFormat: Text.PlainText
                                 text: hitRow.convName
                                 elide: Text.ElideRight
                                 font.family: Theme.fontFamily
@@ -1741,6 +1763,7 @@ Rectangle {
                                 color: Theme.surfaceText
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 text: hitRow.ts >= 946684800000 ? Qt.formatDate(new Date(hitRow.ts), "dd/MM/yy") : ""
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 11
@@ -1918,6 +1941,7 @@ Rectangle {
 
                 Text {
                     Layout.alignment: Qt.AlignHCenter
+                    textFormat: Text.PlainText
                     text: ZaloClient.conversationModel.searchQuery.length > 0 ? I18n.t("Không tìm thấy kết quả phù hợp", "No matching results")
                           : ZaloClient.conversationModel.viewMode === "archived" ? I18n.t("Không có hội thoại trong mục khác", "No conversations in other")
                           : ZaloClient.conversationModel.viewMode === "direct" ? I18n.t("Không có tin nhắn trực tiếp", "No direct messages")
@@ -1931,6 +1955,7 @@ Rectangle {
 
                 Text {
                     Layout.alignment: Qt.AlignHCenter
+                    textFormat: Text.PlainText
                     text: ZaloClient.isSyncing ? I18n.t("Đang tải danh sách trò chuyện...", "Loading your conversations...")
                                                : (ZaloClient.conversationModel.searchQuery.length > 0
                                                   ? (root.lookupEligible
@@ -2145,6 +2170,7 @@ Rectangle {
         Text {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
+            textFormat: Text.PlainText
             text: I18n.t("Toàn bộ tin nhắn của hội thoại này sẽ bị xoá ở phía bạn trên mọi thiết bị. Người kia vẫn giữ tin nhắn.",
                          "All messages of this conversation will be deleted for you on every device. The other side keeps them.")
             font.family: Theme.fontFamily

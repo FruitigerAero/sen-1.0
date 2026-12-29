@@ -60,6 +60,7 @@ ZPopup {
         Text {
             Layout.fillWidth: true
             visible: root.title.length > 0
+            textFormat: Text.PlainText
             text: root.title
             wrapMode: Text.Wrap
             color: Theme.surfaceText
@@ -76,6 +77,7 @@ ZPopup {
             Text {
                 Layout.fillWidth: true
                 visible: root.message.length > 0
+                textFormat: Text.PlainText
                 text: root.message
                 wrapMode: Text.Wrap
                 color: Theme.surfaceText

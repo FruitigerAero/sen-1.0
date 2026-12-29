@@ -116,6 +116,40 @@ void ConversationModel::emitUnreadChanged() {
     emit unreadCountChanged(totalUnreadCount(), hasAnyUnreadMention());
 }
 
+bool ConversationModel::passesFilter(const ConversationItem& item, const QStringList& terms) const {
+    const bool searching = !terms.isEmpty();
+    const bool isArchived = m_splitPriorityInbox && m_archivedIds.contains(item.id);
+    const bool isHidden = m_hiddenIds.contains(item.id);
+    if (isHidden && (!searching || m_hiddenPinReveal)) return false;
+    auto typeFiltered = [&]() {
+        if (m_labelFilter > 0 && item.labelId != m_labelFilter) return true;
+        if (m_typeFilter == QLatin1String("group") && !item.isGroup) return true;
+        if (m_typeFilter == QLatin1String("direct") && item.isGroup) return true;
+        if (m_typeFilter == QLatin1String("friend") && (item.isGroup || !m_friendIds.contains(item.id))) return true;
+        return m_typeFilter == QLatin1String("stranger")
+            && (!strangerId(item.id, item.isGroup) || isSystemOrOfficial(item));
+    };
+    if (m_viewMode == QLatin1String("archived")) {
+        if (!isArchived) return false;
+    } else if (m_viewMode == QLatin1String("direct")) {
+        if (isArchived) return false;
+        if (item.isGroup && (!item.hasUnreadMention || item.unreadCount <= 0)) return false;
+        if (!searching && typeFiltered()) return false;
+    } else if (!searching) {
+        if (isArchived || typeFiltered()) return false;
+        if (!(m_activeCategory.isEmpty() ||
+              (m_activeCategory == "unread" ? item.unreadCount > 0 : item.category == m_activeCategory)))
+            return false;
+    }
+    if (!searching) return true;
+    const QString shownName = !item.name.isEmpty() ? item.name
+                              : (item.isGroup ? QStringLiteral("Nhóm chưa đặt tên Unnamed group")
+                                              : QStringLiteral("Người dùng Zalo Zalo user"));
+    if (containsAllTerms(folded(shownName), terms)) return true;
+    if (isHidden) return false;
+    return containsAllTerms(folded(shownName) + QLatin1Char(' ') + folded(item.lastMessage), terms);
+}
+
 void ConversationModel::applyFilter() {
     if (m_batchDepth > 0) {
         m_filterDirty = true;
@@ -126,50 +160,8 @@ void ConversationModel::applyFilter() {
     next.reserve(m_allItems.size());
 
     const QStringList terms = foldTerms(m_searchQuery);
-    const bool searching = !terms.isEmpty();
-    const bool archivedView = m_viewMode == QLatin1String("archived");
-    const bool directView = m_viewMode == QLatin1String("direct");
     for (const auto& item : m_allItems) {
-        const bool isArchived = m_splitPriorityInbox && m_archivedIds.contains(item.id);
-        const bool isHidden = m_hiddenIds.contains(item.id);
-        if (isHidden && (!searching || m_hiddenPinReveal)) continue;
-        if (archivedView) {
-            if (!isArchived) continue;
-        } else if (directView) {
-            if (isArchived) continue;
-            if (item.isGroup && (!item.hasUnreadMention || item.unreadCount <= 0)) continue;
-            if (!searching) {
-                if (m_labelFilter > 0 && item.labelId != m_labelFilter) continue;
-                if (m_typeFilter == QLatin1String("group") && !item.isGroup) continue;
-                if (m_typeFilter == QLatin1String("direct") && item.isGroup) continue;
-                if (m_typeFilter == QLatin1String("friend") && (item.isGroup || !m_friendIds.contains(item.id))) continue;
-                if (m_typeFilter == QLatin1String("stranger")
-                    && (!strangerId(item.id, item.isGroup) || isSystemOrOfficial(item))) continue;
-            }
-        } else if (!searching) {
-            if (isArchived) continue;
-            if (m_labelFilter > 0 && item.labelId != m_labelFilter) continue;
-            if (m_typeFilter == QLatin1String("group") && !item.isGroup) continue;
-            if (m_typeFilter == QLatin1String("direct") && item.isGroup) continue;
-            if (m_typeFilter == QLatin1String("friend") && (item.isGroup || !m_friendIds.contains(item.id))) continue;
-            if (m_typeFilter == QLatin1String("stranger")
-                && (!strangerId(item.id, item.isGroup) || isSystemOrOfficial(item))) continue;
-            if (!(m_activeCategory.isEmpty() ||
-                  (m_activeCategory == "unread" ? item.unreadCount > 0 : item.category == m_activeCategory)))
-                continue;
-        }
-        const QString shownName = !item.name.isEmpty() ? item.name
-                                  : (item.isGroup ? QStringLiteral("Nhóm chưa đặt tên Unnamed group")
-                                                  : QStringLiteral("Người dùng Zalo Zalo user"));
-        if (searching) {
-            bool match = containsAllTerms(folded(shownName), terms);
-            if (!match && !isHidden) {
-                const QString haystack = folded(shownName) + QLatin1Char(' ') + folded(item.lastMessage);
-                match = containsAllTerms(haystack, terms);
-            }
-            if (!match) continue;
-        }
-        next.append(item);
+        if (passesFilter(item, terms)) next.append(item);
     }
 
     std::stable_sort(next.begin(), next.end(), [](const ConversationItem& a, const ConversationItem& b) {
@@ -312,6 +304,57 @@ void ConversationModel::publishFiltered(QVector<ConversationItem> next) {
     }
 }
 
+void ConversationModel::applyFilterFor(const QString& convId) {
+    if (m_batchDepth > 0 || m_resetPending || m_filterDirty) {
+        applyFilter();
+        return;
+    }
+    const int src = indexOf(convId);
+    if (src < 0) {
+        applyFilter();
+        return;
+    }
+    const ConversationItem& item = m_allItems[src];
+    const bool keep = passesFilter(item, foldTerms(m_searchQuery));
+    int from = -1;
+    for (int row = 0; row < m_filteredItems.size(); ++row) {
+        if (m_filteredItems[row].id == convId) {
+            from = row;
+            break;
+        }
+    }
+    if (!keep) {
+        if (from < 0) return;
+        beginRemoveRows(QModelIndex(), from, from);
+        m_filteredItems.removeAt(from);
+        endRemoveRows();
+        return;
+    }
+    int to = 0;
+    for (int row = 0; row < m_filteredItems.size(); ++row) {
+        if (row == from) continue;
+        const ConversationItem& other = m_filteredItems[row];
+        const bool before = other.isPinned != item.isPinned ? other.isPinned
+                          : other.lastTs != item.lastTs     ? other.lastTs > item.lastTs
+                                                            : indexOf(other.id) < src;
+        if (before) ++to;
+    }
+    if (from < 0) {
+        beginInsertRows(QModelIndex(), to, to);
+        m_filteredItems.insert(to, item);
+        endInsertRows();
+        return;
+    }
+    if (to != from) {
+        beginMoveRows(QModelIndex(), from, from, QModelIndex(), to > from ? to + 1 : to);
+        m_filteredItems.move(from, to);
+        endMoveRows();
+    }
+    const QVector<int> roles = diffConversationRoles(m_filteredItems[to], item);
+    m_filteredItems[to] = item;
+    if (!roles.isEmpty()) emit dataChanged(index(to), index(to), roles);
+}
+
 void ConversationModel::reindex() {
     m_index.clear();
     m_index.reserve(m_allItems.size());
@@ -339,7 +382,7 @@ void ConversationModel::addConversation(const ConversationItem& item) {
     m_index.insert(item.id, m_allItems.size() - 1);
     stampLabel(m_allItems.last());
     stampFolded(m_allItems.last());
-    applyFilter();
+    applyFilterFor(item.id);
     emitUnreadChanged();
 }
 
@@ -352,7 +395,7 @@ void ConversationModel::upsertConversation(const ConversationItem& item) {
     m_allItems[i] = item;
     stampLabel(m_allItems[i]);
     stampFolded(m_allItems[i]);
-    applyFilter();
+    applyFilterFor(item.id);
     emitUnreadChanged();
 }
 
@@ -409,7 +452,7 @@ bool ConversationModel::updateProfile(const QString& convId, const QString& name
         break;
     }
     if (nameChanged && (!m_searchQuery.isEmpty() || m_typeFilter == QLatin1String("stranger")))
-        applyFilter();
+        applyFilterFor(convId);
     return true;
 }
 
@@ -440,7 +483,7 @@ void ConversationModel::recordMessage(const QString& convId, const QString& prev
         item.unreadCount++;
         if (hasMention) item.hasUnreadMention = true;
     }
-    applyFilter();
+    applyFilterFor(convId);
     if (incrementUnread) emitUnreadChanged();
 }
 
@@ -448,7 +491,7 @@ void ConversationModel::setPinned(const QString& convId, bool pinned) {
     const int i = indexOf(convId);
     if (i < 0 || m_allItems[i].isPinned == pinned) return;
     m_allItems[i].isPinned = pinned;
-    applyFilter();
+    applyFilterFor(convId);
 }
 
 void ConversationModel::setMuted(const QString& convId, bool muted) {
@@ -687,7 +730,7 @@ void ConversationModel::updateLastMessage(const QString& convId, const QString& 
     item.lastMessage = message;
     item.timestampStr = timeStr;
     if (updatePrefix) item.senderPrefix = senderPrefix;
-    applyFilter();
+    applyFilterFor(convId);
 }
 
 void ConversationModel::clearUnread(const QString& convId) {
@@ -695,7 +738,7 @@ void ConversationModel::clearUnread(const QString& convId) {
     if (i < 0 || (m_allItems[i].unreadCount == 0 && !m_allItems[i].hasUnreadMention)) return;
     m_allItems[i].unreadCount = 0;
     m_allItems[i].hasUnreadMention = false;
-    applyFilter();
+    applyFilterFor(convId);
     emitUnreadChanged();
 }
 
@@ -707,7 +750,7 @@ void ConversationModel::setUnreadCount(const QString& convId, int count) {
     if (count == 0) item.hasUnreadMention = false;
     if (item.unreadCount == qMax(0, count) && !mentionCleared) return;
     item.unreadCount = qMax(0, count);
-    applyFilter();
+    applyFilterFor(convId);
     emitUnreadChanged();
 }
 
@@ -720,7 +763,7 @@ void ConversationModel::replaceLastTs(const QString& convId, qint64 from, qint64
     const int i = indexOf(convId);
     if (i < 0 || from <= 0 || from == to || m_allItems[i].lastTs != from) return;
     m_allItems[i].lastTs = to;
-    applyFilter();
+    applyFilterFor(convId);
 }
 
 void ConversationModel::removeConversation(const QString& convId) {

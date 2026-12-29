@@ -30,6 +30,8 @@
 #include <QPointer>
 #include <QRandomGenerator>
 #include <QScopeGuard>
+#include <QSet>
+#include <QSslConfiguration>
 #include <QSaveFile>
 #include <QThreadPool>
 #include <QUrl>
@@ -701,6 +703,19 @@ QStringList ZaloSession::serviceUrls(const QString& service) const {
 QString ZaloSession::serviceUrl(const QString& service) const {
     const QStringList urls = serviceUrls(service);
     return urls.isEmpty() ? QString() : urls.at(qBound(0, m_preferredHost.value(service), int(urls.size()) - 1));
+}
+
+void ZaloSession::preconnect() {
+    if (!m_nam) return;
+    QSet<QString> hosts;
+    for (const QString& service : {QStringLiteral("chat"), QStringLiteral("group"), QStringLiteral("file")}) {
+        const QUrl url(serviceUrl(service));
+        if (url.scheme() == QLatin1String("https") && !url.host().isEmpty()) hosts.insert(url.host());
+    }
+    if (hosts.isEmpty()) return;
+    QSslConfiguration ssl = QSslConfiguration::defaultConfiguration();
+    ssl.setAllowedNextProtocols({QSslConfiguration::NextProtocolHttp1_1});
+    for (const QString& host : std::as_const(hosts)) m_nam->connectToHostEncrypted(host, 443, ssl);
 }
 
 ZaloSession::LoginStep ZaloSession::classifyLoginHttp(int httpStatus, bool transportError) {

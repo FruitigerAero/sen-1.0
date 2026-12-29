@@ -72,6 +72,7 @@ Rectangle {
             spacing: 2
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: topicRow.typeTitle()
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily

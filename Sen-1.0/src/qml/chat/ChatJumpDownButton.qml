@@ -34,6 +34,7 @@ Rectangle {
         Text {
             id: countText
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: root.newCount > 99 ? "99+" : String(root.newCount)
             color: "#FFFFFF"
             font.family: Theme.fontFamily

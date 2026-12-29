@@ -140,6 +140,7 @@ Item {
         Text {
             anchors.centerIn: parent
             visible: !root.imagePending && !root.isGroup && !root.isMyDocs && text.length > 0
+            textFormat: Text.PlainText
             text: root.initials(root.name)
             font.family: Theme.fontFamily
             font.weight: Font.Medium
@@ -301,6 +302,7 @@ Item {
                 Text {
                     anchors.centerIn: parent
                     visible: !memberCell.unnamed && memberImage.status !== Image.Ready && !memberCell.pending
+                    textFormat: Text.PlainText
                     text: root.initials(memberCell.name).charAt(0)
                     font.family: Theme.fontFamily
                     font.weight: Font.Medium
@@ -347,6 +349,7 @@ Item {
             }
             Text {
                 anchors.centerIn: parent
+                textFormat: Text.PlainText
                 text: root.memberCount > 99 ? "99+" : root.memberCount
                 font.family: Theme.fontFamily
                 font.pixelSize: Math.max(7, Math.floor(compositeBox.cell * (root.memberCount > 99 ? 0.32 : 0.42)))

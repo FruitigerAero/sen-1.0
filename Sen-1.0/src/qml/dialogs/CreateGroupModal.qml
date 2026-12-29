@@ -388,6 +388,7 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
+                        textFormat: Text.PlainText
                         text: (root.friendList && root.friendList.length === 0)
                               ? I18n.t("Chưa có bạn bè nào", "No friends yet")
                               : I18n.t("Không tìm thấy bạn bè phù hợp", "No matching friends")
@@ -414,6 +415,7 @@ Item {
             Text {
                 visible: root.resultMessage.length > 0
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: root.resultMessage
                 font.family: Theme.fontFamily
                 font.pixelSize: 12
@@ -433,6 +435,7 @@ Item {
 
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: root.selectedCount >= root.minMembers
                           ? I18n.t("Đã chọn " + root.selectedCount + " bạn", root.selectedCount + " friends selected")
                           : I18n.t("Chọn ít nhất " + root.minMembers + " bạn", "Select at least " + root.minMembers + " friends")
@@ -478,6 +481,7 @@ Item {
                     Text {
                         id: submitLabel
                         anchors.centerIn: parent
+                        textFormat: Text.PlainText
                         text: root.creating ? I18n.t("Đang tạo...", "Creating...") : I18n.t("Tạo nhóm", "Create group")
                         font.family: Theme.fontFamily
                         font.pixelSize: 13

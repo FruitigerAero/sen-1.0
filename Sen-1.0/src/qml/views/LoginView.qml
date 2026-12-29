@@ -504,6 +504,7 @@ Rectangle {
                                         Layout.fillWidth: true
                                         horizontalAlignment: Text.AlignHCenter
                                         wrapMode: Text.WordWrap
+                                        textFormat: Text.PlainText
                                         text: ZaloClient.qrSecondsRemaining > 0
                                               ? I18n.t("Mã có hiệu lực trong ", "Code valid for ") + ZaloClient.qrSecondsRemaining + I18n.t(" giây", " s")
                                               : I18n.t("Mã đã hết hạn, vui lòng bấm \"Lấy mã mới\"", "The code has expired. Please click \"Get new code\"")
@@ -548,6 +549,7 @@ Rectangle {
                                                 visible: ZaloClient.scannedUserName.length > 0
                                                 horizontalAlignment: Text.AlignHCenter
                                                 elide: Text.ElideRight
+                                                textFormat: Text.PlainText
                                                 text: ZaloClient.scannedUserName
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: 14
@@ -809,6 +811,7 @@ Rectangle {
             Text {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
                 text: ZaloClient.loginStatusMessage.length > 0
                       ? ZaloClient.loginStatusMessage
                       : I18n.t("Đang xác thực tài khoản...", "Verifying your account...")
@@ -921,6 +924,7 @@ Rectangle {
                 Text {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
+                    textFormat: Text.PlainText
                     text: ZaloClient.qrSecondsRemaining > 0
                           ? I18n.t("Mã có hiệu lực trong ", "Code valid for ") + ZaloClient.qrSecondsRemaining + I18n.t(" giây", " s")
                           : I18n.t("Mã đã hết hạn", "Code expired")

@@ -499,6 +499,7 @@ Rectangle {
             spacing: 8
             Text {
                 Layout.alignment: Qt.AlignHCenter
+                textFormat: Text.PlainText
                 text: root.isVideo ? (ZaloClient.multimediaAvailable
                                       ? I18n.t("Không phát được video trực tiếp trong ứng dụng", "Couldn't play the video in-app")
                                       : I18n.t("Máy thiếu thành phần phát video (Qt Multimedia)", "This system lacks the video playback components (Qt Multimedia)"))
@@ -593,6 +594,7 @@ Rectangle {
             }
 
             Text {
+                textFormat: Text.PlainText
                 text: root.formatDuration(root.videoPosition) + " / " + root.formatDuration(root.videoDuration)
                 color: "#E5E7EB"
                 font.family: Theme.fontFamily
@@ -636,6 +638,7 @@ Rectangle {
 
             Text {
                 Layout.preferredWidth: 42
+                textFormat: Text.PlainText
                 text: root.videoSpeed + "x"
                 color: "#FFFFFF"
                 font.family: Theme.fontFamily
@@ -647,6 +650,7 @@ Rectangle {
 
             Text {
                 Layout.preferredWidth: 48
+                textFormat: Text.PlainText
                 text: root.videoQualityHeight > 0 ? root.videoQualityHeight + "p" : "Auto"
                 color: "#FFFFFF"
                 font.family: Theme.fontFamily
@@ -666,6 +670,7 @@ Rectangle {
             }
             Text {
                 Layout.preferredWidth: 34
+                textFormat: Text.PlainText
                 text: (root.videoSemitones > 0 ? "+" : "") + root.videoSemitones
                 color: "#FFFFFF"
                 font.family: Theme.fontFamily
@@ -737,6 +742,7 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 60
                 Text {
+                    textFormat: Text.PlainText
                     text: ImageViewerState.currentIsMine ? I18n.t("Bạn", "You") : ImageViewerState.currentSenderName
                     color: "#FFFFFF"
                     font.family: Theme.fontFamily
@@ -746,6 +752,7 @@ Rectangle {
                     Layout.fillWidth: true
                 }
                 Text {
+                    textFormat: Text.PlainText
                     text: root.timeText(ImageViewerState.currentTs)
                     color: "#AEB4BC"
                     font.family: Theme.fontFamily
@@ -757,6 +764,7 @@ Rectangle {
 
             Text {
                 visible: root.count > 1
+                textFormat: Text.PlainText
                 text: (ImageViewerState.index + 1) + " / " + root.count
                 color: "#CFD3D8"
                 font.family: Theme.fontFamily
@@ -784,6 +792,7 @@ Rectangle {
                     id: labelText
                     visible: tb.label.length > 0
                     anchors.centerIn: parent
+                    textFormat: Text.PlainText
                     text: tb.label
                     color: "#FFFFFF"
                     font.family: Theme.fontFamily

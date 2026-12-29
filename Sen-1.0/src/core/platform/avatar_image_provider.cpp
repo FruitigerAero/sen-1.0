@@ -601,7 +601,14 @@ QImage AvatarImageProvider::decodeScaled(QIODevice* device, const QSize& targetS
             }
         }
     }
+    const QByteArray format = reader.format().toLower();
+    const bool fullDecode = orig.isValid() && qint64(orig.width()) * qint64(orig.height()) > 16LL * 1024 * 1024
+        && format != "jpeg" && format != "jpg";
+    static QMutex bigDecodeMutex;
+    std::unique_ptr<QMutexLocker<QMutex>> bigDecode;
+    if (fullDecode) bigDecode = std::make_unique<QMutexLocker<QMutex>>(&bigDecodeMutex);
     const QImage img = reader.read();
+    bigDecode.reset();
     if (img.isNull() && errorOut && errorOut->isEmpty()) {
         *errorOut = reader.error() == QImageReader::InvalidDataError ? QStringLiteral("not a decodable image")
                                                                     : reader.errorString();

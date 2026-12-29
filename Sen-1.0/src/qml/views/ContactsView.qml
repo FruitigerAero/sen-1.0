@@ -120,6 +120,7 @@ Rectangle {
             }
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: cat.label
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
@@ -128,6 +129,7 @@ Rectangle {
                 color: Theme.surfaceText
             }
             Text {
+                textFormat: Text.PlainText
                 text: cat.count
                 visible: cat.count > 0 && !cat.highlightBadge
                 font.family: Theme.fontFamily
@@ -328,6 +330,7 @@ Rectangle {
                         }
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: root.activeCategory === "groups" ? I18n.t("Danh sách nhóm và cộng đồng", "Joined groups and communities")
                                   : root.activeCategory === "invites" ? I18n.t("Lời mời kết bạn", "Friend requests")
                                   : I18n.t("Danh sách bạn bè", "Friends list")
@@ -367,6 +370,7 @@ Rectangle {
                                         Text {
                                             id: chipText
                                             anchors.verticalCenter: parent.verticalCenter
+                                            textFormat: Text.PlainText
                                             text: chipItem.key === "invites" && !chipItem.showBadge && ZaloClient.contactModel.inviteCount > 0
                                                   ? I18n.t(chipItem.vi, chipItem.en) + " (" + ZaloClient.contactModel.inviteCount + ")"
                                                   : I18n.t(chipItem.vi, chipItem.en)
@@ -420,6 +424,7 @@ Rectangle {
 
                     Text {
                         visible: root.activeCategory !== "invites"
+                        textFormat: Text.PlainText
                         text: root.listTitle() + " (" + root.listCount() + ")"
                         font.family: Theme.fontFamily
                         font.pixelSize: 13
@@ -827,6 +832,7 @@ Rectangle {
                                     Text {
                                         Layout.fillWidth: true
                                         visible: contactRow.isGroup && contactRow.memberCount > 0
+                                        textFormat: Text.PlainText
                                         text: contactRow.memberCount + I18n.t(" thành viên", " members")
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 12
@@ -1161,6 +1167,7 @@ Rectangle {
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
                             text: ZaloClient.isSyncing ? I18n.t("Đang tải danh bạ...", "Loading contacts...")
                                 : ZaloClient.contactModel.searchQuery.length > 0 ? I18n.t("Không tìm thấy kết quả phù hợp", "No matching results")
                                 : root.activeCategory === "groups" ? I18n.t("Bạn chưa tham gia nhóm nào", "You haven't joined any groups")

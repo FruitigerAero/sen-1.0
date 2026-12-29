@@ -267,6 +267,7 @@ ApplicationWindow {
                 spacing: 8
 
                 Text {
+                    textFormat: Text.PlainText
                     text: ZaloClient.loginStatusMessage.length > 0 ? ZaloClient.loginStatusMessage
                                                                  : I18n.t("Đang kết nối tới máy chủ...", "Connecting to server...")
                     font.family: Theme.fontFamily
@@ -686,6 +687,7 @@ ApplicationWindow {
         Text {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
+            textFormat: Text.PlainText
             text: I18n.t("Tệp này có thể là chương trình thực thi. Chỉ mở khi bạn chắc chắn nó an toàn.\n",
                          "This file may be an executable program. Open it only if you're sure it's safe.\n")
                   + dangerousFileDialog.filePath

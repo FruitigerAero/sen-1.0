@@ -19,6 +19,8 @@
 #include <QScopeGuard>
 
 #include "core/network/zalo_client.h"
+#include "core/network/deep_link.h"
+#include "core/platform/single_instance.h"
 #include "core/network/zalo_client_internal.h"
 #include "core/network/group_admin.h"
 #include "core/network/media_caption.h"
@@ -1975,6 +1977,69 @@ private slots:
                  "failed restore must not delete the session key from the keyring");
         QFile::remove(credsPath);
         QFile::remove(sessionKeyPath);
+    }
+
+    void testDeepLinkParsingAndForwarding() {
+        using DeepLink = Sen::Core::Network::DeepLink;
+        auto parsed = [](const QString& raw) { return DeepLink::parse(raw); };
+        {
+            const DeepLink l = parsed("zalo://conversation?phone=%2B84901234567");
+            QCOMPARE(l.kind, DeepLink::Kind::Phone);
+            QCOMPARE(l.value, QStringLiteral("84901234567"));
+            QVERIFY(l.openChat);
+        }
+        {
+            const DeepLink l = parsed("zalo://conversation?username=alice.ng");
+            QCOMPARE(l.kind, DeepLink::Kind::Username);
+            QCOMPARE(l.value, QStringLiteral("alice.ng"));
+            QVERIFY(l.openChat);
+        }
+        {
+            const DeepLink l = parsed("zalo://conversation?id=123456789");
+            QCOMPARE(l.kind, DeepLink::Kind::Thread);
+            QCOMPARE(l.value, QStringLiteral("123456789"));
+            QVERIFY(l.openChat);
+        }
+        {
+            const DeepLink l = parsed("zalo://phone/84901234567");
+            QCOMPARE(l.kind, DeepLink::Kind::Phone);
+            QCOMPARE(l.value, QStringLiteral("84901234567"));
+            QVERIFY(!l.openChat);
+        }
+        {
+            const DeepLink l = parsed("https://zalo.me/g/abc123");
+            QCOMPARE(l.kind, DeepLink::Kind::GroupInvite);
+            QCOMPARE(l.value, QStringLiteral("https://zalo.me/g/abc123"));
+        }
+        QCOMPARE(parsed("https://zalo.me/creategroup").kind, DeepLink::Kind::CreateGroup);
+        QCOMPARE(parsed("https://chat.zalo.me/84901234567").value, QStringLiteral("84901234567"));
+        QVERIFY(!parsed("https://chat.zalo.me/123456").isValid());
+        QVERIFY(!parsed("https://evil.com/84901234567").isValid());
+        QVERIFY(!parsed("https://zalo.me.evil.com/123456").isValid());
+        QVERIFY(!parsed("https://user@zalo.me/123456").isValid());
+        QVERIFY(!parsed("https://zalo.me:8443/123456").isValid());
+        QVERIFY(!parsed("zalo://conversation?phone=abc").isValid());
+        QVERIFY(!parsed("zalo://phone/12").isValid());
+        QVERIFY(!parsed("https://zalo.me/g/ab").isValid());
+        QVERIFY(!parsed("javascript:alert(1)").isValid());
+        QVERIFY(!parsed(QStringLiteral("https://zalo.me/") + QString(2050, QLatin1Char('1'))).isValid());
+        QVERIFY(DeepLink::isLaunchUrl("zalo://conversation?id=1"));
+        QVERIFY(DeepLink::isLaunchUrl("https://zalo.me/84901234567"));
+        QVERIFY(!DeepLink::isLaunchUrl("https://evil.com/123456"));
+        QVERIFY(!DeepLink::isLaunchUrl("--debug"));
+        QVERIFY(!DeepLink::isLaunchUrl("notes.txt"));
+
+        QTemporaryDir runtime;
+        QVERIFY(runtime.isValid());
+        SingleInstance first(QStringLiteral("fixture-deeplink-data-dir"), runtime.path());
+        QVERIFY(first.start());
+        QSignalSpy opened(&first, &SingleInstance::openRequested);
+        SingleInstance second(QStringLiteral("fixture-deeplink-data-dir"), runtime.path());
+        QVERIFY(!second.start({"zalo://conversation?phone=84901234567", "https://zalo.me/g/abcd"}));
+        QTRY_COMPARE_WITH_TIMEOUT(opened.count(), 2, 5000);
+        QCOMPARE(opened.at(0).first().toString(), QStringLiteral("zalo://conversation?phone=84901234567"));
+        QCOMPARE(opened.at(1).first().toString(), QStringLiteral("https://zalo.me/g/abcd"));
+        first.release();
     }
 
     void testSystemTraySync() {

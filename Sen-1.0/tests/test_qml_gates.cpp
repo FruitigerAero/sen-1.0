@@ -78,6 +78,9 @@ void TestQmlGates::qmlStyle() {
     const QRegularExpression zaloBlueColor(QStringLiteral(R"re((?<!border\.)color:\s*Theme\.zaloBlue\s*(\}|$))re"));
     const QRegularExpression shortcut(QStringLiteral(R"re(\bsequence:\s*"([^"]+)")re"));
     const QRegularExpression hoverEnd(QStringLiteral(R"re(hoverColor|containsMouse|hovered)re"));
+    const QRegularExpression textOpen(QStringLiteral(R"re(^\s*(Text|TextEdit)\s*\{\s*$)re"));
+    const QRegularExpression textBinding(QStringLiteral(R"re(^\s*text:\s*(.*)$)re"));
+    const QRegularExpression staticText(QStringLiteral(R"re(^(I18n\.t\(.*\)|"[^"]*"|qsTr\(.*\))\s*$)re"));
 
     QStringList errors;
     for (const QString& name : qmlFiles(qmlDir)) {
@@ -133,6 +136,19 @@ void TestQmlGates::qmlStyle() {
 
             if (QRegularExpression(QStringLiteral(R"re(\.atYEnd\b)re")).match(line).hasMatch())
                 errors << QStringLiteral("%1: R7 ListView.atYEnd (use distanceToEnd)").arg(where);
+
+            if (textOpen.match(line).hasMatch()) {
+                const QStringList blk = blockFrom(lines, i);
+                const QString body = blk.mid(1).join(QLatin1Char('\n'));
+                QString binding;
+                for (int k = 1; k < blk.size() && binding.isEmpty(); ++k) {
+                    const QRegularExpressionMatch m = textBinding.match(blk[k]);
+                    if (m.hasMatch()) binding = m.captured(1).trimmed();
+                }
+                if (!binding.isEmpty() && !body.contains(QStringLiteral("textFormat"))
+                    && !staticText.match(binding).hasMatch())
+                    errors << QStringLiteral("%1: R12 dynamic text without textFormat (use Text.PlainText)").arg(where);
+            }
 
             const QRegularExpression bareMenu(QStringLiteral(R"re(^\s*(Menu|MenuItem|MenuSeparator)\s*\{)re"));
             if (bareMenu.match(line).hasMatch())

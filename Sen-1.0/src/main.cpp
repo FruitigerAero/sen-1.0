@@ -44,6 +44,7 @@
 #include "core/network/api_config.h"
 #include "core/network/zalo_client.h"
 #include "core/network/guarded_network_access_manager.h"
+#include "core/network/deep_link.h"
 #include "core/platform/theme_manager.h"
 #include "core/platform/app_icon.h"
 #include "core/platform/system_tray.h"
@@ -547,6 +548,7 @@ void registerCliOptions(QCommandLineParser& parser, CliOptions& options) {
     parser.addOption(options.testAvatarOption);
     parser.addOption(options.testVideoOption);
     parser.addOption(options.forceSyncV2Option);
+    parser.addPositionalArgument("url", "zalo:// or zalo.me link to open.", "[url...]");
 }
 
 bool runEarlyDiagnostics(const QCommandLineParser& parser, const CliOptions& options, int* exitCode) {
@@ -922,6 +924,8 @@ void connectRootObjectCreated(QQmlApplicationEngine& engine, QGuiApplication& ap
                 QMetaObject::invokeMethod(obj, "showAndActivate");
             };
             QObject::connect(&singleInstance, &Sen::Core::Platform::SingleInstance::activationRequested, obj, activate);
+            QObject::connect(&singleInstance, &Sen::Core::Platform::SingleInstance::openRequested, zaloClient,
+                             [zaloClient](const QString& url) { zaloClient->openDeepLink(url); });
             QObject::connect(zaloClient, &Sen::Core::Network::ZaloClient::windowActivationRequested, obj, activate);
 
         }
@@ -1110,7 +1114,9 @@ void wireMainWindowLifecycle(QGuiApplication& app, QQmlApplicationEngine& engine
     auto restartArgs = []() {
         QStringList args;
         for (const QString& a : QCoreApplication::arguments().mid(1)) {
-            if (a != QLatin1String("--hidden") && a != QLatin1String("--autostart")) args << a;
+            if (a == QLatin1String("--hidden") || a == QLatin1String("--autostart")) continue;
+            if (Sen::Core::Network::DeepLink::isLaunchUrl(a)) continue;
+            args << a;
         }
         return args;
     };
@@ -1170,6 +1176,10 @@ int main(int argc, char* argv[]) {
     CliOptions options;
     registerCliOptions(parser, options);
     parser.process(app);
+    QStringList launchUrls;
+    for (const QString& arg : parser.positionalArguments()) {
+        if (Sen::Core::Network::DeepLink::isLaunchUrl(arg)) launchUrls << arg;
+    }
 
     if (runEarlyDiagnostics(parser, options, &exitCode)) return exitCode;
 
@@ -1180,7 +1190,7 @@ int main(int argc, char* argv[]) {
     Sen::Core::Platform::SingleInstance singleInstance(Sen::Core::Platform::SingleInstance::defaultId());
     const bool diagnosticRun = parser.isSet(options.testGuiOption) || parser.isSet(options.screenshotOption);
     if (!diagnosticRun && qEnvironmentVariable("SEN_ALLOW_MULTIPLE") != QLatin1String("1")
-        && !singleInstance.start()) {
+        && !singleInstance.start(launchUrls)) {
         std::cout << "Sen đang chạy: đã chuyển tới cửa sổ hiện có." << std::endl;
         return 0;
     }
@@ -1213,6 +1223,7 @@ int main(int argc, char* argv[]) {
 #else
     engine.load(QUrl(QStringLiteral("qrc:/Sen/src/qml/Main.qml")));
 #endif
+    for (const QString& url : launchUrls) zaloClient->openDeepLink(url);
 
     wireMainWindowLifecycle(app, engine, zaloClient, trayController, singleInstance,
                             wheelBoost, middleAutoScroll, renderProfile, launchEnvironment);

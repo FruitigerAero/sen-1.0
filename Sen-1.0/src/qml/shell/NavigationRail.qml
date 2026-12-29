@@ -90,6 +90,7 @@ Rectangle {
             Text {
                 id: badgeText
                 anchors.centerIn: parent
+                textFormat: Text.PlainText
                 text: btn.badge > 99 ? "99+" : btn.badge
                 color: Theme.errorText
                 font.family: Theme.fontFamily
@@ -308,6 +309,7 @@ Rectangle {
             }
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: row.label
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
@@ -493,6 +495,7 @@ Rectangle {
                     Layout.rightMargin: 12
                     Layout.topMargin: 8
                     Layout.bottomMargin: 8
+                    textFormat: Text.PlainText
                     text: ZaloClient.currentUserName
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily

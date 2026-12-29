@@ -124,6 +124,7 @@ Item {
                 visible: root.previewError.length > 0
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
+                textFormat: Text.PlainText
                 text: root.previewError
                 font.family: Theme.fontFamily
                 font.pixelSize: 12
@@ -204,6 +205,7 @@ Item {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
                     text: I18n.t("Nhóm cần trưởng hoặc phó nhóm duyệt trước khi bạn vào nhóm.",
                                  "The owner or a deputy must approve you before you join.")
                     font.family: Theme.fontFamily

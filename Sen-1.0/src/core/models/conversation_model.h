@@ -146,6 +146,8 @@ signals:
 
 private:
     void applyFilter();
+    void applyFilterFor(const QString& convId);
+    bool passesFilter(const ConversationItem& item, const QStringList& terms) const;
     void refilter();
     void publishFiltered(QVector<ConversationItem> next);
     void reindex();

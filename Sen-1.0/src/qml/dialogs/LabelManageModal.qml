@@ -128,6 +128,7 @@ Item {
             Text {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
+                textFormat: Text.PlainText
                 text: I18n.t("Gắn thẻ phân loại cho hội thoại bằng chuột phải trong danh sách tin nhắn. Thẻ phân loại được đồng bộ với Zalo trên các thiết bị khác.",
                              "Assign labels to conversations by right-clicking them in the chat list. Labels sync with Zalo on your other devices.")
                 font.family: Theme.fontFamily
@@ -137,6 +138,7 @@ Item {
 
             Text {
                 visible: !ZaloClient.labels.loaded
+                textFormat: Text.PlainText
                 text: ZaloClient.isLoggedIn ? I18n.t("Đang tải thẻ phân loại…", "Loading labels…")
                                             : I18n.t("Cần kết nối tới Zalo", "Connect to Zalo first")
                 font.family: Theme.fontFamily
@@ -178,6 +180,7 @@ Item {
                         Rectangle { Layout.preferredWidth: 14; Layout.preferredHeight: 14; radius: 7; color: labelRow.labelRowColor }
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: labelRow.labelRowText
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
@@ -296,6 +299,7 @@ Item {
                 visible: root.error.length > 0
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
+                textFormat: Text.PlainText
                 text: root.error
                 font.family: Theme.fontFamily
                 font.pixelSize: 12
@@ -313,6 +317,7 @@ Item {
         Text {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
+            textFormat: Text.PlainText
             text: I18n.t("Thẻ “%1” sẽ bị gỡ khỏi mọi hội thoại trên tất cả thiết bị.",
                          "“%1” is removed from every conversation on all devices.").arg(root.deleteName)
             font.family: Theme.fontFamily

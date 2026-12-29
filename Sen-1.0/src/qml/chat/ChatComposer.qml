@@ -119,6 +119,7 @@ import Sen
                                 Text {
                                     objectName: "uploadNameText"
                                     Layout.fillWidth: true
+                                    textFormat: Text.PlainText
                                     text: modelData.name + "  " + chat.formatFileSize(modelData.size)
                                     elide: Text.ElideMiddle
                                     font.family: Theme.fontFamily
@@ -127,6 +128,7 @@ import Sen
                                 }
                                 Text {
                                     objectName: "uploadPercentText"
+                                    textFormat: Text.PlainText
                                     text: uploadDelegate.pct + "%"
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 13
@@ -263,6 +265,17 @@ import Sen
                 Layout.rightMargin: 4
                 Layout.topMargin: 2
                 Layout.bottomMargin: 2
+
+                MouseArea {
+                    objectName: "msgInputPadding"
+                    anchors.fill: parent
+                    cursorShape: Qt.IBeamCursor
+                    acceptedButtons: Qt.LeftButton
+                    onPressed: {
+                        if (!textInput.activeFocus) textInput.cursorPosition = textInput.length;
+                        textInput.forceActiveFocus();
+                    }
+                }
 
                 Flickable {
                     id: flickArea
@@ -1161,6 +1174,7 @@ import Sen
                 Layout.fillWidth: true
                 Layout.margins: 4
                 wrapMode: Text.Wrap
+                textFormat: Text.PlainText
                 text: I18n.t("Chưa có tin nhắn nhanh. Nhấn + để tạo, rồi gõ \"/\" + từ khóa trong ô soạn tin.",
                              "No quick messages yet. Tap + to create one, then type \"/\" + keyword in the composer.")
                 font.family: Theme.fontFamily
@@ -1398,6 +1412,7 @@ import Sen
 
                         Text {
                             anchors.centerIn: parent
+                            textFormat: Text.PlainText
                             text: modelData.hour >= 0 ? reminderPopup.hourLabel(modelData.hour)
                                                       : I18n.t(modelData.vi, modelData.en)
                             font.family: Theme.fontFamily
@@ -1420,6 +1435,7 @@ import Sen
             Text {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
+                textFormat: Text.PlainText
                 text: I18n.t("Tin nhắn được gửi từ máy này, nên Sen cần đang mở và đăng nhập vào thời điểm đó.",
                              "The message is sent from this computer, so Sen must be running and signed in at that time.")
                 font.family: Theme.fontFamily

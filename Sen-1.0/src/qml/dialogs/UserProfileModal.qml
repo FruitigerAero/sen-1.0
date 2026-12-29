@@ -405,6 +405,7 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     readOnly: true
                     selectByMouse: true
+                    textFormat: TextEdit.PlainText
                     text: ZaloClient.profileDisplayName.length > 0
                           ? ZaloClient.profileDisplayName
                           : I18n.t("Người dùng Zalo", "Zalo User")
@@ -423,6 +424,7 @@ Item {
                     Text {
                         objectName: "profilePresenceText"
                         visible: root.presenceText().length > 0
+                        textFormat: Text.PlainText
                         text: root.presenceText()
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.typeBodySmall
@@ -440,6 +442,7 @@ Item {
                         Text {
                             id: badgeTxt
                             anchors.centerIn: parent
+                            textFormat: Text.PlainText
                             text: ZaloClient.profileIsSelf
                                   ? I18n.t("Bạn", "You")
                                   : ZaloClient.profileIsInactive ? I18n.t("Tài khoản đã ngừng hoạt động", "Account no longer active")
@@ -459,6 +462,7 @@ Item {
                     visible: ZaloClient.profileZaloName.length > 0 && ZaloClient.profileZaloName !== ZaloClient.profileDisplayName
                     readOnly: true
                     selectByMouse: true
+                    textFormat: TextEdit.PlainText
                     text: I18n.t("Tên Zalo: ", "Zalo Name: ") + ZaloClient.profileZaloName
                     font.family: Theme.fontFamily
                     font.pixelSize: 12
@@ -802,6 +806,7 @@ Item {
                                     color: Theme.surfaceVariantText
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     text: root.formatPhone(ZaloClient.profilePhone || "")
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.typeBodyMedium
@@ -823,6 +828,7 @@ Item {
                                 }
                                 Text {
                                     objectName: "profileBirthdayValue"
+                                    textFormat: Text.PlainText
                                     text: root.birthdayText()
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.typeBodyMedium
@@ -843,6 +849,7 @@ Item {
                                     color: Theme.surfaceVariantText
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     text: String(ZaloClient.profileRelatedGroups.length)
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.typeBodyMedium
@@ -1068,6 +1075,7 @@ Item {
                                         anchors.right: parent.right
                                         anchors.rightMargin: 12
                                         anchors.verticalCenter: parent.verticalCenter
+                                        textFormat: Text.PlainText
                                         text: fileLine.title
                                         elide: Text.ElideMiddle
                                         font.family: Theme.fontFamily
@@ -1143,6 +1151,7 @@ Item {
                         anchors.centerIn: parent
                         spacing: 8
                         Text {
+                            textFormat: Text.PlainText
                             text: root.detailsExpanded
                                   ? I18n.t("Thu gọn", "Show less")
                                   : I18n.t("Xem thêm", "Read more")
@@ -1205,6 +1214,7 @@ Item {
                             Layout.fillWidth: true
                             readOnly: true
                             selectByMouse: true
+                            textFormat: TextEdit.PlainText
                             text: (ZaloClient.profilePhone || "").length > 0
                                   ? root.formatPhone(ZaloClient.profilePhone)
                                   : I18n.t("Không công khai", "Private")
@@ -1234,6 +1244,7 @@ Item {
                             Layout.fillWidth: true
                             readOnly: true
                             selectByMouse: true
+                            textFormat: TextEdit.PlainText
                             text: ZaloClient.profileGender === 1
                                   ? I18n.t("Nữ", "Female")
                                   : I18n.t("Nam", "Male")
@@ -1263,6 +1274,7 @@ Item {
                             Layout.fillWidth: true
                             readOnly: true
                             selectByMouse: true
+                            textFormat: TextEdit.PlainText
                             text: (ZaloClient.profileDob || "").length > 0
                                   ? ZaloClient.profileDob
                                   : I18n.t("Chưa cập nhật", "Not updated")
@@ -1405,6 +1417,7 @@ Item {
                                 Layout.fillWidth: true
                                 Text {
                                     Layout.fillWidth: true
+                                    textFormat: Text.PlainText
                                     text: I18n.t("Nhóm chung", "Mutual groups") + " (" + mutualGroupsBox.totalCount + ")"
                                     font.family: Theme.fontFamily
                                     font.weight: Font.Medium
@@ -1413,6 +1426,7 @@ Item {
                                 }
                                 Text {
                                     visible: mutualGroupsBox.totalCount > 3
+                                    textFormat: Text.PlainText
                                     text: mutualGroupsBox.mutualExpanded
                                           ? I18n.t("Thu gọn", "Collapse")
                                           : I18n.t("Xem thêm (+%1)", "Show all (+%1)").arg(mutualGroupsBox.totalCount - 3)
@@ -1466,6 +1480,7 @@ Item {
                                         }
                                         Text {
                                             Layout.fillWidth: true
+                                            textFormat: Text.PlainText
                                             text: mutGrpRow.name || mutGrpRow.id
                                             elide: Text.ElideRight
                                             font.family: Theme.fontFamily
@@ -1561,6 +1576,7 @@ Item {
 
                                 Text {
                                     anchors.centerIn: parent
+                                    textFormat: Text.PlainText
                                     text: ZaloClient.profileIsBlocked
                                           ? I18n.t("Bỏ chặn", "Unblock")
                                           : I18n.t("Chặn người này", "Block user")
@@ -1891,6 +1907,7 @@ Item {
                         Text {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
+                            textFormat: Text.PlainText
                             text: groupRow.groupName
                             font.family: Theme.fontFamily
                             font.pixelSize: 13
@@ -1908,6 +1925,7 @@ Item {
                 Text {
                     anchors.centerIn: parent
                     visible: groupList.count === 0
+                    textFormat: Text.PlainText
                     text: groupPicker.groups.length === 0 ? I18n.t("Chưa có nhóm nào", "No groups yet")
                                                           : I18n.t("Không tìm thấy nhóm", "No matching groups")
                     font.family: Theme.fontFamily

@@ -94,6 +94,7 @@ Rectangle {
                     Text {
                         id: tabLabel
                         anchors.centerIn: parent
+                        textFormat: Text.PlainText
                         text: tabItem.modelData
                         font.family: Theme.fontFamily
                         font.pixelSize: 12
@@ -214,6 +215,7 @@ Rectangle {
                                 Text {
                                     anchors.centerIn: parent
                                     visible: emojiCell.icon.length === 0
+                                    textFormat: Text.PlainText
                                     text: emojiCell.glyph
                                     font.pixelSize: 20
                                 }
@@ -282,6 +284,7 @@ Rectangle {
                 id: stickerHeader
                 anchors { left: parent.left; right: parent.right; top: parent.top }
                 visible: text.length > 0
+                textFormat: Text.PlainText
                 text: root.tab === 3
                       ? I18n.t("Sticker cá nhân của bạn", "Your personal stickers")
                       : ZaloClient.stickers.searchQuery.length > 0
@@ -342,6 +345,7 @@ Rectangle {
                 visible: !ZaloClient.stickers.loading && ZaloClient.stickers.stickers.length === 0
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
+                textFormat: Text.PlainText
                 text: !ZaloClient.isLoggedIn ? I18n.t("Cần kết nối tới Zalo để dùng sticker.", "Connect to Zalo to use stickers.")
                       : root.tab === 3 ? I18n.t("Chưa có sticker cá nhân. Tạo bộ sticker trong ứng dụng Zalo trên điện thoại; chúng sẽ xuất hiện ở đây và được gửi dưới dạng sticker cho mọi người.",
                                                "No personal stickers yet. Create a sticker pack in the Zalo mobile app; it will appear here and be sent as a real sticker to everyone.")
@@ -467,6 +471,7 @@ Rectangle {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
                     text: !ZaloClient.gifs.hasKey
                           ? I18n.t("Thêm khoá KLIPY API trong Cài đặt để tìm và gửi GIF.",
                                    "Add a KLIPY API key in Settings to search and send GIFs.")
@@ -516,6 +521,7 @@ Rectangle {
                 Text {
                     Layout.fillWidth: true
                     visible: ZaloClient.customEmojis.items.length > 0
+                    textFormat: Text.PlainText
                     text: I18n.t("Emoji tự tạo sẽ được gửi dưới dạng sticker thật cho cả người dùng Zalo thường.",
                                  "Custom emojis are sent as real stickers to normal Zalo users too.")
                     font.family: Theme.fontFamily
@@ -606,6 +612,7 @@ Rectangle {
                         visible: ZaloClient.customEmojis.items.length === 0
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
                         text: I18n.t("Chưa có emoji tự tạo. Chọn một ảnh PNG, JPG, GIF hoặc WebP, rồi gửi nó như sticker Zalo thật.",
                                      "No custom emojis yet. Pick a PNG, JPG, GIF or WebP image, then send it as a real Zalo sticker.")
                         font.family: Theme.fontFamily

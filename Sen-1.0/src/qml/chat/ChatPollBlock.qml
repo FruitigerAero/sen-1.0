@@ -220,6 +220,7 @@ ColumnLayout {
                 readonly property string value: I18n.t(root.settingsVi, root.settingsEn)
                 visible: value.length > 0
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: value
                 wrapMode: Text.Wrap
                 font.family: Theme.fontFamily
@@ -291,6 +292,7 @@ ColumnLayout {
 
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: optRow.content
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
@@ -318,6 +320,7 @@ ColumnLayout {
                         }
                         Text {
                             visible: !root.hideResults
+                            textFormat: Text.PlainText
                             text: optRow.votes
                             font.family: Theme.fontFamily
                             font.pixelSize: 12
@@ -345,6 +348,7 @@ ColumnLayout {
 
             Text {
                 visible: root.lockReason === "closed" || root.lockReason === "expired"
+                textFormat: Text.PlainText
                 text: root.lockReason === "closed" ? I18n.t("Bình chọn đã khóa", "Poll closed")
                                                          : I18n.t("Bình chọn đã hết hạn", "Poll ended")
                 font.family: Theme.fontFamily

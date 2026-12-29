@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <memory>
 
 class QLocalServer;
@@ -15,7 +16,7 @@ public:
     explicit SingleInstance(const QString& id, const QString& runtimeDir = QString(), QObject* parent = nullptr);
     ~SingleInstance() override;
 
-    bool start();
+    bool start(const QStringList& openUrls = {});
     void release();
     bool isPrimary() const { return m_primary; }
 
@@ -24,9 +25,10 @@ public:
 
 signals:
     void activationRequested(const QString& activationToken);
+    void openRequested(const QString& url);
 
 private:
-    bool notifyPrimary();
+    bool notifyPrimary(const QStringList& openUrls);
     void listen();
 
     QString m_serverName;

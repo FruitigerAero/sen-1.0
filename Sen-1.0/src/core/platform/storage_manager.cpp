@@ -16,6 +16,8 @@
 
 #include <algorithm>
 
+#include <unistd.h>
+
 namespace Sen::Core::Platform {
 
 namespace {
@@ -241,6 +243,7 @@ void StorageManager::pruneAsync() {
 }
 
 void StorageManager::cleanTemporaryFiles() {
+    const uint selfUid = uint(::getuid());
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     constexpr qint64 kMaxAgeMs = 15 * 60 * 1000;
     constexpr qint64 kDayMaxAgeMs = 24 * 60 * 60 * 1000;
@@ -248,15 +251,16 @@ void StorageManager::cleanTemporaryFiles() {
                                       "chatplus-vthumb_*", "chatplus-gif_*"};
     const QStringList draftFilters = {"sen_paste_*", "sen_annotated_*", "sen_shot_*"};
 
+    auto stale = [&](const QFileInfo& fi, qint64 maxAgeMs) {
+        return fi.ownerId() == selfUid && now - fi.lastModified().toMSecsSinceEpoch() > maxAgeMs;
+    };
     auto cleanDir = [&](const QString& path) {
         if (path.isEmpty()) return;
         QDir dir(path);
         auto removeStale = [&](const QStringList& filters, qint64 maxAgeMs) {
             const QFileInfoList list = dir.entryInfoList(filters, QDir::Files | QDir::NoSymLinks);
             for (const QFileInfo& fi : list) {
-                if (now - fi.lastModified().toMSecsSinceEpoch() > maxAgeMs) {
-                    QFile::remove(fi.absoluteFilePath());
-                }
+                if (stale(fi, maxAgeMs)) QFile::remove(fi.absoluteFilePath());
             }
         };
         removeStale(shortFilters, kMaxAgeMs);
@@ -273,9 +277,7 @@ void StorageManager::cleanTemporaryFiles() {
     const QFileInfoList dirs = dir.entryInfoList({QStringLiteral("sen_fwd_*")},
                                                  QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks);
     for (const QFileInfo& fi : dirs) {
-        if (now - fi.lastModified().toMSecsSinceEpoch() > kMaxAgeMs) {
-            QDir(fi.absoluteFilePath()).removeRecursively();
-        }
+        if (stale(fi, kMaxAgeMs)) QDir(fi.absoluteFilePath()).removeRecursively();
     }
 }
 

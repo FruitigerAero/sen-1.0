@@ -144,6 +144,7 @@ Rectangle {
                     Text {
                         objectName: "welcomeGreeting"
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: root.firstName(ZaloClient.currentUserName).length > 0
                               ? root.greetingWord() + " " + root.firstName(ZaloClient.currentUserName)
                               : root.greetingWord()
@@ -159,6 +160,7 @@ Rectangle {
                     Text {
                         objectName: "welcomeSummary"
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: root.summaryText()
                         color: Theme.surfaceVariantText
                         font.family: Theme.fontFamily
@@ -188,6 +190,7 @@ Rectangle {
 
                     Text {
                         objectName: "welcomeUnreadCount"
+                        textFormat: Text.PlainText
                         text: String(root.unreadChats)
                         color: Theme.surfaceText
                         font.family: Theme.fontFamily
@@ -236,6 +239,7 @@ Rectangle {
 
                     Text {
                         objectName: "welcomeReplyCount"
+                        textFormat: Text.PlainText
                         text: String(root.replyLaterCount)
                         color: Theme.surfaceText
                         font.family: Theme.fontFamily
@@ -315,6 +319,7 @@ Rectangle {
                     Text {
                         objectName: "welcomeSyncStep"
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: root.syncStepText()
                         color: Theme.surfaceVariantText
                         font.family: Theme.fontFamily
@@ -384,6 +389,7 @@ Rectangle {
                                     Text {
                                         Layout.alignment: Qt.AlignHCenter
                                         Layout.maximumWidth: 72
+                                        textFormat: Text.PlainText
                                         text: root.firstName(personCell.modelData.name || "")
                                         color: Theme.surfaceText
                                         font.family: Theme.fontFamily
@@ -438,6 +444,7 @@ Rectangle {
                         font.weight: Font.Medium
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: ((ZaloClient.shortcuts.keys("chat.search")[0] || "Ctrl+K").replace("+", " "))
                         color: Theme.surfaceVariantText
                         font.family: Theme.fontFamily

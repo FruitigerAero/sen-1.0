@@ -88,6 +88,7 @@ Item {
 
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: toggleRow.title
                     font.family: Theme.fontFamily
                     font.weight: (toggleRow.subtitle.length > 0) ? Font.Medium : Font.Normal
@@ -99,6 +100,7 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     visible: toggleRow.subtitle.length > 0
+                    textFormat: Text.PlainText
                     text: toggleRow.subtitle
                     font.family: Theme.fontFamily
                     font.pixelSize: 11
@@ -135,6 +137,7 @@ Item {
 
         Text {
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: segmentedOption.label
             font.family: Theme.fontFamily
             font.pixelSize: 13
@@ -199,6 +202,7 @@ Item {
 
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: previewOption.label
                 font.family: Theme.fontFamily
                 font.pixelSize: 12
@@ -257,6 +261,7 @@ Item {
             Text {
                 visible: ZaloClient.labelFolderBadge === "initials"
                 anchors.centerIn: parent
+                textFormat: Text.PlainText
                 text: pItem.initials
                 font.family: Theme.fontFamily
                 font.pixelSize: 10
@@ -415,6 +420,7 @@ Item {
 
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: soundPicker.title
                 font.family: Theme.fontFamily
                 font.weight: Font.Medium
@@ -426,6 +432,7 @@ Item {
             Text {
                 Layout.fillWidth: true
                 visible: soundPicker.subtitle.length > 0
+                textFormat: Text.PlainText
                 text: soundPicker.subtitle
                 font.family: Theme.fontFamily
                 font.pixelSize: 11
@@ -731,6 +738,7 @@ Item {
                                         anchors.right: parent.right
                                         anchors.rightMargin: 8
                                         anchors.verticalCenter: parent.verticalCenter
+                                        textFormat: Text.PlainText
                                         text: tabItem.tabLabel
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 13
@@ -849,6 +857,7 @@ Item {
 
                                 Text {
                                     Layout.fillWidth: true
+                                    textFormat: Text.PlainText
                                     text: I18n.t("Dán khoá KLIPY API để tìm và gửi GIF. Tạo khoá miễn phí tại klipy.com.",
                                                  "Paste a KLIPY API key to search and send GIFs. Create a free key at klipy.com.")
                                     font.family: Theme.fontFamily
@@ -901,6 +910,7 @@ Item {
                                         anchors.verticalCenter: parent.verticalCenter
                                         anchors.margins: 12
                                         wrapMode: Text.WordWrap
+                                        textFormat: Text.PlainText
                                         text: I18n.t("Tăng tốc phần cứng không chạy được trên máy này ở lần mở trước nên Sen đã tự tắt và chuyển về chế độ thường. Bạn có thể bật lại để thử.",
                                                      "Hardware acceleration did not work on this machine last time, so Sen turned it off and switched back to normal mode. You can turn it on again to retry.")
                                         font.family: Theme.fontFamily
@@ -929,6 +939,7 @@ Item {
                                         Text {
                                             Layout.fillWidth: true
                                             wrapMode: Text.WordWrap
+                                            textFormat: Text.PlainText
                                             text: I18n.t("Cần khởi động lại Sen để áp dụng thay đổi tăng tốc phần cứng.",
                                                          "Restart Sen to apply the hardware acceleration change.")
                                             font.family: Theme.fontFamily
@@ -948,6 +959,7 @@ Item {
                                     visible: !ZaloClient.trayAvailable
                                     Layout.fillWidth: true
                                     wrapMode: Text.Wrap
+                                    textFormat: Text.PlainText
                                     text: I18n.t("Môi trường desktop này không có khay hệ thống nên không thể thu nhỏ Sen vào khay.",
                                                  "This desktop has no system tray, so Sen can't be minimized to it.")
                                     font.family: Theme.fontFamily
@@ -1222,6 +1234,7 @@ Item {
 
                                 Text {
                                     Layout.fillWidth: true
+                                    textFormat: Text.PlainText
                                     text: ThemeManager.themeMode === 4
                                         ? I18n.t("Đang áp dụng Lotus Pond: xanh ao sâu với điểm nhấn hồng sen.",
                                                  "Applying Lotus Pond: deep pond green with a soft lotus pink accent.")
@@ -1257,6 +1270,7 @@ Item {
 
                                     Text {
                                         Layout.fillWidth: true
+                                        textFormat: Text.PlainText
                                         text: variantSection.dark
                                               ? I18n.t("Kiểu Zalo Tối", "Zalo Dark style")
                                               : I18n.t("Kiểu Zalo Sáng", "Zalo Light style")
@@ -1298,6 +1312,7 @@ Item {
 
                                     Text {
                                         Layout.fillWidth: true
+                                        textFormat: Text.PlainText
                                         text: variantSection.current === 2
                                               ? I18n.t("Chữ và đường viền đậm hơn để dễ đọc hơn.",
                                                        "Bolder text and outlines for easier reading.")
@@ -1366,6 +1381,7 @@ Item {
                                             Text {
                                                 id: scalePillText
                                                 anchors.centerIn: parent
+                                                textFormat: Text.PlainText
                                                 text: ThemeManager.uiScale + "%"
                                                 font.family: Theme.fontFamily
                                                 font.weight: Font.DemiBold
@@ -1472,6 +1488,7 @@ Item {
                                                         Text {
                                                             id: milestoneLabel
                                                             anchors.centerIn: parent
+                                                            textFormat: Text.PlainText
                                                             text: milestoneItem.modelData + "%"
                                                             font.family: Theme.fontFamily
                                                             font.pixelSize: 11
@@ -1509,6 +1526,7 @@ Item {
 
                                     Text {
                                         Layout.fillWidth: true
+                                        textFormat: Text.PlainText
                                         text: I18n.t("Áp dụng khi khởi động lại Sen.",
                                                  "Takes effect when Sen is restarted.")
                                         font.family: Theme.fontFamily
@@ -1574,6 +1592,7 @@ Item {
 
                                 Text {
                                     Layout.fillWidth: true
+                                    textFormat: Text.PlainText
                                     text: I18n.t("Chọn phông chữ đã cài đặt trên máy. Be Vietnam Pro là mặc định.",
                                                  "Choose a font installed on your system. Be Vietnam Pro is the default.")
                                     font.family: Theme.fontFamily
@@ -1666,6 +1685,7 @@ Item {
                                         }
                                         Item { Layout.fillWidth: true }
                                         Text {
+                                            textFormat: Text.PlainText
                                             text: Math.round(ZaloClient.chatBackgroundOpacity * 100) + "%"
                                             font.family: Theme.fontFamily
                                             font.pixelSize: 13
@@ -2272,6 +2292,7 @@ Item {
                                         }
                                         Text {
                                             visible: lockCard.feedback.length > 0
+                                            textFormat: Text.PlainText
                                             text: lockCard.feedback
                                             color: lockCard.feedbackOk ? Theme.onlineGreen : Theme.badgeRed
                                             font.family: Theme.fontFamily
@@ -2408,6 +2429,7 @@ Item {
                                                 Text {
                                                     Layout.fillWidth: true
                                                     elide: Text.ElideRight
+                                                    textFormat: Text.PlainText
                                                     text: storageTab.labelFor(usageRow.itemKey)
                                                     color: Theme.surfaceText
                                                     font.family: Theme.fontFamily
@@ -2416,6 +2438,7 @@ Item {
                                                 Text {
                                                     Layout.fillWidth: true
                                                     elide: Text.ElideRight
+                                                    textFormat: Text.PlainText
                                                     text: storageTab.sizeText(usageRow.itemBytes) + " · " + usageRow.itemFiles
                                                           + I18n.t(" tệp", " files")
                                                     color: Theme.surfaceVariantText
@@ -2554,6 +2577,7 @@ Item {
 
                                                 Text {
                                                     Layout.fillWidth: true
+                                                    textFormat: Text.PlainText
                                                     text: ZaloClient.mobileSyncState === 0
                                                           ? I18n.t("Đồng bộ tin nhắn từ điện thoại", "Sync messages from phone")
                                                           : (ZaloClient.mobileSyncState === 4
@@ -2571,6 +2595,7 @@ Item {
 
                                                 Text {
                                                     Layout.fillWidth: true
+                                                    textFormat: Text.PlainText
                                                     text: ZaloClient.mobileSyncStatus.length > 0
                                                           ? ZaloClient.mobileSyncStatus
                                                           : I18n.t("Chuyển lịch sử tin nhắn từ điện thoại sang máy tính này mà không làm mất dữ liệu hiện tại.",
@@ -2677,6 +2702,7 @@ sourceComponent: ColumnLayout {
                                             Text {
                                                 Layout.fillWidth: true
                                                 wrapMode: Text.WordWrap
+                                                textFormat: Text.PlainText
                                                 text: I18n.t("Ứng dụng Zalo Desktop native cho Linux, nhẹ và tùy biến.",
                                                              "A light, customizable native Zalo client for Linux.")
                                                 font.family: Theme.fontFamily
@@ -2702,6 +2728,7 @@ sourceComponent: ColumnLayout {
         Text {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
+            textFormat: Text.PlainText
             text: I18n.t("Tin nhắn ngoại tuyến sẽ bị xóa khỏi máy này và có thể cần đồng bộ lại từ điện thoại để trở lại.",
                          "Offline messages will be deleted from this computer and may need a phone sync to return.")
             color: Theme.surfaceText

@@ -40,6 +40,7 @@ Item {
             spacing: 1
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: settingRow.label
                 wrapMode: Text.Wrap
                 font.family: Theme.fontFamily
@@ -49,6 +50,7 @@ Item {
             Text {
                 visible: settingRow.hint.length > 0
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: settingRow.hint
                 wrapMode: Text.Wrap
                 font.family: Theme.fontFamily
@@ -223,6 +225,7 @@ Item {
                             color: Theme.surfaceText
                         }
                         Text {
+                            textFormat: Text.PlainText
                             text: questionInput.text.length + "/200"
                             font.family: Theme.fontFamily
                             font.pixelSize: 11
@@ -429,6 +432,7 @@ Item {
                 visible: root.touched && root.problem.length > 0
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
+                textFormat: Text.PlainText
                 text: root.problem
                 font.family: Theme.fontFamily
                 font.pixelSize: 12

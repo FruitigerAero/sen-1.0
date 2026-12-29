@@ -117,6 +117,7 @@ Item {
         Text {
             Layout.fillWidth: true
             elide: Text.ElideRight
+            textFormat: Text.PlainText
             text: personRow.pName.length > 0 ? personRow.pName : personRow.pId
             font.family: Theme.fontFamily
             font.pixelSize: 13
@@ -222,6 +223,7 @@ Item {
                             id: linkText
                             anchors.fill: parent
                             anchors.margins: 8
+                            textFormat: Text.PlainText
                             text: ZaloClient.groupAdmin.link.link || ""
                             elide: Text.ElideMiddle
                             verticalAlignment: Text.AlignVCenter

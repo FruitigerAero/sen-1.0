@@ -263,6 +263,7 @@ Item {
 
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: root.votersPage
                           ? I18n.t(root.voterCount + " người bình chọn", root.voterCount + " voters")
                           : I18n.t("Bình chọn", "Poll")
@@ -405,6 +406,7 @@ Item {
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
                                 anchors.margins: 12
+                                textFormat: Text.PlainText
                                 text: reasonBox.message
                                 wrapMode: Text.Wrap
                                 font.family: Theme.fontFamily
@@ -488,6 +490,7 @@ Item {
                                     }
                                     Text {
                                         visible: !root.hideResults
+                                        textFormat: Text.PlainText
                                         text: optRow.votes + " · " + optRow.percent + "%"
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 12
@@ -536,6 +539,7 @@ Item {
                                     }
                                     Text {
                                         Layout.fillWidth: true
+                                        textFormat: Text.PlainText
                                         text: addedRow.modelData + I18n.t("  (mới)", "  (new)")
                                         elide: Text.ElideRight
                                         font.family: Theme.fontFamily
@@ -604,6 +608,7 @@ Item {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
                         text: root.anonymous
                               ? I18n.t("Người tham gia không thể thấy người khác bình chọn.", "Participants can't see who voted.")
                               : I18n.t("Bạn chỉ thấy người bình chọn sau khi đã bình chọn.", "You'll see the voters after you vote.")

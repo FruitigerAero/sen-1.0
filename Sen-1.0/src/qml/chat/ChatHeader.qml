@@ -186,6 +186,7 @@ ColumnLayout {
                     Text {
                         objectName: "memberFacesMore"
                         anchors.centerIn: parent
+                        textFormat: Text.PlainText
                         text: "+" + (Math.max(ZaloClient.currentConversationMemberCount, chat.headerMembers.length) - 3)
                         font.family: Theme.fontFamily
                         font.pixelSize: 11
@@ -397,6 +398,7 @@ ColumnLayout {
                 Timer { id: searchDebounce; interval: 200; onTriggered: chat.runSearch() }
 
                 Text {
+                    textFormat: Text.PlainText
                     text: I18n.t("Tìm tin nhắn trong cuộc trò chuyện (không cần dấu)...",
                                  "Search messages in this conversation...")
                     color: Theme.surfaceVariantText
@@ -409,6 +411,7 @@ ColumnLayout {
 
             Text {
                 visible: inChatSearchInput.text.trim().length > 0 || inChatSearchInput.preeditText.trim().length > 0
+                textFormat: Text.PlainText
                 text: chat.searchHits.length === 0
                       ? I18n.t("Không có kết quả trong tin đã tải", "No results in loaded messages")
                       : (chat.searchHits.length - chat.searchCursor) + "/" + chat.searchHits.length
@@ -483,6 +486,7 @@ ColumnLayout {
             Text {
                 Layout.fillWidth: true
                 readonly property string shortcutKey: ZaloClient.shortcuts.keys("privacy.antiPeeking")[0] || "Ctrl+Shift+H"
+                textFormat: Text.PlainText
                 text: I18n.t("Đang bật chống nhìn lén · rê chuột vào tin nhắn để xem (%1 để tắt)",
                              "Anti-peeking is on · hover a message to read it (%1 to turn off)").arg(shortcutKey)
                 elide: Text.ElideRight

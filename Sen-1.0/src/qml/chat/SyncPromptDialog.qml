@@ -36,6 +36,7 @@ Rectangle {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
+                textFormat: Text.PlainText
                 text: ZaloClient.gapSyncPrompt
                     ? I18n.t("Đồng bộ phần tin nhắn bị thiếu?", "Sync missing messages from your phone?")
                     : I18n.t("Đồng bộ tin nhắn từ điện thoại?", "Sync your messages from your phone?")
@@ -48,6 +49,7 @@ Rectangle {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
+                textFormat: Text.PlainText
                 text: ZaloClient.gapSyncPrompt
                     ? I18n.t("Một số tin nhắn cũ không tải được từ máy chủ Zalo. Đồng bộ tăng dần từ Zalo trên điện thoại để lấp đầy khoảng trống này.",
                              "Some older messages couldn't be loaded from Zalo's servers. Run an incremental sync from Zalo on your phone to fill the gap.")

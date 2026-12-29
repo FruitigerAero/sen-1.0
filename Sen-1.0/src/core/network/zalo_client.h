@@ -34,6 +34,7 @@ class QNetworkAccessManager;
 #include "network/gif_store.h"
 #include "network/pin_board.h"
 #include "network/draft_and_reply_later_store.h"
+#include "network/deep_link.h"
 #include "models/rich_composer.h"
 #include "models/message_search_model.h"
 #include "models/emoji_catalog.h"
@@ -797,6 +798,7 @@ public:
     Q_INVOKABLE QString avatarOf(const QString& uid) const;
     Q_INVOKABLE void showNotice(const QString& text) { emit notice(text); }
     Q_INVOKABLE void openLink(const QString& url, const QString& title = QString(), const QString& thumb = QString());
+    bool openDeepLink(const QString& url);
     Q_INVOKABLE bool openExternalUrl(const QString& url);
     Q_INVOKABLE bool openMediaFileExternally(const QString& url);
     Q_INVOKABLE QString linkifyText(const QString& text) const;
@@ -1081,6 +1083,9 @@ private:
     void syncFriendContext();
     QString ttlText(qint64 ttlMs) const;
     void handleRemoteDeletes(const QJsonArray& entries, const QString& actor, bool isGroup);
+    void runDeepLink(const DeepLink& link);
+    void flushPendingDeepLink();
+    void openUserFromLookup(bool ok, const QJsonValue& data, int code, bool openChat, bool byPhone);
     void addSystemNotice(const QString& threadId, bool isGroup, const QString& text, qint64 ts);
     void loadAliases(int page = 1, QHash<QString, QString> collected = {});
     void applyAliases(const QHash<QString, QString>& complete);
@@ -1381,6 +1386,7 @@ private:
     Platform::PrintPortal* m_printPortal{nullptr};
     Platform::ShortcutMap* m_shortcuts{nullptr};
     Platform::AppLock* m_appLock{nullptr};
+    QString m_pendingDeepLink;
     Platform::StorageManager* m_storage{nullptr};
     GroupAdmin* m_groupAdmin{nullptr};
     LabelManager* m_labelManager{nullptr};
@@ -1408,6 +1414,7 @@ private:
     QString m_voiceTarget;
     QTimer* m_restoreRetryTimer{nullptr};
     QTimer* m_reconnectProbeTimer{nullptr};
+    qint64 m_lastPreconnectMs{0};
     QSet<QString> m_downloadsInFlight;
     QString m_reconnectProbeReason;
     bool m_loadingHistory{false};

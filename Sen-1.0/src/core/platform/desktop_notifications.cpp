@@ -19,10 +19,10 @@ constexpr auto kInterface = "org.freedesktop.Notifications";
 DesktopNotifications::DesktopNotifications(QObject* parent) : QObject(parent) {
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) return;
-    bus.connect(QString(), kPath, kInterface, "ActionInvoked", this, SLOT(onActionInvoked(uint, QString)));
-    bus.connect(QString(), kPath, kInterface, "NotificationReplied", this, SLOT(onReplied(uint, QString)));
-    bus.connect(QString(), kPath, kInterface, "ActivationToken", this, SLOT(onActivationToken(uint, QString)));
-    bus.connect(QString(), kPath, kInterface, "NotificationClosed", this, SLOT(onClosed(uint, uint)));
+    bus.connect(kService, kPath, kInterface, "ActionInvoked", this, SLOT(onActionInvoked(uint, QString)));
+    bus.connect(kService, kPath, kInterface, "NotificationReplied", this, SLOT(onReplied(uint, QString)));
+    bus.connect(kService, kPath, kInterface, "ActivationToken", this, SLOT(onActivationToken(uint, QString)));
+    bus.connect(kService, kPath, kInterface, "NotificationClosed", this, SLOT(onClosed(uint, uint)));
 
     auto* watcher = new QDBusPendingCallWatcher(
         bus.asyncCall(QDBusMessage::createMethodCall(kService, kPath, kInterface, "GetCapabilities")), this);

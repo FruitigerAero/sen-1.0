@@ -328,6 +328,7 @@ signals:
 
 public:
     QStringList serviceUrls(const QString& service) const;
+    void preconnect();
     void setLoginInfoForTesting(const QJsonObject& info) {
         m_loginInfo = info;
         if (info.contains(QStringLiteral("zpw_enk"))) m_secretKey = info.value(QStringLiteral("zpw_enk")).toString();

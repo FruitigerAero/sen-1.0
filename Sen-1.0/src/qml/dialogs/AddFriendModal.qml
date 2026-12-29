@@ -224,6 +224,7 @@ Item {
                     }
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: I18n.t("Tìm theo tên trong danh bạ, hoặc số điện thoại / @username trên Zalo.",
                                      "Search contacts by name, or find anyone on Zalo by phone or @username.")
                         font.family: Theme.fontFamily
@@ -380,6 +381,7 @@ Item {
                                 Text {
                                     anchors.fill: parent
                                     verticalAlignment: Text.AlignVCenter
+                                    textFormat: Text.PlainText
                                     text: root.searchMode === "phone"
                                           ? I18n.t("Nhập số điện thoại (vd: 0901234567 hoặc 901234567)", "Enter phone number")
                                           : (root.searchMode === "username"
@@ -407,6 +409,7 @@ Item {
                             Text {
                                 id: searchLabel
                                 anchors.centerIn: parent
+                                textFormat: Text.PlainText
                                 text: root.searching ? I18n.t("Đang tìm...", "Searching...")
                                                      : I18n.t("Tìm kiếm", "Search")
                                 font.family: Theme.fontFamily
@@ -461,6 +464,7 @@ Item {
                             anchors.fill: parent
                             anchors.margins: 8
                             verticalAlignment: Text.AlignVCenter
+                            textFormat: Text.PlainText
                             text: root.searchError
                             color: Theme.badgeRed
                             font.family: Theme.fontFamily
@@ -609,6 +613,7 @@ Item {
                                         spacing: 2
                                         Text {
                                             Layout.fillWidth: true
+                                            textFormat: Text.PlainText
                                             text: root.foundName
                                             font.family: Theme.fontFamily
                                             font.pixelSize: 14
@@ -618,6 +623,7 @@ Item {
                                         }
                                         Text {
                                             Layout.fillWidth: true
+                                            textFormat: Text.PlainText
                                             text: root.foundIsFriend
                                                   ? I18n.t("Đã là bạn bè", "Already friends")
                                                   : (root.foundSubtitle.length > 0
@@ -678,6 +684,7 @@ Item {
                             Text {
                                 visible: root.requestMessage.length > 0
                                 Layout.fillWidth: true
+                                textFormat: Text.PlainText
                                 text: root.requestMessage
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 12
@@ -731,6 +738,7 @@ Item {
                                     Text {
                                         id: addLabel
                                         anchors.centerIn: parent
+                                        textFormat: Text.PlainText
                                         text: root.requestPending ? I18n.t("Đang gửi...", "Sending...")
                                               : (root.requestOk ? I18n.t("Đã gửi lời mời", "Request sent")
                                                                 : I18n.t("Kết bạn", "Add friend"))

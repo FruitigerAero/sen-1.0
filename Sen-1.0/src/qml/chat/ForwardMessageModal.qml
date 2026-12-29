@@ -96,6 +96,7 @@ Item {
 
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: root.mode === "card" ? I18n.t("Chia sẻ danh thiếp", "Share contact card")
                           : root.mode === "pickContact" ? I18n.t("Gửi danh thiếp", "Send a contact card")
                           : I18n.t("Chuyển tiếp tin nhắn", "Forward message")
@@ -159,6 +160,7 @@ Item {
                     spacing: 2
 
                     Text {
+                        textFormat: Text.PlainText
                         text: root.mode === "message" || root.mode === "messages" ? I18n.t("Nội dung tin nhắn:", "Message content:")
                                                       : I18n.t("Danh thiếp:", "Contact card:")
                         font.family: Theme.fontFamily
@@ -222,6 +224,7 @@ Item {
 
                         Text {
                             anchors.fill: parent
+                            textFormat: Text.PlainText
                             text: root.mode === "pickContact" ? I18n.t("Tìm bạn bè...", "Search friends...")
                                                               : I18n.t("Tìm kiếm hội thoại hoặc liên hệ...", "Search conversations or contacts...")
                             font.family: Theme.fontFamily
@@ -260,6 +263,7 @@ Item {
             }
 
             Text {
+                textFormat: Text.PlainText
                 text: root.mode === "pickContact" ? I18n.t("Bạn bè", "Friends") : I18n.t("Gần đây", "Recent")
                 font.family: Theme.fontFamily
                 font.pixelSize: 12
@@ -313,12 +317,14 @@ Item {
                         Text {
                             visible: rowItem.rowSub.length > 0
                             Layout.fillWidth: true
-                            text: rowItem.rowSub
+                            text: rowItem.rowSub.replace(/[\r\n\u2028\u2029]+/g, " ")
                             textFormat: Text.PlainText
                             font.family: Theme.fontFamily
                             font.pixelSize: 11
                             color: Theme.surfaceVariantText
                             elide: Text.ElideRight
+                            wrapMode: Text.NoWrap
+                            maximumLineCount: 1
                         }
                     }
                     ZButton {

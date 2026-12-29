@@ -90,6 +90,7 @@ Item {
     visible: !msgRow.inMediaRun
     opacity: 1
     property bool _risePlayed: false
+    property bool quickReactBarOpen: false
     transform: Translate { id: riseTranslate; y: 0 }
 
     function playRise(): void {
@@ -179,6 +180,7 @@ Item {
         _risePlayed = false;
         riseTranslate.y = 0;
         msgRow.opacity = 1;
+        msgRow.quickReactBarOpen = false;
     }
 
     readonly property bool mine: isMine
@@ -236,6 +238,7 @@ Item {
                     id: dateText
                     objectName: "dateDividerText"
                     anchors.centerIn: parent
+                    textFormat: Text.PlainText
                     text: msgRow.dateLabel(msgRow.ts)
                     color: Theme.surfaceVariantText
                     font.family: Theme.fontFamily
@@ -580,6 +583,7 @@ Item {
                             }
                             Text {
                                 Layout.alignment: Qt.AlignHCenter
+                                textFormat: Text.PlainText
                                 text: mediaImg.status === Image.Error && ZaloClient.isMediaTooLarge(msgRow.mediaUrl)
                                       ? I18n.t("Ảnh quá lớn để hiển thị", "Photo too large to display")
                                       : (msgRow.messageType === "video" ? I18n.t("Video đã hết hạn", "Video expired")
@@ -652,6 +656,7 @@ Item {
                                 ZIcon { anchors.horizontalCenter: parent.horizontalCenter; name: "sticker"; size: 32; color: Theme.surfaceVariantText }
                                 Text {
                                     anchors.horizontalCenter: parent.horizontalCenter
+                                    textFormat: Text.PlainText
                                     text: stickerImage.status === Image.Loading ? I18n.t("Đang tải…", "Loading…")
                                           : stickerImage.status === Image.Error ? I18n.t("Không tải được", "Couldn't load")
                                           : I18n.t("Sticker", "Sticker")
@@ -734,6 +739,7 @@ Item {
                                     }
                                     Text {
                                         Layout.alignment: Qt.AlignHCenter
+                                        textFormat: Text.PlainText
                                         text: tile.modelData.messageType === "video" ? I18n.t("Video đã hết hạn", "Video expired")
                                                                                      : I18n.t("Ảnh đã hết hạn", "Photo expired")
                                         font.family: Theme.fontFamily
@@ -796,6 +802,7 @@ Item {
                             Text {
                                 objectName: "mediaRunMoreText"
                                 anchors.centerIn: parent
+                                textFormat: Text.PlainText
                                 text: "+" + (msgRow.mediaRun.length - 2)
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 20
@@ -937,6 +944,7 @@ Item {
                                         anchors.centerIn: parent
                                         width: parent.width - 4
                                         horizontalAlignment: Text.AlignHCenter
+                                        textFormat: Text.PlainText
                                         text: (fileCard.ext || "file").toUpperCase().substring(0, 4)
                                         color: "#FFFFFF"
                                         font.family: Theme.fontFamily
@@ -961,6 +969,7 @@ Item {
                                     }
                                     Text {
                                         Layout.fillWidth: true
+                                        textFormat: Text.PlainText
                                         text: msgRow.fileSizeText(msgRow.fileSize)
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 12
@@ -1092,6 +1101,7 @@ Item {
                                         anchors.fill: parent
                                         Text {
                                             Layout.fillWidth: true
+                                            textFormat: Text.PlainText
                                             text: contactCard.expanded
                                                   ? I18n.t("Thu gọn", "Show less")
                                                   : I18n.t("Xem thêm", "Read more")
@@ -1272,6 +1282,7 @@ Item {
                                             spacing: 8
                                             Text {
                                                 Layout.fillWidth: true
+                                                textFormat: Text.PlainText
                                                 text: bankCardBox.headerLabel
                                                 elide: Text.ElideRight
                                                 font.family: Theme.fontFamily
@@ -1288,6 +1299,7 @@ Item {
                                                 Text {
                                                     id: binLbl
                                                     anchors.centerIn: parent
+                                                    textFormat: Text.PlainText
                                                     text: "BIN " + bankCardBox.binBank
                                                     font.family: Theme.fontFamily
                                                     font.pixelSize: 11
@@ -1298,6 +1310,7 @@ Item {
                                         Text {
                                             visible: bankCardBox.hasDetails
                                             Layout.fillWidth: true
+                                            textFormat: Text.PlainText
                                             text: bankCardBox.accNum
                                             font.family: Theme.fontFamily
                                             font.pixelSize: 14
@@ -1308,6 +1321,7 @@ Item {
                                         Text {
                                             visible: !bankCardBox.hasDetails && msgRow.text !== I18n.t("Thông tin chuyển khoản", "Bank transfer details")
                                             Layout.fillWidth: true
+                                            textFormat: Text.PlainText
                                             text: msgRow.text
                                             wrapMode: Text.Wrap
                                             maximumLineCount: 2
@@ -1319,6 +1333,7 @@ Item {
                                         Text {
                                             visible: !bankCardBox.hasDetails && bankCardBox.accHolder.length > 0
                                             Layout.fillWidth: true
+                                            textFormat: Text.PlainText
                                             text: bankCardBox.accHolder
                                             wrapMode: Text.Wrap
                                             font.family: Theme.fontFamily
@@ -1592,6 +1607,7 @@ Item {
                                 Text {
                                     readonly property int secs: msgRow.isVoice ? Math.round((msgRow.extra.durationMs || 0) / 1000) : 0
                                     visible: secs > 0
+                                    textFormat: Text.PlainText
                                     text: Math.floor(secs / 60) + ":" + ("0" + (secs % 60)).slice(-2)
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 12
@@ -1620,6 +1636,7 @@ Item {
                                 ColumnLayout {
                                     spacing: 0
                                     Text {
+                                        textFormat: Text.PlainText
                                         text: msgRow.text
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 14
@@ -1628,6 +1645,7 @@ Item {
                                     }
                                     Text {
                                         visible: text.length > 0
+                                        textFormat: Text.PlainText
                                         text: msgRow.isCall ? (msgRow.extra.duration || "") : ""
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 12
@@ -1691,6 +1709,7 @@ Item {
                         }
                         Text {
                             visible: msgRow.isRecalled
+                            textFormat: Text.PlainText
                             text: msgRow.extra.recall === "delete"
                                   ? I18n.t("Tin nhắn đã bị xóa", "Message deleted")
                                   : (msgRow.extra.recall === "undo"
@@ -1744,6 +1763,7 @@ Item {
                                 Text {
                                     id: reactionText
                                     anchors.centerIn: parent
+                                    textFormat: Text.PlainText
                                     text: msgRow.reaction
                                     font.pixelSize: 12
                                     color: Theme.surfaceText
@@ -1824,6 +1844,7 @@ Item {
                                 border.width: 1
                                 Text {
                                     anchors.centerIn: parent
+                                    textFormat: Text.PlainText
                                     text: "+" + Math.max(0, groupSeenRow.uids.length - 4)
                                     font.pixelSize: 11
                                     font.weight: Font.Medium
@@ -1852,6 +1873,7 @@ Item {
                         }
                         Text {
                             visible: msgRow.showStatus && (!ZaloClient.currentConversationIsGroup || !msgRow.seenUids || msgRow.seenUids.length === 0)
+                            textFormat: Text.PlainText
                             text: msgRow.statusLabel(msgRow.status)
                             font.family: Theme.fontFamily
                             font.pixelSize: 12
@@ -1869,7 +1891,7 @@ Item {
 
     Loader {
         objectName: "messageActions"
-        active: rowHover.hovered && !msgRow.isRecalled && !msgRow.isSystem && !msgRow.isEcard && !msgRow.isPoll && !msgRow.msgId.startsWith("local-")
+        active: (rowHover.hovered || msgRow.quickReactBarOpen) && !msgRow.isRecalled && !msgRow.isSystem && !msgRow.isEcard && !msgRow.isPoll && !msgRow.msgId.startsWith("local-")
         y: bubbleRow.y + (senderNameText.visible ? (senderNameText.height + 4) : 0) + 2
         x: Math.max(8, Math.min(msgRow.width - width - 8,
                                 contentCol.x + Math.max(reactionRow.contentEdge, 0) + 8))
@@ -1912,12 +1934,13 @@ Item {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            ToolTip.visible: containsMouse
+                            ToolTip.visible: containsMouse && !(actionBtn.modelData.act === "like" && msgRow.quickReactBarOpen)
                             ToolTip.delay: 400
                             ToolTip.text: I18n.t(actionBtn.modelData.vi, actionBtn.modelData.en)
                             onClicked: function(mouse) {
                                 if (actionBtn.modelData.act === "like") {
                                     ZaloClient.reactToMessage(msgRow.msgId, "like");
+                                    quickReactBar.close();
                                 } else if (actionBtn.modelData.act === "reply") {
                                     ZaloClient.setReplyTarget(msgRow.msgId);
                                     msgRow.focusComposerRequested();
@@ -1926,6 +1949,71 @@ Item {
                                     else ZaloClient.saveReplyLater(msgRow.msgId);
                                 } else {
                                     msgRow.openMessageMenuRequested(actMouse, msgRow.menuInfo, mouse.x, mouse.y);
+                                }
+                            }
+                        }
+                        Timer {
+                            id: quickReactOpenTimer
+                            interval: 350
+                            running: actionBtn.modelData.act === "like" && actMouse.containsMouse && !quickReactBar.visible
+                            onTriggered: quickReactBar.open()
+                        }
+                        Timer {
+                            id: quickReactCloseTimer
+                            interval: 250
+                            running: actionBtn.modelData.act === "like" && quickReactBar.visible
+                                     && !actMouse.containsMouse && !quickReactBarHover.hovered
+                            onTriggered: quickReactBar.close()
+                        }
+                        ZPopup {
+                            id: quickReactBar
+                            objectName: "quickReactBar"
+                            originItem: actionBtn
+                            x: Math.round((actionBtn.width - width) / 2)
+                            y: -height - 6
+                            padding: 4
+                            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+                            onOpened: msgRow.quickReactBarOpen = true
+                            onClosed: msgRow.quickReactBarOpen = false
+                            background: Rectangle {
+                                color: Theme.surface
+                                border.color: Theme.outlineVariant
+                                border.width: 1
+                                radius: height / 2
+                            }
+                            contentItem: Row {
+                                spacing: 2
+                                HoverHandler { id: quickReactBarHover }
+                                Repeater {
+                                    model: quickReactBar.visible ? ZaloClient.reactionList().slice(0, 6) : []
+                                    delegate: Rectangle {
+                                        id: quickReactItem
+                                        required property var modelData
+                                        objectName: "quickReactOption"
+                                        width: 32
+                                        height: 32
+                                        radius: 16
+                                        color: quickReactItemMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: quickReactItem.modelData.emoji
+                                            textFormat: Text.PlainText
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: 16
+                                            scale: quickReactItemMouse.containsMouse ? 1.2 : 1.0
+                                            Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+                                        }
+                                        MouseArea {
+                                            id: quickReactItemMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                ZaloClient.reactToMessage(msgRow.msgId, quickReactItem.modelData.key);
+                                                quickReactBar.close();
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }

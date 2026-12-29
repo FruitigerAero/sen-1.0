@@ -204,6 +204,7 @@ ZPopup {
 
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: root.stepTitle()
             wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignHCenter
@@ -216,6 +217,7 @@ ZPopup {
         Text {
             visible: text.length > 0
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: root.stepBody()
             wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignHCenter
@@ -258,6 +260,7 @@ ZPopup {
                                     : Theme.outlineVariant
                         Text {
                             anchors.centerIn: parent
+                            textFormat: Text.PlainText
                             text: index < pinInput.text.length ? "●" : ""
                             font.pixelSize: 16
                             color: Theme.surfaceText
@@ -276,6 +279,7 @@ ZPopup {
         Text {
             visible: root.error.length > 0
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: root.error
             wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignHCenter

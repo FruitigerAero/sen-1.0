@@ -175,6 +175,7 @@ Item {
                         }
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: pinDetailPopup.detail.type === 3 ? I18n.t("Bình chọn đã ghim", "Pinned poll")
                                   : (pinDetailPopup.detail.type === 1 ? I18n.t("Ghi chú đã ghim", "Pinned note")
                                                                       : I18n.t("Tin nhắn đã ghim", "Pinned message"))
@@ -242,6 +243,7 @@ Item {
                                 }
                                 Text {
                                     anchors.horizontalCenter: parent.horizontalCenter
+                                    textFormat: Text.PlainText
                                     text: pinDetailImage.status === Image.Loading ? I18n.t("Đang tải ảnh…", "Loading picture…")
                                           : I18n.t("Ảnh không còn khả dụng · Bấm để thử lại", "Picture no longer available · Click to retry")
                                     font.family: Theme.fontFamily
@@ -308,6 +310,7 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         visible: pinDetailPopup.href.length > 0 && pinDetailPopup.href !== pinDetailPopup.fullText
+                        textFormat: Text.PlainText
                         text: pinDetailPopup.href
                         elide: Text.ElideMiddle
                         font.family: Theme.fontFamily
@@ -325,6 +328,7 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         visible: pinDetailPopup.detail.local === false && (pinDetailPopup.detail.msgId || "").length > 0
+                        textFormat: Text.PlainText
                         text: I18n.t("Tin nhắn gốc không có trong lịch sử đã tải; nội dung lấy từ danh sách ghim.",
                                      "The original message is not in the loaded history; the content comes from the pinboard.")
                         wrapMode: Text.Wrap
@@ -496,6 +500,7 @@ Item {
                         Text {
                             id: tabText
                             anchors.centerIn: parent
+                            textFormat: Text.PlainText
                             text: (parent.modelData.emoji.length > 0 ? parent.modelData.emoji : I18n.t("Tất cả", "All")) + " " + parent.modelData.count
                             font.family: Theme.fontFamily
                             font.pixelSize: 12
@@ -510,6 +515,7 @@ Item {
                 visible: !root.reactionInfo.known
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
+                textFormat: Text.PlainText
                 text: I18n.t("Chưa có danh sách người thả cảm xúc cho tin nhắn này (chỉ có với cảm xúc nhận được khi Sen đang chạy).",
                              "Who reacted is not known for this message (only reactions received while Sen is running).")
                 font.family: Theme.fontFamily
@@ -539,6 +545,7 @@ Item {
                         ZAvatar { size: 34; avatarUrl: personRow.modelData.avatar; name: personRow.modelData.name }
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: personRow.modelData.name + (personRow.modelData.isMe ? I18n.t(" (Bạn)", " (You)") : "")
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily
@@ -559,6 +566,7 @@ Item {
                             onClicked: ZaloClient.removeMyReaction(root.reactionMsgId)
                         }
                         Text {
+                            textFormat: Text.PlainText
                             text: root.reactionTab.length > 0
                                   ? root.reactionTab + " " + (personRow.modelData.perEmoji[root.reactionTab] || 0)
                                   : personRow.modelData.emojis + (personRow.modelData.count > 1 ? " " + personRow.modelData.count : "")
@@ -641,6 +649,7 @@ Item {
                         }
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: seenPersonRow.name
                             elide: Text.ElideRight
                             font.family: Theme.fontFamily

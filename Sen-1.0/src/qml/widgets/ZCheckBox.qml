@@ -49,6 +49,7 @@ Item {
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         wrapMode: Text.WordWrap
+        textFormat: Text.PlainText
         text: root.text
         font.family: Theme.fontFamily
         font.pixelSize: 13

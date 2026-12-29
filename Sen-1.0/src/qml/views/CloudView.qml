@@ -185,6 +185,7 @@ Rectangle {
                         Text {
                             id: tabChipText
                             anchors.centerIn: parent
+                            textFormat: Text.PlainText
                             text: tabChip.modelData
                             font.family: Theme.fontFamily
                             font.pixelSize: 11
@@ -257,6 +258,7 @@ Rectangle {
 
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: I18n.t("Hiển thị tệp, ảnh và liên kết từ các tin nhắn Cloud đã tải về máy.",
                                      "Shows files, photos, and links from loaded Cloud messages.")
                         elide: Text.ElideRight
@@ -275,6 +277,7 @@ Rectangle {
                     Text {
                         id: countBadgeText
                         anchors.centerIn: parent
+                        textFormat: Text.PlainText
                         text: root.cloudItems.length + " " + I18n.t("mục", "items")
                         font.family: Theme.fontFamily
                         font.pixelSize: 11
@@ -391,6 +394,7 @@ Rectangle {
                             RowLayout {
                                 spacing: 8
                                 Text {
+                                    textFormat: Text.PlainText
                                     text: root.formatItemTime(itemCard.ts, itemCard.timeStr)
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 11
@@ -398,6 +402,7 @@ Rectangle {
                                 }
                                 Text {
                                     visible: itemCard.fileSize > 0
+                                    textFormat: Text.PlainText
                                     text: "• " + root.formatFileSize(itemCard.fileSize)
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 11

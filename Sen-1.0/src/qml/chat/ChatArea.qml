@@ -720,6 +720,7 @@ Rectangle {
                             font.pixelSize: 12
                             font.weight: Font.Normal
                             color: Theme.surfaceText
+                            textFormat: Text.PlainText
                             text: (modelData.state === "failed" ? I18n.t("Gửi lỗi · ", "Failed · ")
                                    : modelData.state === "sending" ? I18n.t("Đang gửi · ", "Sending · ")
                                    : modelData.state === "waiting" ? I18n.t("Đang chờ mạng · ", "Waiting for network · ") : "")
@@ -789,6 +790,7 @@ Rectangle {
                             font.family: Theme.fontFamily
                             font.pixelSize: 12
                             color: Theme.surfaceVariantText
+                            textFormat: Text.PlainText
                             text: ZaloClient.replyTarget.text || ""
                         }
                     }
@@ -835,6 +837,7 @@ Rectangle {
                 spacing: 8
 
                 Text {
+                    textFormat: Text.PlainText
                     text: I18n.t("Đính kèm:", "Attachments:") + " (" + draftAttachmentsModel.count + ")"
                     font.family: Theme.fontFamily
                     font.pixelSize: 12
@@ -890,6 +893,7 @@ Rectangle {
                             Text {
                                 id: draftNameText
                                 Layout.fillWidth: true
+                                textFormat: Text.PlainText
                                 text: draftChip.name
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 11
@@ -946,6 +950,7 @@ Rectangle {
                 ZIcon { name: "lock"; size: 16; color: Theme.surfaceVariantText }
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: I18n.t("Bạn đã chặn người này. Người này sẽ không thể trả lời tin nhắn của bạn",
                                  "You blocked this person. They can't reply to your messages")
                     wrapMode: Text.Wrap
@@ -977,6 +982,7 @@ Rectangle {
                 ZIcon { name: "lock"; size: 16; color: Theme.surfaceVariantText }
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: ZaloClient.composerLockReason
                     wrapMode: Text.Wrap
                     font.family: Theme.fontFamily

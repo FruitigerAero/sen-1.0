@@ -1642,6 +1642,55 @@ private slots:
         QVERIFY(resets.count() > 0 || counts.count() > 0);
     }
 
+    void testConversationFilterIncremental() {
+        ConversationModel convs;
+        ConversationItem c1; c1.id = "c1"; c1.name = "Alpha"; c1.lastMessage = "hi"; c1.lastTs = 100;
+        ConversationItem c2; c2.id = "c2"; c2.name = "Beta"; c2.lastMessage = "yo"; c2.lastTs = 200;
+        ConversationItem c3; c3.id = "c3"; c3.name = "Gamma"; c3.lastMessage = "ok"; c3.lastTs = 300;
+        convs.setConversations({c1, c2, c3});
+        QSignalSpy resets(&convs, &QAbstractItemModel::modelReset);
+        QSignalSpy moves(&convs, &QAbstractItemModel::rowsMoved);
+        QSignalSpy inserts(&convs, &QAbstractItemModel::rowsInserted);
+        QSignalSpy removes(&convs, &QAbstractItemModel::rowsRemoved);
+
+        convs.recordMessage("c1", "bump", "", 400, false);
+        QCOMPARE(resets.count(), 0);
+        QCOMPARE(moves.count(), 1);
+        QCOMPARE(convs.data(convs.index(0, 0), ConversationModel::IdRole).toString(), QStringLiteral("c1"));
+
+        convs.setPinned("c3", true);
+        QCOMPARE(resets.count(), 0);
+        QVERIFY(moves.count() >= 2);
+        QCOMPARE(convs.data(convs.index(0, 0), ConversationModel::IdRole).toString(), QStringLiteral("c3"));
+
+        convs.setSearchFilter("needle");
+        QCOMPARE(convs.rowCount(), 0);
+        const int resetsBefore = resets.count();
+        convs.recordMessage("c2", "a needle in text", "", 500, false);
+        QCOMPARE(resets.count(), resetsBefore);
+        QCOMPARE(convs.rowCount(), 1);
+        QCOMPARE(convs.data(convs.index(0, 0), ConversationModel::IdRole).toString(), QStringLiteral("c2"));
+        QVERIFY(inserts.count() >= 1);
+
+        const int removesBefore = removes.count();
+        convs.recordMessage("c2", "no match now", "", 600, false);
+        QCOMPARE(convs.rowCount(), 0);
+        QVERIFY(removes.count() > removesBefore);
+        QCOMPARE(resets.count(), resetsBefore);
+
+        convs.setSearchFilter("");
+        convs.setCategoryFilter("unread");
+        QCOMPARE(convs.rowCount(), 0);
+        const int resetsBefore2 = resets.count();
+        convs.setUnreadCount("c1", 2);
+        QCOMPARE(convs.rowCount(), 1);
+        const int removesBefore2 = removes.count();
+        convs.clearUnread("c1");
+        QCOMPARE(convs.rowCount(), 0);
+        QVERIFY(removes.count() > removesBefore2);
+        QCOMPARE(resets.count(), resetsBefore2);
+    }
+
     void testRecallKindStoredAndPreserved() {
         MessageModel model;
         model.loadConversation("c");
