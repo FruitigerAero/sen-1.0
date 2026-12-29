@@ -45,7 +45,7 @@ class QNetworkAccessManager;
 #include "platform/shortcut_map.h"
 #include "platform/storage_manager.h"
 
-namespace Sen::Core::Platform { class DesktopNotifications; class SystemTrayController; }
+namespace Sen::Core::Platform { class DesktopNotifications; class SystemTrayController; class PrintPortal; }
 
 namespace Sen::Core::Sync { class MobileHistorySync; }
 
@@ -1378,6 +1378,7 @@ private:
     class MessageScheduler* m_scheduler{nullptr};
     Platform::DesktopNotifications* m_notifications{nullptr};
     Media::VoiceRecorder* m_voiceRecorder{nullptr};
+    Platform::PrintPortal* m_printPortal{nullptr};
     Platform::ShortcutMap* m_shortcuts{nullptr};
     Platform::AppLock* m_appLock{nullptr};
     Platform::StorageManager* m_storage{nullptr};

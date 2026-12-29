@@ -196,6 +196,8 @@ Rectangle {
                                 required property string glyph
                                 required property string code
                                 required property string icon
+                                required property string insert
+                                readonly property string insertText: emojiCell.insert || emojiCell.glyph
                                 width: emojiListContainer.cellSize
                                 height: 40
                                 radius: Theme.shapeMedium
@@ -223,8 +225,8 @@ Rectangle {
                                     onEntered: emojiSectionList.hoveredCode = emojiCell.code
                                     onExited: if (emojiSectionList.hoveredCode === emojiCell.code) emojiSectionList.hoveredCode = ""
                                     onClicked: {
-                                        ZaloClient.emojis.recordRecent(emojiCell.glyph);
-                                        root.emojiSelected(emojiCell.glyph);
+                                        ZaloClient.emojis.recordRecent(emojiCell.insertText);
+                                        root.emojiSelected(emojiCell.insertText);
                                     }
                                 }
                             }

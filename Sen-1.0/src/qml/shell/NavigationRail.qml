@@ -36,10 +36,24 @@ Rectangle {
             width: 40
             height: 36
             radius: Theme.shapeControl
-            color: btn.active ? Theme.surfaceHigh
-                              : (btnMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover)
-                                                        : "transparent")
-            Behavior on color { ColorAnimation { duration: Theme.motionShort3 } }
+            color: "transparent"
+
+            Rectangle {
+                anchors.fill: parent
+                radius: indicator.radius
+                color: Theme.stateLayer(Theme.surfaceText, Theme.stateHover)
+                opacity: btnMouse.containsMouse && !btn.active ? 1 : 0
+                visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: Theme.motionShort3 } }
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: indicator.radius
+                color: Theme.surfaceHigh
+                opacity: btn.active ? 1 : 0
+                visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: Theme.motionShort3 } }
+            }
         }
 
         // One bookmark rule marks the current section.

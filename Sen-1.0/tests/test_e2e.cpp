@@ -26,6 +26,7 @@
 #include "core/models/mention_tracker.h"
 #include "core/platform/avatar_image_provider.h"
 #include "core/platform/secret_store.h"
+#include "core/platform/print_portal.h"
 #include "core/platform/theme_manager.h"
 #include "core/platform/system_tray.h"
 #include "core/crypto/db_cross.h"
@@ -91,6 +92,93 @@ private slots:
         QVERIFY(theme.chatBackgroundColor().isValid());
         QVERIFY(theme.textColor().isValid());
         QVERIFY(theme.railBackgroundColor().isValid());
+    }
+
+    void testThemeVariantsAndPreviewColors() {
+        QSettings settings;
+        const QVariant previousLight = settings.value(QStringLiteral("appearance/lightVariant"));
+        const QVariant previousDark = settings.value(QStringLiteral("appearance/darkVariant"));
+        const QVariant previousMode = settings.value(QStringLiteral("appearance/themeMode"));
+
+        ThemeManager theme;
+        theme.setThemeMode(0);
+        theme.setLightVariant(1);
+        QCOMPARE(theme.lightVariant(), 1);
+        QCOMPARE(QSettings().value(QStringLiteral("appearance/lightVariant")).toInt(), 1);
+        QCOMPARE(theme.previewColor(0, 1, QStringLiteral("surface")), QColor(QStringLiteral("#FAF7F1")));
+        QCOMPARE(theme.previewColor(0, 1, QStringLiteral("rail")), QColor(QStringLiteral("#EDE7DC")));
+        QCOMPARE(theme.previewColor(0, 1, QStringLiteral("bubbleMine")), QColor(QStringLiteral("#E1EAF7")));
+        QCOMPARE(theme.surfaceColor(), QColor(QStringLiteral("#FAF7F1")));
+
+        theme.setLightVariant(2);
+        QCOMPARE(theme.lightVariant(), 2);
+        QCOMPARE(theme.previewColor(0, 2, QStringLiteral("surface")), QColor(QStringLiteral("#FFFFFF")));
+        QCOMPARE(theme.surfaceColor(), QColor(QStringLiteral("#FFFFFF")));
+        QVERIFY(theme.textColor() != QColor(QStringLiteral("#1F2328")));
+
+        theme.setLightVariant(0);
+        QCOMPARE(theme.lightVariant(), 0);
+        QCOMPARE(theme.surfaceColor(), QColor(QStringLiteral("#FBFAF8")));
+
+        theme.setThemeMode(1);
+        theme.setDarkVariant(1);
+        QCOMPARE(theme.darkVariant(), 1);
+        QCOMPARE(theme.previewColor(1, 1, QStringLiteral("surface")), QColor(QStringLiteral("#0C0D0F")));
+        QCOMPARE(theme.surfaceColor(), QColor(QStringLiteral("#0C0D0F")));
+        theme.setDarkVariant(0);
+        QCOMPARE(theme.surfaceColor(), QColor(QStringLiteral("#151618")));
+        QCOMPARE(ThemeManager::normalizeVariant(-1), 0);
+        QCOMPARE(ThemeManager::normalizeVariant(9), 0);
+
+        settings.setValue(QStringLiteral("appearance/lightVariant"),
+                          previousLight.isValid() ? previousLight : QVariant(0));
+        settings.setValue(QStringLiteral("appearance/darkVariant"),
+                          previousDark.isValid() ? previousDark : QVariant(0));
+        settings.setValue(QStringLiteral("appearance/themeMode"),
+                          previousMode.isValid() ? previousMode : QVariant(int(ThemeManager::SystemTheme)));
+        settings.sync();
+    }
+
+    void testPrintPortalPdfAndLpFailure() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QImage image(32, 16, QImage::Format_ARGB32);
+        image.fill(Qt::red);
+        const QString pdfPath = dir.filePath(QStringLiteral("out.pdf"));
+        QVERIFY(PrintPortal::writePdf(image, pdfPath, QStringLiteral("Test"), {}));
+        QFile pdf(pdfPath);
+        QVERIFY(pdf.open(QIODevice::ReadOnly));
+        const QByteArray head = pdf.read(5);
+        QCOMPARE(head, QByteArray("%PDF-"));
+        QVERIFY(!PrintPortal::writePdf(QImage(), pdfPath, QStringLiteral("Test"), {}));
+        QCOMPARE(PrintPortal::classifyLpFailure(QStringLiteral("lp: Error - no destinations added")),
+                 PrintPortal::Result::NoPrinter);
+        QCOMPARE(PrintPortal::classifyLpFailure(QStringLiteral("lp: The scheduler is not running")),
+                 PrintPortal::Result::NoPrinter);
+        QCOMPARE(PrintPortal::classifyLpFailure(QStringLiteral("lp: Unknown failure")),
+                 PrintPortal::Result::Failed);
+        PrintPortal portal;
+        QVERIFY(!portal.busy());
+    }
+
+    void testMobileSyncWaitTable() {
+        using Sen::Core::Sync::MobileHistorySync;
+        using Wait = MobileHistorySync::Wait;
+        QCOMPARE(MobileHistorySync::waitMs(Wait::FirstConfirm), 10 * 60 * 1000);
+        QCOMPARE(MobileHistorySync::waitMs(Wait::Confirm), 3 * 60 * 1000);
+        QCOMPARE(MobileHistorySync::waitMs(Wait::PhoneBackup), 30 * 60 * 1000);
+        QCOMPARE(MobileHistorySync::waitMs(Wait::Download), 2 * 60 * 1000);
+        QCOMPARE(MobileHistorySync::waitMs(Wait::BatchIdle), 20 * 1000);
+        QCOMPARE(MobileHistorySync::waitMs(Wait::FirstBatch), 60 * 1000);
+        QCOMPARE(MobileHistorySync::waitMs(Wait::None), 0);
+        QCOMPARE(MobileHistorySync::v2RequestWait(QStringLiteral("conversation")), Wait::FirstConfirm);
+        QCOMPARE(MobileHistorySync::v2RequestWait(QStringLiteral("message")), Wait::Confirm);
+        QCOMPARE(MobileHistorySync::confirmWaitAfterV2SignalMs(0), 3 * 60 * 1000);
+        QCOMPARE(MobileHistorySync::confirmWaitAfterV2SignalMs(50000), 130 * 1000);
+        QCOMPARE(MobileHistorySync::confirmWaitAfterV2SignalMs(200000), 0);
+        QCOMPARE(MobileHistorySync::sessionInfoWaitMs(0), 60 * 1000);
+        QCOMPARE(MobileHistorySync::sessionInfoWaitMs(150000), 30000);
+        QCOMPARE(MobileHistorySync::sessionInfoWaitMs(200000), 0);
     }
 
     void testThemeModeOutOfRangeFallsBackToSystem() {

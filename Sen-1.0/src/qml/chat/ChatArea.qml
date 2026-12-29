@@ -634,6 +634,23 @@ Rectangle {
         msgInput.forceActiveFocus();
     }
 
+    function insertEmojiAtSelection(emoji: string): void {
+        const start = Math.min(msgInput.selectionStart, msgInput.selectionEnd);
+        const end = Math.max(msgInput.selectionStart, msgInput.selectionEnd);
+        if (end > start) msgInput.remove(start, end);
+        let text = emoji;
+        // Zalo's ASCII emoticon codes need spaces so they render as emoji.
+        if (/^[\x21-\x7e]+$/.test(emoji)) {
+            const before = start > 0 ? msgInput.getText(start - 1, start) : "";
+            const after = msgInput.getText(start, start + 1);
+            if (before.length > 0 && !/\s/.test(before)) text = " " + text;
+            if (after.length === 0 || !/\s/.test(after)) text = text + " ";
+        }
+        msgInput.insert(start, text);
+        msgInput.cursorPosition = start + text.length;
+        msgInput.forceActiveFocus();
+    }
+
     function applyStyle(st: string): void {
         if (!ZaloClient.composer.apply(st, msgInput.selectionStart, msgInput.selectionEnd))
             ZaloClient.showNotice(I18n.t("Chọn đoạn chữ cần định dạng", "Select the text to format"));

@@ -1,6 +1,7 @@
 #include "api_config.h"
 #include "zalo_client_internal.h"
 #include "zalo_session_helpers.h"
+#include "platform/print_portal.h"
 #include "platform/private_temp.h"
 
 #include <QCoreApplication>
@@ -892,13 +893,14 @@ void ZaloClient::removeMemberFromGroup(const QString& groupId, const QString& me
     if (groupId.isEmpty() || memberId.isEmpty()) return;
     if (m_isLoggedIn && m_apiClient->session()) {
         const quint64 gen = m_accountLoadGen;
-        m_apiClient->session()->removeUserFromGroup(groupId, memberId, [this, gen](bool ok, const QJsonValue&, const QString& err, int code) {
+        m_apiClient->session()->removeUserFromGroup(groupId, memberId, [this, groupId, gen](bool ok, const QJsonValue&, const QString& err, int code) {
             if (gen != m_accountLoadGen) return;
             if (!ok) {
                 emit notice(L("Xóa thành viên thất bại: ", "Failed to remove member: ") + friendlyError(err, code));
-            } else {
-                emit notice(L("Đã xóa thành viên khỏi nhóm", "Member removed from group"));
+                return;
             }
+            loadGroupInfo({groupId});
+            emit notice(L("Đã xóa thành viên khỏi nhóm", "Member removed from group"));
         });
     }
 }
@@ -1975,44 +1977,38 @@ void ZaloClient::onScreenshotResponse(uint response, const QVariantMap& results)
 
 void ZaloClient::printMedia(const QString& url) {
     if (url.isEmpty()) return;
+    if (m_printPortal && m_printPortal->busy()) {
+        emit notice(L("Đang chuẩn bị in, vui lòng đợi.", "Printing is already being prepared."));
+        return;
+    }
     fetchBytes(url, [this](const QByteArray& data, const QString& error) {
-        if (!error.isEmpty() || data.isEmpty() || QImage::fromData(data).isNull()) {
+        const QImage image = error.isEmpty() ? QImage::fromData(data) : QImage();
+        if (image.isNull()) {
             emit notice(L("Không tải được hình ảnh để in.", "Couldn't load picture for printing."));
             return;
         }
-        const QString tempPath = Platform::privateTempFilePath(QStringLiteral("sen_print"), QStringLiteral(".png"));
-        QFile f(tempPath);
-        if (f.open(QIODevice::WriteOnly)) {
-            f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-            f.write(data);
-            f.close();
-            auto* proc = new QProcess(this);
-            connect(proc, &QProcess::errorOccurred, this, [this, proc, tempPath](QProcess::ProcessError error) {
-                proc->deleteLater();
-                if (error == QProcess::FailedToStart) {
-                    Fs::FileUtils::openLocalPath(tempPath);
-                    emit notice(L("Không tìm thấy lệnh in (lpr).", "Printing command (lpr) is not available."));
-                } else {
-                    QFile::remove(tempPath);
-                    emit notice(L("Không gửi được lệnh in. Hãy kiểm tra máy in rồi thử lại.",
-                                  "Couldn't send the picture to the printer. Check the printer and try again."));
-                }
-            });
-            connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
-                    [this, proc, tempPath](int exitCode, QProcess::ExitStatus status) {
-                proc->deleteLater();
-                QFile::remove(tempPath);
-                if (status == QProcess::NormalExit && exitCode == 0) {
+        if (!m_printPortal) {
+            m_printPortal = new Platform::PrintPortal(this);
+            connect(m_printPortal, &Platform::PrintPortal::finished, this, [this](Platform::PrintPortal::Result result) {
+                switch (result) {
+                case Platform::PrintPortal::Result::Sent:
                     emit notice(L("Đã gửi ảnh tới máy in.", "Picture sent to the printer."));
-                } else {
+                    break;
+                case Platform::PrintPortal::Result::Cancelled:
+                    break;
+                case Platform::PrintPortal::Result::NoPrinter:
+                    emit notice(L("Chưa có máy in nào trên máy tính này. Hãy thêm máy in trong cài đặt hệ thống rồi thử lại.",
+                                  "No printer is set up on this computer. Add one in your system settings and try again."));
+                    break;
+                case Platform::PrintPortal::Result::Failed:
                     emit notice(L("Không gửi được lệnh in. Hãy kiểm tra máy in rồi thử lại.",
                                   "Couldn't send the picture to the printer. Check the printer and try again."));
+                    break;
                 }
             });
-            proc->start(QStringLiteral("lpr"), {tempPath});
-        } else {
-            emit notice(L("Không tạo được tệp để in.", "Couldn't prepare the picture for printing."));
         }
+        if (m_printPortal->busy()) return;
+        m_printPortal->print(image, L("Ảnh từ Sen", "Picture from Sen"));
     });
 }
 

@@ -28,6 +28,123 @@
 
 namespace Sen::Core::Platform {
 
+struct ZaloPalette {
+    QRgb accent, accentHover, accentTonal, accentTonalText, rail, chat;
+    QRgb surface, card, text, secondaryText, border, bubbleMine;
+    QRgb bubbleTheir, hover, selected, pinned, inputFill, inputFillHover;
+    QRgb controlFill, controlFillHover, controlBorder, mediaPlaceholder, divider, placeholder;
+    QRgb icon, link, railHover, railSelected, timestamp, uiAccent;
+    QRgb activeness, uiLink, reactionSurface, inactiveSubtle, inactiveDisabled, activeDisabled;
+    QRgb dropOverlay, badge, success, errorBackground, warningBackground;
+};
+
+namespace {
+
+constexpr ZaloPalette kLightStandard{
+    .accent = 0xFF0068FF, .accentHover = 0xFF0045AD, .accentTonal = 0xFFE5F1FF, .accentTonalText = 0xFF0045AD,
+    .rail = 0xFF005AE0, .chat = 0xFFEBECF0, .surface = 0xFFFFFFFF, .card = 0xFFEBECF0,
+    .text = 0xFF081B3A, .secondaryText = 0xFF5A6981, .border = 0x1A000000, .bubbleMine = 0xFFE5F1FF,
+    .bubbleTheir = 0xFFFFFFFF, .hover = 0xFFF1F2F4, .selected = 0xFFE5F1FF, .pinned = 0xFFF7F8F9,
+    .inputFill = 0xFFEBECF0, .inputFillHover = 0xFFE5E7EB, .controlFill = 0xFFFFFFFF, .controlFillHover = 0xFFF3F4F6,
+    .controlBorder = 0x2E000000, .mediaPlaceholder = 0xFFDCDFE4, .divider = 0x18000000, .placeholder = 0xFF5C697D,
+    .icon = 0xFF5A6981, .link = 0xFF005AE0, .railHover = 0x26000000, .railSelected = 0x40000000,
+    .timestamp = 0x33000000, .uiAccent = 0xFF0068FF, .activeness = 0xFF0068FF, .uiLink = 0xFF0068FF,
+    .reactionSurface = 0xFFFFFFFF, .inactiveSubtle = 0xFF8A929B, .inactiveDisabled = 0xFFDBDBDB, .activeDisabled = 0xFFADD1FF,
+    .dropOverlay = 0xFFF0F7FF, .badge = 0xFFC31818, .success = 0xFF37B361, .errorBackground = 0xFFFBE4E4,
+    .warningBackground = 0xFFFFF7E0
+};
+
+constexpr ZaloPalette kLightSoft{
+    .accent = 0xFF0A64E8, .accentHover = 0xFF0047B0, .accentTonal = 0xFFE1EAF7, .accentTonalText = 0xFF0B4AA6,
+    .rail = 0xFF1E5CC0, .chat = 0xFFEDE7DC, .surface = 0xFFFAF7F1, .card = 0xFFEDE7DC,
+    .text = 0xFF2A2621, .secondaryText = 0xFF6A6257, .border = 0x1A3A2A10, .bubbleMine = 0xFFDDE8F6,
+    .bubbleTheir = 0xFFFBF9F5, .hover = 0xFFF1ECE3, .selected = 0xFFDDE8F6, .pinned = 0xFFF4F0E8,
+    .inputFill = 0xFFEDE7DC, .inputFillHover = 0xFFE6DFD2, .controlFill = 0xFFFAF7F1, .controlFillHover = 0xFFF2EEE6,
+    .controlBorder = 0x2E3A2A10, .mediaPlaceholder = 0xFFDFD7C8, .divider = 0x183A2A10, .placeholder = 0xFF6A6257,
+    .icon = 0xFF6A6257, .link = 0xFF0B4AA6, .railHover = 0x26000000, .railSelected = 0x40000000,
+    .timestamp = 0x33000000, .uiAccent = 0xFF0A64E8, .activeness = 0xFF0A64E8, .uiLink = 0xFF0A5AD0,
+    .reactionSurface = 0xFFFAF7F1, .inactiveSubtle = 0xFF8E867A, .inactiveDisabled = 0xFFDCD5C9, .activeDisabled = 0xFFB2CBEF,
+    .dropOverlay = 0xFFEEF2F8, .badge = 0xFFB8261C, .success = 0xFF3A9E5A, .errorBackground = 0xFFF7E2DA,
+    .warningBackground = 0xFFFAF0D8
+};
+
+constexpr ZaloPalette kLightHighContrast{
+    .accent = 0xFF0050C8, .accentHover = 0xFF003A94, .accentTonal = 0xFFD6E6FF, .accentTonalText = 0xFF002A6B,
+    .rail = 0xFF003C99, .chat = 0xFFE2E5EA, .surface = 0xFFFFFFFF, .card = 0xFFE2E5EA,
+    .text = 0xFF000000, .secondaryText = 0xFF2E3A48, .border = 0x73000000, .bubbleMine = 0xFFD6E6FF,
+    .bubbleTheir = 0xFFFFFFFF, .hover = 0xFFE2E5EA, .selected = 0xFFD6E6FF, .pinned = 0xFFF0F2F5,
+    .inputFill = 0xFFE2E5EA, .inputFillHover = 0xFFD5D9E0, .controlFill = 0xFFFFFFFF, .controlFillHover = 0xFFEEF0F3,
+    .controlBorder = 0x99000000, .mediaPlaceholder = 0xFFC8CDD5, .divider = 0x59000000, .placeholder = 0xFF36424F,
+    .icon = 0xFF1F2A37, .link = 0xFF0040A8, .railHover = 0x40000000, .railSelected = 0x66000000,
+    .timestamp = 0x80000000, .uiAccent = 0xFF0050C8, .activeness = 0xFF0050C8, .uiLink = 0xFF0040A8,
+    .reactionSurface = 0xFFFFFFFF, .inactiveSubtle = 0xFF56606C, .inactiveDisabled = 0xFFC2C7CE, .activeDisabled = 0xFF8FB2E8,
+    .dropOverlay = 0xFFE0ECFF, .badge = 0xFFA80F0F, .success = 0xFF1E7A3D, .errorBackground = 0xFFF9D4D4,
+    .warningBackground = 0xFFFCEDC2
+};
+
+constexpr ZaloPalette kDarkStandard{
+    .accent = 0xFF005AE0, .accentHover = 0xFF3384FF, .accentTonal = 0xFF00378A, .accentTonalText = 0xFF8FBFFF,
+    .rail = 0xFF121416, .chat = 0xFF16191D, .surface = 0xFF22262B, .card = 0xFF1D2025,
+    .text = 0xFFDFE2E7, .secondaryText = 0xFF9FACBC, .border = 0x1AFFFFFF, .bubbleMine = 0xFF1F344D,
+    .bubbleTheir = 0xFF282D33, .hover = 0x0DFFFFFF, .selected = 0xFF1F344D, .pinned = 0x26000000,
+    .inputFill = 0xFF16191D, .inputFillHover = 0xFF1D2025, .controlFill = 0xFF16191D, .controlFillHover = 0xFF1D2025,
+    .controlBorder = 0x1AFFFFFF, .mediaPlaceholder = 0xFF1D2025, .divider = 0x1AFFFFFF, .placeholder = 0xFF8B98A8,
+    .icon = 0xFF9FACBC, .link = 0xFF66A6FF, .railHover = 0x1AFFFFFF, .railSelected = 0x0DFFFFFF,
+    .timestamp = 0x0DFFFFFF, .uiAccent = 0xFF0068FF, .activeness = 0xFF66A6FF, .uiLink = 0xFF66A6FF,
+    .reactionSurface = 0xFF1D2025, .inactiveSubtle = 0xFF6F7883, .inactiveDisabled = 0xFF333333, .activeDisabled = 0xFF00378A,
+    .dropOverlay = 0xFF001029, .badge = 0xFFD63636, .success = 0xFF6ACD8B, .errorBackground = 0xFF3D1515,
+    .warningBackground = 0xFF3A2F0A
+};
+
+constexpr ZaloPalette kDarkBlack{
+    .accent = 0xFF005AE0, .accentHover = 0xFF3384FF, .accentTonal = 0xFF002C6E, .accentTonalText = 0xFF8FBFFF,
+    .rail = 0xFF000000, .chat = 0xFF000000, .surface = 0xFF0C0D0F, .card = 0xFF121417,
+    .text = 0xFFE4E6EB, .secondaryText = 0xFF9AA4B1, .border = 0x1FFFFFFF, .bubbleMine = 0xFF10294A,
+    .bubbleTheir = 0xFF17191C, .hover = 0x12FFFFFF, .selected = 0xFF10294A, .pinned = 0x0AFFFFFF,
+    .inputFill = 0xFF1C1F23, .inputFillHover = 0xFF24282D, .controlFill = 0xFF1C1F23, .controlFillHover = 0xFF24282D,
+    .controlBorder = 0x1FFFFFFF, .mediaPlaceholder = 0xFF121417, .divider = 0x1AFFFFFF, .placeholder = 0xFF8D97A5,
+    .icon = 0xFF9AA4B1, .link = 0xFF66A6FF, .railHover = 0x1AFFFFFF, .railSelected = 0x0DFFFFFF,
+    .timestamp = 0x14FFFFFF, .uiAccent = 0xFF0068FF, .activeness = 0xFF66A6FF, .uiLink = 0xFF66A6FF,
+    .reactionSurface = 0xFF121417, .inactiveSubtle = 0xFF6B7480, .inactiveDisabled = 0xFF2A2D31, .activeDisabled = 0xFF00306F,
+    .dropOverlay = 0xFF000C20, .badge = 0xFFD63636, .success = 0xFF6ACD8B, .errorBackground = 0xFF2E0D0D,
+    .warningBackground = 0xFF2B2306
+};
+
+constexpr ZaloPalette kDarkHighContrast{
+    .accent = 0xFF0A5FE8, .accentHover = 0xFF3D85FF, .accentTonal = 0xFF0B3A80, .accentTonalText = 0xFFCFE2FF,
+    .rail = 0xFF0A0B0D, .chat = 0xFF0E1013, .surface = 0xFF1A1D21, .card = 0xFF121418,
+    .text = 0xFFFFFFFF, .secondaryText = 0xFFD0D7E0, .border = 0x59FFFFFF, .bubbleMine = 0xFF173A66,
+    .bubbleTheir = 0xFF262B31, .hover = 0x1AFFFFFF, .selected = 0xFF173A66, .pinned = 0x14FFFFFF,
+    .inputFill = 0xFF262A30, .inputFillHover = 0xFF2E333A, .controlFill = 0xFF262A30, .controlFillHover = 0xFF2E333A,
+    .controlBorder = 0x80FFFFFF, .mediaPlaceholder = 0xFF2A2F35, .divider = 0x40FFFFFF, .placeholder = 0xFFBAC4D0,
+    .icon = 0xFFD8DEE6, .link = 0xFF9CC7FF, .railHover = 0x26FFFFFF, .railSelected = 0x1AFFFFFF,
+    .timestamp = 0x1AFFFFFF, .uiAccent = 0xFF2F7BFF, .activeness = 0xFF9CC7FF, .uiLink = 0xFF9CC7FF,
+    .reactionSurface = 0xFF262A30, .inactiveSubtle = 0xFF98A3B0, .inactiveDisabled = 0xFF3D434A, .activeDisabled = 0xFF0B3A80,
+    .dropOverlay = 0xFF04193D, .badge = 0xFFC92A2A, .success = 0xFF7DDB9C, .errorBackground = 0xFF4A1717,
+    .warningBackground = 0xFF47390C
+};
+
+const ZaloPalette* paletteFor(int mode, int variant) {
+    const int v = ThemeManager::normalizeVariant(variant);
+    if (mode == ThemeManager::ZaloLight) {
+        switch (v) {
+        case ThemeManager::LightSoft: return &kLightSoft;
+        case ThemeManager::LightHighContrast: return &kLightHighContrast;
+        default: return &kLightStandard;
+        }
+    }
+    if (mode == ThemeManager::ZaloDark) {
+        switch (v) {
+        case ThemeManager::DarkBlack: return &kDarkBlack;
+        case ThemeManager::DarkHighContrast: return &kDarkHighContrast;
+        default: return &kDarkStandard;
+        }
+    }
+    return nullptr;
+}
+
+} // namespace
+
 ThemeManager::ThemeManager(QObject* parent)
     : QObject(parent) {
     s_instance = this;
@@ -40,6 +157,8 @@ ThemeManager::ThemeManager(QObject* parent)
         m_themeMode = SystemTheme;
         settings.setValue("appearance/themeMode", m_themeMode);
     }
+    m_lightVariant = normalizeVariant(settings.value("appearance/lightVariant", LightStandard).toInt());
+    m_darkVariant = normalizeVariant(settings.value("appearance/darkVariant", DarkStandard).toInt());
     m_uiScale = clampUiScale(settings.value("appearance/uiScale", 100).toInt());
     if (settings.value("appearance/uiScale").toInt() != m_uiScale)
         settings.setValue("appearance/uiScale", m_uiScale);
@@ -74,6 +193,8 @@ ThemeManager::ThemeManager(QObject* parent)
         setDarkMode(m_systemIsDark);
     }
     syncApplicationPalette();
+    connect(this, &ThemeManager::themeColorsChanged, this, &ThemeManager::refreshSystemPreview);
+    connect(this, &ThemeManager::systemAccentColorChanged, this, &ThemeManager::refreshSystemPreview);
 }
 
 void ThemeManager::setThemeMode(int mode) {
@@ -96,6 +217,34 @@ void ThemeManager::setThemeMode(int mode) {
     }
     syncApplicationPalette();
     emit themeColorsChanged();
+}
+
+int ThemeManager::normalizeVariant(int variant) {
+    return variant >= 0 && variant <= 2 ? variant : 0;
+}
+
+void ThemeManager::setLightVariant(int variant) {
+    if (variant != normalizeVariant(variant) || variant == m_lightVariant) return;
+    m_lightVariant = variant;
+    QSettings().setValue("appearance/lightVariant", m_lightVariant);
+    emit themeVariantChanged();
+    m_m3CacheValid = false;
+    if (m_themeMode == ZaloLight) {
+        syncApplicationPalette();
+        emit themeColorsChanged();
+    }
+}
+
+void ThemeManager::setDarkVariant(int variant) {
+    if (variant != normalizeVariant(variant) || variant == m_darkVariant) return;
+    m_darkVariant = variant;
+    QSettings().setValue("appearance/darkVariant", m_darkVariant);
+    emit themeVariantChanged();
+    m_m3CacheValid = false;
+    if (m_themeMode == ZaloDark) {
+        syncApplicationPalette();
+        emit themeColorsChanged();
+    }
 }
 
 int ThemeManager::normalizeScalePercent(int pct) {
@@ -563,6 +712,53 @@ Material::Scheme zaloScheme(bool dark) {
     return s;
 }
 
+Material::Scheme zaloVariantScheme(bool dark, int variant) {
+    const int v = ThemeManager::normalizeVariant(variant);
+    if (v == 0) return zaloScheme(dark);
+    const ZaloPalette* pal = dark
+        ? (v == ThemeManager::DarkHighContrast ? &kDarkHighContrast : &kDarkBlack)
+        : (v == ThemeManager::LightHighContrast ? &kLightHighContrast : &kLightSoft);
+    const ZaloPalette& p = *pal;
+    Material::Scheme s;
+    s.primary = QColor::fromRgba(p.accent);
+    s.onPrimary = QColor("#FFFFFF");
+    s.primaryContainer = QColor::fromRgba(p.accentTonal);
+    s.onPrimaryContainer = QColor::fromRgba(p.accentTonalText);
+    s.secondary = QColor::fromRgba(p.secondaryText);
+    s.onSecondary = QColor::fromRgba(p.surface);
+    s.secondaryContainer = QColor::fromRgba(p.selected);
+    s.onSecondaryContainer = QColor::fromRgba(p.text);
+    s.tertiary = QColor::fromRgba(p.link);
+    s.onTertiary = QColor::fromRgba(p.surface);
+    s.tertiaryContainer = QColor::fromRgba(p.controlFill);
+    s.onTertiaryContainer = QColor::fromRgba(p.text);
+    s.error = QColor::fromRgba(p.badge);
+    s.onError = QColor("#FFFFFF");
+    s.errorContainer = QColor::fromRgba(p.errorBackground);
+    s.onErrorContainer = QColor::fromRgba(p.badge);
+    s.background = QColor::fromRgba(p.chat);
+    s.onBackground = QColor::fromRgba(p.text);
+    s.surface = QColor::fromRgba(p.surface);
+    s.onSurface = QColor::fromRgba(p.text);
+    s.surfaceVariant = QColor::fromRgba(p.chat);
+    s.onSurfaceVariant = QColor::fromRgba(p.secondaryText);
+    s.outline = QColor::fromRgba(p.inactiveSubtle);
+    s.outlineVariant = QColor::fromRgba(p.divider);
+    s.surfaceDim = QColor::fromRgba(p.chat);
+    s.surfaceBright = QColor::fromRgba(p.controlFill);
+    s.surfaceContainerLowest = QColor::fromRgba(p.controlFill);
+    s.surfaceContainerLow = QColor::fromRgba(p.card);
+    s.surfaceContainer = QColor::fromRgba(p.chat);
+    s.surfaceContainerHigh = QColor::fromRgba(p.inputFill);
+    s.surfaceContainerHighest = QColor::fromRgba(p.inputFillHover);
+    s.inverseSurface = dark ? QColor("#E9E7E2") : QColor("#2F3338");
+    s.inverseOnSurface = dark ? QColor("#2B2E32") : QColor("#F3F1EC");
+    s.inversePrimary = QColor::fromRgba(p.accentTonalText);
+    s.scrim = QColor("#000000");
+    s.shadow = QColor("#000000");
+    return s;
+}
+
 // Lotus Pond: deep pond greens with a soft pink bloom as the single accent.
 // Every role is one of the eight palette colours; nothing is brightened.
 Material::Scheme lotusScheme() {
@@ -618,9 +814,17 @@ Material::Scheme lotusScheme() {
 
 const Material::Scheme& ThemeManager::m3() const {
     if (!m_m3CacheValid) {
-        m_m3Cache = m_themeMode == LotusPond     ? lotusScheme()
-                    : m_themeMode == MaterialYou ? Material::buildScheme(seedColor(), m_isDarkMode)
-                                                 : zaloScheme(m_isDarkMode);
+        if (m_themeMode == LotusPond) {
+            m_m3Cache = lotusScheme();
+        } else if (m_themeMode == MaterialYou) {
+            m_m3Cache = Material::buildScheme(seedColor(), m_isDarkMode);
+        } else if (m_themeMode == ZaloLight) {
+            m_m3Cache = zaloVariantScheme(false, m_lightVariant);
+        } else if (m_themeMode == ZaloDark) {
+            m_m3Cache = zaloVariantScheme(true, m_darkVariant);
+        } else {
+            m_m3Cache = zaloScheme(m_isDarkMode);
+        }
         m_m3CacheValid = true;
     }
     return m_m3Cache;
@@ -666,6 +870,55 @@ ZM3_ROLE(m3InversePrimary, inversePrimary)
 ZM3_ROLE(m3Scrim, scrim)
 
 #undef ZM3_ROLE
+
+QVariantMap ThemeManager::computeSystemPreview() const {
+    auto* self = const_cast<ThemeManager*>(this);
+    const int mode = m_themeMode;
+    const bool dark = m_isDarkMode;
+    self->m_themeMode = SystemTheme;
+    self->m_isDarkMode = m_systemIsDark;
+    self->m_m3CacheValid = false;
+    const QVariantMap out{
+        {QStringLiteral("dark"), m_systemIsDark},
+        {QStringLiteral("surface"), surfaceColor()},
+        {QStringLiteral("rail"), railBackgroundColor()},
+        {QStringLiteral("chat"), chatBackgroundColor()},
+        {QStringLiteral("bubbleMine"), chatBubbleMine()},
+    };
+    self->m_themeMode = mode;
+    self->m_isDarkMode = dark;
+    self->m_m3CacheValid = false;
+    return out;
+}
+
+QVariantMap ThemeManager::systemPreview() const {
+    if (m_systemPreview.isEmpty()) m_systemPreview = computeSystemPreview();
+    return m_systemPreview;
+}
+
+void ThemeManager::refreshSystemPreview() {
+    QVariantMap next = computeSystemPreview();
+    if (next == m_systemPreview) return;
+    m_systemPreview = std::move(next);
+    emit systemPreviewChanged();
+}
+
+const ZaloPalette* ThemeManager::variantPalette() const {
+    if (m_themeMode != ZaloLight && m_themeMode != ZaloDark) return nullptr;
+    const int variant = m_themeMode == ZaloDark ? m_darkVariant : m_lightVariant;
+    if (variant == 0) return nullptr;
+    return paletteFor(m_themeMode, variant);
+}
+
+QColor ThemeManager::previewColor(int mode, int variant, const QString& role) const {
+    if (mode != ZaloLight && mode != ZaloDark) return {};
+    const Material::Scheme scheme = zaloVariantScheme(mode == ZaloDark, variant);
+    if (role == QLatin1String("surface")) return scheme.surface;
+    if (role == QLatin1String("rail")) return scheme.surfaceContainer;
+    if (role == QLatin1String("chat")) return scheme.surfaceContainerLow;
+    if (role == QLatin1String("bubbleMine")) return scheme.primaryContainer;
+    return {};
+}
 
 QColor ThemeManager::primaryColor() const {
     return m3().primary;
@@ -768,6 +1021,7 @@ QColor ThemeManager::chatBubbleTheir() const {
 }
 
 QColor ThemeManager::hoverColor() const {
+    if (const ZaloPalette* p = variantPalette()) return QColor::fromRgba(p->hover);
     return Material::withAlpha(m3().onSurface, m_isDarkMode ? 0.08 : 0.06);
 }
 
@@ -776,6 +1030,7 @@ QColor ThemeManager::selectedColor() const {
 }
 
 QColor ThemeManager::pinnedColor() const {
+    if (const ZaloPalette* p = variantPalette()) return QColor::fromRgba(p->pinned);
     return Material::withAlpha(m3().onSurface, 0.04);
 }
 
@@ -808,6 +1063,7 @@ QColor ThemeManager::badgeColor() const {
 }
 
 QColor ThemeManager::successColor() const {
+    if (const ZaloPalette* p = variantPalette()) return QColor::fromRgba(p->success);
     return m_isDarkMode ? QColor("#7ADB9B") : QColor("#1E7B43");
 }
 
@@ -816,6 +1072,7 @@ QColor ThemeManager::errorBackgroundColor() const {
 }
 
 QColor ThemeManager::warningBackgroundColor() const {
+    if (const ZaloPalette* p = variantPalette()) return QColor::fromRgba(p->warningBackground);
     return m_isDarkMode ? QColor("#3A2F0A") : QColor("#FFF7E0");
 }
 
@@ -824,14 +1081,17 @@ QColor ThemeManager::infoBackgroundColor() const {
 }
 
 QColor ThemeManager::railHoverColor() const {
+    if (const ZaloPalette* p = variantPalette()) return QColor::fromRgba(p->railHover);
     return Material::withAlpha(m3().onSurface, 0.10);
 }
 
 QColor ThemeManager::railSelectedColor() const {
+    if (const ZaloPalette* p = variantPalette()) return QColor::fromRgba(p->railSelected);
     return Material::withAlpha(m3().primary, 0.20);
 }
 
 QColor ThemeManager::timestampColor() const {
+    if (const ZaloPalette* p = variantPalette()) return QColor::fromRgba(p->timestamp);
     return Material::withAlpha(m3().onSurfaceVariant, 0.75);
 }
 
@@ -856,18 +1116,22 @@ QColor ThemeManager::reactionSurfaceColor() const {
 }
 
 QColor ThemeManager::inactiveSubtleColor() const {
+    if (const ZaloPalette* p = variantPalette()) return QColor::fromRgba(p->inactiveSubtle);
     return Material::withAlpha(m3().onSurface, 0.38);
 }
 
 QColor ThemeManager::inactiveDisabledColor() const {
+    if (const ZaloPalette* p = variantPalette()) return QColor::fromRgba(p->inactiveDisabled);
     return Material::withAlpha(m3().onSurface, 0.20);
 }
 
 QColor ThemeManager::activeDisabledColor() const {
+    if (const ZaloPalette* p = variantPalette()) return QColor::fromRgba(p->activeDisabled);
     return Material::withAlpha(m_themeMode == LotusPond ? m3().tertiary : m3().primary, 0.55);
 }
 
 QColor ThemeManager::dropOverlayColor() const {
+    if (const ZaloPalette* p = variantPalette()) return QColor::fromRgba(p->dropOverlay);
     return Material::withAlpha(m3().primaryContainer, 0.85);
 }
 
@@ -985,6 +1249,7 @@ void ThemeManager::applySystemAccentColor(const QColor& detectedAccent) {
     if (next.isValid() && next != m_systemAccentColor) {
         m_systemAccentColor = next;
         m_m3CacheValid = false;
+        refreshSystemPreview();
         emit systemAccentColorChanged(m_systemAccentColor);
         if ((m_themeMode == 2 || m_themeMode == MaterialYou)) {
             emit themeColorsChanged();
@@ -1152,12 +1417,14 @@ void ThemeManager::detectKdeTheme() {
         syncApplicationPalette();
         emit themeColorsChanged();
     }
+    refreshSystemPreview();
 }
 
 void ThemeManager::applyPortalDarkMode(bool dark) {
     m_systemIsDark = dark;
     QSettings().setValue("appearance/cachedSystemDark", m_systemIsDark);
     if ((m_themeMode == 2 || m_themeMode == MaterialYou)) setDarkMode(m_systemIsDark);
+    refreshSystemPreview();
 }
 
 bool ThemeManager::fallbackLocalDarkMode() {

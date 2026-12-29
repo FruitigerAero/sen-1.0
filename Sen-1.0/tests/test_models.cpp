@@ -1,5 +1,6 @@
 #include "test_isolation.h"
 #include <QtTest>
+#include <QSet>
 #include <QDateTime>
 #include <QStandardPaths>
 #include "models/conversation_model.h"
@@ -865,6 +866,7 @@ private slots:
             const QVariantMap item = v.toMap();
             if (item.value(QStringLiteral("code")).toString() == QLatin1String(":v")) {
                 QCOMPARE(item.value(QStringLiteral("icon")).toString(), QStringLiteral("pacman"));
+                QCOMPARE(item.value(QStringLiteral("insert")).toString(), QStringLiteral(":v"));
                 sawPacman = true;
             }
             if (item.value(QStringLiteral("code")).toString() == QLatin1String(":)"))
@@ -930,6 +932,32 @@ private slots:
             QVERIFY2(map.contains(QStringLiteral("nameVi")), "Vietnamese header missing");
             QVERIFY2(map.contains(QStringLiteral("nameEn")), "English header missing");
             QVERIFY2(map.contains(QStringLiteral("items")), "emoji items missing");
+        }
+
+        catalog.recordRecent(QStringLiteral(":v"));
+        catalog.recordRecent(QStringLiteral(":v"));
+        catalog.selectCategory(QStringLiteral("recent"));
+        const QVariantList recentWithCode = catalog.items();
+        QCOMPARE(recentWithCode.first().toMap().value(QStringLiteral("code")).toString(), QStringLiteral(":v"));
+        QCOMPARE(recentWithCode.first().toMap().value(QStringLiteral("icon")).toString(), QStringLiteral("pacman"));
+        QCOMPARE(recentWithCode.first().toMap().value(QStringLiteral("insert")).toString(), QStringLiteral(":v"));
+        int zaloRecentCount = 0;
+        for (const QVariant& v : recentWithCode) {
+            if (v.toMap().value(QStringLiteral("code")).toString() == QLatin1String(":v")) ++zaloRecentCount;
+        }
+        QCOMPARE(zaloRecentCount, 1);
+
+        catalog.search(QStringLiteral(":v"));
+        QSet<QString> searchKeys;
+        const QVariantList searchItems = catalog.items();
+        QVERIFY(!searchItems.isEmpty());
+        for (const QVariant& v : searchItems) {
+            const QVariantMap map = v.toMap();
+            const QString icon = map.value(QStringLiteral("icon")).toString();
+            const QString key = icon.isEmpty() ? map.value(QStringLiteral("glyph")).toString()
+                                               : QStringLiteral("icon:") + icon;
+            QVERIFY2(!searchKeys.contains(key), "duplicate emoji in search results");
+            searchKeys.insert(key);
         }
     }
 

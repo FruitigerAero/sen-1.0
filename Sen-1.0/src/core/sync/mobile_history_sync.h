@@ -2,6 +2,7 @@
 
 #include <QByteArray>
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -71,6 +72,7 @@ public:
     ~MobileHistorySync() override;
 
     void setLanguage(const QString& lang) { m_lang = lang; }
+    // storedIds is kept for source compatibility; v2 now decides by checkpoint only.
     void setStoreHooks(std::function<QSet<QString>(const QStringList&)> storedIds,
                        std::function<QString(const QString&)> metaGet,
                        std::function<void(const QString&, const QString&)> metaSet) {
@@ -114,13 +116,18 @@ public:
                                  const QString& myPlainUid, const QString& myNoisedUid, int* skipped = nullptr,
                                  int startRow = 0, int maxRows = -1, QHash<QString, int>* reasons = nullptr,
                                  bool v2Rows = false);
+    enum class Wait { None, FirstConfirm, Confirm, PhoneBackup, Download, FirstBatch, BatchIdle, SessionInfo };
+    static int waitMs(Wait wait);
+    static Wait v2RequestWait(const QString& type);
+    static int confirmWaitAfterV2SignalMs(int elapsedMs);
+    static int sessionInfoWaitMs(qint64 elapsedMs);
     enum class TransferErrorKind { Ignore, PhoneIdle, PhoneActive, Failed };
     static TransferErrorKind classifyTransferError(const QJsonObject& data);
     static int downloadRetryDelayMs(int httpStatus, int networkError, int attempt, const QByteArray& retryAfter,
                                     const QDateTime& now);
     static bool backupIntegrityOk(qint64 fileSize, qint64 expectedSize, const QString& md5, const QString& checksum);
     static bool backupDownloadTooLarge(qint64 received, qint64 total, qint64 maxBytes);
-    static int drainedQueueTimeoutMs(bool v2Active, bool fulfilled, bool startedNextSession, bool seenAnyBatch);
+    static Wait drainedQueueWait(bool v2Active, bool fulfilled, bool startedNextSession, bool seenAnyBatch);
     static bool v2SessionFulfilled(bool sawLastBatch, int expectedBatches, int seenBatches);
     static bool spoolV2Batch(const QString& path, const QByteArray& bytes);
     static QByteArray takeV2Batch(const QString& path);
@@ -129,13 +136,13 @@ public:
     static bool v2QueryRange(quint64 phoneLastTs, qint64 checkpoint, qint64* from, qint64* to);
     static QVector<V2::ParsedSyncV2Conversation> v2ConversationsToFetch(
         const QVector<V2::ParsedSyncV2Conversation>& convs, const QHash<QString, qint64>& checkpoints,
-        const QSet<QString>& storedLastIds, int* upToDate);
+        int* upToDate);
     static bool v2PreferIncremental(const QString& syncedMarker, const QString& failedMarker);
     static bool v2IncrementalUnsupported(bool conversationListReceived);
     static QHash<QString, qint64> v2SessionCheckpoints(const QVector<V2::ParsedSyncV2Conversation>& convs, int begin,
                                                        int end, bool partial, const QSet<QString>& unresolved,
                                                        int storeFailures = 0);
-    static int v2StatusTimeoutMs(int status, bool seenAnyBatch);
+    static Wait v2StatusWait(int status, bool seenAnyBatch);
     static bool v2CanRetrySession(int retries);
     static bool v2StallEndsPartially(int conversationsDone);
     static bool holdsImportingState(int current, int next, bool v2Active, bool importing);
@@ -168,6 +175,11 @@ private:
     void log(const QString& line) const;
     void logSyncSummary() const;
     void fail(const QString& reason);
+    void onTimeout();
+    void armTimeout(Wait wait);
+    void armSessionInfoWait(bool keepPause);
+    void extendSessionInfoWait();
+    void onV2SessionInfoMissing();
     void startV2Fallback(const QString& why);
     void beginV2Fallback();
     void sendV2SessionRequest(const QString& type, int priority, const QJsonArray& queries, int ussidx,
@@ -210,6 +222,9 @@ private:
     QString m_myNoisedUid;
     KeyPair m_keys;
     QTimer m_timeout;
+    Wait m_wait{Wait::None};
+    QElapsedTimer m_clock;
+    qint64 m_sessionInfoSince{0};
     QPointer<QNetworkReply> m_download;
     QString m_workDir;
 

@@ -104,6 +104,8 @@ set(SEN_SOURCES
     src/core/platform/storage_manager.cpp
     src/core/platform/private_temp.h
     src/core/platform/private_temp.cpp
+    src/core/platform/print_portal.h
+    src/core/platform/print_portal.cpp
     src/core/network/group_admin.h
     src/core/network/error_catalog.h
     src/core/network/error_catalog.cpp

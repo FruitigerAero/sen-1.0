@@ -78,8 +78,24 @@ Rectangle {
         Layout.fillWidth: true
         Layout.preferredHeight: 48
         radius: Theme.shapeControl
-        color: selected ? Theme.surfaceHigh : (catMouse.containsMouse ? root.hoverColor() : ThemeManager.hoverClearColor)
-        Behavior on color { ColorAnimation { duration: 140 } }
+        color: "transparent"
+
+        Rectangle {
+            anchors.fill: parent
+            radius: cat.radius
+            color: root.hoverColor()
+            opacity: catMouse.containsMouse && !cat.selected ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: 140 } }
+        }
+        Rectangle {
+            anchors.fill: parent
+            radius: cat.radius
+            color: Theme.surfaceHigh
+            opacity: cat.selected ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: 140 } }
+        }
 
         Rectangle {
             visible: cat.selected

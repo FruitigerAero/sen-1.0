@@ -103,7 +103,7 @@
     "group.inv-box.mdel-inv": "/api/group/inv-box/mdel-inv",
     "group.invite.multi": "/api/group/invite/multi",
     "group.invite.v2": "/api/group/invite/v2",
-    "group.kick": "/api/group/kick",
+    "group.kick": "/api/group/kickout",
     "group.leave": "/api/group/leave",
     "group.link.detail": "/api/group/link/detail",
     "group.link.disable": "/api/group/link/disable",

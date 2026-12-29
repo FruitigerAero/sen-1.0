@@ -50,6 +50,21 @@ Rectangle {
     property string shownAvatarThumb: ""
     property string trackedConvId: ""
 
+    function openMemberMenu(memberId: string, memberName: string, memberRole: string, anchorItem: Item): void {
+        memberMenu.targetMemberId = memberId;
+        memberMenu.targetMemberName = memberName;
+        memberMenu.targetMemberRole = memberRole;
+        const p = anchorItem.mapToItem(root, anchorItem.width, anchorItem.height);
+        const w = memberMenu.width;
+        const h = Math.max(memberMenu.height, memberMenu.implicitHeight);
+        let mx = p.x - w;
+        let my = p.y + 4;
+        if (my + h > root.height - 8) my = Math.max(8, p.y - anchorItem.height - h);
+        memberMenu.x = Math.max(8, Math.min(mx, root.width - w - 8));
+        memberMenu.y = Math.max(8, Math.min(my, root.height - h - 8));
+        memberMenu.open();
+    }
+
     function refreshMembers(): void {
         if (!root.visible || !ZaloClient.currentConversationIsGroup) {
             root.members = [];
@@ -1385,12 +1400,8 @@ Rectangle {
                                         ToolTip.visible: containsMouse
                                         ToolTip.delay: 350
                                         ToolTip.text: I18n.t("Tùy chọn thành viên", "Member options")
-                                        onClicked: {
-                                            memberMenu.targetMemberId = memberRow.memberId
-                                            memberMenu.targetMemberName = memberRow.memberName
-                                            memberMenu.targetMemberRole = memberRow.memberRole
-                                            memberMenu.popup(moreBtn, 0, moreBtn.height)
-                                        }
+                                        onClicked: root.openMemberMenu(memberRow.memberId, memberRow.memberName,
+                                                                       memberRow.memberRole, moreBtn)
                                     }
                                 }
                             }
@@ -1403,38 +1414,56 @@ Rectangle {
                         }
                     }
 
-                    Menu {
-                        id: memberMenu
-                        property string targetMemberId: ""
-                        property string targetMemberName: ""
-                        property string targetMemberRole: "member"
-                        MenuItem {
-                            visible: root.myRole === "owner"
-                            height: visible ? implicitHeight : 0
-                            text: memberMenu.targetMemberRole === "admin" ? I18n.t("Gỡ quyền phó nhóm", "Remove as deputy")
-                                                                          : I18n.t("Thêm làm phó nhóm", "Make deputy")
-                            onTriggered: ZaloClient.setGroupDeputy(ZaloClient.currentConversationId, memberMenu.targetMemberId,
-                                                                   memberMenu.targetMemberRole !== "admin")
-                        }
-                        MenuItem {
-                            visible: root.myRole === "owner"
-                            height: visible ? implicitHeight : 0
-                            text: I18n.t("Chuyển quyền trưởng nhóm", "Transfer ownership")
-                            onTriggered: root.askConfirm("owner", memberMenu.targetMemberId, memberMenu.targetMemberName)
-                        }
-                        MenuItem {
-                            text: I18n.t("Xóa khỏi nhóm", "Remove from group")
-                            onTriggered: root.askConfirm("kick", memberMenu.targetMemberId, memberMenu.targetMemberName)
-                        }
-                        MenuItem {
-                            text: I18n.t("Chặn khỏi nhóm", "Block from group")
-                            onTriggered: root.askConfirm("block", memberMenu.targetMemberId, memberMenu.targetMemberName)
-                        }
-                    }
                 }
 
 
                 Item { Layout.preferredHeight: 12 }
+            }
+        }
+    }
+
+    ZPopup {
+        id: memberMenu
+        property string targetMemberId: ""
+        property string targetMemberName: ""
+        property string targetMemberRole: "member"
+        width: 220
+        padding: 8
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle { color: Theme.surface; radius: Theme.shapeMedium; border.color: Theme.outlineVariant; border.width: 1 }
+        contentItem: ColumnLayout {
+            spacing: 2
+            ZMenuRow {
+                visible: root.myRole === "owner"
+                label: memberMenu.targetMemberRole === "admin" ? I18n.t("Gỡ quyền phó nhóm", "Remove as deputy")
+                                                               : I18n.t("Thêm làm phó nhóm", "Make deputy")
+                onTriggered: {
+                    memberMenu.close();
+                    ZaloClient.setGroupDeputy(ZaloClient.currentConversationId, memberMenu.targetMemberId,
+                                              memberMenu.targetMemberRole !== "admin");
+                }
+            }
+            ZMenuRow {
+                visible: root.myRole === "owner"
+                label: I18n.t("Chuyển quyền trưởng nhóm", "Transfer ownership")
+                onTriggered: {
+                    memberMenu.close();
+                    root.askConfirm("owner", memberMenu.targetMemberId, memberMenu.targetMemberName);
+                }
+            }
+            ZMenuRow {
+                label: I18n.t("Xóa khỏi nhóm", "Remove from group")
+                onTriggered: {
+                    memberMenu.close();
+                    root.askConfirm("kick", memberMenu.targetMemberId, memberMenu.targetMemberName);
+                }
+            }
+            ZMenuRow {
+                label: I18n.t("Chặn khỏi nhóm", "Block from group")
+                onTriggered: {
+                    memberMenu.close();
+                    root.askConfirm("block", memberMenu.targetMemberId, memberMenu.targetMemberName);
+                }
             }
         }
     }

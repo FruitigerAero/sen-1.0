@@ -105,7 +105,7 @@ Item {
         target: emojiPickerLoader.item
         ignoreUnknownSignals: true
         function onEmojiSelected(emoji: string): void {
-            chat.insertAtSelection(emoji);
+            chat.insertEmojiAtSelection(emoji);
         }
         function onTabChanged(): void {
             if (root.emojiPickerTab !== emojiPickerLoader.item.tab)
@@ -345,7 +345,7 @@ Item {
                         ZButton {
                             visible: pinDetailPopup.detail.local === true
                             variant: "secondary"
-                            text: I18n.t("Xem trong đoạn chat", "Show in chat")
+                            text: I18n.t("Xem trong chat", "Show in chat")
                             onClicked: {
                                 if (chat.jumpToMessage(pinDetailPopup.detail.msgId || "", pinDetailPopup.detail.cliMsgId || "")) {
                                     pinDetailPopup.close();
@@ -395,7 +395,7 @@ Item {
                     ZMenuRow {
                         visible: (pinItemMenu.topic.msgId || "").length > 0
                         icon: "forward"
-                        label: I18n.t("Xem trong đoạn chat", "Show in chat")
+                        label: I18n.t("Xem trong chat", "Show in chat")
                         onTriggered: {
                             pinItemMenu.close();
                             if (chat.jumpToMessage(pinItemMenu.topic.msgId || "", pinItemMenu.topic.cliMsgId || ""))

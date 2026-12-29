@@ -1408,9 +1408,16 @@ Rectangle {
                     anchors.topMargin: 1
                     anchors.bottomMargin: 1
                     radius: Theme.shapeMedium
-                    color: !itemDelegate.selectedConv && mouseArea.containsMouse
-                           ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : "transparent"
-                    Behavior on color { ColorAnimation { duration: Theme.motionFast } }
+                    color: "transparent"
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: rowSurface.radius
+                        color: Theme.stateLayer(Theme.surfaceText, Theme.stateHover)
+                        opacity: !itemDelegate.selectedConv && mouseArea.containsMouse ? 1 : 0
+                        visible: opacity > 0
+                        Behavior on opacity { NumberAnimation { duration: Theme.motionFast } }
+                    }
                 }
 
                 MouseArea {

@@ -133,6 +133,11 @@ void TestQmlGates::qmlStyle() {
 
             if (QRegularExpression(QStringLiteral(R"re(\.atYEnd\b)re")).match(line).hasMatch())
                 errors << QStringLiteral("%1: R7 ListView.atYEnd (use distanceToEnd)").arg(where);
+
+            const QRegularExpression bareMenu(QStringLiteral(R"re(^\s*(Menu|MenuItem|MenuSeparator)\s*\{)re"));
+            if (bareMenu.match(line).hasMatch())
+                errors << QStringLiteral("%1: R13 bare %2 (use ZPopup/ZMenuRow/ZMenuDivider/ZMenuHeader)")
+                              .arg(where, bareMenu.match(line).captured(1));
         }
     }
 

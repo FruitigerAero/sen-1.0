@@ -889,13 +889,28 @@ QString iconForZaloCode(const QString& code) {
 }
 
 QVariantMap makeItem(const EmojiDef& e) {
+    const QString glyph = QString::fromUtf8(e.glyph);
     const QString code = QString::fromLatin1(e.code);
+    const bool zalo = e.cat == CatZalo && !code.isEmpty();
     return QVariantMap{
-        {QStringLiteral("glyph"), QString::fromUtf8(e.glyph)},
+        {QStringLiteral("glyph"), glyph},
         {QStringLiteral("code"), code},
         {QStringLiteral("keywords"), QString::fromLatin1(e.keywords)},
-        {QStringLiteral("icon"), e.cat == CatZalo ? iconForZaloCode(code) : QString()},
+        {QStringLiteral("insert"), zalo ? code : glyph},
+        {QStringLiteral("icon"), zalo ? iconForZaloCode(code) : QString()},
     };
+}
+
+QString displayKey(const QVariantMap& item) {
+    const QString icon = item.value(QStringLiteral("icon")).toString();
+    return icon.isEmpty() ? item.value(QStringLiteral("glyph")).toString() : QStringLiteral("icon:") + icon;
+}
+
+const EmojiDef* findZaloByCode(const QString& code) {
+    for (const EmojiDef& e : kEmojis) {
+        if (e.cat == CatZalo && code == QLatin1String(e.code)) return &e;
+    }
+    return nullptr;
 }
 
 // The 789-entry table is expanded into ~2400 heap strings the first time the
@@ -908,9 +923,15 @@ const QVector<QVariantList>& categoryItemsCache() {
         auto buckets = std::make_unique<QVector<QVariantList>>();
         const int catCount = static_cast<int>(sizeof(kCategories) / sizeof(kCategories[0]));
         buckets->resize(qMax(0, catCount - 1));
+        QVector<QSet<QString>> seen(buckets->size());
         for (const EmojiDef& e : kEmojis) {
             const int idx = static_cast<int>(e.cat);
-            if (idx >= 0 && idx < (*buckets).size()) (*buckets)[idx].append(makeItem(e));
+            if (idx < 0 || idx >= (*buckets).size()) continue;
+            const QVariantMap item = makeItem(e);
+            const QString key = displayKey(item);
+            if (seen[idx].contains(key)) continue;
+            seen[idx].insert(key);
+            (*buckets)[idx].append(item);
         }
         g_categoryItemsCache = std::move(buckets);
     }
@@ -921,24 +942,20 @@ void releaseCategoryItemsCache() {
     g_categoryItemsCache.reset();
 }
 
-QString findCodeForGlyph(const QString& glyph) {
-    for (const EmojiDef& e : kEmojis) {
-        if (e.code[0] != '\0' && QString::fromUtf8(e.glyph) == glyph)
-            return QString::fromLatin1(e.code);
-    }
-    return QString();
-}
-
 QVariantList buildRecentItems(const QStringList& recent) {
     QVariantList out;
     out.reserve(recent.size());
-    for (const QString& g : recent) {
-        const QString code = findCodeForGlyph(g);
+    for (const QString& entry : recent) {
+        if (const EmojiDef* zalo = findZaloByCode(entry)) {
+            out.append(makeItem(*zalo));
+            continue;
+        }
         out.append(QVariantMap{
-            {QStringLiteral("glyph"), g},
-            {QStringLiteral("code"), code},
+            {QStringLiteral("glyph"), entry},
+            {QStringLiteral("code"), QString()},
             {QStringLiteral("keywords"), QString()},
-            {QStringLiteral("icon"), iconForZaloCode(code)},
+            {QStringLiteral("insert"), entry},
+            {QStringLiteral("icon"), QString()},
         });
     }
     return out;
@@ -953,13 +970,19 @@ QVariantList buildSearchItems(const QString& rawQuery, const QString& language =
     if (q.isEmpty()) return out;
     const bool filterLanguage = !language.trimmed().isEmpty();
     const bool english = !language.trimmed().startsWith(QStringLiteral("vi"), Qt::CaseInsensitive);
+    QSet<QString> seen;
     for (const EmojiDef& e : kEmojis) {
         if (out.size() >= EmojiCatalog::kMaxSearch) break;
+        const QString glyph = QString::fromUtf8(e.glyph);
         const QString code = QString::fromLatin1(e.code).toLower();
         const QString kw = QString::fromLatin1(e.keywords);
         const QString localized = filterLanguage ? stripAccents(localizedKeywords(kw, english)) : kw;
-        if (code.contains(q) || localized.contains(q) || QString::fromUtf8(e.glyph) == trimmed)
-            out.append(makeItem(e));
+        if (!code.contains(q) && !localized.contains(q) && glyph != trimmed) continue;
+        const QVariantMap item = makeItem(e);
+        const QString key = displayKey(item);
+        if (seen.contains(key)) continue;
+        seen.insert(key);
+        out.append(item);
     }
     return out;
 }
@@ -1261,8 +1284,8 @@ bool EmojiCatalog::isSingleEmojiText(const QString& text) const {
     return false;
 }
 
-void EmojiCatalog::recordRecent(const QString& glyph) {
-    const QString g = glyph.trimmed();
+void EmojiCatalog::recordRecent(const QString& entry) {
+    const QString g = entry.trimmed();
     if (g.isEmpty()) return;
     ensureRecentLoaded();
     m_recent.removeAll(g);

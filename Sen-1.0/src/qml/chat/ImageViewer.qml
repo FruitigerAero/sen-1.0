@@ -85,6 +85,16 @@ Rectangle {
             ZaloClient.copyImage(root.currentUrl)
         }
     }
+    function printCurrentImage(): void {
+        if (root.strokes.length > 0 && !root.isVideo) {
+            photo.grabToImage(function(result) {
+                const tempPath = ZaloClient.annotatedImageTempPath()
+                if (result.saveToFile(tempPath)) ZaloClient.printMedia("file://" + tempPath)
+            })
+        } else {
+            ZaloClient.printMedia(root.currentUrl)
+        }
+    }
     property MediaPlayer videoPlayer: null
     property bool videoFetching: false
     property bool videoFetchError: false
@@ -247,7 +257,7 @@ Rectangle {
         else if (event.key === Qt.Key_0) { fitView(); event.accepted = true; }
         else if (event.key === Qt.Key_R && !root.isVideo) { angle += (event.modifiers & Qt.ShiftModifier) ? -90 : 90; event.accepted = true; }
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_C && !root.isVideo) { root.copyCurrentImage(); event.accepted = true; }
-        else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_P && !root.isVideo) { ZaloClient.printMedia(root.currentUrl); event.accepted = true; }
+        else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_P && !root.isVideo) { root.printCurrentImage(); event.accepted = true; }
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_S) { saveDialog.open(); event.accepted = true; }
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Z && root.annotating) {
             if (root.strokes.length > 0) {
@@ -831,9 +841,9 @@ Rectangle {
                     }
                     ToolButtonIcon {
                         visible: !root.isVideo
-                        icon: "send"
+                        icon: "print"
                         tip: I18n.t("In ảnh (Ctrl+P)", "Print picture (Ctrl+P)")
-                        onClicked: ZaloClient.printMedia(root.currentUrl)
+                        onClicked: root.printCurrentImage()
                     }
                     ToolButtonIcon {
                         icon: "download"

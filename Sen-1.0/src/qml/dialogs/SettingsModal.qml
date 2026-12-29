@@ -125,6 +125,11 @@ Item {
         Layout.fillWidth: true
         implicitHeight: 36
         radius: Theme.shapeControl
+        Accessible.role: Accessible.RadioButton
+        Accessible.name: segmentedOption.label
+        Accessible.checkable: true
+        Accessible.checked: segmentedOption.selected
+        Accessible.onPressAction: segmentedOption.chosen()
         color: selected ? Theme.surfaceHigh
                         : (segmentMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor)
 
@@ -371,61 +376,6 @@ Item {
                 color: Theme.surfaceText
                 wrapMode: Text.WordWrap
             }
-        }
-    }
-
-    component LanguageOption: Rectangle {
-        id: langOption
-        property string code: "vi"
-        property string label: ""
-        readonly property bool selected: I18n.currentLanguage === code
-
-        Layout.fillWidth: true
-        implicitHeight: 48
-        radius: Theme.radiusMedium
-        color: Theme.surfaceLow
-        border.color: selected ? Theme.zaloBlue : "transparent"
-        border.width: selected ? 2 : 0
-
-        function choose(): void {
-            ZaloClient.setAppLanguage(code);
-            I18n.setLanguage(code);
-        }
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 8
-            anchors.rightMargin: 16
-            spacing: 8
-
-            ZRadio {
-                checked: langOption.selected
-                onClicked: langOption.choose()
-            }
-
-            Text {
-                Layout.fillWidth: true
-                text: langOption.label
-                font.family: Theme.fontFamily
-                font.pixelSize: 13
-                font.weight: langOption.selected ? Font.Medium : Font.Normal
-                color: Theme.surfaceText
-                elide: Text.ElideRight
-            }
-
-            ZIcon {
-                visible: langOption.selected
-                name: "check"
-                size: 16
-                color: Theme.zaloBlue
-            }
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            z: -1
-            cursorShape: Qt.PointingHandCursor
-            onClicked: langOption.choose()
         }
     }
 
@@ -1018,6 +968,11 @@ Item {
                                 width: parent.width
                                 spacing: 16
 
+                                function chooseLanguage(code: string): void {
+                                    ZaloClient.setAppLanguage(code);
+                                    I18n.setLanguage(code);
+                                }
+
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 4
@@ -1028,8 +983,27 @@ Item {
                                     }
                                 }
 
-                                LanguageOption { code: "vi"; label: "Tiếng Việt" }
-                                LanguageOption { code: "en"; label: "English" }
+                                GridLayout {
+                                    objectName: "languageOptions"
+                                    Layout.fillWidth: true
+                                    columns: root.compact ? 1 : 2
+                                    columnSpacing: 8
+                                    rowSpacing: 8
+
+                                    SegmentedOption {
+                                        objectName: "languageOptionVi"
+                                        label: "Tiếng Việt"
+                                        selected: I18n.currentLanguage === "vi"
+                                        onChosen: languageTab.chooseLanguage("vi")
+                                    }
+
+                                    SegmentedOption {
+                                        objectName: "languageOptionEn"
+                                        label: "English"
+                                        selected: I18n.currentLanguage === "en"
+                                        onChosen: languageTab.chooseLanguage("en")
+                                    }
+                                }
                             }
                         }
 
@@ -1051,9 +1025,10 @@ Item {
                                     spacing: 12
 
                                     PreviewOption {
+                                        objectName: "lightThemeOption"
                                         label: I18n.t("Zalo Sáng", "Zalo Light")
                                         selected: ThemeManager.themeMode === 0
-                                        previewColor: "#FFFFFF"
+                                        previewColor: ThemeManager.previewColor(0, ThemeManager.lightVariant, "surface")
                                         onChosen: ThemeManager.setThemeMode(0)
 
                                         Rectangle {
@@ -1061,11 +1036,11 @@ Item {
                                             width: 22
                                             height: parent.height - 8
                                             radius: 4
-                                            color: "#F0EEEA"
+                                            color: ThemeManager.previewColor(0, ThemeManager.lightVariant, "rail")
 
                                             Rectangle {
                                                 width: 3; height: 14; radius: 1.5
-                                                color: "#0068FF"
+                                                color: ThemeManager.previewColor(0, ThemeManager.lightVariant, "bubbleMine")
                                                 anchors.top: parent.top
                                                 anchors.topMargin: 4
                                                 anchors.horizontalCenter: parent.horizontalCenter
@@ -1077,11 +1052,11 @@ Item {
                                             width: parent.width - 34
                                             height: parent.height - 8
                                             radius: 4
-                                            color: "#F5F3EF"
+                                            color: ThemeManager.previewColor(0, ThemeManager.lightVariant, "chat")
 
                                             Rectangle {
                                                 width: Math.min(44, parent.width - 16); height: 18; radius: 8
-                                                color: "#DCE8FF"
+                                                color: ThemeManager.previewColor(0, ThemeManager.lightVariant, "bubbleMine")
                                                 anchors.bottom: parent.bottom
                                                 anchors.bottomMargin: 8
                                                 anchors.right: parent.right
@@ -1091,9 +1066,10 @@ Item {
                                     }
 
                                     PreviewOption {
+                                        objectName: "darkThemeOption"
                                         label: I18n.t("Zalo Tối", "Zalo Dark")
                                         selected: ThemeManager.themeMode === 1
-                                        previewColor: "#22262B"
+                                        previewColor: ThemeManager.previewColor(1, ThemeManager.darkVariant, "surface")
                                         onChosen: ThemeManager.setThemeMode(1)
 
                                         Rectangle {
@@ -1101,11 +1077,11 @@ Item {
                                             width: 22
                                             height: parent.height - 8
                                             radius: 4
-                                            color: "#1E2022"
+                                            color: ThemeManager.previewColor(1, ThemeManager.darkVariant, "rail")
 
                                             Rectangle {
                                                 width: 3; height: 14; radius: 1.5
-                                                color: "#9EC3FF"
+                                                color: ThemeManager.previewColor(1, ThemeManager.darkVariant, "bubbleMine")
                                                 anchors.top: parent.top
                                                 anchors.topMargin: 4
                                                 anchors.horizontalCenter: parent.horizontalCenter
@@ -1117,11 +1093,11 @@ Item {
                                             width: parent.width - 34
                                             height: parent.height - 8
                                             radius: 4
-                                            color: "#1A1B1D"
+                                            color: ThemeManager.previewColor(1, ThemeManager.darkVariant, "chat")
 
                                             Rectangle {
                                                 width: Math.min(44, parent.width - 16); height: 18; radius: 8
-                                                color: "#163B6B"
+                                                color: ThemeManager.previewColor(1, ThemeManager.darkVariant, "bubbleMine")
                                                 anchors.bottom: parent.bottom
                                                 anchors.bottomMargin: 8
                                                 anchors.right: parent.right
@@ -1131,44 +1107,44 @@ Item {
                                     }
 
                                     PreviewOption {
+                                        id: systemOption
+                                        readonly property var sample: ThemeManager.systemPreview
+                                        objectName: "systemThemeOption"
                                         label: I18n.t("Theo hệ thống", "System Theme")
                                         selected: ThemeManager.themeMode === 2
+                                        previewColor: systemOption.sample.surface || Theme.surface
                                         onChosen: ThemeManager.setThemeMode(2)
 
                                         Rectangle {
-                                            width: parent.width / 2
-                                            height: parent.height
-                                            color: "#FFFFFF"
+                                            x: 4; y: 4
+                                            width: 22
+                                            height: parent.height - 8
+                                            radius: 4
+                                            color: systemOption.sample.rail || Theme.surfaceContainer
 
                                             Rectangle {
-                                                width: 12
-                                                height: parent.height
-                                                color: "#F0EEEA"
-                                            }
-
-                                            Rectangle {
-                                                width: Math.min(26, parent.width - 20); height: 14; radius: 6
-                                                color: "#DCE8FF"
-                                                anchors.bottom: parent.bottom
-                                                anchors.bottomMargin: 12
-                                                anchors.right: parent.right
-                                                anchors.rightMargin: 8
+                                                width: 10; height: 10; radius: 5
+                                                color: systemOption.sample.dark ? "#64748B" : "#FFFFFF"
+                                                anchors.top: parent.top
+                                                anchors.topMargin: 4
+                                                anchors.horizontalCenter: parent.horizontalCenter
                                             }
                                         }
 
                                         Rectangle {
-                                            x: parent.width / 2
-                                            width: parent.width / 2
-                                            height: parent.height
-                                            color: "#151618"
+                                            x: 30; y: 4
+                                            width: parent.width - 34
+                                            height: parent.height - 8
+                                            radius: 4
+                                            color: systemOption.sample.chat || Theme.surface
 
                                             Rectangle {
-                                                width: Math.min(26, parent.width - 12); height: 14; radius: 6
-                                                color: "#163B6B"
+                                                width: Math.min(44, parent.width - 16); height: 18; radius: 4
+                                                color: systemOption.sample.bubbleMine || Theme.primary
                                                 anchors.bottom: parent.bottom
-                                                anchors.bottomMargin: 12
-                                                anchors.left: parent.left
-                                                anchors.leftMargin: 8
+                                                anchors.bottomMargin: 8
+                                                anchors.right: parent.right
+                                                anchors.rightMargin: 8
                                             }
                                         }
                                     }
@@ -1264,6 +1240,81 @@ Item {
                                     font.pixelSize: 12
                                     color: Theme.surfaceVariantText
                                     wrapMode: Text.WordWrap
+                                }
+
+                                ColumnLayout {
+                                    id: variantSection
+                                    objectName: "themeVariantSection"
+                                    readonly property bool dark: ThemeManager.themeMode === 1
+                                    readonly property int current: dark ? ThemeManager.darkVariant : ThemeManager.lightVariant
+                                    function choose(variant: int): void {
+                                        if (variantSection.dark) ThemeManager.setDarkVariant(variant);
+                                        else ThemeManager.setLightVariant(variant);
+                                    }
+                                    visible: ThemeManager.themeMode === 0 || ThemeManager.themeMode === 1
+                                    Layout.fillWidth: true
+                                    spacing: 8
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: variantSection.dark
+                                              ? I18n.t("Kiểu Zalo Tối", "Zalo Dark style")
+                                              : I18n.t("Kiểu Zalo Sáng", "Zalo Light style")
+                                        font.family: Theme.fontFamily
+                                        font.weight: Font.DemiBold
+                                        font.pixelSize: 13
+                                        color: Theme.surfaceText
+                                    }
+
+                                    GridLayout {
+                                        Layout.fillWidth: true
+                                        columns: root.compact ? 1 : 3
+                                        columnSpacing: 6
+                                        rowSpacing: 6
+
+                                        SegmentedOption {
+                                            objectName: "themeVariantStandard"
+                                            label: I18n.t("Chuẩn", "Standard")
+                                            selected: variantSection.current === 0
+                                            onChosen: variantSection.choose(0)
+                                        }
+
+                                        SegmentedOption {
+                                            objectName: "themeVariantAlternate"
+                                            label: variantSection.dark
+                                                   ? I18n.t("Siêu tối", "Pitch black")
+                                                   : I18n.t("Dịu mắt", "Soft")
+                                            selected: variantSection.current === 1
+                                            onChosen: variantSection.choose(1)
+                                        }
+
+                                        SegmentedOption {
+                                            objectName: "themeVariantHighContrast"
+                                            label: I18n.t("Tương phản cao", "High contrast")
+                                            selected: variantSection.current === 2
+                                            onChosen: variantSection.choose(2)
+                                        }
+                                    }
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: variantSection.current === 2
+                                              ? I18n.t("Chữ và đường viền đậm hơn để dễ đọc hơn.",
+                                                       "Bolder text and outlines for easier reading.")
+                                              : (variantSection.current === 1
+                                                 ? (variantSection.dark
+                                                    ? I18n.t("Nền đen tuyệt đối, dịu mắt ban đêm và tiết kiệm pin trên một số màn hình.",
+                                                             "True black background, easy on the eyes at night and saves battery on some screens.")
+                                                    : I18n.t("Nền trắng ngà, tông màu ấm, đỡ chói khi dùng lâu.",
+                                                             "Warm ivory background that is gentler on the eyes over long sessions."))
+                                                 : (variantSection.dark
+                                                    ? I18n.t("Màu Zalo Tối nguyên bản.", "The original Zalo Dark colors.")
+                                                    : I18n.t("Màu Zalo Sáng nguyên bản.", "The original Zalo Light colors.")))
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: 11
+                                        color: Theme.surfaceVariantText
+                                        wrapMode: Text.WordWrap
+                                    }
                                 }
 
                                 ColumnLayout {

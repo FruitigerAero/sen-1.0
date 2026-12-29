@@ -12,6 +12,7 @@ class QJSEngine;
 #include <QPalette>
 #include <QString>
 #include <QVariant>
+#include <QVariantMap>
 #include <QDBusVariant>
 #include <QFileSystemWatcher>
 #include <QTimer>
@@ -20,11 +21,15 @@ class QJSEngine;
 
 namespace Sen::Core::Platform {
 
+struct ZaloPalette;
+
 class ThemeManager : public QObject {
     Q_OBJECT
 
     Q_PROPERTY(bool isDarkMode READ isDarkMode WRITE setDarkMode NOTIFY darkModeChanged FINAL)
     Q_PROPERTY(int themeMode READ themeMode WRITE setThemeMode NOTIFY themeModeChanged FINAL)
+    Q_PROPERTY(int lightVariant READ lightVariant WRITE setLightVariant NOTIFY themeVariantChanged FINAL)
+    Q_PROPERTY(int darkVariant READ darkVariant WRITE setDarkVariant NOTIFY themeVariantChanged FINAL)
     Q_PROPERTY(int uiScale READ uiScale WRITE setUiScale NOTIFY uiScaleChanged FINAL)
     Q_PROPERTY(bool materialIcons READ materialIcons WRITE setMaterialIcons NOTIFY materialStyleChanged FINAL)
     Q_PROPERTY(bool materialShapes READ materialShapes WRITE setMaterialShapes NOTIFY materialStyleChanged FINAL)
@@ -73,6 +78,7 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor infoBackgroundColor READ infoBackgroundColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor railHoverColor READ railHoverColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor railSelectedColor READ railSelectedColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QVariantMap systemPreview READ systemPreview NOTIFY systemPreviewChanged FINAL)
     Q_PROPERTY(QColor timestampColor READ timestampColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor reactionBackgroundColor READ reactionBackgroundColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor uiAccentColor READ uiAccentColor NOTIFY themeColorsChanged FINAL)
@@ -129,6 +135,18 @@ public:
         LotusPond = 4
     };
     Q_ENUM(ThemeMode)
+    enum LightVariant {
+        LightStandard = 0,
+        LightSoft = 1,
+        LightHighContrast = 2
+    };
+    Q_ENUM(LightVariant)
+    enum DarkVariant {
+        DarkStandard = 0,
+        DarkBlack = 1,
+        DarkHighContrast = 2
+    };
+    Q_ENUM(DarkVariant)
 
     explicit ThemeManager(QObject* parent = nullptr);
 
@@ -137,6 +155,14 @@ public:
 
     int themeMode() const { return m_themeMode; }
     Q_INVOKABLE void setThemeMode(int mode);
+    QVariantMap systemPreview() const;
+
+    int lightVariant() const { return m_lightVariant; }
+    int darkVariant() const { return m_darkVariant; }
+    Q_INVOKABLE void setLightVariant(int variant);
+    Q_INVOKABLE void setDarkVariant(int variant);
+    static int normalizeVariant(int variant);
+    Q_INVOKABLE QColor previewColor(int mode, int variant, const QString& role) const;
 
     int uiScale() const { return m_uiScale; }
     Q_INVOKABLE void setUiScale(int percent);
@@ -281,16 +307,19 @@ public:
             syncApplicationPalette();
             emit themeColorsChanged();
         }
+        refreshSystemPreview();
     }
 #endif
 
 signals:
     void darkModeChanged(bool isDark);
     void themeModeChanged(int mode);
+    void themeVariantChanged();
     void uiScaleChanged(int percent);
     void materialStyleChanged();
     void reduceMotionChanged();
     void themeColorsChanged();
+    void systemPreviewChanged();
     void systemFontFamilyChanged(const QString& family);
     void uiFontFamilyChanged();
     void systemAccentColorChanged(const QColor& color);
@@ -311,8 +340,11 @@ private:
     void applyPortalDarkMode(bool dark);
     bool fallbackLocalDarkMode();
     void syncApplicationPalette();
+    QVariantMap computeSystemPreview() const;
+    void refreshSystemPreview();
     QColor systemPaletteColor(QPalette::ColorRole role) const;
     QColor resolveColor(const QString& lightZalo, const QString& darkZalo, const QColor& systemColor = QColor()) const;
+    const ZaloPalette* variantPalette() const;
 
     QColor seedColor() const;
     const Material::Scheme& m3() const;
@@ -321,12 +353,15 @@ private:
     mutable bool m_m3CacheValid{false};
 
     int m_themeMode{2};
+    int m_lightVariant{LightStandard};
+    int m_darkVariant{DarkStandard};
     int m_uiScale{100};
     bool m_isDarkMode{false};
     bool m_materialIcons{true};
     bool m_materialShapes{true};
     bool m_reduceMotion{false};
     bool m_systemIsDark{false};
+    mutable QVariantMap m_systemPreview;
     QColor m_systemAccentColor;
     QPalette m_systemPalette;
     QString m_systemFontFamily;
