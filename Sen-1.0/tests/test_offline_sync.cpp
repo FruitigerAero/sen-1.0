@@ -1854,7 +1854,8 @@ void TestSystem::testCloudHistoryFallbackAndExhaustedErrorCode() {
 
         client.selectConversation(QStringLiteral("g-fallback"), QStringLiteral("Group Fallback"), {});
         QTRY_VERIFY_WITH_TIMEOUT(client.messageModel()->rowCount() == 1 && !client.isLoadingHistory(), 3000);
-        QCOMPARE(hitPaths, QStringList{QStringLiteral("/api/cm/getrecentv2")});
+        QCOMPARE(hitPaths, (QStringList{QStringLiteral("/api/cm/getrecentv2"),
+                                        QStringLiteral("/api/cm/getoldv2")}));
         QCOMPARE(client.messageModel()->data(client.messageModel()->index(0), MessageModel::IdRole).toString(),
                  QStringLiteral("3001"));
         QCOMPARE(client.messageModel()->data(client.messageModel()->index(0), MessageModel::MessageTypeRole).toString(),

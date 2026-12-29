@@ -319,7 +319,6 @@ ApplicationWindow {
         NavigationRail {
             id: navigationRail
             objectName: "navigationRail"
-            onShortcutsRequested: mainWindow.shortcutsHelpOpen = true
             visible: !mainWindow.isChatFocused
             Layout.preferredWidth: Theme.railWidth
             z: 10
