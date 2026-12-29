@@ -174,7 +174,8 @@ void obtainSessionKeyAsync(bool createIfMissing, QObject* context, std::function
                     if (done) done({});
                     return;
                 }
-                if (done) done(writeSessionKeyFile(fallbackPath, key) ? key : QByteArray());
+                const bool wrote = writeSessionKeyFile(fallbackPath, key);
+                if (done) done(wrote ? key : QByteArray());
                 return;
             }
             if (result.status != Platform::SecretStore::ReadStatus::Missing) {
@@ -361,7 +362,8 @@ void ZaloSession::saveCredentials(const QString& path, QObject* context, std::fu
         [path, plain, done = std::move(done)](const QByteArray& key) mutable {
             if (key.size() == 32) {
                 const QByteArray encrypted = encryptSessionPayload(plain, key);
-                if (done) done(!encrypted.isEmpty() && writeCredentialsFile(path, encrypted));
+                const bool wrote = !encrypted.isEmpty() && writeCredentialsFile(path, encrypted);
+                if (done) done(wrote);
                 return;
             }
             // Keyring unavailable and no fallback key file exists - fail closed

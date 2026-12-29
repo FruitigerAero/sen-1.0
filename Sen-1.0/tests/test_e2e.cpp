@@ -1989,6 +1989,52 @@ private slots:
         QCOMPARE(MediaUtils::cachedVideoThumbPath(key), QString());
     }
 
+    void testSaveCredentialsWithoutCallbackWritesSessionFile() {
+        SecretStore::clearCacheForTesting();
+        const QByteArray key(32, 'K');
+        SecretStore::setBackendForTesting(
+            [key](const QString&, const QString&, int) {
+                return SecretStore::ReadResult{SecretStore::ReadStatus::Found, key};
+            },
+            [](const QString&, const QByteArray&, const QString&, int) { return true; });
+        auto cleanup = qScopeGuard([]() {
+            SecretStore::setBackendForTesting({}, {});
+            SecretStore::clearCacheForTesting();
+        });
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath(QStringLiteral("session.json"));
+        QNetworkAccessManager nam;
+        SessionCookieJar jar;
+        QNetworkCookie cookie("zpsid", "fixture-session");
+        cookie.setDomain(QStringLiteral(".zalo.me"));
+        cookie.setPath(QStringLiteral("/"));
+        jar.insertCookie(cookie);
+        ZaloSession session(&nam, &jar);
+        session.login(QStringLiteral("fixture-save-imei"), QStringLiteral("fixture-save-ua"), QStringLiteral("en"));
+        session.saveCredentials(path, &session);
+        QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(path), 5000);
+
+        SessionCookieJar restoredJar;
+        bool finished = false;
+        bool loaded = false;
+        QString imei;
+        QString userAgent;
+        ZaloSession::loadCredentials(path, &restoredJar, &session,
+            [&](bool ok, const QString& loadedImei, const QString& loadedUa) {
+                finished = true;
+                loaded = ok;
+                imei = loadedImei;
+                userAgent = loadedUa;
+            });
+        QTRY_VERIFY_WITH_TIMEOUT(finished, 5000);
+        QVERIFY(loaded);
+        QCOMPARE(imei, QStringLiteral("fixture-save-imei"));
+        QCOMPARE(userAgent, QStringLiteral("fixture-save-ua"));
+        QCOMPARE(restoredJar.cookiesForUrl(QUrl(QStringLiteral("https://chat.zalo.me/"))).size(), 1);
+    }
+
     void testFailedSessionRestoreKeepsSavedCredentials() {
         SecretStore::clearCacheForTesting();
         QMutex deletedMutex;
