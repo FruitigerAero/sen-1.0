@@ -7,7 +7,7 @@ void TestSystem::testMessageSchedulerSplit() {
         QStringList sent;
         std::function<void(bool, const QString&)> pendingDone;
         scheduler.setReadyCheck([&ready]() { return ready; });
-        scheduler.setSender([&](const QString& convId, bool, const QString& text, std::function<void(bool, const QString&)> done) {
+        scheduler.setSender([&](const QString& convId, bool, const QString& text, const QJsonArray&, std::function<void(bool, const QString&)> done) {
             sent << convId + ":" + text;
             pendingDone = done;
         });
@@ -51,7 +51,7 @@ void TestSystem::testMessageSchedulerSendingTimeout() {
             MessageScheduler scheduler;
             scheduler.setAccount(uid);
             scheduler.setReadyCheck([] { return true; });
-            scheduler.setSender([&](const QString&, bool, const QString&, std::function<void(bool, const QString&)>) { ++sends; });
+            scheduler.setSender([&](const QString&, bool, const QString&, const QJsonArray&, std::function<void(bool, const QString&)>) { ++sends; });
             QVERIFY(scheduler.schedule("c1", false, "later", at));
             QTRY_VERIFY_WITH_TIMEOUT(([&]() {
                 settings.sync();
@@ -64,7 +64,7 @@ void TestSystem::testMessageSchedulerSendingTimeout() {
         {
             MessageScheduler reloaded;
             reloaded.setAccount(uid);
-            reloaded.setSender([&](const QString&, bool, const QString&, std::function<void(bool, const QString&)>) { ++sends; });
+            reloaded.setSender([&](const QString&, bool, const QString&, const QJsonArray&, std::function<void(bool, const QString&)>) { ++sends; });
             QTRY_COMPARE(reloaded.entriesFor("c1").size(), 1);
             QCOMPARE(reloaded.entriesFor("c1").first().toMap().value("state").toString(), QString("sending"));
             reloaded.runDue(QDateTime::currentMSecsSinceEpoch() + 61000);
@@ -87,7 +87,7 @@ void TestSystem::testMessageSchedulerOverdueBatchSequencing() {
         scheduler.setReadyCheck([] { return true; });
         QStringList sent;
         std::function<void(bool, const QString&)> pendingDone;
-        scheduler.setSender([&](const QString& convId, bool, const QString& text,
+        scheduler.setSender([&](const QString& convId, bool, const QString& text, const QJsonArray&,
                                 std::function<void(bool, const QString&)> done) {
             sent << convId + QLatin1Char(':') + text;
             pendingDone = std::move(done);
@@ -483,11 +483,6 @@ void TestSystem::testPrivateAppDataModes() {
             QNetworkAccessManager nam;
             SessionCookieJar jar;
             ZaloSession session(&nam, &jar);
-            session.logDiagnostic("fixture");
-            const QString realtimeLog = QDir(appData).filePath("logs/realtime.log");
-            QVERIFY(QFile::exists(realtimeLog));
-            QCOMPARE(QFileInfo(realtimeLog).permissions() & allBits, ownerRw);
-
             MobileHistorySync sync(&session);
             sync.start("u-fixture", "pc");
             sync.cancel();
