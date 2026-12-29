@@ -290,6 +290,14 @@ import Sen
 
                     TextArea.flickable: TextArea {
                         id: textInput
+                        ZEditMenu {
+                            id: msgInputEditMenu
+                            target: textInput
+                        }
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            onTapped: (point) => msgInputEditMenu.openAt(point.position)
+                        }
                         objectName: "msgInput"
                         wrapMode: TextEdit.Wrap
                         color: Theme.surfaceText

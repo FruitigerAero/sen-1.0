@@ -107,6 +107,7 @@ public:
     Q_INVOKABLE int unreadChatCount() const;
     Q_INVOKABLE QVariantList pinnedPeople() const;
     Q_INVOKABLE bool hasAnyUnreadMention() const;
+    Q_INVOKABLE bool allUnreadMuted() const;
 
     void addConversation(const ConversationItem& item);
     void upsertConversation(const ConversationItem& item);
@@ -141,7 +142,7 @@ public:
     void replaceLastTs(const QString& convId, qint64 from, qint64 to);
 
 signals:
-    void unreadCountChanged(int totalUnread, bool hasMentions);
+    void unreadCountChanged(int totalUnread, bool hasMentions, bool allUnreadMuted);
     void filterChanged();
 
 private:

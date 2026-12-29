@@ -596,6 +596,40 @@ private slots:
         QCOMPARE(model.totalUnreadCount(), 5);
     }
 
+    void testAllUnreadMutedFollowsMuting() {
+        ConversationModel convs;
+        ConversationItem a; a.id = "a";
+        ConversationItem b; b.id = "b";
+        convs.setConversations({a, b});
+        QVERIFY(!convs.allUnreadMuted());
+        convs.setUnreadCount("a", 1);
+        QVERIFY(!convs.allUnreadMuted());
+        convs.setMuted("a", true);
+        QVERIFY(convs.allUnreadMuted());
+        convs.setUnreadCount("b", 1);
+        QVERIFY(!convs.allUnreadMuted());
+        convs.setMuted("b", true);
+        QVERIFY(convs.allUnreadMuted());
+        convs.clearUnread("a");
+        convs.clearUnread("b");
+        QVERIFY(!convs.allUnreadMuted());
+    }
+
+    void testReplyStepSkipsUnreplyable() {
+        MessageModel model;
+        model.loadConversation("c");
+        MessageItem a; a.id = "1001"; a.messageType = "text"; a.ts = 100; a.text = "a";
+        MessageItem local; local.id = "local-1"; local.messageType = "text"; local.ts = 200; local.text = "local";
+        MessageItem recalled; recalled.id = "1002"; recalled.messageType = "text"; recalled.ts = 300; recalled.isRecalled = true;
+        MessageItem voice; voice.id = "1003"; voice.messageType = "voice"; voice.ts = 400;
+        model.mergeMessages("c", {a, local, recalled, voice});
+        QCOMPARE(model.replyStep("1001", 1), QStringLiteral("1003"));
+        QCOMPARE(model.replyStep("1003", -1), QStringLiteral("1001"));
+        QCOMPARE(model.replyStep("1001", -1), QString());
+        QCOMPARE(model.replyStep("", 1), QString());
+        QCOMPARE(model.replyStep("1003", 1), QString());
+    }
+
     void testPinnedPeopleDirectOnly() {
         ConversationModel model;
         ConversationItem person; person.id = "u-1"; person.name = "Alice Kim"; person.avatarUrl = "a.png"; person.isPinned = true;

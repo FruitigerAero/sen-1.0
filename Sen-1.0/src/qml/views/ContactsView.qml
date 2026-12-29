@@ -76,7 +76,7 @@ Rectangle {
         readonly property bool selected: root.activeCategory === key
 
         Layout.fillWidth: true
-        Layout.preferredHeight: 48
+        implicitHeight: Math.max(Theme.dp(48), categoryRow.implicitHeight + Theme.dp(12))
         radius: Theme.shapeControl
         color: "transparent"
 
@@ -108,7 +108,10 @@ Rectangle {
         }
 
         RowLayout {
-            anchors.fill: parent
+            id: categoryRow
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
             anchors.leftMargin: 12
             anchors.rightMargin: 12
             spacing: 12
@@ -122,7 +125,7 @@ Rectangle {
                 Layout.fillWidth: true
                 textFormat: Text.PlainText
                 text: cat.label
-                elide: Text.ElideRight
+                wrapMode: Text.WordWrap
                 font.family: Theme.fontFamily
                 font.pixelSize: 14
                 font.weight: cat.selected ? Font.Medium : Font.Normal
@@ -307,7 +310,7 @@ Rectangle {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 64
+                    implicitHeight: Math.max(Theme.dp(64), headerRow.implicitHeight + Theme.dp(12))
                     color: Theme.surface
 
                     Rectangle {
@@ -318,10 +321,13 @@ Rectangle {
                     }
 
                     RowLayout {
-                        anchors.fill: parent
+                        id: headerRow
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
                         anchors.leftMargin: 20
                         anchors.rightMargin: 12
-                        spacing: 8
+                        spacing: 10
 
                         ZIcon {
                             name: root.activeCategory === "groups" ? "contacts" : "user"
@@ -334,16 +340,18 @@ Rectangle {
                             text: root.activeCategory === "groups" ? I18n.t("Danh sách nhóm và cộng đồng", "Joined groups and communities")
                                   : root.activeCategory === "invites" ? I18n.t("Lời mời kết bạn", "Friend requests")
                                   : I18n.t("Danh sách bạn bè", "Friends list")
-                            elide: Text.ElideRight
+                            wrapMode: Text.WordWrap
+                            Layout.minimumWidth: Theme.dp(72)
                             font.family: Theme.fontFamily
                             font.pixelSize: 16
                             font.weight: Font.Medium
                             color: Theme.surfaceText
                         }
 
-                        Row {
+                        Flow {
                             visible: root.compact
-                            spacing: 4
+                            Layout.fillWidth: true
+                            spacing: Theme.dp(4)
                             ListModel {
                                 id: categoryChipModel
                                 ListElement { key: "friends"; vi: "Bạn bè"; en: "Friends" }
@@ -359,8 +367,8 @@ Rectangle {
                                     required property string en
                                     readonly property bool selected: root.activeCategory === chipItem.key
                                     readonly property bool showBadge: chipItem.key === "invites" && ZaloClient.unreadFriendRequestCount > 0
-                                    width: chipRow.implicitWidth + 20
-                                    height: 28
+                                    width: chipRow.implicitWidth + Theme.dp(20)
+                                    height: Theme.dp(28)
                                     radius: Theme.shapeSmall
                                     color: chipItem.selected ? Theme.surfaceHigh : root.hoverColor()
                                     Row {
@@ -426,6 +434,8 @@ Rectangle {
                         visible: root.activeCategory !== "invites"
                         textFormat: Text.PlainText
                         text: root.listTitle() + " (" + root.listCount() + ")"
+                        Layout.maximumWidth: Theme.dp(140)
+                        wrapMode: Text.WordWrap
                         font.family: Theme.fontFamily
                         font.pixelSize: 13
                         font.weight: Font.Medium

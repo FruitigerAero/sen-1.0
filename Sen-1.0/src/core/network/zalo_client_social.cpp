@@ -1254,6 +1254,15 @@ bool ZaloClient::revealMessage(const QString& msgId) {
     return m_messageModel->rowOfMessage(msgId) >= 0;
 }
 
+QString ZaloClient::quoteFallbackId(const QString& replyId, const QString& quoteId) const {
+    const QJsonObject quote = rawMessage(replyId).value(QStringLiteral("quote")).toObject();
+    for (const char* key : {"cliMsgId", "globalMsgId", "msgId"}) {
+        const QString id = idOf(quote.value(QLatin1String(key)));
+        if (!id.isEmpty() && id != QLatin1String("0") && id != quoteId) return id;
+    }
+    return {};
+}
+
 void ZaloClient::openSearchResult(const QString& id, const QString& name, const QString& avatar, bool isGroup) {
     if (id.isEmpty()) return;
     if (!m_conversationModel->contains(id)) {

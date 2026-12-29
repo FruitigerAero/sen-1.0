@@ -11,8 +11,9 @@ ColumnLayout {
     spacing: 0
 
     Rectangle {
+        objectName: "chatHeaderBar"
         Layout.fillWidth: true
-        height: 56
+        Layout.preferredHeight: Theme.dp(56)
         color: Theme.panel
 
         RowLayout {
@@ -51,6 +52,7 @@ ColumnLayout {
 
             ZAvatar {
                 id: headerAvatar
+                objectName: "chatHeaderAvatar"
                 size: 40
                 avatarUrl: ZaloClient.currentConversationAvatar
                 name: ZaloClient.currentConversationName
@@ -361,9 +363,10 @@ ColumnLayout {
     }
 
     Rectangle {
+        objectName: "inChatSearchBar"
         visible: chat.showInChatSearch
         Layout.fillWidth: true
-        height: 42
+        Layout.preferredHeight: Theme.dp(42)
         color: Theme.surface
 
         RowLayout {
@@ -376,6 +379,14 @@ ColumnLayout {
 
             TextInput {
                 id: inChatSearchInput
+                ZEditMenu {
+                    id: inChatSearchInputEditMenu
+                    target: inChatSearchInput
+                }
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    onTapped: (point) => inChatSearchInputEditMenu.openAt(point.position)
+                }
                 Layout.fillWidth: true
                 color: Theme.surfaceText
                 font.family: Theme.fontFamily

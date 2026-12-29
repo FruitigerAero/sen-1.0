@@ -108,6 +108,7 @@ public:
     using RawMatcher = std::function<bool(const QJsonObject& raw)>;
     QSet<QString> conversationsWithUnreadMatching(const RawMatcher& matches) const;
     bool hasAnyMessages() const;
+    int countMessagesUpTo(int limit) const;
     static QByteArray encodeRaw(const QJsonObject& raw);
     static QJsonObject decodeRaw(const QVariant& stored);
     static QJsonObject recalledRaw(const QJsonObject& raw);

@@ -1594,6 +1594,36 @@ int MessageModel::rowOfMessage(const QString& msgId) const {
 }
 
 namespace {
+bool isReplyableMessage(const MessageItem& item) {
+    if (item.isRecalled) return false;
+    const QString& type = item.messageType;
+    bool replyable = type == QLatin1String("text") || type == QLatin1String("image")
+        || type == QLatin1String("video") || type == QLatin1String("file") || type == QLatin1String("location")
+        || type == QLatin1String("sticker") || type == QLatin1String("voice") || type == QLatin1String("card");
+    if (type == QLatin1String("link")) replyable = !item.extra.value(QStringLiteral("template")).toBool();
+    if (!replyable) return false;
+    return !item.id.isEmpty() && !item.id.startsWith(QLatin1String("local-"))
+        && !item.id.contains(QLatin1Char('_'));
+}
+}
+
+QString MessageModel::replyStep(const QString& fromId, int direction) const {
+    if (direction == 0) return {};
+    const int count = int(m_items.size());
+    int row = fromId.isEmpty() ? -1 : rowOfMessage(fromId);
+    if (row < 0) {
+        if (direction > 0) return {};
+        row = count;
+    }
+    const int step = direction < 0 ? -1 : 1;
+    for (int r = row + step; r >= 0 && r < count; r += step) {
+        const MessageItem& m = m_items.at(r);
+        if (isReplyableMessage(m)) return m.id;
+    }
+    return {};
+}
+
+namespace {
 
 bool isPlayableVideoFile(const MessageItem& m) {
     if (m.messageType != QLatin1String("file")) return false;

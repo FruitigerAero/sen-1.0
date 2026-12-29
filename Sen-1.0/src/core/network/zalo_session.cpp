@@ -259,6 +259,10 @@ ZaloSession::ZaloSession(QNetworkAccessManager* nam, SessionCookieJar* jar, QObj
 
     m_wsReconnectTimer.setSingleShot(true);
     connect(&m_wsReconnectTimer, &QTimer::timeout, this, &ZaloSession::connectRealtime);
+
+    m_queueCursorSaveTimer.setSingleShot(true);
+    m_queueCursorSaveTimer.setInterval(1500);
+    connect(&m_queueCursorSaveTimer, &QTimer::timeout, this, &ZaloSession::saveQueueCursors);
 }
 
 void ZaloSession::logRealtime(const QString& line) const {
@@ -287,6 +291,12 @@ void ZaloSession::reset() {
     }
     m_earlyFileDone.clear();
     m_pullPages.clear();
+    if (m_queueCursorSaveTimer.isActive()) {
+        m_queueCursorSaveTimer.stop();
+        saveQueueCursors();
+    }
+    m_queueCursors.clear();
+    m_queueCursorsLoaded = false;
     m_catchUpCmds.clear();
     m_preferredHost.clear();
     m_secretKey.clear();
@@ -971,10 +981,6 @@ void ZaloSession::fetchUserInfo(const QStringList& userIds, Callback cb) {
 
 void ZaloSession::fetchFullAvatar(const QString& userId, Callback cb) {
     apiGet("profile", apiRoute("social.profile.avatar"), {{"fid", userId}, {"imei", m_imei}}, cb);
-}
-
-void ZaloSession::fetchGroupHistory(const QString& groupId, int count, Callback cb) {
-    apiGet("group", apiRoute("group.history"), {{"grid", groupId}, {"count", count}}, cb);
 }
 
 void ZaloSession::setFetchCursor(const QString& lastActionId, const QString& lastActionIdOther) {
@@ -2386,6 +2392,113 @@ bool isHistoryQueue(int cmd, int subCmd) {
     return subCmd == 1 && (cmd == 510 || cmd == 511 || cmd == 610 || cmd == 611);
 }
 constexpr int kMaxPullPages = 20;
+
+QString queueCursorsSettingsKey(const QString& uid) {
+    return QStringLiteral("queueCursors/") + uid;
+}
+
+bool parseCursorUint64(const QJsonValue& v, quint64* out) {
+    if (v.isDouble()) {
+        const qint64 n = v.toInteger(-1);
+        if (n <= 1) return false;
+        if (out) *out = static_cast<quint64>(n);
+        return true;
+    }
+    if (v.isString()) {
+        const QString s = v.toString().trimmed();
+        if (s.isEmpty() || s == QLatin1String("0") || s == QLatin1String("1")) return false;
+        bool ok = false;
+        const quint64 n = s.toULongLong(&ok);
+        if (!ok || n <= 1) return false;
+        if (out) *out = n;
+        return true;
+    }
+    return false;
+}
+
+bool isValidQueueCursor(const QJsonValue& v) {
+    if (v.isDouble()) return v.toInteger(0) > 1;
+    if (v.isString()) {
+        const QString s = v.toString().trimmed();
+        return !s.isEmpty() && s != QLatin1String("0") && s != QLatin1String("1");
+    }
+    return false;
+}
+}
+
+QJsonValue ZaloSession::extractQueueCursor(const QJsonObject& data, int cmd, int subCmd) {
+    const QJsonValue direct = data.value("lastActionId");
+    if (isValidQueueCursor(direct)) return direct;
+
+    const QJsonValue statusLast = data.value("queueStatus").toObject()
+                                      .value(QStringLiteral("%1_%2").arg(cmd).arg(subCmd)).toObject()
+                                      .value("lastId");
+    if (isValidQueueCursor(statusLast)) return statusLast;
+
+    const QJsonArray controls = data.value("controls").toArray();
+    quint64 bestNum = 0;
+    QString bestText;
+    for (const QJsonValue& item : controls) {
+        const QJsonValue raw = item.toObject().value("actionId");
+        quint64 num = 0;
+        if (!parseCursorUint64(raw, &num)) continue;
+        if (num > bestNum) {
+            bestNum = num;
+            bestText = raw.isString() ? raw.toString().trimmed() : QString::number(num);
+        }
+    }
+    return bestNum > 1 ? QJsonValue(bestText) : QJsonValue();
+}
+
+QJsonObject ZaloSession::initialPullPayload(const QJsonValue& cursor) {
+    if (!cursor.isUndefined() && !cursor.isNull()) {
+        return {{"first", false}, {"lastId", cursor}, {"preIds", QJsonArray()}};
+    }
+    return {{"first", true}, {"lastId", 1}, {"preIds", QJsonArray()}};
+}
+
+void ZaloSession::restoreQueueCursors() {
+    if (m_uid.isEmpty()) return;
+    m_queueCursorsLoaded = true;
+    QSettings settings;
+    const QJsonObject saved = QJsonDocument::fromJson(
+        settings.value(queueCursorsSettingsKey(m_uid)).toString().toUtf8()).object();
+    for (auto it = saved.constBegin(); it != saved.constEnd(); ++it) {
+        const QStringList parts = it.key().split(QLatin1Char('_'));
+        if (parts.size() != 2) continue;
+        bool cmdOk = false;
+        bool subOk = false;
+        const int cmd = parts.at(0).toInt(&cmdOk);
+        const int subCmd = parts.at(1).toInt(&subOk);
+        if (!cmdOk || !subOk || cmd <= 0 || isHistoryQueue(cmd, subCmd)) continue;
+        if (!isValidQueueCursor(it.value())) continue;
+        const int queueKey = (cmd << 8) | subCmd;
+        if (!m_queueCursors.contains(queueKey)) m_queueCursors.insert(queueKey, it.value());
+    }
+}
+
+void ZaloSession::saveQueueCursors() {
+    if (m_uid.isEmpty()) return;
+    QJsonObject out;
+    for (auto it = m_queueCursors.constBegin(); it != m_queueCursors.constEnd(); ++it) {
+        out.insert(QStringLiteral("%1_%2").arg(it.key() >> 8).arg(it.key() & 0xff), it.value());
+    }
+    QSettings settings;
+    settings.setValue(queueCursorsSettingsKey(m_uid),
+                      QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)));
+}
+
+void ZaloSession::scheduleQueueCursorSave() {
+    if (!m_queueCursorSaveTimer.isActive()) m_queueCursorSaveTimer.start();
+}
+
+void ZaloSession::forgetQueueCursors() {
+    m_queueCursorSaveTimer.stop();
+    m_queueCursors.clear();
+    m_queueCursorsLoaded = false;
+    if (m_uid.isEmpty()) return;
+    QSettings settings;
+    settings.remove(queueCursorsSettingsKey(m_uid));
 }
 
 QList<QPair<int, int>> ZaloSession::queuesFromAuth(const QJsonObject& auth) {
@@ -2413,10 +2526,12 @@ QJsonObject ZaloSession::nextPullPage(const QJsonObject& data, int cmd, int subC
 }
 
 void ZaloSession::pullServerQueues() {
+    if (!m_queueCursorsLoaded) restoreQueueCursors();
     for (const auto& q : std::as_const(m_serverQueues)) {
         if (isHistoryQueue(q.first, q.second)) continue;
+        const int queueKey = (q.first << 8) | q.second;
         m_catchUpCmds.insert(q.first);
-        sendWs(q.first, q.second, {{"first", true}, {"lastId", 1}, {"preIds", QJsonArray()}}, QStringLiteral("reqId"));
+        sendWs(q.first, q.second, initialPullPayload(m_queueCursors.value(queueKey)), QStringLiteral("reqId"));
     }
 }
 
@@ -2553,6 +2668,18 @@ void ZaloSession::onWsBinary(const QByteArray& frame) {
         return;
     }
     const int queueKey = (cmd << 8) | subCmd;
+    if (!isHistoryQueue(cmd, subCmd)) {
+        const QJsonValue cursor = extractQueueCursor(data, cmd, subCmd);
+        if (isValidQueueCursor(cursor)) {
+            const QJsonValue existing = m_queueCursors.value(queueKey);
+            quint64 oldNum = 0;
+            quint64 newNum = 0;
+            if (!parseCursorUint64(existing, &oldNum) || !parseCursorUint64(cursor, &newNum) || newNum >= oldNum) {
+                m_queueCursors.insert(queueKey, cursor);
+                scheduleQueueCursorSave();
+            }
+        }
+    }
     if (!next.isEmpty()) {
         int& pages = m_pullPages[queueKey];
         if (pages++ < kMaxPullPages) {

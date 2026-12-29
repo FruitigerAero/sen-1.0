@@ -196,7 +196,10 @@ Rectangle {
     function jumpToMessage(msgId: string, cliMsgId: string): bool {
         ZaloClient.revealMessage(msgId);
         let row = ZaloClient.messageModel.rowOfMessage(msgId);
-        if (row < 0 && cliMsgId.length > 0) row = ZaloClient.messageModel.rowOfMessage(cliMsgId);
+        if (row < 0 && cliMsgId.length > 0) {
+            ZaloClient.revealMessage(cliMsgId);
+            row = ZaloClient.messageModel.rowOfMessage(cliMsgId);
+        }
         if (row < 0) {
             // Not cached locally (e.g. missed while offline) — ask Zalo's
             // servers for that message and retry the jump when it arrives.
@@ -565,6 +568,31 @@ Rectangle {
         sequences: ZaloClient.shortcuts.keySequences("chat.find")
         enabled: root.visible
         onActivated: root.openSearch()
+    }
+    function stepReply(direction: int): void {
+        const id = ZaloClient.stepReplyTarget(direction);
+        if (id.length > 0) {
+            const row = ZaloClient.messageModel.rowOfMessage(id);
+            if (row >= 0) {
+                chatMessageList.list.stickToBottom = false;
+                root.revealMessageAtRow(row);
+                root.flashMsgId = ZaloClient.messageModel.data(ZaloClient.messageModel.index(row, 0), 257) || id;
+                flashTimer.restart();
+            }
+        } else if (direction > 0) {
+            chatMessageList.list.scrollToEnd();
+        }
+        msgInput.forceActiveFocus();
+    }
+    Shortcut {
+        sequences: ZaloClient.shortcuts.keySequences("composer.replyPrevious")
+        enabled: root.visible && chatComposer.visible && !mainWindow.anyModalOpen
+        onActivated: root.stepReply(-1)
+    }
+    Shortcut {
+        sequences: ZaloClient.shortcuts.keySequences("composer.replyNext")
+        enabled: root.visible && chatComposer.visible && !mainWindow.anyModalOpen && ZaloClient.replyTarget.id !== undefined
+        onActivated: root.stepReply(1)
     }
     Shortcut {
         sequence: "Esc"

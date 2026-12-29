@@ -5,8 +5,28 @@ import Sen
 
 ComboBox {
     id: control
+    Item {
+        visible: false
+        Repeater {
+            id: labelRepeater
+            model: control.model
+            Text {
+                required property var modelData
+                font: control.font
+                text: control.labelOf(modelData)
+            }
+        }
+    }
+    readonly property real longestLabelWidth: {
+        let widest = 0;
+        for (let i = 0; i < labelRepeater.count; ++i)
+            widest = Math.max(widest, labelRepeater.itemAt(i).implicitWidth);
+        return widest;
+    }
     implicitHeight: 34
-    implicitWidth: 160
+    property real chromeMinimumWidth: Theme.dp(160)
+    implicitWidth: Math.max(chromeMinimumWidth, Math.ceil(longestLabelWidth) + Theme.dp(10 + 26 + 8))
+    Layout.minimumWidth: implicitWidth
     font.family: Theme.fontFamily
     font.pixelSize: 13
 

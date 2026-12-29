@@ -187,7 +187,7 @@ public:
     bool enabled() const { return m_enabled; }
     Q_INVOKABLE void setEnabled(bool on);
 
-    void setUnreadCount(int count, bool hasMentions = false);
+    void setUnreadCount(int count, bool hasMentions = false, bool mutedOnly = false);
     void setHasMentions(bool hasMentions);
     void setAntiPeeking(bool on);
     void setBaseIcon(const QImage& image);
@@ -244,7 +244,7 @@ private slots:
 private:
     void setupMenu();
     void setupDbus();
-    QImage createBadgeImage(int count, bool hasMentions);
+    QImage createBadgeImage(int count, bool hasMentions, bool mutedOnly);
     QVariantMap actionProperties(const QAction* action, const QStringList& filter) const;
     void notifyMenuChanged();
     void refreshIconAndTooltip();
@@ -266,6 +266,7 @@ private:
 
     int m_unreadCount{0};
     bool m_hasMentions{false};
+    bool m_mutedOnly{false};
     bool m_antiPeeking{false};
     QString m_callPhase;
     QString m_callPeerName;
@@ -294,6 +295,7 @@ private:
     QImage m_baseImage;
     int m_lastBadgeCount{-1};
     bool m_lastBadgeMentions{false};
+    bool m_lastBadgeMutedOnly{false};
     bool m_lastBadgeAntiPeeking{false};
     QString m_lastBadgeCallPhase;
 };

@@ -80,6 +80,7 @@ public:
 
     void login(const QString& imei, const QString& userAgent, const QString& language);
     void reset();
+    void forgetQueueCursors();
 
     bool isReady() const { return !m_secretKey.isEmpty(); }
     QString uid() const { return m_uid; }
@@ -106,7 +107,6 @@ public:
     void fetchPinnedConversations(Callback cb);
     void fetchUserInfo(const QStringList& userIds, Callback cb);
     void fetchFullAvatar(const QString& userId, Callback cb);
-    void fetchGroupHistory(const QString& groupId, int count, Callback cb);
     void fetchLastMessages(const QStringList& threadIds, const QSet<QString>& groupIds, Callback cb);
     void fetchLastMessagesWithMap(const QJsonObject& map, Callback cb);
     void setFetchCursor(const QString& lastActionId, const QString& lastActionIdOther);
@@ -289,6 +289,8 @@ public:
     QList<QPair<int, int>> serverQueues() const { return m_serverQueues; }
 
     static QList<QPair<int, int>> queuesFromAuth(const QJsonObject& auth);
+    static QJsonValue extractQueueCursor(const QJsonObject& data, int cmd, int subCmd);
+    static QJsonObject initialPullPayload(const QJsonValue& cursor);
     static QJsonObject nextPullPage(const QJsonObject& data, int cmd, int subCmd);
     static QJsonArray readPointsOf(const QJsonObject& data);
     static bool isFailoverError(int networkError, int httpStatus);
@@ -442,11 +444,17 @@ private:
     QList<PendingWsFrame> m_pendingWsFrames;
     QHash<int, int> m_pullPages;
     QSet<int> m_catchUpCmds;
+    QHash<int, QJsonValue> m_queueCursors;
+    bool m_queueCursorsLoaded{false};
+    QTimer m_queueCursorSaveTimer;
     QSet<int> m_unhandledCmdsLogged;
     QString m_wsAttempt;
     QHash<QString, int> m_preferredHost;
     QHash<QString, std::function<void(const QJsonObject& fileData)>> m_uploadWaiters;
     QHash<QString, QJsonObject> m_earlyFileDone;
+    void restoreQueueCursors();
+    void saveQueueCursors();
+    void scheduleQueueCursorSave();
 };
 
 }

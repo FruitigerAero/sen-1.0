@@ -186,7 +186,7 @@ Item {
 
             Rectangle {
                 Layout.fillWidth: true
-                height: 36
+                Layout.preferredHeight: 36
                 radius: Theme.shapeSmall
                 color: Theme.surfaceHigh
                 border.color: filterInput.activeFocus ? Theme.primary : Theme.outlineVariant
@@ -206,6 +206,14 @@ Item {
 
                     TextInput {
                         id: filterInput
+                        ZEditMenu {
+                            id: filterInputEditMenu
+                            target: filterInput
+                        }
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            onTapped: (point) => filterInputEditMenu.openAt(point.position)
+                        }
                         Layout.fillWidth: true
                         font.family: Theme.fontFamily
                         font.pixelSize: 13

@@ -167,6 +167,7 @@ public:
 
     Q_INVOKABLE QVariantMap getMessageById(const QString& msgId) const;
     Q_INVOKABLE int rowOfMessage(const QString& msgId) const;
+    QString replyStep(const QString& fromId, int direction) const;
     Q_INVOKABLE QVariantList mediaItems() const;
     struct LinkSpan {
         int start = 0;

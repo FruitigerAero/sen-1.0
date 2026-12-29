@@ -1059,12 +1059,12 @@ Rectangle {
                             font.pixelSize: 13
                             font.weight: Font.Medium
                             color: Theme.surfaceText
-                            elide: Text.ElideRight
+                            wrapMode: Text.WordWrap
+                            Layout.minimumWidth: Theme.dp(90)
                         }
                         ZComboBox {
                             id: ttlCombo
-                            Layout.preferredWidth: 88
-                            Layout.minimumWidth: 84
+                            chromeMinimumWidth: Theme.dp(72)
                             implicitHeight: 28
                             font.pixelSize: 12
                             model: [
@@ -1201,6 +1201,9 @@ Rectangle {
                             radius: Theme.shapeSmall
                             color: remRowMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
                             MouseArea { id: remRowMouse; anchors.fill: parent; hoverEnabled: true }
+                            ToolTip.visible: remRowMouse.containsMouse && remRow.remTitle.length > 0
+                            ToolTip.delay: 400
+                            ToolTip.text: remRow.remTitle + "\n" + root.dueLabel(remRow.remStartTime)
                             RowLayout {
                                 anchors.fill: parent
                                 anchors.leftMargin: 8
@@ -1222,7 +1225,7 @@ Rectangle {
                                         linkColor: Theme.linkColor
                                         onLinkActivated: function(link) { ZaloClient.openLink(link); }
                                         HoverHandler { cursorShape: remTitleText.hoveredLink.length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor }
-                                        elide: Text.ElideRight
+                                        wrapMode: Text.WordWrap
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 13
                                         color: Theme.surfaceText

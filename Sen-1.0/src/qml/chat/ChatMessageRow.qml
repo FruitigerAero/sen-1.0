@@ -586,8 +586,8 @@ Item {
                                 textFormat: Text.PlainText
                                 text: mediaImg.status === Image.Error && ZaloClient.isMediaTooLarge(msgRow.mediaUrl)
                                       ? I18n.t("Ảnh quá lớn để hiển thị", "Photo too large to display")
-                                      : (msgRow.messageType === "video" ? I18n.t("Video đã hết hạn", "Video expired")
-                                                                        : I18n.t("Ảnh đã hết hạn", "Photo expired"))
+                                      : (msgRow.messageType === "video" ? I18n.t("Không mở được video", "Couldn't open this video")
+                                                                        : I18n.t("Không mở được ảnh", "Couldn't open this photo"))
                                 font.family: Theme.fontFamily
                                 font.pixelSize: 12
                                 color: Theme.surfaceVariantText
@@ -740,8 +740,8 @@ Item {
                                     Text {
                                         Layout.alignment: Qt.AlignHCenter
                                         textFormat: Text.PlainText
-                                        text: tile.modelData.messageType === "video" ? I18n.t("Video đã hết hạn", "Video expired")
-                                                                                     : I18n.t("Ảnh đã hết hạn", "Photo expired")
+                                        text: tile.modelData.messageType === "video" ? I18n.t("Không mở được video", "Couldn't open this video")
+                                                                                     : I18n.t("Không mở được ảnh", "Couldn't open this photo")
                                         font.family: Theme.fontFamily
                                         font.pixelSize: 12
                                         color: Theme.surfaceVariantText
@@ -912,7 +912,7 @@ Item {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: { if (msgRow.quoteMsgId.length > 0) msgRow.jumpToMessageRequested(msgRow.quoteMsgId, ""); }
+                                    onClicked: { if (msgRow.quoteMsgId.length > 0) msgRow.jumpToMessageRequested(msgRow.quoteMsgId, ZaloClient.quoteFallbackId(msgRow.msgId, msgRow.quoteMsgId)); }
                                 }
                             }
                         }
@@ -1346,7 +1346,7 @@ Item {
                                 Rectangle {
                                     visible: bankCardBox.hasDetails
                                     Layout.fillWidth: true
-                                    height: 30
+                                    Layout.preferredHeight: 30
                                     radius: Theme.shapeSmall
                                     color: copyBankMouse.containsMouse ? Theme.zaloBlueHover : Theme.zaloBlueLight
                                     RowLayout {
@@ -1587,7 +1587,7 @@ Item {
                                     Layout.preferredHeight: 32
                                     radius: Theme.shapeLarge
                                     color: Theme.zaloBlue
-                                    ZIcon { anchors.centerIn: parent; name: voiceRow.playing ? "pause" : "play"; size: 18; color: "#FFFFFF" }
+                                    ZIcon { anchors.centerIn: parent; name: voiceRow.playing && !ZaloClient.voicePaused ? "pause" : "play"; size: 18; color: "#FFFFFF" }
                                     MouseArea {
                                         anchors.fill: parent
                                         hoverEnabled: true

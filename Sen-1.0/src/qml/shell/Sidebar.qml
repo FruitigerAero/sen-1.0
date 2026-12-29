@@ -158,7 +158,7 @@ Rectangle {
         Layout.preferredHeight: 32
         radius: Theme.shapeSmall
         color: lrowMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
-        implicitWidth: Math.max(200, menuRowLayout.implicitWidth + 24)
+        implicitWidth: Math.max(Theme.dp(200), Theme.dp(66) + lrowText.implicitWidth)
         RowLayout {
             id: menuRowLayout
             anchors.fill: parent
@@ -174,10 +174,10 @@ Rectangle {
                 border.color: Theme.outlineVariant
             }
             Text {
+                id: lrowText
                 Layout.fillWidth: true
                 textFormat: Text.PlainText
                 text: lrow.labelText
-                elide: Text.ElideRight
                 font.family: Theme.fontFamily
                 font.pixelSize: 13
                 color: Theme.surfaceText
@@ -347,6 +347,14 @@ Rectangle {
 
                         TextInput {
                             id: searchInput
+                            ZEditMenu {
+                                id: searchInputEditMenu
+                                target: searchInput
+                            }
+                            TapHandler {
+                                acceptedButtons: Qt.RightButton
+                                onTapped: (point) => searchInputEditMenu.openAt(point.position)
+                            }
                             Layout.fillWidth: true
                             color: Theme.surfaceText
                             font.family: Theme.fontFamily
@@ -511,16 +519,19 @@ Rectangle {
         }
 
         Item {
+            id: tabBar
             Layout.fillWidth: true
-            Layout.preferredHeight: 36
+            readonly property real controlsWidth: labelFilterButton.width + Theme.dp(4) + typeFilterButton.width + Theme.dp(10)
+            readonly property bool controlsBelow: tabRow.implicitWidth > width - Theme.dp(14) - Theme.dp(6) - controlsWidth
+            Layout.preferredHeight: controlsBelow ? Theme.dp(66) : Theme.dp(36)
 
             Flickable {
                 anchors.left: parent.left
-                anchors.leftMargin: 14
-                anchors.right: labelFilterButton.left
-                anchors.rightMargin: 8
+                anchors.leftMargin: Theme.dp(14)
+                anchors.right: tabBar.controlsBelow ? parent.right : labelFilterButton.left
+                anchors.rightMargin: tabBar.controlsBelow ? Theme.dp(14) : Theme.dp(6)
                 anchors.top: parent.top
-                anchors.bottom: parent.bottom
+                height: Theme.dp(36)
                 clip: true
                 contentWidth: tabRow.implicitWidth
                 contentHeight: height
@@ -561,9 +572,10 @@ Rectangle {
 
             Rectangle {
                 id: labelFilterButton
+                objectName: "labelFilterButton"
                 anchors.right: typeFilterButton.left
-                anchors.rightMargin: 4
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.rightMargin: Theme.dp(4)
+                y: tabBar.controlsBelow ? Theme.dp(36) + Math.round((Theme.dp(30) - height) / 2) : Math.round((tabBar.height - height) / 2)
                 readonly property bool hasCurrent: currentText.length > 0
                 readonly property string currentText: labelFilterButton.labelField(ZaloClient.conversationModel.labelFilter, "text")
                 readonly property string currentColor: labelFilterButton.labelField(ZaloClient.conversationModel.labelFilter, "color")
@@ -629,11 +641,11 @@ Rectangle {
                 id: typeFilterButton
                 objectName: "typeFilterButton"
                 anchors.right: parent.right
-                anchors.rightMargin: 12
-                anchors.verticalCenter: parent.verticalCenter
-                width: typeFilterRow.implicitWidth + 14
-                height: 26
-                radius: Theme.shapeSmall
+                anchors.rightMargin: Theme.dp(10)
+                y: tabBar.controlsBelow ? Theme.dp(36) + Math.round((Theme.dp(30) - height) / 2) : Math.round((tabBar.height - height) / 2)
+                width: typeFilterRow.implicitWidth + Theme.dp(14)
+                height: Theme.dp(26)
+                radius: height / 2
                 readonly property string currentType: ZaloClient.conversationModel.typeFilter
                 readonly property bool hasCurrent: currentType !== "all"
                 color: (typeFilterMenu.opened && root.filterMode === "type") ? Theme.secondaryContainer
@@ -680,7 +692,7 @@ Rectangle {
                 ZPopup {
                     id: typeFilterMenu
                     objectName: "typeFilterMenu"
-                    width: Math.max(200, Math.min(root.width - 16, Math.max(labelFilterCol.implicitWidth, typeFilterCol.implicitWidth) + 16))
+                    width: Math.min(root.width - 16, Math.min(Theme.dp(360), Math.max(Theme.dp(230), Math.max(labelFilterCol.implicitWidth, typeFilterCol.implicitWidth) + Theme.dp(12))))
                     height: Math.min(Math.max(labelFilterCol.implicitHeight, typeFilterCol.implicitHeight) + 24, Math.max(120, root.height - 32))
                     padding: 8
                     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
@@ -1735,6 +1747,11 @@ Rectangle {
                 color: hitHover.hovered ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
                 HoverHandler { id: hitHover }
                 TapHandler { onTapped: ZaloClient.openMessageFromSearch(hitRow.convId, hitRow.msgId) }
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    onTapped: (point) => root.openHitMenu({ msgId: hitRow.msgId, convId: hitRow.convId, text: hitRow.text },
+                                                          hitRow.mapToItem(root, point.position.x, point.position.y))
+                }
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 16
@@ -2029,6 +2046,57 @@ Rectangle {
                     label: I18n.t("Quản lý thẻ phân loại", "Manage labels")
                     onTriggered: { labelSubMenu.close(); convMenu.close(); ZaloClient.labels.manageOpen = true; }
                 }
+            }
+        }
+    }
+
+    property var menuHit: ({})
+    function openHitMenu(hit: var, p: point): void {
+        root.menuHit = hit;
+        const h = Math.max(hitMenu.height, hitMenu.implicitHeight);
+        hitMenu.x = Math.max(8, Math.min(p.x, root.width - hitMenu.width - 8));
+        hitMenu.y = Math.max(8, p.y + h > root.height - 8 ? p.y - h : p.y);
+        hitMenu.originPoint = p;
+        hitMenu.open();
+    }
+
+    ZPopup {
+        id: hitMenu
+        margins: 8
+        width: 220
+        height: hitMenuCol.implicitHeight + 12
+        padding: 6
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle {
+            color: Theme.surface
+            radius: Theme.shapeMedium
+            border.color: Theme.outlineVariant
+        }
+        contentItem: ColumnLayout {
+            id: hitMenuCol
+            spacing: 2
+            ZMenuRow {
+                icon: "open_external"
+                label: I18n.t("Mở tin nhắn", "Open message")
+                onTriggered: { hitMenu.close(); ZaloClient.openMessageFromSearch(root.menuHit.convId, root.menuHit.msgId); }
+            }
+            ZMenuRow {
+                visible: root.menuHit.convId === ZaloClient.currentConversationId
+                icon: "reply"
+                label: I18n.t("Trả lời", "Reply")
+                onTriggered: { hitMenu.close(); ZaloClient.setReplyTarget(root.menuHit.msgId); }
+            }
+            ZMenuRow {
+                visible: root.menuHit.convId === ZaloClient.currentConversationId
+                icon: "forward"
+                label: I18n.t("Chuyển tiếp", "Forward")
+                onTriggered: { hitMenu.close(); ZaloClient.openForwardModal(root.menuHit.msgId, root.menuHit.text); }
+            }
+            ZMenuRow {
+                visible: (root.menuHit.text || "").length > 0
+                icon: "copy"
+                label: I18n.t("Sao chép", "Copy")
+                onTriggered: { hitMenu.close(); ZaloClient.copyText(root.menuHit.text); }
             }
         }
     }

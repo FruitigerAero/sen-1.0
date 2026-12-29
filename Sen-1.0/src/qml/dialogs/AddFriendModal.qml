@@ -362,6 +362,14 @@ Item {
 
                             TextInput {
                                 id: phoneInput
+                                ZEditMenu {
+                                    id: phoneInputEditMenu
+                                    target: phoneInput
+                                }
+                                TapHandler {
+                                    acceptedButtons: Qt.RightButton
+                                    onTapped: (point) => phoneInputEditMenu.openAt(point.position)
+                                }
                                 anchors.fill: parent
                                 anchors.leftMargin: 12
                                 anchors.rightMargin: 12
@@ -659,6 +667,14 @@ Item {
 
                                 TextInput {
                                     id: greetingInput
+                                    ZEditMenu {
+                                        id: greetingInputEditMenu
+                                        target: greetingInput
+                                    }
+                                    TapHandler {
+                                        acceptedButtons: Qt.RightButton
+                                        onTapped: (point) => greetingInputEditMenu.openAt(point.position)
+                                    }
                                     anchors.fill: parent
                                     anchors.leftMargin: 12
                                     anchors.rightMargin: 12

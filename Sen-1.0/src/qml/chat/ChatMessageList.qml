@@ -97,16 +97,6 @@ Item {
                 }
             }
 
-            ZButton {
-                Layout.alignment: Qt.AlignHCenter
-                visible: ZaloClient.currentConversationIsGroup
-                         && !ZaloClient.currentConversationIsCloud
-                         && !ZaloClient.isLoadingHistory
-                         && ZaloClient.mobileSyncState !== 4
-                variant: "tonal"
-                text: I18n.t("Đồng bộ tin nhắn từ điện thoại", "Sync messages from phone")
-                onClicked: ZaloClient.acceptSyncPrompt()
-            }
         }
     }
 

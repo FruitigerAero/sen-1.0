@@ -8,6 +8,7 @@ Rectangle {
     property string label: ""
     property bool danger: false
     property bool hasSubmenu: false
+    property string shortcut: ""
     signal triggered()
 
     Layout.fillWidth: true
@@ -42,6 +43,14 @@ Rectangle {
             font.family: Theme.fontFamily
             font.pixelSize: 13
             color: row.danger ? Theme.badgeRed : Theme.surfaceText
+        }
+        Text {
+            visible: row.shortcut.length > 0
+            textFormat: Text.PlainText
+            text: row.shortcut
+            font.family: Theme.fontFamily
+            font.pixelSize: 11
+            color: ThemeManager.secondaryTextColor
         }
         ZIcon {
             visible: row.hasSubmenu

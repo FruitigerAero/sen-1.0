@@ -2049,6 +2049,16 @@ private slots:
         tray.setUnreadCount(100);
         tray.setUnreadCount(150, true);
         tray.setUnreadCount(0);
+
+        tray.setUnreadCount(5, false, true);
+        const QColor mutedFill = tray.badgeImage().pixelColor(30, 44);
+        QVERIFY(mutedFill.red() < 150 && mutedFill.green() < 150 && qAbs(mutedFill.red() - mutedFill.green()) < 30);
+        tray.setUnreadCount(5, false, false);
+        const QColor unmutedFill = tray.badgeImage().pixelColor(30, 44);
+        QVERIFY(unmutedFill.red() > 200 && unmutedFill.green() < 100);
+        tray.setUnreadCount(5, true, true);
+        const QColor mentionFill = tray.badgeImage().pixelColor(30, 44);
+        QVERIFY(mentionFill.red() > 200 && mentionFill.green() < 100);
     }
 };
 

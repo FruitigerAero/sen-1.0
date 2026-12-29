@@ -814,7 +814,8 @@ void setupTray(QGuiApplication& app, Sen::Core::Platform::ThemeManager* themeMan
     QObject::connect(zaloClient->conversationModel(), &Sen::Core::Models::ConversationModel::unreadCountChanged,
                      trayController, &Sen::Core::Platform::SystemTrayController::setUnreadCount);
     trayController->setUnreadCount(zaloClient->conversationModel()->totalUnreadCount(),
-                                   zaloClient->conversationModel()->hasAnyUnreadMention());
+                                   zaloClient->conversationModel()->hasAnyUnreadMention(),
+                                   zaloClient->conversationModel()->allUnreadMuted());
 }
 
 void wireComposerColors(Sen::Core::Network::ZaloClient* zaloClient, Sen::Core::Platform::ThemeManager* themeManager) {

@@ -68,7 +68,7 @@ Rectangle {
 
         Rectangle {
             Layout.fillWidth: true
-            height: 56
+            Layout.preferredHeight: 56
             color: Theme.surface
             border.color: Theme.outlineVariant
             border.width: 1
@@ -157,7 +157,7 @@ Rectangle {
 
         Rectangle {
             Layout.fillWidth: true
-            height: 44
+            Layout.preferredHeight: 44
             color: Theme.surface
             border.color: Theme.outlineVariant
             border.width: 1

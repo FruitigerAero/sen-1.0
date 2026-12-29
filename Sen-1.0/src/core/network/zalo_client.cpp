@@ -1,5 +1,6 @@
 #include "api_config.h"
 #include "zalo_client_internal.h"
+#include "platform/media_controls.h"
 
 #include <QFutureWatcher>
 #include <utility>
@@ -23,6 +24,7 @@ QString ZaloClient::backgroundOf(const QJsonObject& obj) {
 ZaloClient::ZaloClient(QObject* parent)
     : QObject(parent) {
     s_instance = this;
+    initMediaControls();
     QObject::connect(this, &QObject::destroyed, [](QObject* gone) {
         if (static_cast<QObject*>(s_instance) == gone) s_instance = nullptr;
     });
@@ -199,9 +201,6 @@ void ZaloClient::wireSessionSignals() {
     connect(m_historySync, &Sync::MobileHistorySync::stateChanged, this,
             [this](int state, const QString& status, int progress) {
                 setMobileSyncState(state, status, progress);
-                if (state == Sync::MobileHistorySync::Done && !m_myUid.isEmpty()) {
-                    QSettings().setValue(QStringLiteral("mobileSync/done/") + m_myUid, true);
-                }
                 if (state == Sync::MobileHistorySync::Done || state == Sync::MobileHistorySync::Failed
                     || state == Sync::MobileHistorySync::PartialDone) {
                     emit notice(status);
@@ -1182,6 +1181,8 @@ void ZaloClient::logout() {
     m_restoreRetryTimer->stop();
     m_restoreAttempts = 0;
     if (m_offlineStore) m_offlineStore->clearCache();
+    if (m_apiClient && m_apiClient->session()) m_apiClient->session()->forgetQueueCursors();
+    m_syncPromptDismissedThisSession = false;
     m_cachedUid.clear();
     m_cacheMerged.clear();
     resetReadPoints();
@@ -2305,10 +2306,77 @@ QString ZaloClient::pollErrorText(const QString& prefix, const QString& err, int
     return prefix + friendlyError(err, code);
 }
 
+qint64 ZaloClient::voicePosition() const {
+    return m_voicePlayer ? m_voicePlayer->position() : 0;
+}
+
+qint64 ZaloClient::voiceDuration() const {
+    return m_voicePlayer ? m_voicePlayer->duration() : 0;
+}
+
+bool ZaloClient::voicePaused() const {
+    return m_voicePlayer && m_voicePlayer->playbackState() == QMediaPlayer::PausedState;
+}
+
+void ZaloClient::seekVoice(qint64 positionMs) {
+    if (m_voicePlayer && !m_playingVoiceId.isEmpty()) {
+        m_voicePlayer->setPosition(qMax<qint64>(0, positionMs));
+    }
+}
+
+void ZaloClient::pauseVoice() {
+    if (!m_voicePlayer || m_playingVoiceId.isEmpty() || m_voicePlayer->playbackState() != QMediaPlayer::PlayingState) return;
+    m_voicePlayer->pause();
+}
+
+void ZaloClient::resumeVoice() {
+    if (!m_voicePlayer || m_playingVoiceId.isEmpty() || m_voicePlayer->playbackState() != QMediaPlayer::PausedState) return;
+    m_voicePlayer->play();
+}
+
+void ZaloClient::initMediaControls() {
+    m_mediaControls = new Platform::MediaControls(this);
+    m_mediaControls->start();
+    connect(m_mediaControls, &Platform::MediaControls::playRequested, this, &ZaloClient::resumeVoice);
+    connect(m_mediaControls, &Platform::MediaControls::pauseRequested, this, &ZaloClient::pauseVoice);
+    connect(m_mediaControls, &Platform::MediaControls::playPauseRequested, this, [this]() {
+        if (voicePaused()) resumeVoice();
+        else pauseVoice();
+    });
+    connect(m_mediaControls, &Platform::MediaControls::stopRequested, this, [this]() {
+        if (m_voicePlayer && !m_playingVoiceId.isEmpty()) m_voicePlayer->stop();
+    });
+    connect(m_mediaControls, &Platform::MediaControls::seekRequested, this, [this](qint64 offsetMs) {
+        seekVoice(voicePosition() + offsetMs);
+    });
+    connect(m_mediaControls, &Platform::MediaControls::setPositionRequested, this, &ZaloClient::seekVoice);
+    connect(this, &ZaloClient::voicePlaybackChanged, this, &ZaloClient::syncMediaControls);
+}
+
+void ZaloClient::syncMediaControls() {
+    if (!m_mediaControls) return;
+    using Status = Platform::MediaControls::Status;
+    Status status = Status::Stopped;
+    if (!m_playingVoiceId.isEmpty()) status = voicePaused() ? Status::Paused : Status::Playing;
+    const QString title = status == Status::Stopped ? QString() : L("Tin nhắn thoại", "Voice message");
+    m_mediaControls->update(status, title, voiceDuration(), voicePosition());
+}
+
+void ZaloClient::setVoicePlaybackRate(qreal rate) {
+    if (qFuzzyCompare(m_voicePlaybackRate, rate) || rate <= 0.0) return;
+    m_voicePlaybackRate = rate;
+    if (m_voicePlayer) m_voicePlayer->setPlaybackRate(m_voicePlaybackRate);
+    emit voicePlaybackChanged();
+}
+
 void ZaloClient::toggleVoice(const QString& msgId, const QString& url) {
     if (msgId.isEmpty() || url.isEmpty()) return;
     if (m_appLock && m_appLock->locked()) return;
     if (m_voicePlayer && m_playingVoiceId == msgId) {
+        if (voicePaused()) {
+            resumeVoice();
+            return;
+        }
         m_voicePlayer->stop();
         return;
     }
@@ -2327,10 +2395,8 @@ void ZaloClient::toggleVoice(const QString& msgId, const QString& url) {
             emit voicePlaybackChanged();
         });
         connect(m_voicePlayer, &QMediaPlayer::playbackStateChanged, this, [this](QMediaPlayer::PlaybackState state) {
-            if (state == QMediaPlayer::StoppedState && !m_playingVoiceId.isEmpty()) {
-                m_playingVoiceId.clear();
-                emit voicePlaybackChanged();
-            }
+            if (state == QMediaPlayer::StoppedState) m_playingVoiceId.clear();
+            emit voicePlaybackChanged();
         });
         connect(m_voicePlayer, &QMediaPlayer::errorOccurred, this, [this](QMediaPlayer::Error, const QString& err) {
             const QString url = m_voicePlayer->source().toString();
@@ -2348,6 +2414,7 @@ void ZaloClient::toggleVoice(const QString& msgId, const QString& url) {
     m_playingVoiceId = msgId;
     emit voicePlaybackChanged();
     m_voicePlayer->setSource(QUrl(url));
+    m_voicePlayer->setPlaybackRate(m_voicePlaybackRate);
     m_voicePlayer->play();
 }
 

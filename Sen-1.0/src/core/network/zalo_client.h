@@ -46,7 +46,7 @@ class QNetworkAccessManager;
 #include "platform/shortcut_map.h"
 #include "platform/storage_manager.h"
 
-namespace Sen::Core::Platform { class DesktopNotifications; class SystemTrayController; class PrintPortal; }
+namespace Sen::Core::Platform { class DesktopNotifications; class SystemTrayController; class PrintPortal; class MediaControls; }
 
 namespace Sen::Core::Sync { class MobileHistorySync; }
 
@@ -226,6 +226,10 @@ class ZaloClient : public QObject {
 
     Q_PROPERTY(QVariantList quickMessages READ quickMessages NOTIFY quickMessagesChanged FINAL)
     Q_PROPERTY(QString playingVoiceId READ playingVoiceId NOTIFY voicePlaybackChanged FINAL)
+    Q_PROPERTY(qint64 voicePosition READ voicePosition NOTIFY voicePlaybackChanged FINAL)
+    Q_PROPERTY(qint64 voiceDuration READ voiceDuration NOTIFY voicePlaybackChanged FINAL)
+    Q_PROPERTY(qreal voicePlaybackRate READ voicePlaybackRate WRITE setVoicePlaybackRate NOTIFY voicePlaybackChanged FINAL)
+    Q_PROPERTY(bool voicePaused READ voicePaused NOTIFY voicePlaybackChanged FINAL)
 
     Q_PROPERTY(bool showOnlineStatus READ showOnlineStatus NOTIFY serverSettingsChanged FINAL)
     Q_PROPERTY(bool displaySeenStatus READ displaySeenStatus NOTIFY serverSettingsChanged FINAL)
@@ -710,7 +714,13 @@ public:
     Q_INVOKABLE void createReminder(const QString& title, qint64 startTimeMs, const QString& emoji, int repeat);
     Q_INVOKABLE void removeReminder(const QString& reminderId);
     QString playingVoiceId() const { return m_playingVoiceId; }
+    qint64 voicePosition() const;
+    qint64 voiceDuration() const;
+    qreal voicePlaybackRate() const { return m_voicePlaybackRate; }
+    bool voicePaused() const;
     Q_INVOKABLE void toggleVoice(const QString& msgId, const QString& url);
+    Q_INVOKABLE void seekVoice(qint64 positionMs);
+    Q_INVOKABLE void setVoicePlaybackRate(qreal rate);
 
     Q_INVOKABLE void openWelcomeScreen();
     Q_INVOKABLE void selectConversation(const QString& id, const QString& name, const QString& avatar);
@@ -782,6 +792,7 @@ public:
     Q_INVOKABLE void copyText(const QString& text);
     Q_INVOKABLE QStringList searchConversationMessages(const QString& query);
     Q_INVOKABLE bool revealMessage(const QString& msgId);
+    Q_INVOKABLE QString quoteFallbackId(const QString& replyId, const QString& quoteId) const;
     Q_INVOKABLE void openMessageFromSearch(const QString& convId, const QString& msgId);
     Q_INVOKABLE void openSearchResult(const QString& id, const QString& name, const QString& avatar, bool isGroup);
     Q_INVOKABLE void markMediaBroken(const QString& url);
@@ -861,6 +872,7 @@ public:
 
     Q_INVOKABLE void setReplyTarget(const QString& msgId);
     Q_INVOKABLE void clearReplyTarget();
+    Q_INVOKABLE QString stepReplyTarget(int direction);
     Q_INVOKABLE bool saveReplyLater(const QString& msgId);
     Q_INVOKABLE bool removeReplyLater(const QString& msgId);
     Q_INVOKABLE bool isReplyLater(const QString& msgId) const;
@@ -1345,6 +1357,11 @@ private:
     QHash<QString, QVariantList> m_parkedAttachments;
     QMediaPlayer* m_voicePlayer{nullptr};
     QString m_playingVoiceId;
+    Platform::MediaControls* m_mediaControls{nullptr};
+    void initMediaControls();
+    void syncMediaControls();
+    void pauseVoice();
+    void resumeVoice();
     qreal m_voicePlaybackRate{1.0};
     QHash<QString, QString> m_aliases;
     bool m_realtimeWasUp{false};
@@ -1409,6 +1426,7 @@ private:
     QString m_screenshotTarget;
     Models::RichComposer* m_composer{nullptr};
     bool m_showSyncPrompt{false};
+    bool m_syncPromptDismissedThisSession{false};
     bool m_gapSyncPromptShown{false};
     bool m_gapSyncPromptActive{false};
     QString m_voiceTarget;

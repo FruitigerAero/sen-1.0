@@ -1372,21 +1372,6 @@ void ZaloClient::fetchCloudHistoryPage(const QString& convId, bool isGroup, bool
                     return;
                 }
                 if (initialOpen) m_historyLoaded.remove(convId);
-                if (initialOpen && isGroup) {
-                    session->fetchGroupHistory(convId, 50,
-                        [guard, this, convId, isGroup, current, gen](bool gOk, const QJsonValue& gData, const QString&, int) {
-                            if (!guard || gen != guard->m_logoutGen) return;
-                            if (gOk) {
-                                QJsonArray gMsgs;
-                                unwrapCloudHistoryPayload(gData, &gMsgs);
-                                handleIncomingMessages(gMsgs, isGroup, true);
-                            } else {
-                                m_historyLoaded.remove(convId);
-                            }
-                            if (current) { m_loadingHistory = false; emit historyLoadingChanged(); }
-                        });
-                    return;
-                }
                 if (initialOpen) {
                     if (current) { m_loadingHistory = false; emit historyLoadingChanged(); }
                     return;
@@ -1702,6 +1687,18 @@ void ZaloClient::clearReplyTarget() {
     if (m_replyTarget.isEmpty()) return;
     m_replyTarget.clear();
     emit replyTargetChanged();
+}
+
+QString ZaloClient::stepReplyTarget(int direction) {
+    QString from = m_replyTarget.value(QStringLiteral("id")).toString();
+    for (QString next = m_messageModel->replyStep(from, direction); !next.isEmpty();
+         next = m_messageModel->replyStep(from, direction)) {
+        setReplyTarget(next);
+        if (m_replyTarget.value(QStringLiteral("id")).toString() == next) return next;
+        from = next;
+    }
+    if (direction > 0) clearReplyTarget();
+    return m_replyTarget.value(QStringLiteral("id")).toString();
 }
 
 void ZaloClient::revalidateReplyTarget() {
@@ -2822,6 +2819,7 @@ void ZaloClient::preloadRecentThreadsPage(const QStringList& threadIds, const QS
             handleIncomingMessages(users, false, true);
             handleIncomingMessages(obj.value("groupMsgs").toArray(), true, true);
             applyReadPoints(obj.value("clearUnreads").toArray());
+            maybeOfferMobileSync();
 
             const QString action = idOf(obj.value(QStringLiteral("lastActionId")));
             const QString other = idOf(obj.value(QStringLiteral("lastActionIdOther")));

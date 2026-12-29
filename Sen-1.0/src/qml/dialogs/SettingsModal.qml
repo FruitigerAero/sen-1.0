@@ -88,6 +88,7 @@ Item {
 
                 Text {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     textFormat: Text.PlainText
                     text: toggleRow.title
                     font.family: Theme.fontFamily
@@ -99,6 +100,7 @@ Item {
 
                 Text {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     visible: toggleRow.subtitle.length > 0
                     textFormat: Text.PlainText
                     text: toggleRow.subtitle
@@ -125,7 +127,7 @@ Item {
         signal chosen()
 
         Layout.fillWidth: true
-        implicitHeight: 36
+        implicitHeight: Math.max(Theme.dp(34), segmentLabel.implicitHeight + Theme.dp(10))
         radius: Theme.shapeControl
         Accessible.role: Accessible.RadioButton
         Accessible.name: segmentedOption.label
@@ -136,14 +138,17 @@ Item {
                         : (segmentMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor)
 
         Text {
+            id: segmentLabel
             anchors.centerIn: parent
+            width: Math.max(0, parent.width - Theme.dp(8))
+            horizontalAlignment: Text.AlignHCenter
             textFormat: Text.PlainText
             text: segmentedOption.label
             font.family: Theme.fontFamily
             font.pixelSize: 13
             font.weight: segmentedOption.selected ? Font.Medium : Font.Normal
             color: Theme.surfaceText
-            elide: Text.ElideRight
+            wrapMode: Text.WordWrap
         }
 
         MouseArea {
@@ -420,6 +425,7 @@ Item {
 
             Text {
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 textFormat: Text.PlainText
                 text: soundPicker.title
                 font.family: Theme.fontFamily
@@ -431,6 +437,7 @@ Item {
 
             Text {
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 visible: soundPicker.subtitle.length > 0
                 textFormat: Text.PlainText
                 text: soundPicker.subtitle
@@ -440,15 +447,16 @@ Item {
                 wrapMode: Text.WordWrap
             }
 
-            RowLayout {
+            Flow {
+                id: soundRow
                 Layout.fillWidth: true
-                spacing: 8
+                Layout.minimumWidth: 0
+                spacing: Theme.dp(8)
 
                 ComboBox {
                     id: soundCombo
-                    Layout.fillWidth: true
-                    Layout.maximumWidth: 280
-                    Layout.preferredHeight: 34
+                    width: Math.min(soundRow.width, Theme.dp(320), implicitWidth)
+                    height: Math.max(Theme.dp(34), implicitHeight)
                     model: soundPicker.options
                     textRole: "label"
                     currentIndex: soundPicker.indexOfKey(soundPicker.selectedKey)
@@ -465,11 +473,12 @@ Item {
                         textFormat: Text.PlainText
                         leftPadding: 12
                         rightPadding: 24
+                        width: soundCombo.availableWidth
                         text: soundCombo.displayText
                         font: soundCombo.font
                         color: Theme.surfaceText
                         verticalAlignment: Text.AlignVCenter
-                        elide: Text.ElideRight
+                        wrapMode: Text.WordWrap
                     }
                     indicator: ZIcon {
                         anchors.right: parent.right
@@ -517,13 +526,10 @@ Item {
                     }
                 }
 
-                Item { Layout.fillWidth: true }
-
                 Rectangle {
                     id: previewBtn
-                    Layout.alignment: Qt.AlignRight
-                    Layout.preferredWidth: 34
-                    Layout.preferredHeight: 34
+                    width: 34
+                    height: 34
                     radius: Theme.shapeControl
                     color: previewMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : "transparent"
 
@@ -2258,7 +2264,16 @@ Item {
                                             id: newPasscode
                                             Layout.fillWidth: true
                                             echoMode: TextInput.Password
-                                            placeholderText: I18n.t("Mã mới (ít nhất 6 ký tự)", "New passcode (at least 6 characters)")
+                                            placeholderText: I18n.t("Mã mới", "New passcode")
+                                        }
+                                        Text {
+                                            Layout.fillWidth: true
+                                            textFormat: Text.PlainText
+                                            wrapMode: Text.WordWrap
+                                            text: I18n.t("Ít nhất 6 ký tự", "At least 6 characters")
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: 11
+                                            color: Theme.surfaceVariantText
                                         }
                                         RowLayout {
                                             Layout.fillWidth: true

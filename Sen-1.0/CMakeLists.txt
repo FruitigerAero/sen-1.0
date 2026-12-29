@@ -94,6 +94,8 @@ set(SEN_SOURCES
     src/core/media/voice_recorder.cpp
     src/core/platform/shortcut_map.h
     src/core/platform/shortcut_map.cpp
+    src/core/platform/media_controls.h
+    src/core/platform/media_controls.cpp
     src/core/platform/wheel_boost.h
     src/core/platform/wheel_boost.cpp
     src/core/platform/middle_autoscroll.h
@@ -301,6 +303,7 @@ qt_add_qml_module(sen
         src/qml/dialogs/LabelManageModal.qml
         src/qml/widgets/I18n.qml
         src/qml/widgets/ZMenuRow.qml
+        src/qml/widgets/ZEditMenu.qml
         src/qml/chat/ImageViewer.qml
         src/qml/chat/ImageViewerState.qml
         src/qml/widgets/ZSwitch.qml

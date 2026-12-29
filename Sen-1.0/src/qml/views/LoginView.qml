@@ -338,7 +338,9 @@ Rectangle {
 
                                 Text {
                                     Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
                                     horizontalAlignment: Text.AlignHCenter
+                                    wrapMode: Text.WordWrap
                                     text: I18n.t("Đăng nhập qua mã QR", "Sign in with QR code")
                                     font.family: Theme.fontFamily
                                     font.weight: Font.Medium

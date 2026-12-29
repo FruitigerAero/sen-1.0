@@ -626,6 +626,14 @@ bool ZaloOfflineStore::hasAnyMessages() const {
     return q.exec("SELECT 1 FROM messages LIMIT 1;") && q.next();
 }
 
+int ZaloOfflineStore::countMessagesUpTo(int limit) const {
+    if (!m_db.isOpen() || limit <= 0) return 0;
+    QSqlQuery q(m_db);
+    if (!q.prepare("SELECT COUNT(*) FROM (SELECT 1 FROM messages LIMIT :limit);")) return 0;
+    q.bindValue(":limit", limit);
+    return q.exec() && q.next() ? q.value(0).toInt() : 0;
+}
+
 bool ZaloOfflineStore::addReactionEvent(const QString& msgId, const QString& uid, const QString& icon,
                                          const QString& eventId, qint64 ts) {
     if (!m_db.isOpen() || msgId.isEmpty() || uid.isEmpty() || icon.isEmpty() || eventId.isEmpty()) return false;

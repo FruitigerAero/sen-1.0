@@ -2149,7 +2149,7 @@ bool MobileHistorySync::spoolV2Batch(const QString& path, const QByteArray& byte
     QFile f(path);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return false;
     f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-    const bool ok = f.write(bytes) == bytes.size();
+    const bool ok = f.write(bytes) == bytes.size() && f.flush();
     f.close();
     if (!ok) QFile::remove(path);
     return ok;
