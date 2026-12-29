@@ -439,7 +439,8 @@ Item {
         signal picked(string key)
 
         readonly property bool previewing: ZaloClient.isPreviewPlaying
-                                           && ZaloClient.currentPreviewSound === selectedKey
+                                           && ZaloClient.currentPreviewType === soundPicker.soundType
+                                           && ZaloClient.currentPreviewSound === soundPicker.selectedKey
 
         function indexOfKey(key: string): int {
             for (var i = 0; i < options.length; ++i)
@@ -504,6 +505,7 @@ Item {
                         border.width: 1
                     }
                     contentItem: Text {
+                        textFormat: Text.PlainText
                         leftPadding: 12
                         rightPadding: 24
                         text: soundCombo.displayText
@@ -544,6 +546,7 @@ Item {
                         width: soundCombo.width - 8
                         height: 32
                         contentItem: Text {
+                            textFormat: Text.PlainText
                             text: soundDel.label
                             color: Theme.surfaceText
                             font.family: Theme.fontFamily

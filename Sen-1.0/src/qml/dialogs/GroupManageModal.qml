@@ -26,6 +26,15 @@ Item {
 
     function close(): void { ZaloClient.groupAdmin.closeManage(); }
 
+    ZConfirmDialog {
+        id: upgradeConfirm
+        danger: true
+        title: I18n.t("Nâng cấp thành Cộng đồng?", "Upgrade to a Community?")
+        message: I18n.t("Nhóm sẽ thành Cộng đồng và không thể chuyển lại thành nhóm thường.", "The group becomes a Community and cannot go back to a regular group.")
+        okText: I18n.t("Nâng cấp", "Upgrade")
+        onAccepted: ZaloClient.upgradeGroupToCommunity(ZaloClient.groupAdmin.groupId)
+    }
+
     Rectangle {
         anchors.fill: parent
         color: "#000000"
@@ -346,7 +355,7 @@ Item {
                         variant: "secondary"
                         iconName: "group_add"
                         text: I18n.t("Nâng cấp thành Cộng đồng", "Upgrade to Community")
-                        onClicked: ZaloClient.upgradeGroupToCommunity(ZaloClient.groupAdmin.groupId)
+                        onClicked: upgradeConfirm.open()
                     }
                 }
             }

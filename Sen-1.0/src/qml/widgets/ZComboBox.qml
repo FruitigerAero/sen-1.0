@@ -23,6 +23,7 @@ ComboBox {
         border.width: 1
     }
     contentItem: Text {
+        textFormat: Text.PlainText
         leftPadding: 12
         rightPadding: 28
         text: control.displayText
@@ -65,6 +66,7 @@ ComboBox {
         height: 32
         highlighted: control.highlightedIndex === row.index
         contentItem: Text {
+            textFormat: Text.PlainText
             text: control.labelOf(row.modelData)
             color: control.currentIndex === row.index ? Theme.zaloBlueTonalText : Theme.surfaceText
             font: control.font

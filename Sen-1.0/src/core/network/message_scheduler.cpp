@@ -129,6 +129,7 @@ void MessageScheduler::updateTimer() {
 }
 
 void MessageScheduler::setAccount(const QString& uid) {
+    ++m_gen;
     m_uid = uid;
     m_keyRetryScheduled = false;
     m_keyRetryDelayMs = 2000;
@@ -256,10 +257,11 @@ void MessageScheduler::finishKeyReady() {
 }
 
 void MessageScheduler::clear() {
+    ++m_gen;
+    m_uid.clear();
     m_entries.clear();
     updateTimer();
     emit changed();
-    save();
     m_key.clear();
 }
 
@@ -399,8 +401,9 @@ void MessageScheduler::runDue(qint64 nowMs) {
         save();
         emit changed();
         QPointer<MessageScheduler> self(this);
-        m_sender(convId, isGroup, text, mentions, [self, id](bool ok, const QString& error) {
-            if (!self) return;
+        const quint64 gen = m_gen;
+        m_sender(convId, isGroup, text, mentions, [self, id, gen](bool ok, const QString& error) {
+            if (!self || self->m_gen != gen) return;
             for (auto& entry : self->m_entries) {
                 if (entry.id != id) continue;
                 entry.state = ok ? QStringLiteral("sent") : QStringLiteral("failed");

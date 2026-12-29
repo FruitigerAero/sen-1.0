@@ -1,5 +1,6 @@
 #include "api_config.h"
 #include "avatar_image_provider.h"
+#include "../network/guarded_network_access_manager.h"
 
 #include "shape_utils.h"
 #include "../media/media_utils.h"
@@ -278,7 +279,27 @@ public:
     }
 
     static void fetch(QNetworkAccessManager* nam, QNetworkRequest req, const QString& cachePath, bool allowRetry) {
-        QNetworkReply* reply = nam->get(req);
+        QNetworkRequest manual(req);
+        manual.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+        const QString key = req.url().toString();
+        Sen::Core::Network::startGuardedGet(
+            [nam, manual](const QUrl& target) {
+                QNetworkRequest next(manual);
+                next.setUrl(target);
+                return nam->get(next);
+            },
+            req.url(), 0,
+            [nam, req, cachePath, allowRetry](QNetworkReply* reply) { watchFetch(nam, req, reply, cachePath, allowRetry); },
+            [key](const QString& error) {
+                const auto waiters = inflight().take(key);
+                for (const auto& w : waiters) {
+                    if (const auto s = w.lock()) failState(s, error);
+                }
+            });
+    }
+
+    static void watchFetch(QNetworkAccessManager* nam, const QNetworkRequest& req, QNetworkReply* reply,
+                           const QString& cachePath, bool allowRetry) {
         reply->setReadBufferSize(kMaxAvatarBytes + 1);
         auto tooLarge = std::make_shared<bool>(false);
         QObject::connect(reply, &QNetworkReply::downloadProgress, reply, [reply, tooLarge](qint64 got, qint64 total) {

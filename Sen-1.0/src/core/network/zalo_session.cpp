@@ -2149,7 +2149,7 @@ void ZaloSession::removeFriend(const QString& userId, Callback cb) {
 }
 
 void ZaloSession::probeRealtime() {
-    if (m_secretKey.isEmpty()) return;
+    if (m_secretKey.isEmpty() || m_replacedByOtherClient) return;
     if (m_wsAuthRefusals > 0 && m_wsReconnectTimer.isActive()) return;
     m_wsReconnectAttempts = 0;
     m_wsReconnectTimer.stop();

@@ -487,6 +487,7 @@ void ZaloClient::setupSearch() {
         m_hiddenRefreshTimer->setInterval(24 * 60 * 60 * 1000);
         connect(m_hiddenRefreshTimer, &QTimer::timeout, this, &ZaloClient::loadHiddenConversations);
         connect(this, &ZaloClient::currentConversationChanged, this, [this]() {
+            if (m_loadingHistory) { m_loadingHistory = false; emit historyLoadingChanged(); }
             m_pinBoard->setCurrent(m_currentConvId);
             if (m_currentConvId == m_remindersConvId) return;
             m_remindersConvId = m_currentConvId;
@@ -508,8 +509,10 @@ void ZaloClient::setupSearch() {
             m_activeProfile.fullAvatar = next;
             emit currentProfileChanged();
         });
-        connect(this, &ZaloClient::loginStateChanged, this, [this]() {
+        connect(this, &ZaloClient::loginStateChanged, this, [this, wasLoggedIn = false]() mutable {
             if (m_isLoggedIn) m_pinBoard->reload();
+            if (m_isLoggedIn && !wasLoggedIn && !m_currentConvId.isEmpty()) loadReminders();
+            wasLoggedIn = m_isLoggedIn;
         });
     }
 }
@@ -1141,6 +1144,7 @@ void ZaloClient::onSessionLoginFailed(const QString& reason) {
 
 void ZaloClient::logout() {
     ++m_accountLoadGen;
+    ++m_logoutGen;
     if (m_historySync) m_historySync->cancel();
     if (m_stickerStore) m_stickerStore->reset();
     if (m_voicePlayer) m_voicePlayer->stop();

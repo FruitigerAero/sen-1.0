@@ -377,6 +377,14 @@ ConversationItem ConversationModel::conversation(const QString& convId) const {
     return i >= 0 ? m_allItems[i] : ConversationItem{};
 }
 
+QVariantMap ConversationModel::menuState(const QString& convId) const {
+    const ConversationItem item = conversation(convId);
+    return {{QStringLiteral("pinned"), item.isPinned},
+            {QStringLiteral("muted"), item.isMuted},
+            {QStringLiteral("unread"), item.unreadCount > 0},
+            {QStringLiteral("labelId"), item.labelId}};
+}
+
 bool ConversationModel::updateProfile(const QString& convId, const QString& name, const QString& avatarUrl, int memberCount) {
     bool changed = false;
     bool nameChanged = false;

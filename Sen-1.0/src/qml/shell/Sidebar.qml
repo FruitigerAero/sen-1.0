@@ -33,10 +33,17 @@ Rectangle {
         function onDataChanged() { root.refreshPinnedCount(); }
     }
 
+    function openConvMenuFor(id: string, revealed: bool, p: point): void {
+        const state = ZaloClient.conversationModel.menuState(id);
+        root.openConvMenu(id, state.pinned, state.muted, state.unread, ZaloClient.isMarkedUnread(id), state.labelId,
+                          revealed, p);
+    }
+    property int menuRevision: 0
     function openConvMenu(id: string, pinned: bool, muted: bool, unread: bool, marked: bool, labelId: int,
                           revealed: bool, p: point): void {
         root.menuConv = { id: id, isPinned: pinned, isMuted: muted, unread: unread, marked: marked,
                           labelId: labelId, revealed: revealed };
+        root.menuRevision++;
         const h = Math.max(convMenu.height, convMenu.implicitHeight);
         convMenu.x = Math.max(8, Math.min(p.x, root.width - convMenu.width - 8));
         convMenu.y = Math.max(8, p.y + h > root.height - 8 ? p.y - h : p.y);
@@ -275,7 +282,7 @@ Rectangle {
 
     Shortcut {
         sequences: ZaloClient.shortcuts.keys("chat.search")
-        enabled: root.visible
+        enabled: root.visible && mainWindow.shortcutsLive
         onActivated: root.focusSearch()
     }
 
@@ -1116,8 +1123,8 @@ Rectangle {
                 }
                 TapHandler {
                     acceptedButtons: Qt.RightButton
-                    onTapped: (point) => root.openConvMenu(hiddenRow.convId, false, false, false, false, 0, true,
-                                                           hiddenRow.mapToItem(root, point.position.x, point.position.y))
+                    onTapped: (point) => root.openConvMenuFor(hiddenRow.convId, true,
+                                                              hiddenRow.mapToItem(root, point.position.x, point.position.y))
                 }
                 RowLayout {
                     anchors.fill: parent
@@ -1624,6 +1631,11 @@ Rectangle {
                         searchInput.text = "";
                     }
                 }
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    onTapped: (point) => root.openConvMenuFor(personRow.convId, false,
+                                                              personRow.mapToItem(root, point.position.x, point.position.y))
+                }
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 16
@@ -2081,15 +2093,15 @@ Rectangle {
             }
             ZMenuRow {
                 visible: ZaloClient.splitPriorityInbox
-                readonly property bool archived: ZaloClient.isConversationArchived(root.menuConv.id)
+                readonly property bool archived: (root.menuRevision >= 0 && ZaloClient.isConversationArchived(root.menuConv.id))
                 icon: "archive"
                 label: archived ? I18n.t("Đưa về hội thoại chính", "Move back to main chats")
                                 : I18n.t("Chuyển vào Hội thoại khác", "Move to Other conversations")
                 onTriggered: { ZaloClient.archiveConversation(root.menuConv.id, !archived); convMenu.close(); }
             }
             ZMenuRow {
-                readonly property bool hidden: ZaloClient.isConversationHidden(root.menuConv.id)
-                visible: hidden || ZaloClient.canHideConversation(root.menuConv.id)
+                readonly property bool hidden: (root.menuRevision >= 0 && ZaloClient.isConversationHidden(root.menuConv.id))
+                visible: hidden || (root.menuRevision >= 0 && ZaloClient.canHideConversation(root.menuConv.id))
                 icon: "eye_off"
                 label: hidden ? I18n.t("Bỏ ẩn trò chuyện", "Unhide conversation")
                               : I18n.t("Ẩn trò chuyện", "Hide conversation")

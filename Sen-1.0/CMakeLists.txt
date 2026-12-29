@@ -107,6 +107,10 @@ set(SEN_SOURCES
     src/core/network/group_admin.h
     src/core/network/error_catalog.h
     src/core/network/error_catalog.cpp
+    src/core/network/url_policy.h
+    src/core/network/url_policy.cpp
+    src/core/network/guarded_network_access_manager.h
+    src/core/network/guarded_network_access_manager.cpp
     src/core/network/group_admin.cpp
     src/core/network/label_manager.h
     src/core/network/label_manager.cpp

@@ -60,6 +60,7 @@ private:
 
     QVector<Entry> m_entries;
     QString m_uid;
+    quint64 m_gen{0};
     QByteArray m_key;
     QString m_pendingStored;
     bool m_pendingLegacy{false};

@@ -143,11 +143,14 @@ Rectangle {
         }
     }
 
-    function resetView(): void {
+    function fitView(): void {
         zoom = 1.0;
         angle = 0;
         photo.x = 0;
         photo.y = 0;
+    }
+    function resetView(): void {
+        fitView();
         strokes = [];
         annotating = false;
         requestCanvasRepaint();
@@ -241,7 +244,7 @@ Rectangle {
         if (event.key === Qt.Key_Space && root.isVideo) { root.toggleVideoPlayback(); event.accepted = true; }
         else if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal) { zoomBy(1.25); event.accepted = true; }
         else if (event.key === Qt.Key_Minus) { zoomBy(0.8); event.accepted = true; }
-        else if (event.key === Qt.Key_0) { resetView(); event.accepted = true; }
+        else if (event.key === Qt.Key_0) { fitView(); event.accepted = true; }
         else if (event.key === Qt.Key_R && !root.isVideo) { angle += (event.modifiers & Qt.ShiftModifier) ? -90 : 90; event.accepted = true; }
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_C && !root.isVideo) { root.copyCurrentImage(); event.accepted = true; }
         else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_P && !root.isVideo) { ZaloClient.printMedia(root.currentUrl); event.accepted = true; }
@@ -362,7 +365,7 @@ Rectangle {
                 acceptedButtons: Qt.LeftButton
                 enabled: !root.annotating
                 cursorShape: root.zoom > 1.0 ? (dragHandler.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.ArrowCursor
-                onDoubleClicked: root.zoom > 1.0 ? root.resetView() : root.zoomBy(2.0)
+                onDoubleClicked: root.zoom > 1.0 ? root.fitView() : root.zoomBy(2.0)
             }
             DragHandler {
                 id: dragHandler
@@ -810,7 +813,7 @@ Rectangle {
                     spacing: 4
 
                     ToolButtonIcon { visible: !root.isVideo; icon: "zoom_out"; tip: I18n.t("Thu nhỏ (−)", "Zoom out (−)"); onClicked: root.zoomBy(0.8) }
-                    ToolButtonIcon { visible: !root.isVideo; label: Math.round(root.zoom * 100) + "%"; tip: I18n.t("Vừa khung (0)", "Fit (0)"); onClicked: root.resetView() }
+                    ToolButtonIcon { visible: !root.isVideo; label: Math.round(root.zoom * 100) + "%"; tip: I18n.t("Vừa khung (0)", "Fit (0)"); onClicked: root.fitView() }
                     ToolButtonIcon { visible: !root.isVideo; icon: "zoom_in"; tip: I18n.t("Phóng to (+)", "Zoom in (+)"); onClicked: root.zoomBy(1.25) }
                     ToolButtonIcon { visible: !root.isVideo; icon: "rotate"; tip: I18n.t("Xoay (R)", "Rotate (R)"); onClicked: root.angle += 90 }
                     ToolButtonIcon {
@@ -1004,9 +1007,9 @@ Rectangle {
                         height: 22
                         radius: 11
                         color: swatchBtn.modelData
-                        border.color: root.drawColor === swatchBtn.modelData ? "#FFFFFF" : "#4C000000"
-                        border.width: root.drawColor === swatchBtn.modelData ? 2 : 1
-                        scale: root.drawColor === swatchBtn.modelData ? 1.15 : 1.0
+                        border.color: Qt.colorEqual(root.drawColor, swatchBtn.modelData) ? "#FFFFFF" : "#4C000000"
+                        border.width: Qt.colorEqual(root.drawColor, swatchBtn.modelData) ? 2 : 1
+                        scale: Qt.colorEqual(root.drawColor, swatchBtn.modelData) ? 1.15 : 1.0
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor

@@ -10,6 +10,11 @@ Popup {
     property Item originItem: null
     property point originPoint: Qt.point(NaN, NaN)
 
+    function toggle(): void {
+        if (opened) close();
+        else open();
+    }
+
     function syncOrigin(): void {
         var ox = NaN;
         var oy = NaN;

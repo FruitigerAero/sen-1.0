@@ -32,6 +32,12 @@ Rectangle {
     // The expanded emoji table is only needed while this popup exists.
     Component.onDestruction: ZaloClient.emojis.releaseCaches()
 
+    Component.onCompleted: {
+        if (ZaloClient.emojis.searchQuery.length > 0) ZaloClient.emojis.search("");
+        if (ZaloClient.stickers.searchQuery.length > 0) ZaloClient.stickers.search("");
+        ZaloClient.gifs.loadTrending();
+    }
+
     Connections {
         target: ZaloClient
         function onAppLanguageChanged(): void {

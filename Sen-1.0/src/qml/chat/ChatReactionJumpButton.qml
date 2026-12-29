@@ -7,6 +7,7 @@ Rectangle {
     property int count: 0
     property string emoji: ""
     property bool shown: false
+    property string tipText: I18n.t("Tới tin nhắn có cảm xúc chưa xem", "Go to unseen reactions")
     signal clicked()
 
     width: content.implicitWidth + 20
@@ -84,7 +85,7 @@ Rectangle {
         cursorShape: Qt.PointingHandCursor
         ToolTip.visible: containsMouse
         ToolTip.delay: 400
-        ToolTip.text: I18n.t("Tới tin nhắn có cảm xúc chưa xem", "Go to unseen reactions")
+        ToolTip.text: root.tipText
         onClicked: root.clicked()
     }
 }

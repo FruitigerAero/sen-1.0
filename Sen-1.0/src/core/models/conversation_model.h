@@ -100,6 +100,7 @@ public:
     bool splitPriorityInbox() const { return m_splitPriorityInbox; }
     void setFriendContext(const QSet<QString>& friends, const QSet<QString>& officials, const QString& myUid, bool known);
     Q_INVOKABLE bool isStranger(const QString& convId) const;
+    Q_INVOKABLE QVariantMap menuState(const QString& convId) const;
     void applyLabels(const QHash<QString, QVariantMap>& labels);
     Q_INVOKABLE int totalUnreadCount() const;
     Q_INVOKABLE int archivedUnreadCount() const;

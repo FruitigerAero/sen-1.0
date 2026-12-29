@@ -351,7 +351,7 @@ Rectangle {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
                 hoverEnabled: true
-                onClicked: accountMenu.visible ? accountMenu.close() : accountMenu.open()
+                onClicked: accountMenu.toggle()
             }
             ToolTip.visible: avatarMouse.containsMouse && !accountMenu.visible && ZaloClient.currentUserName.length > 0
             ToolTip.delay: 400
@@ -396,15 +396,9 @@ Rectangle {
         RailButton {
             id: snipButton
             icon: "screenshot"
-            tip: I18n.t("Chụp màn hình (Ctrl+Alt+S)", "Capture screenshot (Ctrl+Alt+S)")
+            tip: I18n.t("Chụp màn hình", "Capture screenshot") + (ZaloClient.shortcuts.keySequences("app.screenshot").length > 0 ? " (" + ZaloClient.shortcuts.keySequences("app.screenshot")[0] + ")" : "")
             active: snipMenu.visible
-            onClicked: {
-                if (snipMenu.visible) {
-                    snipMenu.close();
-                } else {
-                    snipMenu.open();
-                }
-            }
+            onClicked: snipMenu.toggle()
         }
 
         MenuDivider { visible: root.foldersShown; Layout.leftMargin: 12; Layout.rightMargin: 12 }

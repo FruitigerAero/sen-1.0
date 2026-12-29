@@ -41,8 +41,13 @@ ApplicationWindow {
         mainWindow.showScaleNotice(ThemeManager.uiScale);
     }
     function closeTopModal(): void {
-        if (ZaloClient.showUserProfileModal) ZaloClient.closeUserProfile();
-        else if (ZaloClient.pollDialogId > 0) ZaloClient.closePollDialog();
+        if (ZaloClient.showUserProfileModal) {
+            if (!(profileOverlay.loader.item && profileOverlay.loader.item.cancelEditing())) ZaloClient.closeUserProfile();
+        }
+        else if (ZaloClient.pollDialogId > 0) {
+            if (pollOverlay.item) pollOverlay.item.requestClose();
+            else ZaloClient.closePollDialog();
+        }
         else if (ZaloClient.showSettingsModal) ZaloClient.closeSettings();
         else if (ZaloClient.showAddFriendModal) ZaloClient.closeAddFriend();
         else if (ZaloClient.showCreateGroupModal) ZaloClient.closeCreateGroup();
@@ -657,7 +662,7 @@ ApplicationWindow {
     LazyOverlay { active: ZaloClient.showCreateGroupModal; sourceComponent: CreateGroupModal {} }
     LazyOverlay { active: ZaloClient.showForwardModal; sourceComponent: ForwardMessageModal {} }
     LazyOverlay { active: ZaloClient.showCreatePollModal; sourceComponent: CreatePollModal {} }
-    LazyOverlay { z: 905; active: ZaloClient.pollDialogId > 0; sourceComponent: PollVoteDialog {} }
+    LazyOverlay { id: pollOverlay; z: 905; active: ZaloClient.pollDialogId > 0; sourceComponent: PollVoteDialog {} }
     LazyOverlay { active: ZaloClient.groupAdmin.manageOpen; sourceComponent: GroupManageModal {} }
     LazyOverlay { active: ZaloClient.groupAdmin.joinOpen; sourceComponent: GroupJoinModal {} }
     LazyOverlay { active: ZaloClient.labels.manageOpen; sourceComponent: LabelManageModal {} }

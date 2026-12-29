@@ -43,6 +43,7 @@
 #include "core/models/message_model.h"
 #include "core/network/api_config.h"
 #include "core/network/zalo_client.h"
+#include "core/network/guarded_network_access_manager.h"
 #include "core/platform/theme_manager.h"
 #include "core/platform/app_icon.h"
 #include "core/platform/system_tray.h"
@@ -1098,7 +1099,8 @@ void wireMainWindowLifecycle(QGuiApplication& app, QQmlApplicationEngine& engine
                              Sen::Core::Platform::SingleInstance& singleInstance,
                              Sen::Core::Platform::WheelBoost& wheelBoost,
                              Sen::Core::Platform::MiddleAutoScroll& middleAutoScroll,
-                             const Sen::Core::Platform::RenderProfile& renderProfile) {
+                             const Sen::Core::Platform::RenderProfile& renderProfile,
+                             const QProcessEnvironment& launchEnvironment) {
     QObject::connect(&app, &QCoreApplication::aboutToQuit, zaloClient, [zaloClient, trayController]() {
         Sen::Core::Platform::RenderGuard::markFirstFrame();
         if (zaloClient->calls()) zaloClient->calls()->shutdown();
@@ -1113,7 +1115,7 @@ void wireMainWindowLifecycle(QGuiApplication& app, QQmlApplicationEngine& engine
         return args;
     };
     auto restarting = std::make_shared<bool>(false);
-    auto performRestart = [&engine, &singleInstance, zaloClient, trayController, restartArgs, restarting]() {
+    auto performRestart = [&engine, &singleInstance, &launchEnvironment, zaloClient, trayController, restartArgs, restarting]() {
         if (*restarting) return;
         *restarting = true;
         for (QObject* obj : engine.rootObjects()) {
@@ -1126,7 +1128,11 @@ void wireMainWindowLifecycle(QGuiApplication& app, QQmlApplicationEngine& engine
         trayController->shutdown();
         const QString exe = qEnvironmentVariable("APPIMAGE", QCoreApplication::applicationFilePath());
         singleInstance.release();
-        QProcess::startDetached(exe, restartArgs());
+        QProcess relaunch;
+        relaunch.setProgram(exe);
+        relaunch.setArguments(restartArgs());
+        relaunch.setProcessEnvironment(launchEnvironment);
+        relaunch.startDetached();
         QCoreApplication::exit(0);
     };
     QObject::connect(zaloClient, &Sen::Core::Network::ZaloClient::restartRequested, &app, performRestart);
@@ -1142,6 +1148,7 @@ void wireMainWindowLifecycle(QGuiApplication& app, QQmlApplicationEngine& engine
 }
 
 int main(int argc, char* argv[]) {
+    const QProcessEnvironment launchEnvironment = QProcessEnvironment::systemEnvironment();
     configureAllocator();
     configureStartup();
     int exitCode = 0;
@@ -1194,7 +1201,9 @@ int main(int argc, char* argv[]) {
     wireComposerColors(zaloClient, themeManager);
     applyNavigationOptions(parser, options, app, zaloClient);
 
+    Sen::Core::Network::GuardedNetworkAccessManagerFactory guardedNetworkFactory;
     QQmlApplicationEngine engine;
+    engine.setNetworkAccessManagerFactory(&guardedNetworkFactory);
     configureQmlEngine(engine, app);
     connectRootObjectCreated(engine, app, trayController, zaloClient, singleInstance);
     if (runGuiDiagnostics(parser, options, app, engine, &exitCode)) return exitCode;
@@ -1206,7 +1215,7 @@ int main(int argc, char* argv[]) {
 #endif
 
     wireMainWindowLifecycle(app, engine, zaloClient, trayController, singleInstance,
-                            wheelBoost, middleAutoScroll, renderProfile);
+                            wheelBoost, middleAutoScroll, renderProfile, launchEnvironment);
 
     if (parser.isSet(options.screenshotOption)) {
         const QString shotPath = parser.value(options.screenshotOption);

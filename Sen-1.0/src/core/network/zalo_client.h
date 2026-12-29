@@ -156,6 +156,7 @@ class ZaloClient : public QObject {
 
     Q_PROPERTY(QString profileUserId READ profileUserId NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(bool profileIsSelf READ profileIsSelf NOTIFY currentProfileChanged FINAL)
+    Q_PROPERTY(bool profileIsOnline READ profileIsOnline NOTIFY conversationStatusChanged FINAL)
     Q_PROPERTY(QString profileDisplayName READ profileDisplayName NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(QString profileZaloName READ profileZaloName NOTIFY currentProfileChanged FINAL)
     Q_PROPERTY(QString profileAvatar READ profileAvatar NOTIFY currentProfileChanged FINAL)
@@ -220,6 +221,7 @@ class ZaloClient : public QObject {
     Q_PROPERTY(QString selectedNotiSound READ selectedNotiSound WRITE setSelectedNotiSound NOTIFY soundSettingsChanged FINAL)
     Q_PROPERTY(bool isPreviewPlaying READ isPreviewPlaying NOTIFY previewPlayingChanged FINAL)
     Q_PROPERTY(QString currentPreviewSound READ currentPreviewSound NOTIFY previewPlayingChanged FINAL)
+    Q_PROPERTY(QString currentPreviewType READ currentPreviewType NOTIFY previewPlayingChanged FINAL)
 
     Q_PROPERTY(QVariantList quickMessages READ quickMessages NOTIFY quickMessagesChanged FINAL)
     Q_PROPERTY(QString playingVoiceId READ playingVoiceId NOTIFY voicePlaybackChanged FINAL)
@@ -393,6 +395,7 @@ public:
 
     QString profileUserId() const;
     bool profileIsSelf() const;
+    bool profileIsOnline() const;
     QString profileDisplayName() const;
     QString profileZaloName() const;
     QString profileAvatar() const;
@@ -582,6 +585,7 @@ public:
 
     bool isPreviewPlaying() const { return m_isPreviewPlaying; }
     QString currentPreviewSound() const { return m_currentPreviewSound; }
+    QString currentPreviewType() const { return m_currentPreviewType; }
 
     Q_INVOKABLE void playSoundPreview(const QString& soundType, const QString& soundKey);
     Q_INVOKABLE void stopSoundPreview();
@@ -1409,6 +1413,7 @@ private:
     void resetHistoryLoading();
     bool m_syncing{false};
     quint64 m_accountLoadGen{0};
+    quint64 m_logoutGen{0};
     QTimer* m_userLookupTimer{nullptr};
 
     bool m_isLoggedIn{false};
@@ -1530,6 +1535,7 @@ private:
     QString m_selectedNotiSound{"pop"};
     bool m_isPreviewPlaying{false};
     QString m_currentPreviewSound{""};
+    QString m_currentPreviewType{""};
     QTimer* m_previewTimer{nullptr};
     QNetworkAccessManager* m_gifNam{nullptr};
     QString m_appLanguage{"en"};

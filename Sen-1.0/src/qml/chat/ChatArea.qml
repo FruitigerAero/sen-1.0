@@ -568,7 +568,8 @@ Rectangle {
     }
     Shortcut {
         sequence: "Esc"
-        enabled: root.visible && (root.showInChatSearch || ZaloClient.replyTarget.id !== undefined)
+        enabled: root.visible && !mainWindow.anyModalOpen && !ImageViewerState.open
+                 && (root.showInChatSearch || ZaloClient.replyTarget.id !== undefined)
         onActivated: root.handleEscape()
     }
     Connections {

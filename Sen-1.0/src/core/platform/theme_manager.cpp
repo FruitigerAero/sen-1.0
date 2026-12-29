@@ -940,7 +940,9 @@ bool ThemeManager::kdeDarkFromGlobals(const QByteArray& content, bool* known) {
 }
 
 QColor ThemeManager::kdeAccentFromGlobals(const QByteArray& content) {
-    return kdeRgb(kdeValue(content, QStringLiteral("General"), QStringLiteral("AccentColor")));
+    const QColor accent = kdeRgb(kdeValue(content, QStringLiteral("General"), QStringLiteral("AccentColor")));
+    if (accent.isValid()) return accent;
+    return kdeRgb(kdeValue(content, QStringLiteral("Colors:Selection"), QStringLiteral("BackgroundNormal")));
 }
 
 void ThemeManager::watchKdeGlobals() {

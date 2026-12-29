@@ -21,6 +21,12 @@ Item {
     property string avatarShownThumb: ""
     property string avatarShownUser: ""
 
+    function cancelEditing(): bool {
+        if (!statusCard.editingStatus) return false;
+        statusCard.editingStatus = false;
+        return true;
+    }
+
     // Bento profile state: only details Sen actually has are shown below.
     property var sharedMedia: []
     property var sharedFiles: []
@@ -355,7 +361,7 @@ Item {
                         name: ZaloClient.profileDisplayName
                         isVerified: ZaloClient.profileIsOfficial || ZaloClient.profileUserId === ZaloClient.myCloudId
                         showStatusDot: !ZaloClient.profileIsSelf && !ZaloClient.profileIsOfficial && ZaloClient.profileUserId !== ZaloClient.myCloudId
-                        isOnline: ZaloClient.presenceRevision >= 0 && ZaloClient.isUserOnline(ZaloClient.profileUserId)
+                        isOnline: ZaloClient.profileUserId !== "" && ZaloClient.profileIsOnline
                         isInactive: ZaloClient.presenceRevision >= 0 && ZaloClient.isUserInactive(ZaloClient.profileUserId)
                         presencePlatform: ZaloClient.presenceRevision >= 0 ? ZaloClient.onlinePlatform(ZaloClient.profileUserId) : ""
                     }
