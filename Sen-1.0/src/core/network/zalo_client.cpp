@@ -392,6 +392,7 @@ void ZaloClient::setupStores() {
     m_emojiCatalog = new Models::EmojiCatalog(this);
     m_customEmojiStore = new Models::CustomEmojiStore(this);
     m_gifStore = new GifStore(this);
+    connect(m_gifStore, &GifStore::sendRequested, this, &ZaloClient::sendGifFromUrl);
 }
 
 void ZaloClient::setupSearch() {
@@ -830,7 +831,7 @@ void ZaloClient::loadSession() {
     m_isLoggedIn = false;
 
     m_appLanguage = settings.value("settings/language", "en").toString();
-    m_autoSyncOnStartup = settings.value("settings/autoSyncOnStartup", true).toBool();
+    m_autoSyncOnStartup = settings.value("settings/autoSyncOnStartup", false).toBool();
 
     m_notifyNewMessage = settings.value("settings/notifyNewMessage", true).toBool();
     m_notifyReactions = settings.value("settings/notifyReactions", true).toBool();

@@ -1396,6 +1396,23 @@ void ZaloClient::maybeAutoStartMobileSync() {
     emit notice(L("Đang chờ bạn bấm Cho phép trên điện thoại", "Waiting for you to tap Allow on your phone"));
 }
 
+void ZaloClient::maybeFallbackToPhoneSync() {
+    if (!m_isLoggedIn || m_myUid.isEmpty()) return;
+    if (m_mobileSyncState != 0 && m_mobileSyncState != 5
+        && m_mobileSyncState != Sync::MobileHistorySync::PartialDone) return;
+    const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+    if (m_autoSyncAttempted || nowMs < m_autoSyncRetryAfterMs) return;
+    QSettings settings;
+    if (settings.value(QStringLiteral("mobileSync/neverAsk/") + m_myUid).toBool()) return;
+    m_autoSyncAttempted = true;
+    m_showSyncPrompt = false;
+    m_gapSyncPromptActive = false;
+    emit syncPromptChanged();
+    requestMobileSync();
+    emit notice(L("Không tải được lịch sử cũ từ máy chủ. Đang chờ bạn bấm Cho phép trên điện thoại",
+                  "Couldn't load older history from Zalo's servers. Waiting for you to tap Allow on your phone"));
+}
+
 void ZaloClient::requestMobileSync() {
     if (!m_isLoggedIn) {
         setMobileSyncState(5, L("Bạn cần đăng nhập trước khi đồng bộ.", "Sign in before syncing."), 0);

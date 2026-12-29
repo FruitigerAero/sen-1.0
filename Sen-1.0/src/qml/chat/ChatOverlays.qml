@@ -28,6 +28,15 @@ Item {
         reactionPopup.open();
     }
 
+    property bool reactionPickerOpen: false
+    property string reactionPickerMsgId: ""
+    function openReactionPicker(msgId: string): void {
+        root.reactionPickerMsgId = msgId;
+        messageMenu.close();
+        root.reactionPickerOpen = true;
+        reactionEmojiPopup.open();
+    }
+
     property list<string> seenDetailsUids: []
     function openSeenDetails(uids: list<string>): void {
         root.seenDetailsUids = uids || [];
@@ -774,6 +783,25 @@ Item {
                 }
 
                 Rectangle {
+                    id: reactMore
+                    Layout.preferredWidth: 32
+                    Layout.preferredHeight: 32
+                    radius: Theme.shapeLarge
+                    color: reactMoreMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
+                    ZIcon { anchors.centerIn: parent; name: "plus"; size: 16; color: Theme.surfaceVariantText }
+                    MouseArea {
+                        id: reactMoreMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        ToolTip.visible: containsMouse
+                        ToolTip.delay: 350
+                        ToolTip.text: I18n.t("Thả cảm xúc khác", "React with another emoji")
+                        onClicked: root.openReactionPicker(messageMenu.msgId)
+                    }
+                }
+
+                Rectangle {
                     id: reactNext
                     readonly property bool usable: !reactList.atXEnd
                     Layout.preferredWidth: 20
@@ -911,6 +939,38 @@ Item {
                 danger: true
                 label: messageMenu.inMyDocs ? I18n.t("Xóa tệp", "Delete file") : I18n.t("Xoá chỉ ở phía tôi", "Delete for me")
                 onTriggered: { ZaloClient.deleteMessageForMe(messageMenu.msgId); messageMenu.close(); }
+            }
+        }
+    }
+
+    ZPopup {
+        id: reactionEmojiPopup
+        focus: true
+        anchors.centerIn: parent
+        width: Math.min(chat.width - 32, 340)
+        height: Math.min(chat.height - 60, 400)
+        padding: 0
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        onClosed: root.reactionPickerOpen = false
+        background: Rectangle { color: Theme.surface; radius: Theme.shapeLarge; border.color: Theme.outlineVariant }
+        contentItem: Loader {
+            id: reactionEmojiLoader
+            anchors.fill: parent
+            active: root.reactionPickerOpen
+            source: active ? Qt.resolvedUrl("EmojiPickerPopup.qml") : ""
+            onLoaded: {
+                if (item) {
+                    item.reactionMode = true;
+                    item.tab = 0;
+                }
+            }
+        }
+        Connections {
+            target: reactionEmojiLoader.item
+            ignoreUnknownSignals: true
+            function onReactionSelected(emoji: string): void {
+                ZaloClient.reactToMessage(root.reactionPickerMsgId, emoji);
+                reactionEmojiPopup.close();
             }
         }
     }

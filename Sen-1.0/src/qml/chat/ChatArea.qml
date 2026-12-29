@@ -159,6 +159,10 @@ Rectangle {
     function openReactionDetails(msgId: string, anchor: Item): void {
         chatOverlays.openReactionDetails(msgId, anchor);
     }
+
+    function openReactionPicker(msgId: string): void {
+        chatOverlays.openReactionPicker(msgId);
+    }
     function openSeenDetails(uids: list<string>): void {
         chatOverlays.openSeenDetails(uids);
     }

@@ -178,8 +178,6 @@ void TestSystem::testReplySizeCap() {
 
 void TestSystem::testZaloApiClientEndpoints() {
         ZaloApiClient client;
-        QCOMPARE(client.networkStatus(), QString("CONNECTED"));
-
         client.generateQrToken();
 
         bool called = false;

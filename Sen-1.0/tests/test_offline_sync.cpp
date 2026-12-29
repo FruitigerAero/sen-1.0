@@ -1157,6 +1157,7 @@ void TestSystem::clearOfflineMessagesCancelsSync() {
 void TestSystem::testAutoStartupMobileSyncPolicy() {
         using ZC = Sen::Core::Network::ZaloClient;
         ZC client;
+        QCOMPARE(client.autoSyncOnStartup(), false);
         const bool oldSetting = client.autoSyncOnStartup();
         client.setAutoSyncOnStartup(false);
         QCOMPARE(client.autoSyncOnStartup(), false);

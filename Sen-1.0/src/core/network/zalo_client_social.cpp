@@ -890,14 +890,24 @@ void ZaloClient::reactToMessage(const QString& msgId, const QString& reactionKey
     const QJsonObject raw = rawMessage(msgId);
     if (raw.isEmpty() || !m_isLoggedIn) return;
     if (!(m_messageModel->getMessageById(msgId).value(QStringLiteral("actions")).toInt() & Models::MessageModel::ActionReact)) return;
-    const ReactionDef* def = nullptr;
+    QString emoji;
     for (const auto& r : kReactions) {
-        if (reactionKey == QLatin1String(r.key)) def = &r;
+        if (reactionKey == QLatin1String(r.key)) {
+            emoji = QString::fromUtf8(r.emoji);
+            break;
+        }
     }
-    if (!def) return;
+    if (emoji.isEmpty()) {
+        const QString trimmed = reactionKey.trimmed();
+        bool nonAscii = false;
+        for (const QChar ch : trimmed) nonAscii = nonAscii || ch.unicode() > 127;
+        if (!nonAscii) return;
+        emoji = trimmed;
+    }
     const QString convId = threadOfMessage(msgId);
-    const QString icon = QString::fromLatin1(def->icon);
-    m_apiClient->session()->addReaction(convId, isGroupThread(convId), raw, icon, def->rType,
+    const QString icon = emoji;
+    const int rType = reactionHashForEmoji(emoji);
+    m_apiClient->session()->addReaction(convId, isGroupThread(convId), raw, icon, rType,
         [this, convId, msgId, icon](bool ok, const QJsonValue&, const QString&, int) {
             if (!ok) {
                 emit notice(L("Không thả được cảm xúc.", "Couldn't add the reaction."));

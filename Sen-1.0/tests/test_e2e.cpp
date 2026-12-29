@@ -1817,8 +1817,25 @@ private slots:
         QCOMPARE(Sen::Core::Network::Detail::reactionEmoji(QStringLiteral("/-heart")), QString::fromUtf8("❤️"));
         const QString customEmoji = QString::fromUtf8("🥰");
         QCOMPARE(Sen::Core::Network::Detail::reactionEmoji(customEmoji), customEmoji);
+        QCOMPARE(Sen::Core::Network::Detail::reactionHashForEmoji(QString::fromUtf8("👍")), 1772464);
+        QCOMPARE(Sen::Core::Network::Detail::reactionHashForEmoji(QString::fromUtf8("❤️")), 377643);
+        QCOMPARE(Sen::Core::Network::Detail::reactionHashForEmoji(QString::fromUtf8("👀")), 1772451);
+        QCOMPARE(Sen::Core::Network::Detail::reactionHashForEmoji(QString::fromUtf8("👏")), 100);
+        QCOMPARE(Sen::Core::Network::Detail::reactionHashForEmoji(QString::fromUtf8("🎉")), 101);
 
         ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        const QString eyes = QString::fromUtf8("👀");
+        client.handleReactionsForTesting(QJsonArray{QJsonObject{
+            {"uidFrom", "u-friend"}, {"idTo", "g-reaction"},
+            {"content", QJsonObject{{"rIcon", eyes},
+                                    {"rType", Sen::Core::Network::Detail::reactionHashForEmoji(eyes)},
+                                    {"rMsg", QJsonArray{QJsonObject{{"gMsgID", "m-reaction"}}}}}}}}, true);
+        const QVariantMap reaction = client.reactionDetails(QStringLiteral("m-reaction"));
+        QVERIFY(reaction.value("known").toBool());
+        QCOMPARE(reaction.value("total").toInt(), 1);
+        QCOMPARE(reaction.value("groups").toList().first().toMap().value("emoji").toString(), eyes);
+
         client.setAppLanguage(QStringLiteral("en"));
         QVERIFY(client.friendlyErrorForTesting(QString(), 821).contains(QStringLiteral("quick message")));
         QVERIFY(client.friendlyErrorForTesting(QString(), 183).contains(QStringLiteral("pinned")));

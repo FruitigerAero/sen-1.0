@@ -636,6 +636,7 @@ Item {
             onFocusComposerRequested: chat.focusComposer()
             onOpenMessageMenuRequested: (item, msg, mx, my) => chat.openMessageMenu(item, msg, mx, my)
             onOpenReactionDetailsRequested: (msgId, anchor) => chat.openReactionDetails(msgId, anchor)
+            onOpenReactionPickerRequested: (msgId) => chat.openReactionPicker(msgId)
             onOpenSeenDetailsRequested: (uids) => chat.openSeenDetails(uids)
             onOpenViewerRequested: (msgId) => chat.openViewer(msgId)
             onJumpToMessageRequested: (msgId, cliMsgId) => chat.jumpToMessage(msgId, cliMsgId)

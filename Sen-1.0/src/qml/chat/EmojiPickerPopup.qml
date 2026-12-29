@@ -25,6 +25,9 @@ Rectangle {
 
     property int tab: 0
 
+    property bool reactionMode: false
+    signal reactionSelected(string emoji)
+
     onVisibleChanged: {
         if (visible) root.activateTab();
         else root.stopSearchTimers();
@@ -37,7 +40,7 @@ Rectangle {
     Component.onCompleted: {
         if (ZaloClient.emojis.searchQuery.length > 0) ZaloClient.emojis.search("");
         if (ZaloClient.stickers.searchQuery.length > 0) ZaloClient.stickers.search("");
-        ZaloClient.gifs.loadTrending();
+        if (!root.reactionMode) ZaloClient.gifs.loadTrending();
     }
 
     Connections {
@@ -90,6 +93,7 @@ Rectangle {
                     required property int index
                     required property string modelData
                     readonly property bool current: root.tab === tabItem.index
+                    visible: !root.reactionMode || tabItem.index === 0
                     implicitWidth: tabLabel.implicitWidth
                     implicitHeight: 28
 
@@ -230,8 +234,13 @@ Rectangle {
                                     onEntered: emojiSectionList.hoveredCode = emojiCell.code
                                     onExited: if (emojiSectionList.hoveredCode === emojiCell.code) emojiSectionList.hoveredCode = ""
                                     onClicked: {
-                                        ZaloClient.emojis.recordRecent(emojiCell.insertText);
-                                        root.emojiSelected(emojiCell.insertText);
+                                        if (root.reactionMode) {
+                                            ZaloClient.emojis.recordRecent(emojiCell.glyph);
+                                            root.reactionSelected(emojiCell.glyph);
+                                        } else {
+                                            ZaloClient.emojis.recordRecent(emojiCell.insertText);
+                                            root.emojiSelected(emojiCell.insertText);
+                                        }
                                     }
                                 }
                             }
@@ -414,10 +423,22 @@ Rectangle {
                     Image {
                         anchors.fill: parent
                         anchors.margins: 4
+                        visible: !gifMouse.containsMouse
                         source: gifCell.preview || gifCell.url || ""
                         asynchronous: true
                         fillMode: Image.PreserveAspectCrop
                         sourceSize.width: 240
+                        cache: true
+                    }
+
+                    AnimatedImage {
+                        anchors.fill: parent
+                        anchors.margins: 4
+                        visible: gifMouse.containsMouse
+                        playing: gifMouse.containsMouse
+                        source: gifMouse.containsMouse ? (gifCell.preview || gifCell.url || "") : ""
+                        asynchronous: true
+                        fillMode: Image.PreserveAspectCrop
                         cache: true
                     }
 

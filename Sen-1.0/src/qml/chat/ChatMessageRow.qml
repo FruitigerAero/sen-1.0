@@ -16,6 +16,7 @@ Item {
     signal focusComposerRequested()
     signal openMessageMenuRequested(Item item, var msg, real mx, real my)
     signal openReactionDetailsRequested(string msgId, Item anchor)
+    signal openReactionPickerRequested(string msgId)
     signal openSeenDetailsRequested(var uids)
     signal openViewerRequested(string msgId)
     signal jumpToMessageRequested(string msgId, string cliMsgId)
@@ -2256,6 +2257,24 @@ Item {
                                                 ZaloClient.reactToMessage(msgRow.msgId, quickReactItem.modelData.key);
                                                 quickReactBar.close();
                                             }
+                                        }
+                                    }
+                                }
+                                Rectangle {
+                                    objectName: "quickReactMore"
+                                    width: 32
+                                    height: 32
+                                    radius: 16
+                                    color: quickReactMoreMouse.containsMouse ? Theme.stateLayer(Theme.surfaceText, Theme.stateHover) : ThemeManager.hoverClearColor
+                                    ZIcon { anchors.centerIn: parent; name: "plus"; size: 16; color: Theme.surfaceVariantText }
+                                    MouseArea {
+                                        id: quickReactMoreMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            quickReactBar.close();
+                                            msgRow.openReactionPickerRequested(msgRow.msgId);
                                         }
                                     }
                                 }

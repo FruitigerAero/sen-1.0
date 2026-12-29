@@ -126,6 +126,16 @@ inline QString reactionEmoji(const QString& icon) {
     return QStringLiteral("•");
 }
 
+// Zalo Web's custom-reaction rType: DJB2 over UTF-16 code units, int32, positive.
+inline int reactionHashForEmoji(const QString& emoji) {
+    if (emoji == QStringLiteral("👏")) return 100;
+    if (emoji == QStringLiteral("🎉")) return 101;
+    qint32 hash = 0;
+    for (const QChar ch : emoji)
+        hash = static_cast<qint32>(static_cast<quint32>(hash) * 31u + ch.unicode());
+    return hash < 0 ? static_cast<int>(-qint64(hash)) : static_cast<int>(hash);
+}
+
 inline QString idOf(const QJsonValue& v) {
     return v.isDouble() ? jsonIdText(v) : v.toVariant().toString();
 }

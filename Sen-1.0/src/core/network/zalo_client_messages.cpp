@@ -1550,6 +1550,7 @@ void ZaloClient::fetchCloudHistoryPage(const QString& convId, bool isGroup, bool
                 if (initialOpen) m_historyLoaded.remove(convId);
                 if (initialOpen) {
                     if (current) { m_loadingHistory = false; emit historyLoadingChanged(); }
+                    maybeFallbackToPhoneSync();
                     return;
                 }
                 m_cloudPageState[convId].cloudFailed = true;
@@ -1558,6 +1559,7 @@ void ZaloClient::fetchCloudHistoryPage(const QString& convId, bool isGroup, bool
                 if (session->isRealtimeConnected()) {
                     session->requestOldMessages(isGroup, m_messageModel->oldestMessageId(convId));
                 }
+                maybeFallbackToPhoneSync();
                 return;
             }
 
@@ -1663,13 +1665,14 @@ void ZaloClient::loadOlderMessages() {
     const bool isGroup = currentConversationIsGroup();
     const bool isMyCloud = convId == myCloudId();
     const CloudPageState st = m_cloudPageState.value(convId);
-    if (!m_isLoggedIn || (!isGroup && !isMyCloud) || st.initialized || st.cloudFailed) {
+    if (!m_isLoggedIn || st.initialized || st.cloudFailed) {
         if (loadOlderFromCache(convId)) return;
     }
     if (!m_isLoggedIn) return;
     ZaloSession* session = m_apiClient->session();
-    if ((!isGroup && !isMyCloud) || st.cloudFailed) {
+    if (st.cloudFailed) {
         if (session->isRealtimeConnected()) session->requestOldMessages(isGroup, m_messageModel->oldestMessageId(convId));
+        maybeFallbackToPhoneSync();
         return;
     }
     if (m_historyExhausted.contains(convId)) return;

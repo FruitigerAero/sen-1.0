@@ -358,6 +358,7 @@ public:
     void maybeOfferMobileSync();
     void maybeOfferGapSync();
     void maybeAutoStartMobileSync();
+    void maybeFallbackToPhoneSync();
     static bool shouldAutoStartMobileSync(bool enabled, bool loggedIn, bool syncRunning, bool alreadyAttempted,
                                           bool phoneSynced, bool hasGap, qint64 lastSyncMs,
                                           qint64 lastAutoSyncMs, qint64 retryAfterMs, qint64 nowMs);
@@ -1603,7 +1604,7 @@ private:
     int m_mobileSyncState{0};
     QString m_mobileSyncStatus;
     int m_mobileSyncProgress{0};
-    bool m_autoSyncOnStartup{true};
+    bool m_autoSyncOnStartup{false};
     bool m_autoSyncAttempted{false};
     bool m_autoSyncFailed{false};
     qint64 m_autoSyncRetryAfterMs{0};
