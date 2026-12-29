@@ -1582,10 +1582,9 @@ void ZaloClient::fetchCloudHistoryPage(const QString& convId, bool isGroup, bool
             const int after = m_messageModel->threadSize(convId);
 
             const bool exhaustedByMore = hasMorePresent && !hasMore && (!initialOpen || !msgs.isEmpty() || !isOld);
-            const bool emptyStop = !initialOpen && msgs.isEmpty()
-                && (isFiltered || !hasMorePresent || nextCursor.isEmpty() || nextCursor == cursor);
-            const bool stalledStop = !initialOpen && !hasMorePresent && after == before;
-            if (exhaustedByMore || emptyStop || stalledStop) {
+            const bool emptyStop = !initialOpen && msgs.isEmpty() && hasMorePresent
+                && (isFiltered || nextCursor.isEmpty() || nextCursor == cursor);
+            if (exhaustedByMore || emptyStop) {
                 m_historyExhausted.insert(convId);
             }
 

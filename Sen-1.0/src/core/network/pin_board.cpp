@@ -55,7 +55,7 @@ QVariantMap PinBoard::normalizeTopic(const QJsonValue& raw) {
             {"msgId", idString(p.value("global_msg_id"))},
             {"cliMsgId", idString(p.value("client_msg_id"))},
             {"msgType", p.value("msg_type").toVariant().toInt()},
-            {"thumb", UrlPolicy::sanitizeRemoteReference(p.value("thumb").toString())},
+            {"thumb", p.value("thumb").toString()},
             {"href", UrlPolicy::sanitizeRemoteReference(p.value("href").toString())}};
 }
 
@@ -105,7 +105,7 @@ QStringList PinBoard::mediaCandidates(const QVariantMap& topic, const QJsonObjec
     QStringList out;
     const auto add = [&out](const QString& url) {
         const QString u = url.trimmed();
-        if (UrlPolicy::isWebUrl(u) && !out.contains(u)) out.append(u);
+        if ((u.startsWith(QLatin1String("http")) || u.startsWith(QLatin1String("file:"))) && !out.contains(u)) out.append(u);
     };
     const int type = topic.value("msgType").toInt();
     const bool picture = type == 32 || type == 37 || type == 49;

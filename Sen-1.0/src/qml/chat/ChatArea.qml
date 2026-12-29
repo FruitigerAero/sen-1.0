@@ -55,7 +55,7 @@ Rectangle {
         if (bytes < 1073741824) return (bytes / 1048576).toFixed(1) + " MB";
         return (bytes / 1073741824).toFixed(2) + " GB";
     }
-    readonly property int infoPanelWidth: root.compactWindow ? width : Math.min(280, width)
+    readonly property int infoPanelWidth: Math.min(280, width)
     // The info/Shared panel docks only on wide chat areas; below this it
     // overlays the chat instead of squeezing the message list.
     readonly property bool infoOverlay: ZaloClient.showConversationInfo && (root.compactWindow || width < 620)
@@ -328,20 +328,24 @@ Rectangle {
     }
     function revealMessageAttempt(row: int, attempt: int): void {
         if (row < 0 || row >= chatMessageList.list.count) return;
-        const item = chatMessageList.list.itemAtIndex(row);
+        const list = chatMessageList.list;
+        const item = list.itemAtIndex(row);
         if (!item) {
             if (attempt >= 5) return;
-            chatMessageList.list.positionViewAtIndex(row, ListView.Center);
+            list.autoScrolling = true;
+            list.positionViewAtIndex(row, ListView.Center);
+            list.autoScrolling = false;
             Qt.callLater(() => root.revealMessageAttempt(row, attempt + 1));
             return;
         }
         const overlayTop = (chatMessageList.pinBarItem.visible ? chatMessageList.pinBarItem.height + 12 : 0) + (root.showInChatSearch ? 42 + 12 : 0) + 12;
-        const visibleHeight = Math.max(0, chatMessageList.list.height - overlayTop - chatMessageList.list.bottomMargin);
+        const visibleHeight = Math.max(0, list.height - overlayTop - list.bottomMargin);
         const offset = Math.min(Math.max(0, (visibleHeight - item.height) / 2), visibleHeight / 3);
-        const minY = chatMessageList.list.originY - chatMessageList.list.topMargin;
-        const maxY = Math.max(minY, chatMessageList.list.originY + chatMessageList.list.contentHeight + chatMessageList.list.bottomMargin
-                                    - chatMessageList.list.height);
-        chatMessageList.list.contentY = Math.max(minY, Math.min(item.y - overlayTop - offset, maxY));
+        const minY = list.originY - list.topMargin;
+        const maxY = Math.max(minY, list.originY + list.contentHeight + list.bottomMargin - list.height);
+        list.autoScrolling = true;
+        list.contentY = Math.max(minY, Math.min(item.y - overlayTop - offset, maxY));
+        list.autoScrolling = false;
         if (attempt < 2) Qt.callLater(() => root.revealMessageAttempt(row, attempt + 1));
     }
 
@@ -621,10 +625,9 @@ Rectangle {
         const day = new Date(d);
         day.setHours(0, 0, 0, 0);
         const diff = Math.round((today - day) / 86400000);
-        const hm = Qt.formatTime(d, "HH:mm");
-        if (diff === 0) return hm + " " + I18n.t("Hôm nay", "Today");
-        if (diff === 1) return hm + " " + I18n.t("Hôm qua", "Yesterday");
-        return hm + " " + Qt.formatDate(d, "dd/MM/yyyy");
+        if (diff === 0) return I18n.t("Hôm nay", "Today");
+        if (diff === 1) return I18n.t("Hôm qua", "Yesterday");
+        return Qt.formatDate(d, "dd/MM/yyyy");
     }
 
     function fullTimestamp(ts: real, fallback: string): string {
