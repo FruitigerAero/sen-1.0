@@ -243,6 +243,7 @@ Item {
     }
 
     ChatReactionJumpButton {
+        id: reactionJumpButton
         parent: messageList.parent
         z: 10
         anchors.right: messageList.right

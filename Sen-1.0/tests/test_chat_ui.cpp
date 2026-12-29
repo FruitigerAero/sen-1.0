@@ -351,11 +351,16 @@ void TestSystem::testChatScrollbarDragIsNotPulledBack() {
         QVERIFY(!list->property("stickToBottom").toBool());
         chatArea->setProperty("searchHits", QStringList{});
         chatArea->setProperty("searchCursor", -1);
+        QTest::qWait(100);
+        QMetaObject::invokeMethod(list, "scrollToEnd");
+        QTRY_VERIFY(list->property("atYEnd").toBool());
+        QTest::qWait(100);
         QMetaObject::invokeMethod(list, "scrollToEnd");
         QTRY_VERIFY(list->property("atYEnd").toBool());
 
         const QPointF center = list->mapToScene(QPointF(list->width() / 2, list->height() / 2));
-        ulong stamp = 5000;
+        const double beforeWheel = list->property("contentY").toDouble();
+        ulong stamp = ulong(QDateTime::currentMSecsSinceEpoch());
         for (int n = 0; n < 3; ++n) {
             QWheelEvent notch(center, window->mapToGlobal(center), QPoint(0, 0), QPoint(0, 120), Qt::NoButton,
                               Qt::NoModifier, Qt::NoScrollPhase, false);
@@ -364,7 +369,12 @@ void TestSystem::testChatScrollbarDragIsNotPulledBack() {
             QTest::qWait(40);
         }
         QTest::qWait(400);
-        QVERIFY2(!list->property("stickToBottom").toBool(), "a wheel scroll up must stop following the bottom");
+        const double afterWheel = list->property("contentY").toDouble();
+        QVERIFY2(afterWheel < beforeWheel,
+                 qPrintable(QStringLiteral("wheel did not scroll up: %1 -> %2").arg(beforeWheel).arg(afterWheel)));
+        QVERIFY2(!list->property("stickToBottom").toBool(),
+                 qPrintable(QStringLiteral("a wheel scroll up must stop following the bottom: contentY %1 -> %2, distance %3")
+                                .arg(beforeWheel).arg(afterWheel).arg(list->property("distanceToEnd").toDouble())));
         const QString lateId = QStringLiteral("59999");
         emit session->messagesReceived(QJsonArray{QJsonObject{
             {"msgId", lateId}, {"cliMsgId", lateId}, {"uidFrom", "u-scroll"}, {"idTo", "u-me"}, {"msgType", "chat.photo"},
